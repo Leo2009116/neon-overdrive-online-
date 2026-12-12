@@ -245,6 +245,11 @@ function teleportTo(i, j) {
 
   addParticles(player.x, player.y, "#b829ff", 16);
   shockwaves.push({ x: player.x, y: player.y, r: 6, maxR: 130, color: "#b829ff", alpha: 0.9 });
+  const wfx = player.fx || {};
+  if (wfx.warpBomb > 0) constAoe(player.x, player.y, 190, getEffectivePlayerDmg() * (wfx.warpBomb / 30), "#b829ff", { pull: !!wfx.warpPull });
+  if (wfx.warpHeal > 0) player.hp = Math.min(player.maxHp, player.hp + wfx.warpHeal);
+  if (wfx.warpResetParry && typeof ParrySys !== "undefined") ParrySys.cd = 0;
+  player.afterWarpTick = 120;
 
   player.x = tx; player.y = ty;
   player.dashCd = GodMode.zeroCooldown ? 0 : player.dashMaxCd;
@@ -271,24 +276,29 @@ function initRun() {
   obstacles = [];
   updateBuildCoinsUI();
 
+  const consLvl = typeof ConstellationSys !== "undefined" ? ConstellationSys.levelOf(skin.id, d) : 0;
+  const fx = typeof ConstellationSys !== "undefined" ? ConstellationSys.effects(skin.id, consLvl)
+    : { dmgMult:1, speedMult:1, hpBonus:0, shieldBonus:0, critAdd:0, critMultAdd:0, fireDelayMult:1,
+        pierceAdd:0, ricochetAdd:0, magnetAdd:0, droneAdd:0, novaCdMult:1, warpCdMult:1 };
   player = {
     x: MAP_SIZE / 2, y: MAP_SIZE / 2, r: 16, angle: -Math.PI / 2, lastDirX: 0, lastDirY: -1,
-    skinColor: skin.color,
-    maxHp: 100 + (d.hpLvl || 0) * 25,
-    hp: 100 + (d.hpLvl || 0) * 25,
-    maxShield: (d.shieldLvl || 0) * 20,
-    shield: (d.shieldLvl || 0) * 20,
+    skinColor: skin.color, skinId: skin.id, consLvl, fx,
+    maxHp: 100 + (d.hpLvl || 0) * 25 + fx.hpBonus,
+    hp: 100 + (d.hpLvl || 0) * 25 + fx.hpBonus,
+    maxShield: (d.shieldLvl || 0) * 20 + fx.shieldBonus,
+    shield: (d.shieldLvl || 0) * 20 + fx.shieldBonus,
     shieldRegenTick: 0,
-    speed: 4.3 * (1 + (d.speedLvl || 0) * 0.08 + skin.spdBonus),
-    dmg: 22 * (1 + (d.dmgLvl || 0) * 0.15 + skin.dmgBonus),
-    critChance: 0.05 + (d.critLvl || 0) * 0.05, critMult: 2.2,
-    fireDelay: 21, fireTick: 0,
-    multishot: 1, pierce: 1, ricochet: 0, orbitals: 0, orbitalAngle: 0,
+    speed: 4.3 * (1 + (d.speedLvl || 0) * 0.08 + skin.spdBonus) * fx.speedMult,
+    dmg: 22 * (1 + (d.dmgLvl || 0) * 0.15 + skin.dmgBonus) * fx.dmgMult,
+    critChance: Math.min(0.85, 0.05 + (d.critLvl || 0) * 0.05 + fx.critAdd), critMult: 2.2 + fx.critMultAdd,
+    fireDelay: Math.max(6, 21 * fx.fireDelayMult), fireTick: 0, shotCount: 0,
+    multishot: 1, pierce: 1 + fx.pierceAdd, ricochet: fx.ricochetAdd, orbitals: 0, orbitalAngle: 0,
     teslaLvl: 0, missileLvl: 0, missileTick: 0, empLvl: 0, empTick: 0,
-    droneLvl: 0, droneAngle: 0, droneTick: 0, vampLvl: 0,
-    dashCd: 0, dashMaxCd: 300, dashActive: 0, hurtCd: 0,
-    burstCd: 0, burstMaxCd: 420,
-    overdriveBuffTick: 0, magnetRadius: 150, xp: 0, nextXp: 10, lvl: 1, pendingUpgrades: 0
+    droneLvl: fx.droneAdd, droneAngle: 0, droneTick: 0, vampLvl: 0,
+    dashCd: 0, dashMaxCd: Math.round(300 * fx.warpCdMult), dashActive: 0, hurtCd: 0,
+    burstCd: 0, burstMaxCd: Math.round(420 * fx.novaCdMult),
+    afterWarpTick: 0, aegisUsed: false, constTick: 0,
+    overdriveBuffTick: 0, magnetRadius: 150 + fx.magnetAdd, xp: 0, nextXp: 10, lvl: 1, pendingUpgrades: 0
   };
 
   bullets = []; enemyBullets = []; missiles = []; enemies = []; gems = [];
@@ -329,25 +339,65 @@ function triggerOverdriveBurst() {
   if (!player || state !== "PLAY") return;
   if (player.burstCd > 0 && !GodMode.zeroCooldown) return;
   player.burstCd = GodMode.zeroCooldown ? 0 : player.burstMaxCd;
+  const fx = player.fx || {};
   AudioSys.playNova();
   screenShake = 12;
-  shockwaves.push({ x: player.x, y: player.y, r: 15, maxR: 320, color: "#ff007f", alpha: 1 });
+  const radius = 330 * (fx.novaRadiusMult || 1);
+  shockwaves.push({ x: player.x, y: player.y, r: 15, maxR: radius, color: "#ff007f", alpha: 1 });
   enemyBullets = [];
-  const burstDmg = getEffectivePlayerDmg() * 3.8;
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i];
-    if (Math.hypot(e.x - player.x, e.y - player.y) <= 330) {
-      e.hp -= burstDmg;
-      addParticles(e.x, e.y, "#ff007f", 6);
-      addFloatText(e.x, e.y - 12, Math.round(burstDmg), "#ff0055");
+  const burstDmg = getEffectivePlayerDmg() * 3.8 * (fx.novaDmgMult || 1);
+  const doBlast = (dmg, rad) => constAoe(player.x, player.y, rad, dmg, "#ff007f",
+    { pull: !!fx.novaPull, slow: !!fx.novaSlow, burn: !!fx.novaBurn });
+  doBlast(burstDmg, radius);
+  if (fx.novaEcho > 0) doBlast(burstDmg * fx.novaEcho, radius * 0.85);
+  if (fx.novaChain) {
+    let chained = 0;
+    for (let i = enemies.length - 1; i >= 0 && chained < 6; i--) {
+      const e = enemies[i];
+      if (!e || e.hp <= 0) continue;
+      e.hp -= burstDmg * 0.35; chained++;
+      shockwaves.push({ x: e.x, y: e.y, r: 4, maxR: 44, color: "#00f3ff", alpha: 0.9 });
       if (e.hp <= 0) handleEnemyDeath(e, i);
     }
   }
+  if (fx.novaHeal > 0) {
+    player.hp = Math.min(player.maxHp, player.hp + fx.novaHeal);
+    addFloatText(player.x, player.y - 30, "+" + fx.novaHeal + " HP", "#00ff9d");
+  }
+  if (fx.novaShield > 0 && player.maxShield > 0) {
+    player.shield = Math.min(player.maxShield, player.shield + fx.novaShield);
+  }
+  updateHUD();
 }
 
 function getEffectivePlayerDmg() {
   if (GodMode.oneHitKill) return 9999999;
-  return player.dmg * GodMode.dmgMult * (player.overdriveBuffTick > 0 ? 1.8 : 1);
+  let m = GodMode.dmgMult * (player.overdriveBuffTick > 0 ? 1.8 : 1);
+  const fx = player.fx || {};
+  if (fx.shieldDmg > 1 && player.shield > 0) m *= fx.shieldDmg;
+  if (player.afterWarpTick > 0 && fx.afterWarpDmg > 1) m *= fx.afterWarpDmg;
+  return player.dmg * m;
+}
+
+// Constellation AoE helper (warp bomb / crit boom / periodic / nova echo).
+function constAoe(x, y, radius, dmg, color, opts = {}) {
+  shockwaves.push({ x, y, r: 10, maxR: radius, color: color || "#ffee00", alpha: 0.9 });
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (!e || e.hp <= 0) continue;
+    const dist = Math.hypot(e.x - x, e.y - y);
+    if (dist > radius + e.r) continue;
+    if (opts.pull && dist > 10) {
+      const a = Math.atan2(y - e.y, x - e.x);
+      e.x = clampToMap(e.x + Math.cos(a) * Math.min(120, dist * 0.6), e.r);
+      e.y = clampToMap(e.y + Math.sin(a) * Math.min(120, dist * 0.6), e.r);
+    }
+    if (opts.slow) e.slowUntil = performance.now() + 2500;
+    if (opts.burn) { e.burnTick = 180; e.burnDmg = Math.max(e.burnDmg || 0, dmg * 0.08); }
+    e.hp -= dmg;
+    addParticles(e.x, e.y, color || "#ffee00", 5);
+    if (e.hp <= 0) handleEnemyDeath(e, i);
+  }
 }
 
 function spawnEnemy(forceBoss = false) {
@@ -504,6 +554,14 @@ function damagePlayer(amount) {
     screenShake = 7;
     AudioSys.playHit();
   }
+  if (player.hp <= 0 && player.fx?.aegis && !player.aegisUsed) {
+    player.aegisUsed = true;
+    player.hp = Math.round(player.maxHp * 0.3);
+    player.hurtCd = 90;
+    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 300, color: "#ffee00", alpha: 1 });
+    addFloatText(player.x, player.y - 36, "⬢ AEGIS!", "#ffee00");
+    AudioSys.playPowerup();
+  }
   updateHUD();
   if (player.hp <= 0) { player.hp = 0; triggerGameOver(); }
 }
@@ -537,9 +595,12 @@ function handleEnemyDeath(e, index) {
   if (player.vampLvl > 0 && player.hp < player.maxHp) {
     player.hp = Math.min(player.maxHp, player.hp + player.vampLvl * 1.5);
   }
+  if (player.fx?.lifestealKill > 0) {
+    player.hp = Math.min(player.maxHp, player.hp + player.fx.lifestealKill);
+  }
 
   const greedMult = 1 + (SaveSys.data.greedLvl || 0) * 0.2;
-  const coinDrop = Math.max(1, Math.round((e.type === "BOSS" ? 45 : 3) * greedMult));
+  const coinDrop = Math.max(1, Math.round((e.type === "BOSS" ? 45 : 3) * greedMult * (player.fx?.coinMult || 1)));
   buildCoins += e.type === "BOSS" ? 30 : 2;
   updateBuildCoinsUI();
 
@@ -623,11 +684,36 @@ function stepSimulation() {
   if (player.hurtCd > 0) player.hurtCd--;
   if (player.burstCd > 0) player.burstCd--;
   if (player.overdriveBuffTick > 0) player.overdriveBuffTick--;
+  if (player.afterWarpTick > 0) player.afterWarpTick--;
+  const cfx = player.fx || {};
+  if (cfx.regen > 0 && player.hp > 0 && player.hp < player.maxHp) {
+    player.hp = Math.min(player.maxHp, player.hp + cfx.regen / 60);
+  }
+  if (cfx.periodic) {
+    player.constTick = (player.constTick || 0) + 1;
+    if (cfx.periodic === "gold" && player.constTick >= 300) {
+      player.constTick = 0;
+      const tgt = findNearestEnemy(player.x, player.y, 900);
+      if (tgt) for (let m = 0; m < 3; m++) {
+        const a = Math.atan2(tgt.y - player.y, tgt.x - player.x) + (m - 1) * 0.3;
+        bullets.push({ x: player.x, y: player.y, vx: Math.cos(a) * 12, vy: Math.sin(a) * 12,
+          baseAngle: a, speed: 12, r: 6, dmg: getEffectivePlayerDmg() * 1.2,
+          pierce: 1, ricochet: 0, color: "#ffee00", shape: "DIAMOND", traj: "STRAIGHT", tick: 0, homing: 0.09 });
+      }
+    }
+    if (cfx.periodic === "void" && player.constTick >= 360) {
+      player.constTick = 0;
+      const tgt = findNearestEnemy(player.x, player.y, 700);
+      const bx = tgt ? tgt.x : player.x, by = tgt ? tgt.y : player.y;
+      addFloatText(bx, by - 40, "⬢ EVENT HORIZON", "#b829ff");
+      constAoe(bx, by, 320, getEffectivePlayerDmg() * 1.6, "#b829ff", { pull: true, slow: true });
+    }
+  }
 
   if (player.maxShield > 0 && player.shield < player.maxShield) {
     player.shieldRegenTick++;
-    if (player.shieldRegenTick > 150) {
-      player.shield = Math.min(player.maxShield, player.shield + 0.15);
+    if (player.shieldRegenTick > 150 / (player.fx?.shieldRegenMult || 1)) {
+      player.shield = Math.min(player.maxShield, player.shield + 0.15 * (player.fx?.shieldRegenMult || 1));
       updateHUD();
     }
   }
@@ -661,6 +747,8 @@ function stepSimulation() {
     const count = player.multishot;
     const spread = 0.14;
     const baseAng = player.angle - ((count - 1) * spread) / 2;
+    player.shotCount = (player.shotCount || 0) + 1;
+    const forceCrit = !!(player.fx?.critEvery5 && player.shotCount % 5 === 0);
     for (let i = 0; i < count; i++) {
       const a = baseAng + i * spread;
       bullets.push({
@@ -669,7 +757,8 @@ function stepSimulation() {
         r: 5 * (diy.bulletScale || 1), dmg: getEffectivePlayerDmg(),
         pierce: player.pierce, ricochet: player.ricochet,
         color: diy.bulletColor || "#00f3ff", shape: diy.bulletShape || "CIRCLE",
-        traj: diy.bulletTraj || "STRAIGHT", tick: 0
+        traj: diy.bulletTraj || "STRAIGHT", tick: 0,
+        homing: player.fx?.homing || 0, forceCrit
       });
     }
   }
@@ -705,6 +794,19 @@ function stepSimulation() {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
     b.tick++;
+    if (b.homing > 0) {
+      const tgt = findNearestEnemy(b.x, b.y, 620);
+      if (tgt) {
+        const want = Math.atan2(tgt.y - b.y, tgt.x - b.x);
+        let diff = want - b.baseAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        b.baseAngle += Math.max(-b.homing, Math.min(b.homing, diff));
+        b.vx = Math.cos(b.baseAngle) * b.speed;
+        b.vy = Math.sin(b.baseAngle) * b.speed;
+        if (b.traj === "SPIRAL") b.traj = "STRAIGHT";
+      }
+    }
     if (b.traj === "WAVE") {
       const waveOffset = Math.sin(b.tick * 0.3) * 3;
       b.x += b.vx - Math.sin(b.baseAngle) * waveOffset;
@@ -726,13 +828,40 @@ function stepSimulation() {
       if (b._hitSet && b._hitSet.has(e)) continue;
       if (Math.hypot(b.x - e.x, b.y - e.y) < b.r + e.r) {
         (b._hitSet || (b._hitSet = new Set())).add(e);
-        const isCrit = Math.random() < player.critChance;
-        const finalDmg = isCrit ? b.dmg * player.critMult : b.dmg;
+        const isCrit = b.forceCrit || Math.random() < player.critChance;
+        let finalDmg = isCrit ? b.dmg * player.critMult : b.dmg;
+        if (player.fx?.execute && e.maxHp && e.hp < e.maxHp * 0.3) finalDmg *= 1.5;
         e.hp -= finalDmg;
         hit = true;
         addParticles(b.x, b.y, b.color, 4);
         if (isCrit) addFloatText(b.x, b.y - 10, "CRIT!", "#ffee00");
-        if (e.hp <= 0) handleEnemyDeath(e, j);
+        if (player.fx?.slowOnHit) e.slowUntil = performance.now() + 1600;
+        if (player.fx?.lifestealHit > 0) {
+          player.hp = Math.min(player.maxHp, player.hp + finalDmg * player.fx.lifestealHit);
+        }
+        if (isCrit && player.fx?.critBoom > 0) {
+          const boomX = e.x, boomY = e.y;
+          if (e.hp <= 0) handleEnemyDeath(e, j);
+          constAoe(boomX, boomY, 130, getEffectivePlayerDmg() * (player.fx.critBoom / 40), "#ff0055");
+        } else if (e.hp <= 0) handleEnemyDeath(e, j);
+        if (player.fx?.chainChance > 0 && Math.random() < player.fx.chainChance) {
+          const nextC = findNearestEnemy(e.x, e.y, 320, e);
+          if (nextC) {
+            nextC.hp -= finalDmg * 0.55;
+            shockwaves.push({ x: nextC.x, y: nextC.y, r: 4, maxR: 42, color: "#00f3ff", alpha: 0.9 });
+            addFloatText(nextC.x, nextC.y - 12, "⚡CHAIN", "#00f3ff");
+            if (nextC.hp <= 0) handleEnemyDeath(nextC, enemies.indexOf(nextC));
+          }
+        }
+        if (player.fx?.splitChance > 0 && !b._splitGen && Math.random() < player.fx.splitChance) {
+          [-0.45, 0.45].forEach(off => {
+            const sa = b.baseAngle + off;
+            bullets.push({ x: b.x, y: b.y, vx: Math.cos(sa) * b.speed, vy: Math.sin(sa) * b.speed,
+              baseAngle: sa, speed: b.speed, r: b.r * 0.85, dmg: b.dmg * 0.55,
+              pierce: 1, ricochet: 0, color: "#ffdd00", shape: "DIAMOND", traj: "STRAIGHT",
+              tick: 0, homing: b.homing || 0, _splitGen: 1 });
+          });
+        }
 
         if (b.ricochet > 0) {
           b.ricochet--;
@@ -753,9 +882,15 @@ function stepSimulation() {
     const e = enemies[i];
     if (!e) continue;
     if (e.hp <= 0) { handleEnemyDeath(e, i); continue; }
+    if (e.burnTick > 0) { e.burnTick--; e.hp -= e.burnDmg || 0.4; if (e.hp <= 0) { handleEnemyDeath(e, i); continue; } }
+    let slowFactor = 1;
+    if (e.slowUntil && performance.now() < e.slowUntil) slowFactor *= 0.55;
+    if (player.fx?.slowAura > 0 && Math.hypot(player.x - e.x, player.y - e.y) < (player.fx.slowAuraR || 260)) {
+      slowFactor *= (1 - player.fx.slowAura);
+    }
     const a = Math.atan2(player.y - e.y, player.x - e.x);
-    e.x = clampToMap(e.x + Math.cos(a) * e.speed * ts, e.r);
-    e.y = clampToMap(e.y + Math.sin(a) * e.speed * ts, e.r);
+    e.x = clampToMap(e.x + Math.cos(a) * e.speed * ts * slowFactor, e.r);
+    e.y = clampToMap(e.y + Math.sin(a) * e.speed * ts * slowFactor, e.r);
     collideObstacles(e, e.r);
 
     if (e.shootTick !== undefined && e.type !== "BOSS" && e.type !== "MINI") {

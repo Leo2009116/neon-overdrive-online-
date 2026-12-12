@@ -47,6 +47,38 @@ function renderShop() {
   updateMenuText();
 }
 
+let _consViewSkinId = null;
+
+function renderConstellationPanel(skinId) {
+  const panel = document.getElementById("constellation-panel");
+  if (!panel || typeof ConstellationSys === "undefined") return;
+  const skin = HULL_SKINS.find(s => s.id === skinId) || HULL_SKINS[0];
+  _consViewSkinId = skin.id;
+  const isEn = SaveSys.data.lang === "en";
+  const unlocked = SaveSys.data.unlockedSkins.includes(skin.id);
+  const lvl = unlocked ? ConstellationSys.levelOf(skin.id) : 0;
+  const cleanName = (isEn ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
+  const pips = Array.from({ length: 6 }, (_, i) =>
+    `<span class="cons-pip${i < lvl ? " on" : ""}"></span>`).join("");
+  const nodes = ConstellationSys.nodes(skin.id).map((n, i) => {
+    const on = unlocked && lvl >= i + 1;
+    return `<div class="cons-node${on ? " on" : ""}">
+      <span class="cons-node-lvl">C${i + 1}</span>
+      <span class="cons-node-body"><strong>${isEn ? n.en : n.zh}</strong><small>${isEn ? n.de : n.dz}</small></span>
+      <span class="cons-node-state">${on ? "⬢" : "🔒"}</span>
+    </div>`;
+  }).join("");
+  panel.style.setProperty("--skin-color", skin.color);
+  panel.innerHTML = `
+    <div class="cons-head">
+      <span class="cons-title">${t("cons_title")}</span>
+      <span class="cons-plane">${cleanName}</span>
+      <span class="cons-level">${unlocked ? "C" + lvl + (lvl >= 6 ? " " + t("cons_max") : "") : t("cons_locked")}</span>
+      <span class="cons-pips">${pips}</span>
+    </div>
+    <div class="cons-nodes">${nodes}</div>`;
+}
+
 function renderSkins() {
   const bar = document.getElementById("skin-selector-bar");
   if (!bar || typeof HULL_SKINS === "undefined") return;
@@ -54,15 +86,20 @@ function renderSkins() {
   bar.innerHTML = "";
   HULL_SKINS.forEach(skin => {
     const unlocked = SaveSys.data.unlockedSkins.includes(skin.id);
+    const lvl = unlocked && typeof ConstellationSys !== "undefined" ? ConstellationSys.levelOf(skin.id) : 0;
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "skin-chip" + (SaveSys.data.selectedSkin === skin.id ? " selected" : "") + (unlocked ? "" : " locked");
     const cleanName = (isEn ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
-    chip.innerHTML = `<span class="skin-dot"></span><span class="skin-name">${cleanName}</span>`;
+    const pips = Array.from({ length: 6 }, (_, i) =>
+      `<span class="cons-pip${i < lvl ? " on" : ""}"></span>`).join("");
+    chip.innerHTML = `<span class="skin-dot"></span><span class="skin-name">${cleanName}</span>` +
+      `<span class="skin-cons">${unlocked ? "C" + lvl : "🔒"}</span><span class="cons-pips">${pips}</span>`;
     chip.style.setProperty("--skin-color", skin.color);
     if (unlocked) chip.style.borderColor = skin.color;
     chip.onclick = () => {
-      if (!unlocked) return;
+      renderConstellationPanel(skin.id);
+      if (!unlocked) { AudioSys.playHit(); return; }
       SaveSys.data.selectedSkin = skin.id;
       SaveSys.save();
       renderSkins();
@@ -70,5 +107,5 @@ function renderSkins() {
     };
     bar.appendChild(chip);
   });
+  renderConstellationPanel(_consViewSkinId || SaveSys.data.selectedSkin);
 }
-

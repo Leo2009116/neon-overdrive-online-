@@ -11,6 +11,7 @@ const SaveSys = {
     bestWave: 1,
     unlockedSkins: [...BASE_UNLOCKED_SKINS],
     selectedSkin: DEFAULT_SKIN,
+    constellations: {},
     achievements: [],
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
@@ -53,6 +54,25 @@ const SaveSys = {
       if (!out.unlockedSkins.includes(id)) out.unlockedSkins.push(id);
     });
     if (!validIds.includes(out.selectedSkin)) out.selectedSkin = DEFAULT_SKIN;
+    // Constellations C0-C6 per plane. Migrate legacy duplicate counts
+    // (skinDupes / duplicateSkins / skinCounts) if an old save has them:
+    // copies beyond the first become constellation levels.
+    out.constellations = {};
+    const rawCons = (parsed.constellations && typeof parsed.constellations === "object" && !Array.isArray(parsed.constellations))
+      ? parsed.constellations : {};
+    const legacyDupes = parsed.skinDupes || parsed.duplicateSkins || parsed.skinCounts || {};
+    validIds.forEach(id => {
+      let lvl = Number(rawCons[id]);
+      if (!Number.isFinite(lvl) && legacyDupes && typeof legacyDupes === "object") {
+        const copies = Number(legacyDupes[id]);
+        if (Number.isFinite(copies)) lvl = Math.max(0, copies - 1);
+      }
+      lvl = Number.isFinite(lvl) ? Math.max(0, Math.min(6, Math.floor(lvl))) : 0;
+      if (lvl > 0) {
+        out.constellations[id] = lvl;
+        if (!out.unlockedSkins.includes(id)) out.unlockedSkins.push(id);
+      }
+    });
     out.achievements = Array.isArray(parsed.achievements)
       ? parsed.achievements.filter(a => typeof a === "string").slice(0, 500) : [];
     const ps = (parsed.settings && typeof parsed.settings === "object") ? parsed.settings : {};

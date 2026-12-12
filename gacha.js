@@ -56,21 +56,46 @@ const GachaSys = {
     const rarity = this.rollRarity();
     if (rarity === "UR" || rarity === "SSR") {
       const pool = HULL_SKINS.filter(s => s.rarity === rarity);
-      const locked = pool.filter(s => !this.getUnlockedIds().includes(s.id));
-      if (locked.length > 0) return this.makeSkinReward(locked[Math.floor(Math.random() * locked.length)]);
-      return { type: "COINS", amount: rarity === "UR" ? 1500 : 400, rarity };
+      return this.makeSkinReward(pool[Math.floor(Math.random() * pool.length)]);
     }
-    return { type: "COINS", amount: rarity === "SR" ? 200 : 80, rarity };
+    if (rarity === "SR") {
+      // SR = a BASE plane copy -> constellation for that plane.
+      const pool = HULL_SKINS.filter(s => s.rarity === "BASE");
+      const reward = this.makeSkinReward(pool[Math.floor(Math.random() * pool.length)]);
+      reward.rarity = "SR";
+      return reward;
+    }
+    return { type: "COINS", amount: 80, rarity };
   },
 
+  // Duplicate plane -> constellation +1 (C1..C6). Beyond C6 -> coins.
+  // Mutates reward with outcome: "new" | "cons" | "maxed".
   applyReward(reward) {
-    if (!reward) return;
+    if (!reward) return reward;
     if (reward.type === "SKIN") {
-      if (!SaveSys.data.unlockedSkins.includes(reward.skinId)) SaveSys.data.unlockedSkins.push(reward.skinId);
+      const d = SaveSys.data;
+      if (!d.constellations || typeof d.constellations !== "object") d.constellations = {};
+      const owned = d.unlockedSkins.includes(reward.skinId);
+      const cur = ConstellationSys.clampLevel(d.constellations[reward.skinId]);
+      if (!owned) {
+        d.unlockedSkins.push(reward.skinId);
+        reward.outcome = "new"; reward.consLevel = 0;
+      } else if (cur < ConstellationSys.MAX) {
+        d.constellations[reward.skinId] = cur + 1;
+        reward.outcome = "cons"; reward.consLevel = cur + 1;
+        reward.nodeName = ConstellationSys.nodeName(reward.skinId, cur + 1, d.lang);
+      } else {
+        const conv = reward.rarity === "UR" ? 1500 : reward.rarity === "SSR" ? 800 : 300;
+        reward.outcome = "maxed"; reward.consLevel = ConstellationSys.MAX;
+        reward.convertCoins = conv;
+        if (!GodMode.infiniteCoins) d.coins += conv;
+      }
       if (reward.rarity === "UR") AchievementSys.unlock("gacha_ur");
+      if (reward.outcome === "cons" && reward.consLevel >= 6) AchievementSys.unlock("gacha_ur");
     } else if (reward.type === "COINS") {
       if (!GodMode.infiniteCoins) SaveSys.data.coins += reward.amount;
     }
+    return reward;
   },
 
   roll(free = false) {
@@ -115,9 +140,22 @@ function showGachaResult(r) {
   const placeholder = box.querySelector("[data-i18n='gacha_empty']");
   if (placeholder) placeholder.remove();
 
+  const isEn = SaveSys.data.lang === "en";
   const div = document.createElement("div");
-  div.className = `gacha-item rarity-${r.rarity}`;
-  div.textContent = r.type === "SKIN" ? `${r.rarity}: ${r.skinName}` : `${r.rarity}: +${r.amount}₵`;
+  div.className = `gacha-item rarity-${r.rarity}` + (r.outcome === "cons" ? " gacha-cons-up" : "");
+  if (r.type === "SKIN") {
+    if (r.outcome === "new") {
+      div.textContent = `${r.rarity}: ${r.skinName} ${isEn ? "NEW! C0" : "新機體！C0"}`;
+    } else if (r.outcome === "cons") {
+      div.textContent = `${r.rarity}: ${r.skinName} ⬢ C${r.consLevel} ${isEn ? "Constellation" : "命座"}「${r.nodeName || ""}」`;
+    } else if (r.outcome === "maxed") {
+      div.textContent = `${r.rarity}: ${r.skinName} C6 MAX → +${r.convertCoins}₵`;
+    } else {
+      div.textContent = `${r.rarity}: ${r.skinName}`;
+    }
+  } else {
+    div.textContent = `${r.rarity}: +${r.amount}₵`;
+  }
   box.appendChild(div);
   AudioSys.playCoin();
 }
