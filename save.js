@@ -24,28 +24,63 @@ const SaveSys = {
     uiLayout: {}
   },
 
+  // Validate/clamp every field before it touches this.data, so a
+  // corrupt save/import can never poison the game (NaN coins,
+  // string levels -> NaN hp, bad lang, non-array skins...).
+  sanitize(parsed) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const num = (v, d, lo, hi) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
+    };
+    const lvl = v => Math.floor(num(v, 0, 0, 999));
+    const out = Object.assign({}, this.data, parsed);
+    out.commanderName = String(parsed.commanderName || "Commander").slice(0, 24) || "Commander";
+    out.coins = Math.floor(num(parsed.coins, 300, 0, 999999999));
+    out.dmgLvl = lvl(parsed.dmgLvl); out.hpLvl = lvl(parsed.hpLvl);
+    out.speedLvl = lvl(parsed.speedLvl); out.greedLvl = lvl(parsed.greedLvl);
+    out.critLvl = lvl(parsed.critLvl); out.shieldLvl = lvl(parsed.shieldLvl);
+    out.bestWave = Math.floor(num(parsed.bestWave, 1, 1, 99999));
+    out.parryCount = Math.floor(num(parsed.parryCount, 0, 0, 999999999));
+    out.lang = parsed.lang === "en" ? "en" : "zh";
+    out.mpFirstWin = !!parsed.mpFirstWin;
+    const now = Date.now();
+    out.lastAfkClaimTime = num(parsed.lastAfkClaimTime, now, now - 12 * 3600 * 1000, now);
+    const validIds = HULL_SKINS.map(s => s.id);
+    out.unlockedSkins = Array.isArray(parsed.unlockedSkins)
+      ? parsed.unlockedSkins.filter(id => validIds.includes(id)) : [];
+    BASE_UNLOCKED_SKINS.forEach(id => {
+      if (!out.unlockedSkins.includes(id)) out.unlockedSkins.push(id);
+    });
+    if (!validIds.includes(out.selectedSkin)) out.selectedSkin = DEFAULT_SKIN;
+    out.achievements = Array.isArray(parsed.achievements)
+      ? parsed.achievements.filter(a => typeof a === "string").slice(0, 500) : [];
+    const ps = (parsed.settings && typeof parsed.settings === "object") ? parsed.settings : {};
+    out.settings = {
+      sfx: ps.sfx !== false, neonGlow: ps.neonGlow !== false,
+      showMinimap: ps.showMinimap !== false, showGodBtn: !!ps.showGodBtn
+    };
+    const pd = (parsed.diy && typeof parsed.diy === "object") ? parsed.diy : {};
+    const color = (v, d) => /^#[0-9a-fA-F]{6}$/.test(v || "") ? v : d;
+    out.diy = {
+      bulletShape: ["CIRCLE", "TRI", "DIAMOND", "OCTA", "STAR", "HEART", "HEX"].includes(pd.bulletShape) ? pd.bulletShape : "CIRCLE",
+      bulletColor: color(pd.bulletColor, "#00f3ff"),
+      bulletTraj: ["STRAIGHT", "WAVE", "SPIRAL", "LASER"].includes(pd.bulletTraj) ? pd.bulletTraj : "STRAIGHT",
+      bulletScale: num(pd.bulletScale, 1.0, 0.5, 2.5),
+      turretShape: ["HEX", "CIRCLE", "TRI", "DIAMOND", "OCTA", "STAR", "HEART", "HEX"].includes(pd.turretShape) ? pd.turretShape : "HEX",
+      turretColor: color(pd.turretColor, "#00ff9d")
+    };
+    out.uiLayout = (parsed.uiLayout && typeof parsed.uiLayout === "object" && !Array.isArray(parsed.uiLayout))
+      ? parsed.uiLayout : {};
+    return out;
+  },
+
   load() {
     try {
       const raw = localStorage.getItem(this.key);
       if (!raw) return;
-      const parsed = JSON.parse(raw);
-      this.data = Object.assign({}, this.data, parsed);
-      this.data.settings = Object.assign(
-        { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false },
-        parsed.settings || {}
-      );
-      this.data.diy = Object.assign({
-        bulletShape: "CIRCLE", bulletColor: "#00f3ff", bulletTraj: "STRAIGHT", bulletScale: 1.0,
-        turretShape: "HEX", turretColor: "#00ff9d"
-      }, parsed.diy || {});
-      const validIds = HULL_SKINS.map(s => s.id);
-      this.data.unlockedSkins = (this.data.unlockedSkins || []).filter(id => validIds.includes(id));
-      BASE_UNLOCKED_SKINS.forEach(id => {
-        if (!this.data.unlockedSkins.includes(id)) this.data.unlockedSkins.push(id);
-      });
-      if (!validIds.includes(this.data.selectedSkin)) this.data.selectedSkin = DEFAULT_SKIN;
-      if (typeof this.data.parryCount !== "number") this.data.parryCount = 0;
-      if (!this.data.uiLayout || typeof this.data.uiLayout !== "object") this.data.uiLayout = {};
+      const clean = this.sanitize(JSON.parse(raw));
+      if (clean) this.data = clean;
     } catch (e) { console.warn("[SaveSys] load failed:", e); }
   },
 
@@ -61,28 +96,14 @@ const SaveSys = {
 
   importCode(str) {
     try {
-      const json = decodeURIComponent(atob(str.trim()));
+      const json = decodeURIComponent(atob(String(str || "").trim()));
       const parsed = JSON.parse(json);
-      if (typeof parsed.coins === "number") {
-        this.data = Object.assign({}, this.data, parsed);
-        this.data.settings = Object.assign(
-          { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false },
-          parsed.settings || {}
-        );
-        this.data.diy = Object.assign({
-          bulletShape: "CIRCLE", bulletColor: "#00f3ff", bulletTraj: "STRAIGHT", bulletScale: 1.0,
-          turretShape: "HEX", turretColor: "#00ff9d"
-        }, parsed.diy || {});
-        const validIds = HULL_SKINS.map(s => s.id);
-        this.data.unlockedSkins = (this.data.unlockedSkins || []).filter(id => validIds.includes(id));
-        BASE_UNLOCKED_SKINS.forEach(id => {
-          if (!this.data.unlockedSkins.includes(id)) this.data.unlockedSkins.push(id);
-        });
-        if (!validIds.includes(this.data.selectedSkin)) this.data.selectedSkin = DEFAULT_SKIN;
-        if (!this.data.uiLayout || typeof this.data.uiLayout !== "object") this.data.uiLayout = {};
-        this.save();
-        return true;
-      }
+      if (!parsed || typeof parsed.coins !== "number" || !Number.isFinite(parsed.coins)) return false;
+      const clean = this.sanitize(parsed);
+      if (!clean) return false;
+      this.data = clean;
+      this.save();
+      return true;
     } catch (e) { console.warn("[SaveSys] import failed:", e); }
     return false;
   }

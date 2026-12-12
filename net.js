@@ -44,7 +44,9 @@ const Net = {
         await new Promise((resolve, reject) => {
           const s = document.createElement("script");
           s.src = url; s.crossOrigin = "anonymous";
-          s.onload = resolve; s.onerror = reject;
+          const to = setTimeout(() => reject(new Error("CDN timeout")), 8000);
+          s.onload = () => { clearTimeout(to); resolve(); };
+          s.onerror = () => { clearTimeout(to); reject(new Error("CDN load fail")); };
           document.head.appendChild(s);
         });
         if (window.Peer) return;
@@ -119,6 +121,8 @@ const Net = {
           } else if (msg.type === "__error") {
             const err = new Error(msg.code === "room-not-found"
               ? (typeof t === "function" ? t("net_room_not_found") : "Room not found")
+              : msg.code === "room-full"
+              ? (typeof t === "function" ? t("mp_room_full") : "Room full")
               : msg.code);
             err.type = msg.code === "room-not-found" ? "peer-unavailable"
               : msg.code === "code-taken" ? "unavailable-id" : msg.code;
@@ -136,9 +140,13 @@ const Net = {
           fail(new Error(typeof t === "function" ? t("net_join_timeout") : "Server unreachable"));
           return;
         }
-        if (!this._alive(gen)) return;
-        // Established socket dropped.
-        if (this.handlers.onClose) this.handlers.onClose(this.hostConn);
+        if (!this._alive(gen) || this._closeNotified) return;
+        this._closeNotified = true;
+        // Established socket dropped. Host has no hostConn, so
+        // notify via onError or the lobby UI never learns.
+        if (this.isHost) {
+          if (this.handlers.onError) this.handlers.onError(new Error(typeof t === "function" ? t("mp_host_left") : "Connection lost"));
+        } else if (this.handlers.onClose) this.handlers.onClose(this.hostConn);
       };
     });
   },
@@ -170,7 +178,10 @@ const Net = {
       }
     } else {
       if (msg.type === "__host_left") {
-        if (this.handlers.onClose) this.handlers.onClose(this.hostConn);
+        if (!this._closeNotified) {
+          this._closeNotified = true;
+          if (this.handlers.onClose) this.handlers.onClose(this.hostConn);
+        }
         return;
       }
       if ("data" in msg && this.handlers.onMessage) {
@@ -187,6 +198,7 @@ const Net = {
       close() {
         if (conn._closed) return;
         conn._closed = true; conn.open = false;
+        if (!conn._silent) self._wsSend({ type: "__kick", to: peerId });
         const i = self.conns.indexOf(conn);
         if (i >= 0) self.conns.splice(i, 1);
         if (!conn._silent && self.handlers.onClose) self.handlers.onClose(conn);
@@ -354,6 +366,7 @@ const Net = {
 
   async host() {
     const gen = ++this._gen;
+    this._closeNotified = false;
     this.isHost = true;
     this._closed = false;
     this._transport = "";
@@ -404,6 +417,7 @@ const Net = {
 
   async join(code) {
     const gen = ++this._gen;
+    this._closeNotified = false;
     this.isHost = false;
     this._closed = false;
     this._transport = "";
@@ -431,6 +445,7 @@ const Net = {
       } catch (e) {
         lastError = e;
         if (!this._alive(gen)) throw e;
+        if (e?.type === "room-full") throw e; // definitive: host is on server
         // Server unreachable OR room not on server (host may be
         // on PeerJS fallback): try PeerJS before giving up.
         console.warn("[Net] server join failed, falling back to PeerJS:", e?.message || e);

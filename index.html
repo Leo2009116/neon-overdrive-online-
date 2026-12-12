@@ -829,16 +829,8 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261212-server2"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261212-debug1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js","save.js","gacha.js","decor.js","parry.js","systems.js","engine.js","net.js","multiplayer.js","ui.js","main.js"];
-
-  var origGetById = document.getElementById.bind(document);
-  document.getElementById = function (id) {
-    var el = origGetById(id);
-    if (!el && id === "afk-quick-btn") return origGetById("afk-Quick-btn");
-    if (!el && id === "afk-Quick-btn") return origGetById("afk-quick-btn");
-    return el;
-  };
 
   function loadScript(src, timeout) {
     return new Promise(function (res, rej) {

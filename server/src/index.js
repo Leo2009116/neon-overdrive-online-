@@ -72,6 +72,10 @@ export class Room {
 
   // Split out from fetch() so tests can drive it with fake sockets.
   handleConnect(ws, role) {
+    // Accept first: Cloudflare requires accept before send/close,
+    // otherwise __error may never reach the client. Unattached
+    // sockets are not counted by hostSocket()/clientSockets().
+    this.ctx.acceptWebSocket(ws);
     const host = this.hostSocket();
     if (role === "host" && host) return this.fail(ws, "code-taken");
     if (role === "client" && !host) return this.fail(ws, "room-not-found");
@@ -79,7 +83,6 @@ export class Room {
       return this.fail(ws, "room-full");
     }
     const id = randId(role === "host" ? "host-" : "c-");
-    this.ctx.acceptWebSocket(ws);
     ws.serializeAttachment({ id, role });
     const hostId = role === "host" ? id : this.meta(host).id;
     this.send(ws, { type: "__welcome", yourId: id, role, hostId });
@@ -93,7 +96,15 @@ export class Room {
     if (!me.id) return;
     let msg;
     try { msg = JSON.parse(message); } catch (e) { return; }
-    if (!msg || typeof msg !== "object" || !("data" in msg)) return;
+    if (!msg || typeof msg !== "object") return;
+    if (me.role === "host" && msg.type === "__kick" && msg.to) {
+      // Host rejected this client (in-match / room full): really
+      // disconnect it so it stops occupying a slot / receiving.
+      this.clientSockets().filter(c => this.meta(c).id === msg.to)
+        .forEach(c => { try { c.close(4002, "kicked"); } catch (e) {} });
+      return;
+    }
+    if (!("data" in msg)) return;
     if (me.role === "host") {
       const targets = msg.to
         ? this.clientSockets().filter(c => this.meta(c).id === msg.to)

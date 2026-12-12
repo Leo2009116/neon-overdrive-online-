@@ -251,6 +251,7 @@ bindClick("start-btn", () => {
 });
 
 bindPress("hud-exit-btn", () => {
+  if (state !== "PLAY") return;
   state = "PAUSE";
   syncBodyStateAttr();
   const pw = document.getElementById("pause-wave-txt"); if (pw) pw.textContent = wave;
@@ -272,6 +273,9 @@ function backToMainMenuFromRun() {
   bankUnbankedCoins();
   document.getElementById("pause-overlay")?.classList.add("hidden");
   document.getElementById("gameover-overlay")?.classList.add("hidden");
+  document.getElementById("levelup-overlay")?.classList.add("hidden");
+  document.getElementById("teleport-overlay")?.classList.add("hidden");
+  document.getElementById("boss-hud")?.classList.add("hidden");
   document.getElementById("menu-overlay")?.classList.remove("hidden");
   document.getElementById("hud")?.classList.add("hidden");
   document.getElementById("build-fab-wrap")?.classList.add("hidden");
@@ -295,7 +299,6 @@ bindPress("nova-btn", triggerOverdriveBurst);
 bindPress("parry-btn", () => ParrySys.start());
 bindPress("hud-afk-btn", () => AfkSys.toggleAutoBattle());
 bindPress("afk-Quick-btn", () => AfkSys.toggleAutoBattle());
-bindPress("afk-quick-btn", () => AfkSys.toggleAutoBattle());
 bindClick("pause-afk-btn", () => { AfkSys.toggleAutoBattle(); resumeFromPause(); });
 
 bindClick("tp-close-btn", closeTeleportGrid);
@@ -463,7 +466,9 @@ bindClick("import-save-btn", () => {
   const code = codeBox ? codeBox.value.trim() : "";
   if (SaveSys.importCode(code)) {
     if (msg) { msg.textContent = t("msg_import_ok"); msg.style.color = "var(--success)"; }
-    updateMenuText(); renderShop(); renderSkins(); AchievementSys.render(); SettingsSys.syncUI();
+    applyTranslations(); updateMenuText(); renderShop(); renderSkins(); AchievementSys.render(); SettingsSys.syncUI();
+    if (typeof DiySys !== "undefined") { DiySys.init(); DiySys.applyLayout(); }
+    AfkSys.updateUI();
   } else if (msg) {
     msg.textContent = t("msg_import_bad"); msg.style.color = "var(--danger)";
   }
@@ -506,8 +511,8 @@ bindClick("god-cd-btn", () => { GodMode.zeroCooldown = !GodMode.zeroCooldown; Go
 bindClick("god-mag-btn", () => { GodMode.globalMagnet = !GodMode.globalMagnet; GodMode.markUsed(); });
 bindClick("god-spd-btn", () => { GodMode.speedMult = GodMode.speedMult >= 3 ? 1 : GodMode.speedMult + 1; GodMode.markUsed(); });
 bindClick("god-spw-btn", () => { GodMode.spawnMult = GodMode.spawnMult >= 5 ? 1 : GodMode.spawnMult + 2; GodMode.markUsed(); });
-bindClick("god-luck-btn", () => { const seq = [1, 2, 5, 10]; GodMode.luckMult = seq[(seq.indexOf(GodMode.luckMult) + 1) % seq.length]; GodMode.markUsed(); });
-bindClick("god-gacha-guarantee-btn", () => { GodMode.gachaGuarantee = !GodMode.gachaGuarantee; GodMode.markUsed(); });
+bindClick("god-luck-btn", () => { if (!requirePromoCodeAlert()) return; const seq = [1, 2, 5, 10]; GodMode.luckMult = seq[(seq.indexOf(GodMode.luckMult) + 1) % seq.length]; GodMode.markUsed(); });
+bindClick("god-gacha-guarantee-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.gachaGuarantee = !GodMode.gachaGuarantee; GodMode.markUsed(); });
 
 function requirePromoCodeAlert() {
   if (GodMode.isPromoActive()) return true;

@@ -98,7 +98,8 @@ const GodMode = {
     this.spawnMult = 1;
     this.luckMult = 1;
     this.dmgMult = 1;
-    this.usedThisRun = false;
+    // Keep usedThisRun: turning cheats off at the end must not
+    // retroactively make this run reward-eligible.
     this.syncUI();
     this.updateBanner();
   },
@@ -227,8 +228,6 @@ const AfkSys = {
     if (btn) { btn.textContent = this.autoBattle ? "◈ AFK: ON" : "◈ AFK: OFF"; btn.classList.toggle("afk-active-pill", this.autoBattle); }
     const quick = document.getElementById("afk-Quick-btn");
     if (quick) quick.classList.toggle("afk-on", this.autoBattle);
-    const quick2 = document.getElementById("afk-quick-btn");
-    if (quick2) quick2.classList.toggle("afk-on", this.autoBattle);
     if (this.autoBattle) AfkSys.updateUI();
   },
 

@@ -98,8 +98,11 @@ const GachaSys = {
       this.applyReward(reward);
     }
     if (!hasSRPlus) {
-      results[9] = { type: "COINS", amount: 200, rarity: "SR" };
-      if (!GodMode.infiniteCoins) SaveSys.data.coins += 200;
+      // Pity replaces slot 10: display total actually granted
+      // (original R coins were already applied above).
+      const extra = 200;
+      results[9] = { type: "COINS", amount: (results[9].amount || 0) + extra, rarity: "SR" };
+      if (!GodMode.infiniteCoins) SaveSys.data.coins += extra;
     }
     SaveSys.save();
     return results;
@@ -110,7 +113,7 @@ function showGachaResult(r) {
   const box = document.getElementById("gacha-results");
   if (!box || !r) return;
   const placeholder = box.querySelector("[data-i18n='gacha_empty']");
-  if (placeholder) placeholder.parentElement.remove();
+  if (placeholder) placeholder.remove();
 
   const div = document.createElement("div");
   div.className = `gacha-item rarity-${r.rarity}`;
