@@ -146,7 +146,23 @@
   #mp-my-team{font-family:var(--font-cyber);font-weight:900;font-size:.85rem}
   #mp-my-hp-bar{height:100%;background:var(--success);transition:width .15s linear}
 
-  @media (orientation:portrait){
+  /* CYBERPUNK // NEON OVERDRIVE skin */
+  body{background:radial-gradient(ellipse at 50% -10%,rgba(184,41,255,.22),transparent 55%),radial-gradient(ellipse at 85% 110%,rgba(0,243,255,.16),transparent 50%),linear-gradient(rgba(0,243,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(0,243,255,.045) 1px,transparent 1px),var(--bg-main);background-size:auto,auto,44px 44px,44px 44px,auto}
+  .overlay{background:linear-gradient(160deg,rgba(20,4,36,.92),rgba(4,6,12,.94) 55%,rgba(0,26,34,.92))}
+  .panel,.tp-panel,#god-panel{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));border-radius:0;box-shadow:0 0 0 1px rgba(0,243,255,.25),0 0 28px rgba(0,243,255,.22),inset 0 0 32px rgba(184,41,255,.08)}
+  h1{text-shadow:2px 0 rgba(255,0,127,.75),-2px 0 rgba(0,243,255,.85),0 0 22px rgba(0,243,255,.8);text-transform:uppercase}
+  h2,h3,.stat-pill,.icon-btn,button.action-btn{letter-spacing:.08em;text-transform:uppercase}
+  .card,.hud-group,.mp-hud-box,.setting-row,.ach-item,.gacha-item{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));border-radius:0;background:linear-gradient(145deg,rgba(0,243,255,.08),rgba(184,41,255,.07) 55%,rgba(6,10,20,.94))}
+  button.action-btn,.icon-btn,.god-toggle{clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));border-radius:0}
+  .skill-btn,#build-fab{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:radial-gradient(circle at 50% 35%,rgba(0,243,255,.28),rgba(6,10,20,.96) 70%)}
+  .neon-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;filter:drop-shadow(0 0 5px currentColor);pointer-events:none}
+  .skill-btn .neon-icon{width:19px;height:19px}
+  #build-fab .neon-icon{width:27px;height:27px;color:var(--accent)}
+  .radial-slot{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+  .radial-slot .r-icon{color:var(--accent);text-shadow:0 0 9px var(--accent);font-family:var(--font-cyber)}
+  #fire-hint{position:fixed;right:88px;bottom:24px;z-index:11;pointer-events:none;color:var(--accent);font-family:var(--font-cyber);font-size:.58rem;font-weight:900;letter-spacing:.14em;text-shadow:0 0 9px rgba(0,243,255,.8);opacity:.75}
+  body[data-state="MENU"] #fire-hint,body[data-state="PAUSE"] #fire-hint{display:none}
+  @media (orientation:portrait){#fire-hint{right:8px;bottom:64px}
     #hud{padding:6px 8px}
     .hud-group{padding:5px 8px}
     .hud-group .bar-wrap{width:90px}
@@ -196,7 +212,7 @@
   <div class="hud-group" style="align-items:flex-end;">
     <div class="hud-top-right">
       <span class="fps-pill"><span id="fps-txt">60</span> FPS</span>
-      <button type="button" class="icon-btn" id="hud-afk-btn">🤖 AFK: OFF</button>
+      <button type="button" class="icon-btn" id="hud-afk-btn">◈ AFK: OFF</button>
       <button type="button" class="icon-btn" id="hud-diy-btn">🎨 DIY</button>
       <button type="button" class="icon-btn hidden" id="hud-god-btn" style="border-color:var(--warning);color:var(--warning);">⚡ GOD</button>
       <button type="button" class="icon-btn" id="hud-fullscreen-btn" title="全屏">⛶</button>
@@ -233,8 +249,9 @@
 </div>
 
 <div id="build-fab-wrap" class="hidden">
-  <button type="button" id="build-fab" title="長按 / 點擊展開建築">🏗️<span class="fab-coins" id="build-coins-txt">100</span></button>
+  <button type="button" id="build-fab" title="BUILD // promo only"><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 2 21 7v10l-9 5-9-5V7Z"/><path d="M12 22V12M3 7l9 5 9-5"/></svg><span class="fab-coins" id="build-coins-txt">100</span></button>
 </div>
+<div id="fire-hint">⌖ HOLD // FIRE</div>
 <div id="build-radial" class="hidden"></div>
 
 <div id="god-panel" class="hidden">
@@ -249,8 +266,8 @@
   <div style="height:1px;background:rgba(255,238,0,.3);margin:8px 0;"></div>
   <div style="font-size:.66rem;color:var(--warning);font-weight:800;margin-bottom:5px;">💰 資源控制</div>
   <div class="god-row"><span>無限星幣</span><button type="button" class="god-toggle" id="god-infcoin-btn">OFF</button></div>
-  <div class="god-row"><span>無限建造幣</span><button type="button" class="god-toggle" id="god-bc-inf-btn">OFF</button></div>
-  <div class="god-row"><span>建造幣 +1000</span><button type="button" class="god-toggle" id="god-bc-add-btn">+1000</button></div>
+  <div class="god-row build-god-row hidden"><span>無限建造幣</span><button type="button" class="god-toggle" id="god-bc-inf-btn">OFF</button></div>
+  <div class="god-row build-god-row hidden"><span>建造幣 +1000</span><button type="button" class="god-toggle" id="god-bc-add-btn">+1000</button></div>
   <div style="height:1px;background:rgba(255,238,0,.3);margin:8px 0;"></div>
   <div style="font-size:.66rem;color:var(--warning);font-weight:800;margin-bottom:5px;">🎰 抽獎控制</div>
   <div class="god-row"><span>幸運倍率</span><button type="button" class="god-toggle" id="god-luck-btn">1x</button></div>
@@ -265,10 +282,10 @@
 </div>
 
 <div id="active-skills-hud" class="hidden">
-  <button type="button" class="skill-btn afk-active" id="afk-Quick-btn"><span>🤖</span><span style="font-size:.5rem;">AUTO</span></button>
-  <button type="button" class="skill-btn parry" id="parry-btn"><div class="skill-cd-overlay" id="parry-cd-fill"></div><span>🛡️</span><span>PARRY</span></button>
-  <button type="button" class="skill-btn nova" id="nova-btn"><div class="skill-cd-overlay" id="nova-cd-fill"></div><span>💥</span><span>NOVA</span></button>
-  <button type="button" class="skill-btn" id="dash-btn"><div class="skill-cd-overlay" id="dash-cd-fill"></div><span>📡</span><span>WARP</span></button>
+  <button type="button" class="skill-btn afk-active" id="afk-Quick-btn"><svg class="neon-icon" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11"/><path d="M12 8V4M8 4h8M9 13h.01M15 13h.01M9 17h6"/></svg><span style="font-size:.5rem;">AUTO</span></button>
+  <button type="button" class="skill-btn parry" id="parry-btn"><div class="skill-cd-overlay" id="parry-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>PARRY</span></button>
+  <button type="button" class="skill-btn nova" id="nova-btn"><div class="skill-cd-overlay" id="nova-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/><circle cx="12" cy="12" r="3"/></svg><span>NOVA</span></button>
+  <button type="button" class="skill-btn" id="dash-btn"><div class="skill-cd-overlay" id="dash-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 2a10 10 0 0 1 10 10M12 6a6 6 0 0 1 6 6M12 22A10 10 0 0 1 2 12M12 18a6 6 0 0 1-6-6"/></svg><span>WARP</span></button>
 </div>
 
 <div id="teleport-overlay" class="hidden">
@@ -558,10 +575,10 @@
     <button type="button" class="close-x-btn" data-close="help-overlay">✕</button>
     <h2 style="color:var(--accent);margin-bottom:6px;" data-i18n="help_title">❓ 操作指南</h2>
     <div class="help-list">
-      <div data-i18n="help_1">🕹️ <strong>移動與自動射擊：</strong>WASD / 方向鍵，或觸控拖曳虛擬搖桿；戰機自動瞄準最近敵機。</div>
-      <div data-i18n="help_2">🏗️ <strong>懸浮建造 FAB：</strong>點擊或長按左下角 🏗️ 按鈕，扇形展開建築槽；選取後點地面放置（右鍵或 Esc 取消）。</div>
+      <div data-i18n="help_1">⌖ <strong>手動瞄準開火：</strong>WASD 移動，滑鼠瞄準＋按住左鍵開火；觸控雙搖桿第二指開火；F/K 向移動方向開火。自動只限 AFK。</div>
+      <div data-i18n="help_2" class="hidden">⬢ <strong>建造模式（Promo 專屬）：</strong>兌換優惠碼後先顯示建造按鈕，選取建築後點地面放置。</div>
       <div data-i18n="help_3">📡 <strong>座標傳送 (WARP)：</strong>點 WARP 或按 Space 開啟九宮格，選 Xi + Zj 瞬移到對應星區，附短暫無敵。</div>
-      <div data-i18n="help_4">🛡️ <strong>完美格擋 (PARRY)：</strong>按 J 或 PARRY 按鈕，判定窗口內受擊＝無傷＋反彈＋子彈時間＋清空冷卻。</div>
+      <div data-i18n="help_4">⛨ <strong>完美格擋 (PARRY)：</strong>J / PARRY，窗口內受擊＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY/WARP 冷卻。</div>
       <div data-i18n="help_5">⚡ <strong>NOVA：</strong>E 鍵釋放超新星震波清彈幕。</div>
       <div data-i18n="help_6">🌐 <strong>多人對戰：</strong>主選單 → 🌐 聯機 → 創建/加入房間 → 選陣營 → 主機開始。</div>
     </div>

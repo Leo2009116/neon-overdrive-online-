@@ -21,10 +21,28 @@ const MP = {
   
   _tickTimer: null,
   _inputTimer: null,
-  _fireTick: 0,
-  _lastSent: 0,
+  _respawnTimers: {},
+  _lastStepAt: 0,
+  _fireReadyAt: 0,
   _enemySpawnTimer: 0,
   _hudCollapsed: false,
+  _sessionSeq: 0,
+  _joinRejected: false,
+
+  clearMatchTimers() {
+    if (this._tickTimer) { clearInterval(this._tickTimer); this._tickTimer = null; }
+    if (this._inputTimer) { clearInterval(this._inputTimer); this._inputTimer = null; }
+    Object.values(this._respawnTimers || {}).forEach(t => clearTimeout(t));
+    this._respawnTimers = {};
+  },
+
+  resetInput() {
+    this.input = { mx: 0, my: 0, angle: this.input?.angle || 0, shoot: false };
+    this._keys = {};
+    this._hasMouseAim = false;
+    if (this._touch) { this._touch.active = false; this._touch.id = null; this._touch.dx = 0; this._touch.dy = 0; }
+    if (this._aimTouch) { this._aimTouch.active = false; this._aimTouch.id = null; }
+  },
 
   resolveCollision(entity, radius) {
     for (const o of this.obstacles) {
@@ -39,13 +57,17 @@ const MP = {
   },
 
   scheduleRespawn(id) {
-    setTimeout(() => {
+    if (this._respawnTimers[id]) clearTimeout(this._respawnTimers[id]);
+    this._respawnTimers[id] = setTimeout(() => {
+      delete this._respawnTimers[id];
+      if (!this.active || this.finished) return;
       if (this.players[id] && !this.players[id].alive) {
-        this.players[id].hp = MP_CONFIG.PLAYER_HP; 
+        this.players[id].hp = MP_CONFIG.PLAYER_HP;
         this.players[id].alive = true;
         this.players[id].x = MAP_SIZE / 2 + (Math.random() - 0.5) * 400;
         this.players[id].y = MAP_SIZE / 2 + (Math.random() - 0.5) * 400;
         this.resolveCollision(this.players[id], MP_CONFIG.PLAYER_RADIUS);
+        this.players[id].lastUpdate = performance.now();
       }
     }, 3000);
   },
@@ -91,6 +113,7 @@ const MP = {
     });
     
     bind("mp-start-btn", () => this.hostStartMatch());
+    bind("mp-result-return-btn", () => this.returnToLobby());
 
     bind("mp-hud-collapse-btn", () => {
       const left = document.getElementById("mp-hud-left");
@@ -125,7 +148,10 @@ const MP = {
   enterLobby() {
     this.injectLobbyUI();
     this.bindDynamicUI();
+    this.clearMatchTimers();
+    this.resetInput();
     this.active = false;
+    this.finished = false;
     document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
     this.renderLobbyPlayers();
     this.setStatus("—");
@@ -135,10 +161,45 @@ const MP = {
     document.getElementById("mp-host-controls")?.classList.add("hidden");
   },
 
+  returnToLobby() {
+    this.clearMatchTimers();
+    this.resetInput();
+    this.active = false;
+    this.finished = false;
+    this.bullets = []; this.enemies = [];
+    this.scores = { red: 0, blue: 0 };
+    this.matchStart = 0; this.matchEnd = 0;
+    document.getElementById("mp-result-overlay")?.classList.add("hidden");
+    document.getElementById("mp-hud")?.classList.add("hidden");
+    document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
+    document.getElementById("mp-mode-select")?.classList.add("hidden");
+    document.getElementById("mp-join-form")?.classList.add("hidden");
+    if (this.isHost) {
+      document.getElementById("mp-room-code-box")?.classList.remove("hidden");
+      document.getElementById("mp-host-controls")?.classList.remove("hidden");
+      this.broadcastLobbyState();
+      this.setStatus("等待玩家加入...");
+    } else {
+      this.setStatus("等待房主開始下一場...");
+    }
+    this.renderLobbyPlayers();
+    state = "MENU"; syncBodyStateAttr();
+  },
+
   exitLobby() {
+    this._sessionSeq++;
+    this.clearMatchTimers();
+    this.resetInput();
+    if (!this.isHost) Net.send({ type: "leave" });
     Net.disconnect();
+    this.isHost = false;
+    this._joinRejected = false;
     this.players = {}; this.bullets = []; this.obstacles = []; this.enemies = [];
     this.active = false;
+    this.finished = false;
+    this.scores = { red: 0, blue: 0 };
+    this.matchStart = 0; this.matchEnd = 0;
+    this.myId = "";
     document.getElementById("mp-lobby-overlay")?.classList.add("hidden");
     document.getElementById("mp-hud")?.classList.add("hidden");
     document.getElementById("mp-result-overlay")?.classList.add("hidden");
@@ -150,7 +211,9 @@ const MP = {
     const name = (SaveSys.data.commanderName || "Commander").slice(0, 12);
     this.myName = name;
     this.isHost = true;
+    this._sessionSeq++;
     this.myTeam = "red"; // 房主固定紅隊
+    Net.disconnect();
 
     Net.init({
       onOpen: (code) => {
@@ -165,27 +228,48 @@ const MP = {
         this.renderLobbyPlayers();
       },
       onMessage: (data, conn) => this.hostHandleMessage(data, conn),
-      onClose: () => this.setStatus("房主已離開房間"),
-      onError: (e) => this.setStatus("❌ 連線失敗: " + (e?.message || e))
+      onClose: (conn) => {
+        const id = conn?.peer;
+        if (id && this.players[id]) {
+          delete this.players[id];
+          if (this._respawnTimers[id]) { clearTimeout(this._respawnTimers[id]); delete this._respawnTimers[id]; }
+          this.broadcastLobbyState();
+          this.renderLobbyPlayers();
+          if (!this.active) this.setStatus("有玩家已離開，等待玩家加入...");
+        }
+      },
+      onError: (e) => { if (!this.active) this.setStatus("❌ 連線失敗: " + (e?.message || e)); }
     });
 
-    try { await Net.host(); } catch (e) { this.setStatus("❌ 連線失敗: " + (e?.message || e)); }
+    try { await Net.host(); } catch (e) { Net.disconnect(); this.setStatus("❌ 連線失敗: " + (e?.message || e)); }
   },
 
   async joinRoom(code) {
     const name = (SaveSys.data.commanderName || "Commander").slice(0, 12);
     this.myName = name;
     this.isHost = false;
+    this._joinRejected = false;
+    const session = ++this._sessionSeq;
 
     this.setStatus("正在連線...");
+    Net.disconnect();
     Net.init({
       onOpen: () => { this.myId = Net.myPeerId; Net.send({ type: "join", name }); },
       onMessage: (data) => this.clientHandleMessage(data),
-      onClose: () => { this.setStatus("房主已離開房間"); setTimeout(() => this.exitLobby(), 2000); },
-      onError: (e) => this.setStatus("❌ 連線失敗: " + (e?.message || e))
+      onClose: () => {
+        if (session !== this._sessionSeq) return;
+        this.clearMatchTimers();
+        this.active = false;
+        document.getElementById("mp-hud")?.classList.add("hidden");
+        document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
+        if (this._joinRejected) return; // 保留「對戰進行中／房間已滿」訊息畀用戶睇
+        this.setStatus("房主已離開房間");
+        setTimeout(() => { if (session === this._sessionSeq) this.exitLobby(); }, 2000);
+      },
+      onError: (e) => { if (!this.active) this.setStatus("❌ 連線失敗: " + (e?.message || e)); }
     });
 
-    try { await Net.join(code); } catch (e) { this.setStatus("❌ 連線失敗: " + (e?.message || e)); }
+    try { await Net.join(code); } catch (e) { Net.disconnect(); this.setStatus("❌ 連線失敗: " + (e?.message || e)); }
   },
 
   showRoomCode(code) {
@@ -201,20 +285,49 @@ const MP = {
 
     if (data.type === "join") {
       const id = conn.peer;
-      // ★ 強制將客機分配為藍隊！
-      const team = "blue";
+      if (this.active) {
+        Net.sendTo(conn, { type: "error", msg: "對戰進行中，請等下一場再加入" });
+        setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
+        return;
+      }
+      if (!this.players[id] && Object.keys(this.players).length >= MP_CONFIG.MAX_PLAYERS) {
+        Net.sendTo(conn, { type: "error", msg: "房間已滿" });
+        setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
+        return;
+      }
+      // 自動平衡兩隊，避免所有客機都塞入藍隊變成 1 打 5。
+      const redCount = Object.values(this.players).filter(p => p.team === "red").length;
+      const blueCount = Object.values(this.players).filter(p => p.team === "blue").length;
+      let team = blueCount < redCount ? "blue" : "red";
+      if (team === "red" && redCount >= MP_CONFIG.TEAM_MAX) team = "blue";
+      if (team === "blue" && blueCount >= MP_CONFIG.TEAM_MAX) team = "red";
 
-      this.players[id] = { x: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, y: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, hp: MP_CONFIG.PLAYER_HP, team, angle: 0, alive: true, name: (data.name || "Player").slice(0, 12), lastUpdate: performance.now() };
+      this.players[id] = { x: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, y: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, hp: MP_CONFIG.PLAYER_HP, team, angle: 0, alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now(), _fireReadyAt: 0 };
       Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team });
       this.broadcastLobbyState(); this.renderLobbyPlayers();
     } else if (data.type === "input") {
       const p = this.players[conn.peer];
       if (p && this.active && p.alive) {
-        p.x = data.x; 
-        p.y = data.y;
+        const x = Number(data.x), y = Number(data.y), angle = Number(data.angle);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(angle)) return;
+        const now = performance.now();
+        const elapsed = Math.min(0.5, Math.max(0.016, (now - (p.lastUpdate || now)) / 1000));
+        // 客機回報位置，但房主限制單次移動距離，防止 NaN / 瞬移令狀態損壞。
+        const maxStep = MP_CONFIG.PLAYER_SPEED * 60 * elapsed * 1.8 + 24;
+        const dx = x - p.x, dy = y - p.y;
+        const dist = Math.hypot(dx, dy);
+        const scale = dist > maxStep && dist > 0 ? maxStep / dist : 1;
+        p.x = Math.max(0, Math.min(MAP_SIZE, p.x + dx * scale));
+        p.y = Math.max(0, Math.min(MAP_SIZE, p.y + dy * scale));
         this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
-        p.angle = data.angle || 0; p.lastUpdate = performance.now();
-        if (data.shoot && !p._cooldown) { this.spawnBulletFor(p); p._cooldown = MP_CONFIG.FIRE_DELAY; }
+        p.x = Math.max(0, Math.min(MAP_SIZE, p.x));
+        p.y = Math.max(0, Math.min(MAP_SIZE, p.y));
+        p.angle = angle; p.lastUpdate = now;
+        const cooldownMs = MP_CONFIG.FIRE_DELAY * (1000 / 60);
+        if (data.shoot && now >= (p._fireReadyAt || 0)) {
+          this.spawnBulletFor(conn.peer, p);
+          p._fireReadyAt = now + cooldownMs;
+        }
       }
     } else if (data.type === "leave") {
       delete this.players[conn.peer]; this.broadcastLobbyState(); this.renderLobbyPlayers();
@@ -229,50 +342,81 @@ const MP = {
   clientHandleMessage(data) {
     if (!data || typeof data !== "object") return;
     if (data.type === "welcome") {
+      this._joinRejected = false;
       this.myId = data.yourId; this.myTeam = data.yourTeam;
       this.setStatus("準備完成 · " + (this.myTeam === "red" ? "🔴 紅隊" : "🔵 藍隊"));
     } else if (data.type === "lobby") {
+      if (this.active) return;
       const map = {};
-      data.players.forEach(p => { map[p.id] = { x: (this.players[p.id] || {}).x || MAP_SIZE / 2, y: (this.players[p.id] || {}).y || MAP_SIZE / 2, hp: p.hp, team: p.team, angle: 0, alive: true, name: p.name, lastUpdate: performance.now() }; });
+      (data.players || []).forEach(p => {
+        const old = this.players[p.id] || {};
+        map[p.id] = { x: old.x ?? MAP_SIZE / 2, y: old.y ?? MAP_SIZE / 2, hp: p.hp, team: p.team, angle: old.angle || 0, alive: true, name: p.name, lastUpdate: performance.now() };
+      });
       this.players = map; if (data.scores) this.scores = data.scores; this.renderLobbyPlayers();
     } else if (data.type === "start") {
       this.obstacles = data.obstacles || [];
       this.players = {};
-      data.players.forEach(p => { this.players[p.id] = { x: p.x, y: p.y, hp: p.hp, team: p.team, angle: 0, alive: true, name: p.name, lastUpdate: performance.now() }; });
-      this.myTeam = data.teams[this.myId] || "blue";
+      (data.players || []).forEach(p => { this.players[p.id] = { x: p.x, y: p.y, hp: p.hp, team: p.team, angle: 0, alive: true, name: p.name, lastUpdate: performance.now() }; });
+      this.myTeam = data.teams?.[this.myId] || this.players[this.myId]?.team || "blue";
+      this.scores = { red: 0, blue: 0 };
+      this.finished = false;
+      this.bullets = []; this.enemies = [];
+      this.matchStart = Number(data.matchStart) || Date.now();
+      this.matchEnd = Number(data.matchEnd) || (this.matchStart + MP_CONFIG.MATCH_DURATION);
       this.beginMatch();
     } else if (data.type === "state") {
-      data.players.forEach(upd => {
-        const p = this.players[upd.id];
-        if (p) {
-          if (upd.id === this.myId) {
-            p.hp = upd.hp; 
-            p.alive = upd.alive;
-            if (!p.alive) { p.x = upd.x; p.y = upd.y; } 
-            else if (Math.hypot(p.x - upd.x, p.y - upd.y) > 300) { p.x = upd.x; p.y = upd.y; }
-          } else {
-            p.x += (upd.x - p.x) * 0.4; 
-            p.y += (upd.y - p.y) * 0.4;
-            p.hp = upd.hp; p.alive = upd.alive; p.angle = upd.angle;
-          }
+      if (!this.active) return; // 忽略上一場遲到嘅 state packet
+      const seen = new Set();
+      (data.players || []).forEach(upd => {
+        seen.add(upd.id);
+        let p = this.players[upd.id];
+        if (!p) {
+          p = { x: upd.x, y: upd.y, hp: upd.hp, team: upd.team || "blue", angle: upd.angle || 0, alive: upd.alive, name: upd.name || "Player", lastUpdate: performance.now() };
+          this.players[upd.id] = p;
+          return;
         }
+        const wasAlive = p.alive;
+        if (upd.team) p.team = upd.team;
+        if (upd.name) p.name = upd.name;
+        if (upd.id === this.myId) {
+          p.hp = upd.hp;
+          p.alive = upd.alive;
+          // 重生嗰下必須 snap 去房主位置，否則客機會用屍體位置覆蓋重生點。
+          if (!wasAlive && upd.alive) { p.x = upd.x; p.y = upd.y; }
+          else if (!p.alive) { p.x = upd.x; p.y = upd.y; }
+          else if (Math.hypot(p.x - upd.x, p.y - upd.y) > 300) { p.x = upd.x; p.y = upd.y; }
+        } else {
+          if (!wasAlive && upd.alive) { p.x = upd.x; p.y = upd.y; }
+          else {
+            p.x += (upd.x - p.x) * 0.4;
+            p.y += (upd.y - p.y) * 0.4;
+          }
+          p.hp = upd.hp; p.alive = upd.alive; p.angle = upd.angle;
+        }
+        p.lastUpdate = performance.now();
       });
+      Object.keys(this.players).forEach(id => { if (!seen.has(id)) delete this.players[id]; });
       this.bullets = data.bullets || [];
       this.enemies = data.enemies || [];
       if (data.scores) this.scores = data.scores;
       if (data.finished && !this.finished) this.endMatch(data.winner);
       this.updateMPHud();
-    } else if (data.type === "error") { this.setStatus(data.msg || "錯誤"); }
+    } else if (data.type === "error") {
+      this._joinRejected = true;
+      this.setStatus(data.msg || "錯誤");
+      document.getElementById("mp-mode-select")?.classList.remove("hidden");
+      document.getElementById("mp-join-form")?.classList.add("hidden");
+    }
   },
 
-  spawnBulletFor(p) {
+  spawnBulletFor(ownerId, p) {
     const ang = p.angle || 0;
-    this.bullets.push({ 
-      x: p.x + Math.cos(ang) * 20, 
-      y: p.y + Math.sin(ang) * 20, 
-      vx: Math.cos(ang) * MP_CONFIG.BULLET_SPEED, 
-      vy: Math.sin(ang) * MP_CONFIG.BULLET_SPEED, 
-      ownerId: p === this.players[this.myId] ? this.myId : p.id,
+    this.bullets.push({
+      x: p.x + Math.cos(ang) * 20,
+      y: p.y + Math.sin(ang) * 20,
+      vx: Math.cos(ang) * MP_CONFIG.BULLET_SPEED,
+      vy: Math.sin(ang) * MP_CONFIG.BULLET_SPEED,
+      ownerId,
       team: p.team, 
       r: MP_CONFIG.BULLET_RADIUS + 3, // ★ 子彈體積加大
       alive: true 
@@ -302,10 +446,14 @@ const MP = {
     const teams = {}; const playerList = []; let redIdx = 0, blueIdx = 0;
     Object.entries(this.players).forEach(([id, p]) => {
       let sx, sy;
-      if (p.team === "red") { sx = 400 + redIdx * 120; sy = MAP_SIZE / 2 + 400; redIdx++; }
-      else { sx = 400 + blueIdx * 120; sy = MAP_SIZE / 2 - 400; blueIdx++; }
+      if (p.team === "red") { sx = 400; sy = MAP_SIZE / 2 + (redIdx - 1) * 160; redIdx++; }
+      else { sx = MAP_SIZE - 400; sy = MAP_SIZE / 2 + (blueIdx - 1) * 160; blueIdx++; }
       p.x = sx; p.y = sy; p.hp = MP_CONFIG.PLAYER_HP; p.alive = true;
-      teams[id] = p.team; playerList.push({ id, x: sx, y: sy, hp: p.hp, team: p.team, name: p.name });
+      p.angle = p.team === "red" ? 0 : Math.PI;
+      p._fireReadyAt = 0;
+      p.lastUpdate = performance.now();
+      this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
+      teams[id] = p.team; playerList.push({ id, x: p.x, y: p.y, hp: p.hp, team: p.team, name: p.name });
     });
 
     this.matchStart = Date.now(); this.matchEnd = this.matchStart + MP_CONFIG.MATCH_DURATION;
@@ -313,23 +461,29 @@ const MP = {
     this.enemies = [];
     this._enemySpawnTimer = 0;
 
-    Net.broadcast({ type: "start", obstacles: this.obstacles, players: playerList, teams });
+    Net.broadcast({ type: "start", obstacles: this.obstacles, players: playerList, teams, matchStart: this.matchStart, matchEnd: this.matchEnd });
     this.beginMatch();
   },
 
   beginMatch() {
+    this.clearMatchTimers();
+    this.resetInput();
     this.active = true;
+    this.finished = false;
     document.getElementById("mp-lobby-overlay")?.classList.add("hidden");
+    document.getElementById("mp-result-overlay")?.classList.add("hidden");
     document.getElementById("mp-hud")?.classList.remove("hidden");
     document.getElementById("hud")?.classList.add("hidden");
     document.getElementById("build-fab-wrap")?.classList.add("hidden");
     document.getElementById("active-skills-hud")?.classList.add("hidden");
     state = "PLAY"; syncBodyStateAttr();
-    
+
     if (this.isHost) this._tickTimer = setInterval(() => this.hostTick(), 1000 / MP_CONFIG.TICK_RATE);
     if (!this.isHost) this._inputTimer = setInterval(() => this.clientSendInput(), 1000 / MP_CONFIG.INPUT_RATE);
-    
-    this.bindInput(); this.updateMPHud(); this.loopStart = performance.now(); this.fireCooldown = 0;
+
+    this.bindInput(); this.updateMPHud(); this.loopStart = performance.now();
+    this._lastStepAt = performance.now();
+    this._fireReadyAt = 0;
   },
 
   hostTick() {
@@ -349,12 +503,14 @@ const MP = {
         if (Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r) { hit = true; break; }
       }
       
-      for (let j = this.enemies.length - 1; j >= 0; j--) {
-        const e = this.enemies[j];
-        if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r + 10) { 
-          e.hp -= MP_CONFIG.BULLET_DMG; hit = true;
-          if (e.hp <= 0) { this.scores[b.team] += 1; this.enemies.splice(j, 1); }
-          break;
+      if (!hit) {
+        for (let j = this.enemies.length - 1; j >= 0; j--) {
+          const e = this.enemies[j];
+          if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r + 10) {
+            e.hp -= MP_CONFIG.BULLET_DMG; hit = true;
+            if (e.hp <= 0) { this.scores[b.team] += 1; this.enemies.splice(j, 1); }
+            break;
+          }
         }
       }
       
@@ -390,7 +546,7 @@ const MP = {
           id: Math.random(),
           x: Math.max(50, Math.min(MAP_SIZE - 50, MAP_SIZE / 2 + Math.cos(ang) * dist)),
           y: Math.max(50, Math.min(MAP_SIZE - 50, MAP_SIZE / 2 + Math.sin(ang) * dist)),
-          hp: 50, maxHp: 50, speed: 2.8, r: 18
+          hp: 50, maxHp: 50, speed: 2.8, r: 18, _hitCooldown: 0
         });
       }
     }
@@ -410,18 +566,19 @@ const MP = {
         e.y += Math.sin(a) * e.speed;
         this.resolveCollision(e, e.r);
 
-        if (Math.hypot(e.x - target.x, e.y - target.y) < e.r + MP_CONFIG.PLAYER_RADIUS + 10) {
-          target.hp -= 20; e.hp -= 30; 
-          if (target.hp <= 0) { 
-            target.hp = 0; target.alive = false; 
+        if (e._hitCooldown > 0) e._hitCooldown--;
+        if (e._hitCooldown <= 0 && Math.hypot(e.x - target.x, e.y - target.y) < e.r + MP_CONFIG.PLAYER_RADIUS + 10) {
+          // 以前係每個 host tick 都扣血，等於 400 DPS；改為每秒最多撞一次。
+          e._hitCooldown = MP_CONFIG.TICK_RATE;
+          target.hp -= 20; e.hp -= 30;
+          if (target.hp <= 0) {
+            target.hp = 0; target.alive = false;
             this.scheduleRespawn(targetId);
           }
           if (e.hp <= 0) this.enemies.splice(j, 1);
         }
       }
     }
-
-    for (const p of Object.values(this.players)) { if (p._cooldown > 0) p._cooldown--; }
 
     if (!this.finished && (this.scores.red >= MP_CONFIG.WIN_SCORE || this.scores.blue >= MP_CONFIG.WIN_SCORE)) {
       this.finished = true; const winner = this.scores.red >= MP_CONFIG.WIN_SCORE ? "red" : "blue";
@@ -432,7 +589,7 @@ const MP = {
   },
 
   broadcastState(winner) {
-    const playersUpd = Object.entries(this.players).map(([id, p]) => ({ id, x: p.x, y: p.y, hp: p.hp, alive: p.alive, angle: p.angle }));
+    const playersUpd = Object.entries(this.players).map(([id, p]) => ({ id, x: p.x, y: p.y, hp: p.hp, alive: p.alive, angle: p.angle, team: p.team, name: p.name }));
     const bulletsUpd = this.bullets.map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, team: b.team, r: b.r }));
     const enemiesUpd = this.enemies.map(e => ({ x: e.x, y: e.y, hp: e.hp, maxHp: e.maxHp, r: e.r }));
     
@@ -445,56 +602,103 @@ const MP = {
     const me = this.players[this.myId];
     if (!me || !me.alive) return;
     Net.send({ type: "input", x: me.x, y: me.y, angle: me.angle, shoot: this.input.shoot });
-    if (this.input.shoot && this.fireCooldown <= 0) this.fireCooldown = MP_CONFIG.FIRE_DELAY;
   },
 
   bindInput() {
     if (this._inputBound) return;
-    this._inputBound = true; this._keys = {}; this._mouseAngle = 0;
-    window.addEventListener("keydown", e => { if (!this.active) return; this._keys[e.code] = true; if (e.code === "KeyJ" || e.code === "Space") this.input.shoot = true; });
-    window.addEventListener("keyup", e => { if (!this.active) return; this._keys[e.code] = false; if (e.code === "KeyJ" || e.code === "Space") this.input.shoot = false; });
+    this._inputBound = true;
+    this._keys = {};
+    this._mouseAngle = 0;
+    this._hasMouseAim = false;
     this._touch = { active: false, id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
+    this._aimTouch = { active: false, id: null };
+
+    window.addEventListener("keydown", e => {
+      this._keys[e.code] = true;
+      if (this.active && (e.code === "KeyJ" || e.code === "Space")) this.input.shoot = true;
+    });
+    window.addEventListener("keyup", e => {
+      this._keys[e.code] = false;
+      if (e.code === "KeyJ" || e.code === "Space") this.input.shoot = false;
+    });
+    window.addEventListener("blur", () => this.resetInput());
+    window.addEventListener("mouseup", () => { this.input.shoot = false; });
+
     const cvs = document.getElementById("gameCanvas");
     if (!cvs) return;
+
+    const aimFromPoint = (clientX, clientY) => {
+      const rect = cvs.getBoundingClientRect();
+      this._mouseAngle = Math.atan2(clientY - rect.top - H / 2, clientX - rect.left - W / 2);
+      this._hasMouseAim = true;
+    };
+
+    // 雙指 twin-stick：第一隻手指移動，第二隻手指瞄準＋開火。
+    // 以前手機只有移動，完全冇方法開火。
     cvs.addEventListener("touchstart", e => {
       if (!this.active) return;
       for (const t of e.changedTouches) {
-        if (!this._touch.active) { this._touch.active = true; this._touch.id = t.identifier; this._touch.sx = t.clientX; this._touch.sy = t.clientY; this._touch.dx = 0; this._touch.dy = 0; }
+        if (!this._touch.active) {
+          this._touch.active = true; this._touch.id = t.identifier;
+          this._touch.sx = t.clientX; this._touch.sy = t.clientY;
+          this._touch.dx = 0; this._touch.dy = 0;
+        } else if (!this._aimTouch.active) {
+          this._aimTouch.active = true; this._aimTouch.id = t.identifier;
+          aimFromPoint(t.clientX, t.clientY);
+          this.input.shoot = true;
+        }
       }
     }, { passive: true });
+
     cvs.addEventListener("touchmove", e => {
-      if (!this.active || !this._touch.active) return;
+      if (!this.active) return;
       for (const t of e.changedTouches) {
-        if (t.identifier === this._touch.id) {
+        if (this._touch.active && t.identifier === this._touch.id) {
           const dx = t.clientX - this._touch.sx, dy = t.clientY - this._touch.sy;
           const d = Math.hypot(dx, dy), maxR = 60;
           this._touch.dx = dx / Math.max(1, d) * Math.min(1, d / maxR);
           this._touch.dy = dy / Math.max(1, d) * Math.min(1, d / maxR);
+        } else if (this._aimTouch.active && t.identifier === this._aimTouch.id) {
+          aimFromPoint(t.clientX, t.clientY);
         }
       }
     }, { passive: true });
-    const endT = () => { this._touch.active = false; this._touch.dx = 0; this._touch.dy = 0; };
-    cvs.addEventListener("touchend", endT); cvs.addEventListener("touchcancel", endT);
+
+    const endT = e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === this._touch.id) {
+          this._touch.active = false; this._touch.id = null;
+          this._touch.dx = 0; this._touch.dy = 0;
+        }
+        if (t.identifier === this._aimTouch.id) {
+          this._aimTouch.active = false; this._aimTouch.id = null;
+          this.input.shoot = false;
+        }
+      }
+    };
+    cvs.addEventListener("touchend", endT);
+    cvs.addEventListener("touchcancel", endT);
+
     cvs.addEventListener("mousedown", e => {
-      if (!this.active) return; this.input.shoot = true;
-      const rect = cvs.getBoundingClientRect();
-      this._mouseAngle = Math.atan2(e.clientY - rect.top - H / 2, e.clientX - rect.left - W / 2);
+      if (!this.active) return;
+      this.input.shoot = true;
+      aimFromPoint(e.clientX, e.clientY);
     });
-    cvs.addEventListener("mouseup", () => { this.input.shoot = false; });
     cvs.addEventListener("mousemove", e => {
       if (!this.active) return;
-      const rect = cvs.getBoundingClientRect();
-      this._mouseAngle = Math.atan2(e.clientY - rect.top - H / 2, e.clientX - rect.left - W / 2);
+      aimFromPoint(e.clientX, e.clientY);
     });
   },
 
   stepLocal() {
     if (!this.active) return;
     const me = this.players[this.myId];
-    if (!me || !me.alive) return;
+    if (!me || !me.alive) { this._lastStepAt = performance.now(); return; }
 
-    if (this.fireCooldown > 0) this.fireCooldown--;
-    
+    const now = performance.now();
+    const dt = Math.min(0.05, Math.max(0, (now - (this._lastStepAt || now)) / 1000));
+    this._lastStepAt = now;
+
     let mx = 0, my = 0;
     if (this._keys?.["KeyW"] || this._keys?.["ArrowUp"]) my -= 1;
     if (this._keys?.["KeyS"] || this._keys?.["ArrowDown"]) my += 1;
@@ -505,22 +709,30 @@ const MP = {
     const len = Math.hypot(mx, my);
     if (len > 0) {
       const nx = mx / Math.max(1, len), ny = my / Math.max(1, len);
-      const spd = MP_CONFIG.PLAYER_SPEED;
+      // PLAYER_SPEED 原本係「每 frame」，120Hz 手機會快一倍；改用 delta time。
+      const spd = MP_CONFIG.PLAYER_SPEED * 60 * dt;
       me.x = Math.max(0, Math.min(MAP_SIZE, me.x + nx * spd));
       me.y = Math.max(0, Math.min(MAP_SIZE, me.y + ny * spd));
       this.resolveCollision(me, MP_CONFIG.PLAYER_RADIUS);
       me.x = Math.max(0, Math.min(MAP_SIZE, me.x));
       me.y = Math.max(0, Math.min(MAP_SIZE, me.y));
+      if (!this._hasMouseAim) this._mouseAngle = Math.atan2(ny, nx);
     }
-    
-    me.angle = this._mouseAngle; this.input.angle = me.angle;
-    if (this.isHost && this.input.shoot && this.fireCooldown <= 0) { this.spawnBulletFor(me); this.fireCooldown = MP_CONFIG.FIRE_DELAY; }
+
+    me.angle = this._mouseAngle;
+    this.input.angle = me.angle;
+    const cooldownMs = MP_CONFIG.FIRE_DELAY * (1000 / 60);
+    if (this.isHost && this.input.shoot && now >= (this._fireReadyAt || 0)) {
+      this.spawnBulletFor(this.myId, me);
+      this._fireReadyAt = now + cooldownMs;
+    }
     this.input.mx = mx; this.input.my = my;
   },
 
   endMatch(winner) {
-    if (this._tickTimer) { clearInterval(this._tickTimer); this._tickTimer = null; }
-    if (this._inputTimer) { clearInterval(this._inputTimer); this._inputTimer = null; }
+    this.clearMatchTimers();
+    this.resetInput();
+    this.finished = true;
     const overlay = document.getElementById("mp-result-overlay");
     if (overlay) {
       overlay.classList.remove("hidden");
@@ -546,7 +758,13 @@ const MP = {
     const myTeamEl = document.getElementById("mp-my-team");
     if (myTeamEl) { myTeamEl.textContent = this.myTeam === "red" ? "🔴 紅隊" : "🔵 藍隊"; myTeamEl.style.color = this.myTeam === "red" ? "#ff0055" : "#00aaff"; }
     const timerEl = document.getElementById("mp-timer");
-    if (timerEl) { const remain = Math.max(0, Math.ceil((this.matchEnd - Date.now()) / 1000)); timerEl.textContent = `${Math.floor(remain / 60)}:${String(remain % 60).padStart(2, "0")}`; }
+    if (timerEl) {
+      if (!this.matchEnd) timerEl.textContent = "--:--";
+      else {
+        const remain = Math.max(0, Math.ceil((this.matchEnd - Date.now()) / 1000));
+        timerEl.textContent = `${Math.floor(remain / 60)}:${String(remain % 60).padStart(2, "0")}`;
+      }
+    }
   },
 
   renderLobbyPlayers() {
@@ -556,7 +774,15 @@ const MP = {
     Object.entries(this.players).forEach(([id, p]) => {
       const div = document.createElement("div");
       div.style.cssText = `padding:8px;border-radius:8px;margin-bottom:6px;border:1.5px solid ${p.team === "red" ? "#ff0055" : "#00aaff"};background:rgba(12,18,34,.9);font-size:.82rem;display:flex;justify-content:space-between;`;
-      div.innerHTML = `<span>${p.team === "red" ? "🔴" : "🔵"} ${p.name}${id === Net.myPeerId ? " (你)" : ""}</span><span style="color:${p.team === "red" ? "#ff0055" : "#00aaff"};font-weight:800;">${p.team === "red" ? "RED" : "BLUE"}</span>`;
+      // 玩家名係遠端輸入，唔可以用 innerHTML，否則可以注入 HTML。
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = `${p.team === "red" ? "🔴" : "🔵"} ${p.name || "Player"}${id === this.myId ? " (你)" : ""}`;
+      const teamSpan = document.createElement("span");
+      teamSpan.style.color = p.team === "red" ? "#ff0055" : "#00aaff";
+      teamSpan.style.fontWeight = "800";
+      teamSpan.textContent = p.team === "red" ? "RED" : "BLUE";
+      div.appendChild(nameSpan);
+      div.appendChild(teamSpan);
       box.appendChild(div);
     });
   },
