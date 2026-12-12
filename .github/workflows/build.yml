@@ -19,18 +19,21 @@ jobs:
       - name: 2. 準備網頁目錄 (www) 及生成熱更新 manifest.json
         run: |
           mkdir -p www
-          FILES="index.html decor.js data.js save.js gacha.js parry.js systems.js engine.js net.js multiplayer.js ui.js main.js sw.js"
-          for f in $FILES; do
-            if [ ! -f "$f" ]; then
-              echo "❌ 錯誤：找不到 $f"
+          cp index.html www/
+          cp *.js www/
+          # 拆 file 之後嘅 loader 檔案必須齊全，缺任何一個就 fail deploy，
+          # 唔好再靜靜哋 publish 一個撳唔到掣嘅 menu 出去
+          for f in audio.js god.js afk.js diy.js layout-editor.js engine-core.js engine-render.js ui-core.js ui-shop.js ui-build.js; do
+            if [ ! -f "www/$f" ]; then
+              echo "❌ 錯誤：www 入面找不到 $f，deploy 中止"
               exit 1
             fi
-            cp "$f" www/
           done
           if [ -f "manifest.json" ]; then cp manifest.json www/; fi
           TIMESTAMP=$(date +%s)
           echo "{\"version\": \"$TIMESTAMP\"}" > www/manifest.json
           echo "✅ 資源已準備好 (v$TIMESTAMP)"
+          ls -1 www
 
       - name: 3. 配置 Node.js 22
         uses: actions/setup-node@v4
