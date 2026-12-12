@@ -1250,8 +1250,11 @@ function draw() {
   floatTexts.forEach(f => {
     ctx.fillStyle = f.color;
     ctx.globalAlpha = f.life;
-    ctx.font = "bold 12px Orbitron, sans-serif";
+    ctx.font = "700 13px 'Share Tech Mono', Orbitron, 'Noto Sans TC', monospace";
+    ctx.textAlign = "center";
+    ctx.shadowColor = f.color; ctx.shadowBlur = 9;
     ctx.fillText(f.txt, f.x, f.y);
+    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
   });
 
