@@ -64,9 +64,18 @@ const GodMode = {
       this.promoActive = true;
       this.enabled = true;
       try { localStorage.setItem("neon_promo", "1"); } catch (e) {}
+      this.syncUI();
+      if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
       return true;
     }
     return false;
+  },
+  clearPromo() {
+    this.promoActive = false;
+    this.enabled = false;
+    try { localStorage.removeItem("neon_promo"); } catch (e) {}
+    this.syncUI();
+    if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
   },
 
   redeemPromoCode(code) { return this.verifyPassword(code); },
@@ -148,6 +157,7 @@ const GodMode = {
     }
     const hudGodBtn = document.getElementById("hud-god-btn");
     if (hudGodBtn) hudGodBtn.classList.toggle("hidden", !SaveSys?.data?.settings?.showGodBtn);
+    if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
     this.updateBanner();
   },
   updateBanner() {
@@ -214,7 +224,7 @@ const AfkSys = {
   toggleAutoBattle() {
     this.autoBattle = !this.autoBattle;
     const btn = document.getElementById("hud-afk-btn");
-    if (btn) btn.textContent = this.autoBattle ? "🤖 AFK: ON" : "🤖 AFK: OFF";
+    if (btn) { btn.textContent = this.autoBattle ? "◈ AFK: ON" : "◈ AFK: OFF"; btn.classList.toggle("afk-active-pill", this.autoBattle); }
     const quick = document.getElementById("afk-Quick-btn");
     if (quick) quick.classList.toggle("afk-on", this.autoBattle);
     const quick2 = document.getElementById("afk-quick-btn");

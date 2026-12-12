@@ -20,6 +20,7 @@ const ParrySys = {
     if (!this.canStart()) { AudioSys.playHit(); return false; }
     this.active = this.WINDOW;
     this.cd = this.CD;
+    if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
     AudioSys.playParry();
     addFloatText(player.x, player.y - 26, "PARRY READY", "#ffee00");
     return true;
@@ -36,6 +37,9 @@ const ParrySys = {
 
     this.active = 0;
     this.cd = 0;
+    // Perfect parry/dodge is the ONLY thing that refreshes cooldowns:
+    // parry CD and warp/dash CD both reset, immediately reusable.
+    if (player) player.dashCd = 0;
     this.flashTick = 16;
     this.perfectCount++;
     this.slowTick = 150;
@@ -48,7 +52,7 @@ const ParrySys = {
     shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 320, color: "#ff007f", alpha: 0.9 });
     addParticles(player.x, player.y, "#00f3ff", 26);
     addParticles(player.x, player.y, "#ffee00", 18);
-    addFloatText(player.x, player.y - 34, "PERFECT PARRY!", "#ffee00");
+    addFloatText(player.x, player.y - 34, "PERFECT PARRY // CD RESET", "#ffee00");
 
     for (let i = enemyBullets.length - 1; i >= 0; i--) {
       const b = enemyBullets[i];
@@ -77,6 +81,7 @@ const ParrySys = {
       }
     }
 
+    if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
     SaveSys.data.parryCount = (SaveSys.data.parryCount || 0) + 1;
     if (SaveSys.data.parryCount >= 20) AchievementSys.unlock("parry_master");
     SaveSys.save();

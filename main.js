@@ -7,6 +7,7 @@ document.addEventListener("neon-ready", () => {
   SettingsSys.syncUI();
   buildRadial();
   buildTeleportGrid();
+  if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
 
   try {
     const base = localStorage.getItem("neon_hot_base") || "";
@@ -49,6 +50,7 @@ function gameLoop(time) {
     else timeScale = 1;
 
     ParrySys.update();
+    if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
 
     const loops = GodMode.speedMult || 1;
     for (let i = 0; i < loops; i++) {
