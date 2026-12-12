@@ -374,64 +374,12 @@ bindClick("gacha-10-btn", () => {
   updateMenuText(); renderSkins();
 });
 
-bindClick("gacha-ad-btn", () => {
-  MonetizationManager.triggerRewardedAd(() => {
-    const resBox = document.getElementById("gacha-results");
-    if (resBox) resBox.innerHTML = "";
-    const r = GachaSys.roll(true);
-    if (r) showGachaResult(r);
-    const bankTxt = document.getElementById("gacha-bank-txt"); if (bankTxt) bankTxt.textContent = SaveSys.data.coins;
-    updateMenuText(); renderSkins();
-  });
-});
-
 bindClick("open-afk-btn", () => { document.getElementById("afk-overlay")?.classList.remove("hidden"); AfkSys.updateUI(); });
 bindClick("claim-afk-btn", () => { AfkSys.claim(1); });
-bindClick("claim-afk-2x-btn", () => { MonetizationManager.triggerRewardedAd(() => AfkSys.claim(2)); });
-
-bindClick("ad-bonus-btn", () => {
-  MonetizationManager.triggerRewardedAd(() => {
-    if (!GodMode.infiniteCoins) SaveSys.data.coins += 500;
-    SaveSys.save();
-    renderShop();
-    updateMenuText();
-  });
-});
-
-bindClick("revive-ad-btn", () => {
-  MonetizationManager.triggerRewardedAd(() => {
-    if (!player) return;
-    player.hp = player.maxHp;
-    revivedThisRun = true;
-    document.getElementById("revive-ad-btn")?.classList.add("hidden");
-    document.getElementById("gameover-overlay")?.classList.add("hidden");
-    state = "PLAY"; syncBodyStateAttr(); updateHUD();
-  });
-});
-
-bindClick("double-ad-btn", () => {
-  MonetizationManager.triggerRewardedAd(() => {
-    if (!doubledThisRun) {
-      runCoins *= 2;
-      doubledThisRun = true;
-      bankUnbankedCoins();
-      const goCoins = document.getElementById("go-coins"); if (goCoins) goCoins.textContent = runCoins;
-      updateMenuText();
-    }
-    document.getElementById("double-ad-btn")?.classList.add("hidden");
-  });
-});
 
 bindClick("levelup-skip-x", () => {
   if (currentChoices[0] && player) currentChoices[0].apply(player);
   finishLevelUpStep();
-});
-bindClick("reroll-ad-btn", () => { MonetizationManager.triggerRewardedAd(() => rollUpgradeChoices()); });
-bindClick("takeall-ad-btn", () => {
-  MonetizationManager.triggerRewardedAd(() => {
-    if (player) currentChoices.forEach(u => u.apply(player));
-    finishLevelUpStep();
-  });
 });
 
 bindClick("set-sfx-btn", () => { SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx; SaveSys.save(); SettingsSys.syncUI(); });

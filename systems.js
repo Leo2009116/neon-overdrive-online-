@@ -1,6 +1,6 @@
 // ============================================================
 // NEON OVERDRIVE ONLINE // systems.js
-// 音效、GodMode、成就、AFK、DIY、廣告、方向管理
+// 音效、GodMode、成就、AFK、DIY、方向管理（廣告暫時停用）
 // ============================================================
 
 // ==================== 音效（WebAudio 合成） ====================
@@ -473,31 +473,16 @@ const DiySys = {
   }
 };
 
-// ==================== 廣告模擬 ====================
+// ==================== 廣告（暫時停用） ====================
+// ADS_ENABLED=false：所有廣告按鈕已移除，triggerRewardedAd 為 no-op，
+// 唔會派獎勵、唔會 block 流程。要恢復廣告：改 true 並由 git history 還原按鈕/overlay。
+const ADS_ENABLED = false;
 const MonetizationManager = {
+  enabled: ADS_ENABLED,
   triggerRewardedAd(onComplete) {
-    if (GodMode.isPromoActive() || GodMode.enabled) {
-      // 已兌換優惠碼：直接完成
-      onComplete && onComplete();
-      return;
-    }
-    const overlay = document.getElementById("ad-overlay");
-    const title = document.getElementById("ad-status-title");
-    const timer = document.getElementById("ad-timer-text");
-    if (!overlay) { onComplete && onComplete(); return; }
-    overlay.classList.remove("hidden");
-    if (title) title.textContent = t("ad_title");
-    let n = 2;
-    if (timer) timer.textContent = t("ad_wait") + ` (${n}s)`;
-    const iv = setInterval(() => {
-      n--;
-      if (timer) timer.textContent = t("ad_wait") + ` (${n}s)`;
-      if (n <= 0) {
-        clearInterval(iv);
-        overlay.classList.add("hidden");
-        onComplete && onComplete();
-      }
-    }, 1000);
+    if (!ADS_ENABLED) return false;
+    if (onComplete) onComplete();
+    return true;
   }
 };
 
