@@ -1,8 +1,9 @@
-const CACHE = "neon-ovd-online-v5";
+const VERSION = "20261212-turn1"; // keep in sync with index.html VERSION
+const CACHE = "neon-ovd-online-v6-" + VERSION;
 const FILES = [
-  "./data.js", "./save.js", "./decor.js", "./engine.js", "./gacha.js",
-  "./parry.js", "./systems.js", "./net.js", "./multiplayer.js", "./ui.js", "./main.js", "./manifest.json"
-];
+  "data.js", "save.js", "decor.js", "engine.js", "gacha.js",
+  "parry.js", "systems.js", "net.js", "multiplayer.js", "ui.js", "main.js"
+].map(f => "./" + f + "?v=" + VERSION).concat(["./manifest.json"]);
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).catch(() => {})));
@@ -29,7 +30,7 @@ self.addEventListener("fetch", e => {
 
   if (isCode) {
     e.respondWith(
-      fetch(e.request)
+      fetch(e.request, { cache: "no-store" })
         .then(r => {
           if (r.ok) {
             const copy = r.clone();
@@ -37,7 +38,7 @@ self.addEventListener("fetch", e => {
           }
           return r;
         })
-        .catch(() => caches.match(e.request))
+        .catch(() => caches.match(e.request, { ignoreSearch: true }))
     );
     return;
   }
