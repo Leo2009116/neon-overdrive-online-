@@ -215,6 +215,114 @@
   #mp-result-score{font-family:var(--font-display);letter-spacing:.08em;
     text-shadow:0 0 18px rgba(255,238,0,.75),0 0 40px rgba(255,0,127,.45)}
   .gold-text{color:var(--warning);text-shadow:0 0 10px rgba(255,238,0,.65)}
+  /* ===== MENU NEON v2: armory / skins / deploy (screenshot fix) ===== */
+  .section-label{font-family:var(--font-display);font-size:.82rem;font-weight:900;letter-spacing:.14em;
+    margin:10px 0 6px;color:#a5fbff;
+    background:linear-gradient(92deg,#00f3ff,#ffffff 55%,#ff7ac2);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 8px rgba(0,243,255,.75)) drop-shadow(0 0 20px rgba(255,0,127,.35))}
+  .section-label::before{content:"▸ ";-webkit-text-fill-color:#ff007f}
+  .menu-stats{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px}
+  .menu-coins{font-family:var(--font-mono);font-size:1.25rem;font-weight:900;color:var(--warning);
+    text-shadow:0 0 10px rgba(255,238,0,.9),0 0 26px rgba(255,170,0,.55)}
+  .menu-best{font-family:var(--font-cyber);font-size:.8rem;font-weight:900;letter-spacing:.12em;color:#a5fbff;
+    text-shadow:0 0 9px rgba(0,243,255,.8)}
+  .menu-best #best-wave-txt{font-family:var(--font-mono);font-size:1rem;color:#fff;
+    text-shadow:0 0 10px rgba(0,243,255,.95),0 0 24px rgba(184,41,255,.6)}
+  /* Top icon buttons: neon Chinese, glyph icons (no emoji) */
+  .top-bar-actions .icon-btn{font-family:'Orbitron','Noto Sans TC','PingFang TC',sans-serif;font-weight:900;
+    font-size:.8rem;letter-spacing:.14em;padding:7px 11px;color:#eafcff;
+    background:linear-gradient(145deg,rgba(0,243,255,.14),rgba(184,41,255,.10) 60%,rgba(6,10,20,.95));
+    text-shadow:0 0 8px rgba(0,243,255,.85),0 0 20px rgba(255,0,127,.35);
+    box-shadow:inset 0 0 12px rgba(0,243,255,.12),0 0 10px rgba(0,243,255,.18)}
+  .top-bar-actions .icon-btn::before{font-family:var(--font-cyber);color:var(--accent);
+    text-shadow:0 0 9px currentColor}
+  #account-btn::before{content:"◉"} #open-diy-btn::before{content:"⬢"}
+  #open-afk-btn::before{content:"◐"} #open-gacha-btn::before{content:"✦";color:#ff7ac2}
+  #open-mp-btn::before{content:"◎";color:#d8b4fe} #ach-btn::before{content:"♛";color:var(--warning)}
+  #open-settings-btn::before{content:"⚙"} #help-btn::before{content:""}
+  #lang-switch-btn::before{content:"◎"}
+  #help-btn{color:#ff7ac2;text-shadow:0 0 10px rgba(255,0,127,.9)}
+  /* Skin chips */
+  .skin-chip{--skin-color:#00f3ff;padding:7px 13px;border-radius:0;
+    clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+    background:linear-gradient(145deg,rgba(0,243,255,.10),rgba(6,10,20,.95));
+    border:1.5px solid var(--skin-color)}
+  .skin-dot{width:11px;height:11px;flex:0 0 auto;border-radius:50%;background:var(--skin-color);
+    box-shadow:0 0 10px var(--skin-color),0 0 22px var(--skin-color)}
+  .skin-name{font-family:'Orbitron','Noto Sans TC','PingFang TC',sans-serif;font-weight:900;font-size:.85rem;
+    letter-spacing:.1em;color:#fff;
+    background:linear-gradient(92deg,var(--skin-color),#ffffff 60%,#ff7ac2);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 7px var(--skin-color))}
+  .skin-chip.selected{background:linear-gradient(145deg,rgba(0,255,157,.22),rgba(0,243,255,.14),rgba(6,10,20,.95));
+    box-shadow:0 0 16px var(--skin-color),inset 0 0 14px rgba(0,255,157,.25)}
+  /* Mode card */
+  .mode-card{margin-bottom:10px;padding:10px 14px;position:relative;overflow:hidden;
+    clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
+    background:repeating-linear-gradient(to bottom,rgba(0,243,255,.05) 0 1px,transparent 1px 4px),
+      linear-gradient(120deg,rgba(0,243,255,.16),rgba(184,41,255,.12) 60%,rgba(6,10,20,.95));
+    border:1.5px solid rgba(0,243,255,.55);box-shadow:inset 3px 0 0 var(--neon-pink),0 0 16px rgba(0,243,255,.25)}
+  .mode-title{font-family:'Audiowide','Noto Sans TC','PingFang TC',sans-serif;font-size:1.02rem;font-weight:900;
+    letter-spacing:.1em;color:#a5fbff;
+    background:linear-gradient(92deg,#00f3ff,#ffffff 52%,#ff7ac2);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 9px rgba(0,243,255,.85)) drop-shadow(0 0 22px rgba(255,0,127,.4))}
+  .mode-title::before{content:"⚔ ";-webkit-text-fill-color:#ff007f}
+  .mode-desc{font-family:var(--font-ui);font-size:.76rem;font-weight:700;letter-spacing:.08em;color:#9be9ff;
+    text-shadow:0 0 8px rgba(0,243,255,.55);margin-top:3px}
+  /* Armory cards */
+  .armory-card{--card-accent:#00f3ff;position:relative;overflow:hidden;text-align:left;
+    padding:12px 12px 11px;gap:4px;
+    background:repeating-linear-gradient(to bottom,rgba(255,255,255,.035) 0 1px,transparent 1px 4px),
+      linear-gradient(150deg,rgba(0,243,255,.10),rgba(184,41,255,.08) 55%,rgba(4,6,16,.97));
+    border:1.5px solid var(--card-accent);
+    box-shadow:inset 4px 0 0 var(--card-accent),inset 0 0 22px rgba(0,0,0,.55),0 0 13px rgba(0,243,255,.18)}
+  .armory-card:hover,.armory-card:active{
+    box-shadow:inset 4px 0 0 var(--card-accent),0 0 24px var(--card-accent),inset 0 0 26px rgba(255,255,255,.06);
+    transform:translateY(-1px)}
+  .shop-head{display:flex;align-items:center;gap:9px;padding-right:52px}
+  .shop-icon{flex:0 0 auto;width:36px;height:36px;display:flex;align-items:center;justify-content:center;
+    color:var(--card-accent);
+    clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+    background:radial-gradient(circle at 50% 38%,rgba(255,255,255,.20),rgba(4,6,16,.92) 72%);
+    filter:drop-shadow(0 0 7px var(--card-accent))}
+  .shop-icon .neon-icon{width:21px;height:21px;stroke-width:2}
+  .armory-card .shop-title{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    font-size:1.12rem;font-weight:900;letter-spacing:.12em;line-height:1.15;color:#fff;
+    transform:skewX(-4deg);
+    background:linear-gradient(92deg,var(--card-accent) 0%,#ffffff 52%,#ff7ac2 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 8px var(--card-accent)) drop-shadow(0 0 20px rgba(255,0,127,.35))}
+  .armory-card .shop-desc{font-family:var(--font-ui);font-size:.82rem;font-weight:700;letter-spacing:.1em;
+    color:#9be9ff;text-shadow:0 0 8px rgba(0,243,255,.6);margin:2px 0 5px 45px}
+  .armory-card .price{font-family:'Share Tech Mono','Noto Sans TC',monospace;font-size:1.02rem;font-weight:900;
+    letter-spacing:.08em;color:var(--warning);margin-left:45px;
+    text-shadow:0 0 10px rgba(255,238,0,.95),0 0 26px rgba(255,170,0,.55)}
+  .armory-card .tag{top:9px;right:9px;border-radius:0;padding:3px 8px;
+    clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
+    font-family:var(--font-mono);font-size:.72rem;font-weight:900;color:#04060c;
+    background:linear-gradient(92deg,var(--card-accent),#ffffff);
+    box-shadow:0 0 12px var(--card-accent);border:none}
+  /* Deploy / MP / ad buttons: one line on mobile */
+  .btn-row .action-btn{flex:1 1 0;min-width:0;white-space:nowrap;padding:13px 6px;
+    font-family:'Audiowide','Noto Sans TC','PingFang TC',sans-serif;
+    font-size:clamp(.8rem,3.7vw,1rem);font-weight:900;letter-spacing:.06em}
+  .deploy-btn{color:#02141c;text-shadow:0 0 8px rgba(255,255,255,.75)}
+  .deploy-btn::before{content:"▶";font-size:.85em}
+  .mp-btn{color:#fff;text-shadow:0 0 10px rgba(255,255,255,.85),0 0 22px rgba(255,0,127,.7)}
+  .mp-btn::before{content:"◎"}
+  .btn-ad{flex-basis:100%}
+  /* Other menu headings: gradient neon, not plain */
+  h2{color:#a5fbff;background:linear-gradient(92deg,#00f3ff,#ffffff 55%,#ff7ac2);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 9px rgba(0,243,255,.7))}
+  @media (max-width:560px){
+    .armory-card .shop-title{font-size:1rem;letter-spacing:.08em}
+    .shop-icon{width:31px;height:31px}
+    .armory-card .shop-desc,.armory-card .price{margin-left:40px}
+    .btn-row .action-btn{letter-spacing:.03em}
+  }
   @media (max-width:560px){
     h1{letter-spacing:.03em}
     .sub{letter-spacing:.1em}
@@ -364,39 +472,39 @@
         <p class="sub" style="margin-bottom:0;" data-i18n="sub_title">2.5D 霓虹星區建造 × DIY 彈幕生存 × 多人團隊對戰</p>
       </div>
       <div class="top-bar-actions">
-        <button type="button" class="icon-btn" id="account-btn">👤 <span id="account-name-txt" data-i18n="btn_account">[存檔]</span></button>
-        <button type="button" class="icon-btn" id="open-diy-btn" style="border-color:var(--accent);color:var(--accent);">🎨 DIY</button>
-        <button type="button" class="icon-btn" id="open-afk-btn" style="border-color:var(--success);color:var(--success);">💤 AFK (<span id="afk-menu-badge">0</span>)</button>
-        <button type="button" class="icon-btn" id="open-gacha-btn" style="border-color:var(--neon-pink);color:#ff80bf;">🎰 抽獎</button>
-        <button type="button" class="icon-btn" id="open-mp-btn" style="border-color:var(--purple);color:#d8b4fe;" data-i18n="btn_mp">🌐 聯機</button>
-        <button type="button" class="icon-btn" id="ach-btn">🏆 <span data-i18n="btn_ach">成就</span></button>
-        <button type="button" class="icon-btn" id="open-settings-btn">⚙️ <span data-i18n="btn_settings">設置</span></button>
-        <button type="button" class="icon-btn" id="help-btn">❓</button>
-        <button type="button" class="icon-btn" id="lang-switch-btn">🌐 中/EN</button>
+        <button type="button" class="icon-btn" id="account-btn"><span id="account-name-txt" data-i18n="btn_account">[存檔]</span></button>
+        <button type="button" class="icon-btn" id="open-diy-btn" style="border-color:var(--accent);color:var(--accent);">DIY</button>
+        <button type="button" class="icon-btn" id="open-afk-btn" style="border-color:var(--success);color:var(--success);">AFK (<span id="afk-menu-badge">0</span>)</button>
+        <button type="button" class="icon-btn" id="open-gacha-btn" style="border-color:var(--neon-pink);color:#ff80bf;">抽獎</button>
+        <button type="button" class="icon-btn" id="open-mp-btn" style="border-color:var(--purple);color:#d8b4fe;" data-i18n="btn_mp">聯機</button>
+        <button type="button" class="icon-btn" id="ach-btn"><span data-i18n="btn_ach">成就</span></button>
+        <button type="button" class="icon-btn" id="open-settings-btn"><span data-i18n="btn_settings">設置</span></button>
+        <button type="button" class="icon-btn" id="help-btn">?</button>
+        <button type="button" class="icon-btn" id="lang-switch-btn">中/EN</button>
       </div>
     </div>
 
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
-      <div class="stat-pill gold-text" style="font-size:1rem;">₵ <span id="bank-coins">0</span></div>
-      <div class="stat-pill" style="color:var(--text-muted);font-size:.78rem;"><span data-i18n="lbl_best">最高紀錄:</span> WAVE <span id="best-wave-txt" style="color:var(--accent);">1</span></div>
+    <div class="menu-stats">
+      <div class="stat-pill gold-text menu-coins">₵ <span id="bank-coins">0</span></div>
+      <div class="stat-pill menu-best"><span data-i18n="lbl_best">最高紀錄:</span> WAVE <span id="best-wave-txt" style="color:var(--accent);">1</span></div>
     </div>
 
-    <div style="font-size:.72rem;font-weight:800;color:var(--accent);margin-bottom:4px;" data-i18n="Select_hull">選擇機體 (HULL):</div>
+    <div class="section-label" data-i18n="Select_hull">選擇機體 (HULL):</div>
     <div class="skin-bar" id="skin-selector-bar"></div>
 
-    <div style="margin-bottom:10px;padding:8px 12px;border-radius:10px;background:rgba(0,243,255,.08);border:1.5px solid var(--border-subtle);">
-      <div style="font-size:.8rem;font-weight:900;color:var(--accent);text-shadow:0 0 10px rgba(0,243,255,.8);" data-i18n="mode_classic">⚔️ 經典波次 + 大Boss</div>
-      <div style="font-size:.68rem;color:var(--text-muted);" data-i18n="mode_classic_d">每 5 波必出首領，考驗你嘅防線同走位</div>
+    <div class="mode-card">
+      <div class="mode-title" data-i18n="mode_classic">經典波次 + 大Boss</div>
+      <div class="mode-desc" data-i18n="mode_classic_d">每 5 波必出首領，考驗你嘅防線同走位</div>
     </div>
 
-    <div style="font-size:.72rem;font-weight:800;color:var(--accent);margin-bottom:4px;" data-i18n="lbl_armory">永久強化 (ARMORY):</div>
+    <div class="section-label" data-i18n="lbl_armory">永久強化 (ARMORY):</div>
     <div class="grid" id="shop-container"></div>
 
     <div class="btn-row">
-      <button type="button" class="action-btn" id="start-btn" data-i18n="btn_deploy">🚀 投放作戰單元</button>
+      <button type="button" class="action-btn deploy-btn" id="start-btn" data-i18n="btn_deploy">投放作戰單元</button>
       <!-- 已經刪除 onclick 屬性，防止衝突 -->
-      <button type="button" class="action-btn btn-pink" id="open-mp-btn-2" data-i18n="btn_mp">🌐 聯機對戰</button>
-      <button type="button" class="action-btn btn-ad" id="ad-bonus-btn" data-i18n="btn_ad_500">🎬 領取 +500 ₵</button>
+      <button type="button" class="action-btn btn-pink mp-btn" id="open-mp-btn-2" data-i18n="btn_mp">聯機</button>
+      <button type="button" class="action-btn btn-ad" id="ad-bonus-btn" data-i18n="btn_ad_500">領取 +500 ₵</button>
     </div>
   </div>
 </div>

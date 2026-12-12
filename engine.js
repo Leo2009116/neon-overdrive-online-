@@ -535,8 +535,8 @@ function rollUpgradeChoices() {
   currentChoices.forEach(u => {
     const card = document.createElement("button");
     card.type = "button";
-    card.className = "card";
-    card.innerHTML = `<div><h3>${isEn ? u.en : u.zh}</h3><p>${isEn ? u.descEn : u.descZh}</p></div><div class="price" style="color:var(--accent);">SELECT ➔</div>`;
+    card.className = "card armory-card upgrade-card";
+    card.innerHTML = `<div><h3 class="shop-title">${(isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim()}</h3><p class="shop-desc" style="margin-left:0;">${isEn ? u.descEn : u.descZh}</p></div><div class="price" style="margin-left:0;color:var(--accent);">SELECT ➔</div>`;
     card.onclick = () => { u.apply(player); finishLevelUpStep(); };
     box.appendChild(card);
   });
