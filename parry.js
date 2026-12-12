@@ -30,10 +30,11 @@ const ParrySys = {
     if (this.active > 0) this.active--;
     if (this.cd > 0) this.cd--;
     if (this.flashTick > 0) this.flashTick--;
+    if (this.slowTick > 0) this.slowTick--;
   },
 
   tryParry() {
-    if (this.active <= 0) return false;
+    if (this.active <= 0 || !player || !Number.isFinite(player.x) || !Number.isFinite(player.y)) return false;
 
     this.active = 0;
     this.cd = 0;
@@ -42,22 +43,27 @@ const ParrySys = {
     if (player) player.dashCd = 0;
     this.flashTick = 16;
     this.perfectCount++;
-    this.slowTick = 150;
-    slowmoTick = Math.max(slowmoTick, 150);
+    this.slowTick = 42;
+    slowmoTick = Math.min(60, Math.max(slowmoTick, 42));
+    if (typeof slowmoUntil !== "undefined") slowmoUntil = performance.now() + 900;
 
     AudioSys.playParry();
     screenShake = 11;
 
+    if (shockwaves.length > 24) shockwaves.splice(0, shockwaves.length - 24);
     shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 460, color: "#00f3ff", alpha: 1 });
     shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 320, color: "#ff007f", alpha: 0.9 });
     addParticles(player.x, player.y, "#00f3ff", 26);
     addParticles(player.x, player.y, "#ffee00", 18);
     addFloatText(player.x, player.y - 34, "PERFECT PARRY // CD RESET", "#ffee00");
 
+    let reflected = 0;
     for (let i = enemyBullets.length - 1; i >= 0; i--) {
       const b = enemyBullets[i];
+      if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) { enemyBullets.splice(i, 1); continue; }
       const d = Math.hypot(b.x - player.x, b.y - player.y);
       if (d < 480) {
+        if (++reflected > 24) { enemyBullets.splice(i, 1); continue; }
         enemyBullets.splice(i, 1);
         const a = Math.atan2(b.y - player.y, b.x - player.x);
         bullets.push({
