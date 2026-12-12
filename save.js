@@ -20,7 +20,8 @@ const SaveSys = {
       bulletShape: "CIRCLE", bulletColor: "#00f3ff", bulletTraj: "STRAIGHT",
       bulletScale: 1.0, turretShape: "HEX", turretColor: "#00ff9d"
     },
-    mpFirstWin: false
+    mpFirstWin: false,
+    uiLayout: {}
   },
 
   load() {
@@ -44,6 +45,7 @@ const SaveSys = {
       });
       if (!validIds.includes(this.data.selectedSkin)) this.data.selectedSkin = DEFAULT_SKIN;
       if (typeof this.data.parryCount !== "number") this.data.parryCount = 0;
+      if (!this.data.uiLayout || typeof this.data.uiLayout !== "object") this.data.uiLayout = {};
     } catch (e) { console.warn("[SaveSys] load failed:", e); }
   },
 
@@ -77,6 +79,7 @@ const SaveSys = {
           if (!this.data.unlockedSkins.includes(id)) this.data.unlockedSkins.push(id);
         });
         if (!validIds.includes(this.data.selectedSkin)) this.data.selectedSkin = DEFAULT_SKIN;
+        if (!this.data.uiLayout || typeof this.data.uiLayout !== "object") this.data.uiLayout = {};
         this.save();
         return true;
       }

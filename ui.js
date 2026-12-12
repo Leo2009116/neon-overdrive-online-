@@ -7,6 +7,27 @@ function bindClick(id, handler) {
   if (el) el.onclick = handler;
 }
 
+// Press binding for combat buttons: pointerdown triggers immediately even
+// while the movement finger is held (click is cancelled by touchmove
+// preventDefault during movement, which made skills unusable while moving).
+function bindPress(id, handler) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let lastPressAt = 0;
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    lastPressAt = performance.now();
+    handler(e);
+  });
+  el.addEventListener("touchstart", (e) => { e.stopPropagation(); }, { passive: true });
+  el.onclick = (e) => {
+    // Ignore the synthetic click that follows a pointerdown press.
+    if (performance.now() - lastPressAt < 700) { e.preventDefault(); e.stopPropagation(); return; }
+    handler(e);
+  };
+}
+
 function t(key) {
   const lang = SaveSys?.data?.lang || "zh";
   return (typeof I18N !== "undefined" && I18N[lang] && I18N[lang][key]) ? I18N[lang][key] : key;
@@ -17,6 +38,13 @@ function applyTranslations() {
     const k = el.getAttribute("data-i18n");
     if (k) el.innerHTML = t(k);
   });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => {
+    el.title = t(el.getAttribute("data-i18n-title"));
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
+    el.placeholder = t(el.getAttribute("data-i18n-placeholder"));
+  });
+  document.documentElement.lang = (SaveSys?.data?.lang === "en") ? "en" : "zh-Hant";
   buildRadial();
   updateMenuText();
   if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
@@ -74,8 +102,7 @@ function renderShop() {
     card.className = "card armory-card";
     card.style.setProperty("--card-accent", u.accent);
     card.innerHTML = `
-      <span class="tag">Lv.${lvl}</span>
-      <div class="shop-head"><span class="shop-icon"><svg class="neon-icon" viewBox="0 0 24 24">${u.icon}</svg></span><h3 class="shop-title">${isEn ? u.en : u.zh}</h3></div>
+      <div class="shop-head"><span class="shop-icon"><svg class="neon-icon" viewBox="0 0 24 24">${u.icon}</svg></span><h3 class="shop-title">${isEn ? u.en : u.zh}</h3><span class="tag">Lv.${lvl}</span></div>
       <p class="shop-desc">${isEn ? u.descEn : u.descZh}</p>
       <div class="price">${t("shop_buy")}${cost}</div>`;
     card.onclick = () => {
@@ -148,7 +175,10 @@ function buildRadial() {
     const dx = Math.cos(ang) * R;
     const dy = Math.sin(ang) * R;
     btn.style.transform = `translate(-50%,-50%) translate(${dx}px, ${dy}px)`;
-    btn.onclick = (ev) => { ev.stopPropagation(); AudioSys.init(); selectBuildSlot(d.type); toggleRadial(false); };
+    let _radialPressAt = 0;
+    const _radialPick = (ev) => { ev.preventDefault(); ev.stopPropagation(); AudioSys.init(); selectBuildSlot(d.type); toggleRadial(false); };
+    btn.addEventListener("pointerdown", (ev) => { _radialPressAt = performance.now(); _radialPick(ev); });
+    btn.onclick = (ev) => { if (performance.now() - _radialPressAt < 700) return; _radialPick(ev); };
     box.appendChild(btn);
   });
 }
@@ -220,7 +250,7 @@ bindClick("start-btn", () => {
   syncBodyStateAttr();
 });
 
-bindClick("hud-exit-btn", () => {
+bindPress("hud-exit-btn", () => {
   state = "PAUSE";
   syncBodyStateAttr();
   const pw = document.getElementById("pause-wave-txt"); if (pw) pw.textContent = wave;
@@ -260,17 +290,17 @@ bindClick("pause-quit-btn", backToMainMenuFromRun);
 bindClick("return-menu-btn", backToMainMenuFromRun);
 bindClick("gameover-close-x", backToMainMenuFromRun);
 
-bindClick("dash-btn", openTeleportGrid);
-bindClick("nova-btn", triggerOverdriveBurst);
-bindClick("parry-btn", () => ParrySys.start());
-bindClick("hud-afk-btn", () => AfkSys.toggleAutoBattle());
-bindClick("afk-Quick-btn", () => AfkSys.toggleAutoBattle());
-bindClick("afk-quick-btn", () => AfkSys.toggleAutoBattle());
+bindPress("dash-btn", openTeleportGrid);
+bindPress("nova-btn", triggerOverdriveBurst);
+bindPress("parry-btn", () => ParrySys.start());
+bindPress("hud-afk-btn", () => AfkSys.toggleAutoBattle());
+bindPress("afk-Quick-btn", () => AfkSys.toggleAutoBattle());
+bindPress("afk-quick-btn", () => AfkSys.toggleAutoBattle());
 bindClick("pause-afk-btn", () => { AfkSys.toggleAutoBattle(); resumeFromPause(); });
 
 bindClick("tp-close-btn", closeTeleportGrid);
 
-bindClick("build-fab", (e) => { e.stopPropagation(); if (!isBuildUnlocked()) { syncBuildModeVisibility(); return; } AudioSys.init(); toggleRadial(); });
+bindPress("build-fab", (e) => { e.stopPropagation(); if (!isBuildUnlocked()) { syncBuildModeVisibility(); return; } AudioSys.init(); toggleRadial(); });
 
 document.querySelectorAll("[data-close]").forEach(btn => {
   btn.onclick = () => handleSubModalClose(btn.getAttribute("data-close"));
@@ -299,9 +329,9 @@ function openSettingsModal() {
   const passInput = document.getElementById("set-god-pass-input");
   const passMsg = document.getElementById("set-pass-msg");
   if (GodMode.isPromoActive()) {
-    if (passInput && !passInput.value) passInput.placeholder = "🎟️ 優惠碼已兌換生效";
+    if (passInput && !passInput.value) passInput.placeholder = t("promo_active_ph");
     if (passMsg && !passMsg.textContent) {
-      passMsg.textContent = "🎟️ 專屬優惠碼已生效（免廣告 + 解鎖特權紀錄）";
+      passMsg.textContent = t("msg_promo_active");
       passMsg.style.color = "var(--success)";
     }
   }
@@ -411,10 +441,10 @@ bindClick("set-god-vis-btn", () => { SaveSys.data.settings.showGodBtn = !SaveSys
 bindClick("set-god-off-btn", () => {
   GodMode.disableAll();
   const msg = document.getElementById("set-pass-msg");
-  if (msg) { msg.textContent = "已關閉所有特權開關與加速效果"; msg.style.color = "var(--warning)"; }
+  if (msg) { msg.textContent = t("msg_god_off"); msg.style.color = "var(--warning)"; }
 });
 bindClick("set-reset-btn", () => {
-  if (confirm("警告：此操作將刪除所有星幣、升級與解鎖項目，確定要重置嗎？")) {
+  if (confirm(t("msg_reset_confirm"))) {
     localStorage.removeItem(SaveSys.key);
     GodMode.clearPromo();
     location.reload();
@@ -429,7 +459,11 @@ function toggleLang() {
   renderSkins();
   AchievementSys.render();
   updateMenuText();
-  if (MP.active) MP.updateMPHud();
+  SettingsSys.syncUI();
+  GodMode.syncUI();
+  AfkSys.updateUI();
+  if (typeof DiySys !== "undefined") DiySys.syncLayoutControls();
+  if (typeof MP !== "undefined") { MP.renderLobbyPlayers(); if (MP.active) MP.updateMPHud(); }
 }
 bindClick("lang-switch-btn", toggleLang);
 bindClick("set-lang-btn", toggleLang);
@@ -443,10 +477,10 @@ bindClick("hot-base-save-btn", () => {
     if (v) localStorage.setItem("neon_hot_base", v);
     else localStorage.removeItem("neon_hot_base");
     localStorage.removeItem("neon_hot_ver");
-    msg.textContent = v ? "已儲存，下次啟動會檢查遠端版本。" : "已清空，只使用本地版。";
+    msg.textContent = v ? t("msg_hot_saved") : t("msg_hot_cleared");
     msg.style.color = "var(--success)";
   } catch (e) {
-    msg.textContent = "儲存失敗：" + e.message;
+    msg.textContent = t("msg_save_fail") + e.message;
     msg.style.color = "var(--danger)";
   }
 });
@@ -465,7 +499,7 @@ bindClick("save-callsign-btn", () => {
     SaveSys.data.commanderName = name;
     SaveSys.save();
     updateMenuText();
-    if (msg) { msg.textContent = "指揮官呼號已儲存！"; msg.style.color = "var(--success)"; }
+    if (msg) { msg.textContent = t("msg_callsign_saved"); msg.style.color = "var(--success)"; }
   }
 });
 bindClick("export-save-btn", () => {
@@ -473,17 +507,17 @@ bindClick("export-save-btn", () => {
   const codeBox = document.getElementById("save-code-box"); if (codeBox) codeBox.value = code;
   navigator.clipboard?.writeText(code).catch(() => {});
   const msg = document.getElementById("acc-status-msg");
-  if (msg) { msg.textContent = "代碼已產生並嘗試複製到剪貼簿！"; msg.style.color = "var(--accent)"; }
+  if (msg) { msg.textContent = t("msg_exported"); msg.style.color = "var(--accent)"; }
 });
 bindClick("import-save-btn", () => {
   const codeBox = document.getElementById("save-code-box");
   const msg = document.getElementById("acc-status-msg");
   const code = codeBox ? codeBox.value.trim() : "";
   if (SaveSys.importCode(code)) {
-    if (msg) { msg.textContent = "存檔匯入成功！數據已刷新。"; msg.style.color = "var(--success)"; }
+    if (msg) { msg.textContent = t("msg_import_ok"); msg.style.color = "var(--success)"; }
     updateMenuText(); renderShop(); renderSkins(); AchievementSys.render(); SettingsSys.syncUI();
   } else if (msg) {
-    msg.textContent = "無效的存檔代碼或格式錯誤！"; msg.style.color = "var(--danger)";
+    msg.textContent = t("msg_import_bad"); msg.style.color = "var(--danger)";
   }
 });
 
@@ -498,11 +532,11 @@ function handlePromoRedeem() {
     if (SaveSys?.data?.settings) { SaveSys.data.settings.showGodBtn = true; SaveSys.save(); }
     SettingsSys.syncUI();
     syncBuildModeVisibility();
-    if (input) { input.value = ""; input.placeholder = "🎟️ 優惠碼已兌換生效"; }
-    if (msg) { msg.textContent = "🎉 優惠碼兌換成功！已解鎖免廣告福利與專屬特權面板！"; msg.style.color = "var(--success)"; }
+    if (input) { input.value = ""; input.placeholder = t("promo_active_ph"); }
+    if (msg) { msg.textContent = t("msg_promo_ok"); msg.style.color = "var(--success)"; }
   } else {
     AudioSys.playHit();
-    if (msg) { msg.textContent = "❌ 優惠碼無效或輸入錯誤，請重新確認！"; msg.style.color = "var(--danger)"; }
+    if (msg) { msg.textContent = t("msg_promo_bad"); msg.style.color = "var(--danger)"; }
   }
 }
 
@@ -530,7 +564,7 @@ bindClick("god-gacha-guarantee-btn", () => { GodMode.gachaGuarantee = !GodMode.g
 function requirePromoCodeAlert() {
   if (GodMode.isPromoActive()) return true;
   AudioSys.playHit();
-  alert("🎟️ 此項永久特權需先兌換「活動優惠碼 (Promo Code)」！\n請前往「設置」輸入優惠碼解鎖。");
+  alert(t("msg_promo_required"));
   return false;
 }
 
@@ -574,7 +608,7 @@ bindClick("open-mp-btn", () => {
   if (typeof MP !== "undefined") {
     MP.enterLobby();
   } else {
-    alert("聯機模組未載入，請重新整理頁面或重啟 APP！");
+    alert(t("mp_not_loaded"));
   }
 });
 

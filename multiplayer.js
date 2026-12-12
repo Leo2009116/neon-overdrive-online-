@@ -85,7 +85,7 @@ const MP = {
     
     bind("mp-create-btn", () => {
       document.getElementById("mp-mode-select").classList.add("hidden");
-      this.setStatus("載入模組...");
+      this.setStatus(t("mp_loading_module"));
       this.hostRoom();
     });
     
@@ -97,7 +97,7 @@ const MP = {
     bind("mp-join-confirm-btn", () => {
       const codeEl = document.getElementById("mp-code-input");
       const code = (codeEl?.value || "").trim().toUpperCase();
-      if (code.length !== 6) { alert("請輸入 6 位房間碼"); return; }
+      if (code.length !== 6) { alert(t("mp_need_code")); return; }
       document.getElementById("mp-join-form").classList.add("hidden");
       this.joinRoom(code);
     });
@@ -107,8 +107,8 @@ const MP = {
       if (el) {
         navigator.clipboard?.writeText(el.textContent).then(() => {
           AudioSys.playCoin();
-          alert("房間碼已複製：" + el.textContent);
-        }).catch(() => alert("請手動複製：" + el.textContent));
+          alert(t("mp_code_copied") + el.textContent);
+        }).catch(() => alert(t("mp_copy_manual") + el.textContent));
       }
     });
     
@@ -178,9 +178,9 @@ const MP = {
       document.getElementById("mp-room-code-box")?.classList.remove("hidden");
       document.getElementById("mp-host-controls")?.classList.remove("hidden");
       this.broadcastLobbyState();
-      this.setStatus("等待玩家加入...");
+      this.setStatus(t("mp_waiting"));
     } else {
-      this.setStatus("等待房主開始下一場...");
+      this.setStatus(t("mp_wait_next"));
     }
     this.renderLobbyPlayers();
     state = "MENU"; syncBodyStateAttr();
@@ -224,7 +224,7 @@ const MP = {
           angle: 0, alive: true, name, lastUpdate: performance.now()
         };
         this.showRoomCode(code);
-        this.setStatus("等待玩家加入...");
+        this.setStatus(t("mp_waiting"));
         this.renderLobbyPlayers();
       },
       onMessage: (data, conn) => this.hostHandleMessage(data, conn),
@@ -235,13 +235,13 @@ const MP = {
           if (this._respawnTimers[id]) { clearTimeout(this._respawnTimers[id]); delete this._respawnTimers[id]; }
           this.broadcastLobbyState();
           this.renderLobbyPlayers();
-          if (!this.active) this.setStatus("有玩家已離開，等待玩家加入...");
+          if (!this.active) this.setStatus(t("mp_player_left"));
         }
       },
-      onError: (e) => { if (!this.active) this.setStatus("❌ 連線失敗: " + (e?.message || e)); }
+      onError: (e) => { if (!this.active) this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
     });
 
-    try { await Net.host(); } catch (e) { Net.disconnect(); this.setStatus("❌ 連線失敗: " + (e?.message || e)); }
+    try { await Net.host(); } catch (e) { Net.disconnect(); this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
   },
 
   async joinRoom(code) {
@@ -251,7 +251,7 @@ const MP = {
     this._joinRejected = false;
     const session = ++this._sessionSeq;
 
-    this.setStatus("正在連線...");
+    this.setStatus(t("mp_connecting"));
     Net.disconnect();
     Net.init({
       onOpen: () => { this.myId = Net.myPeerId; Net.send({ type: "join", name }); },
@@ -263,13 +263,13 @@ const MP = {
         document.getElementById("mp-hud")?.classList.add("hidden");
         document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
         if (this._joinRejected) return; // 保留「對戰進行中／房間已滿」訊息畀用戶睇
-        this.setStatus("房主已離開房間");
+        this.setStatus(t("mp_host_left"));
         setTimeout(() => { if (session === this._sessionSeq) this.exitLobby(); }, 2000);
       },
-      onError: (e) => { if (!this.active) this.setStatus("❌ 連線失敗: " + (e?.message || e)); }
+      onError: (e) => { if (!this.active) this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
     });
 
-    try { await Net.join(code); } catch (e) { Net.disconnect(); this.setStatus("❌ 連線失敗: " + (e?.message || e)); }
+    try { await Net.join(code); } catch (e) { Net.disconnect(); this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
   },
 
   showRoomCode(code) {
@@ -286,12 +286,12 @@ const MP = {
     if (data.type === "join") {
       const id = conn.peer;
       if (this.active) {
-        Net.sendTo(conn, { type: "error", msg: "對戰進行中，請等下一場再加入" });
+        Net.sendTo(conn, { type: "error", msgKey: "mp_in_match", msg: t("mp_in_match") });
         setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
         return;
       }
       if (!this.players[id] && Object.keys(this.players).length >= MP_CONFIG.MAX_PLAYERS) {
-        Net.sendTo(conn, { type: "error", msg: "房間已滿" });
+        Net.sendTo(conn, { type: "error", msgKey: "mp_room_full", msg: t("mp_room_full") });
         setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
         return;
       }
@@ -344,7 +344,7 @@ const MP = {
     if (data.type === "welcome") {
       this._joinRejected = false;
       this.myId = data.yourId; this.myTeam = data.yourTeam;
-      this.setStatus("準備完成 · " + (this.myTeam === "red" ? "🔴 紅隊" : "🔵 藍隊"));
+      this.setStatus(t("mp_ready") + " · " + t(this.myTeam === "red" ? "mp_team_red" : "mp_team_blue"));
     } else if (data.type === "lobby") {
       if (this.active) return;
       const map = {};
@@ -403,7 +403,7 @@ const MP = {
       this.updateMPHud();
     } else if (data.type === "error") {
       this._joinRejected = true;
-      this.setStatus(data.msg || "錯誤");
+      this.setStatus(data.msgKey ? t(data.msgKey) : (data.msg || t("mp_error_generic")));
       document.getElementById("mp-mode-select")?.classList.remove("hidden");
       document.getElementById("mp-join-form")?.classList.add("hidden");
     }
@@ -425,7 +425,7 @@ const MP = {
 
   hostStartMatch() {
     if (!this.isHost) return;
-    if (Object.keys(this.players).length < 1) { alert("至少需要 1 名玩家"); return; }
+    if (Object.keys(this.players).length < 1) { alert(t("mp_need_player")); return; }
     
     const obs = [];
     let attempts = 0;
@@ -738,9 +738,9 @@ const MP = {
       overlay.classList.remove("hidden");
       const titleEl = document.getElementById("mp-result-title");
       if (titleEl) {
-        if (winner === "draw") titleEl.textContent = "🤝 平局";
-        else if (winner === this.myTeam) titleEl.textContent = "🎉 勝利！";
-        else titleEl.textContent = "💀 戰敗";
+        if (winner === "draw") titleEl.textContent = t("mp_draw");
+        else if (winner === this.myTeam) titleEl.textContent = t("mp_win");
+        else titleEl.textContent = t("mp_lose");
         titleEl.style.color = (winner === this.myTeam) ? "var(--success)" : "var(--danger)";
       }
       const scoreEl = document.getElementById("mp-result-score");
@@ -756,7 +756,7 @@ const MP = {
     if (myHp && me) myHp.textContent = `${Math.ceil(me.hp)}/${MP_CONFIG.PLAYER_HP}`;
     const myHpBar = document.getElementById("mp-my-hp-bar"); if (myHpBar && me) myHpBar.style.width = `${Math.max(0, (me.hp / MP_CONFIG.PLAYER_HP) * 100)}%`;
     const myTeamEl = document.getElementById("mp-my-team");
-    if (myTeamEl) { myTeamEl.textContent = this.myTeam === "red" ? "🔴 紅隊" : "🔵 藍隊"; myTeamEl.style.color = this.myTeam === "red" ? "#ff0055" : "#00aaff"; }
+    if (myTeamEl) { myTeamEl.textContent = t(this.myTeam === "red" ? "mp_team_red" : "mp_team_blue"); myTeamEl.style.color = this.myTeam === "red" ? "#ff0055" : "#00aaff"; }
     const timerEl = document.getElementById("mp-timer");
     if (timerEl) {
       if (!this.matchEnd) timerEl.textContent = "--:--";
@@ -776,7 +776,7 @@ const MP = {
       div.style.cssText = `padding:8px;border-radius:8px;margin-bottom:6px;border:1.5px solid ${p.team === "red" ? "#ff0055" : "#00aaff"};background:rgba(12,18,34,.9);font-size:.82rem;display:flex;justify-content:space-between;`;
       // 玩家名係遠端輸入，唔可以用 innerHTML，否則可以注入 HTML。
       const nameSpan = document.createElement("span");
-      nameSpan.textContent = `${p.team === "red" ? "🔴" : "🔵"} ${p.name || "Player"}${id === this.myId ? " (你)" : ""}`;
+      nameSpan.textContent = `${p.team === "red" ? "🔴" : "🔵"} ${p.name || "Player"}${id === this.myId ? " " + t("mp_you") : ""}`;
       const teamSpan = document.createElement("span");
       teamSpan.style.color = p.team === "red" ? "#ff0055" : "#00aaff";
       teamSpan.style.fontWeight = "800";
@@ -836,12 +836,12 @@ const MP = {
         ctx.fillStyle = "#060a14"; ctx.fill();
         ctx.strokeStyle = teamCol; ctx.lineWidth = 2.5; ctx.shadowColor = teamCol; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
         ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
-        ctx.fillStyle = teamCol; ctx.font = "700 11px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = teamCol; ctx.shadowBlur = 8; ctx.textAlign = "center"; ctx.fillText(this.myName + " (You)", me.x, me.y - 28); ctx.shadowBlur = 0;
+        ctx.fillStyle = teamCol; ctx.font = "700 11px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = teamCol; ctx.shadowBlur = 8; ctx.textAlign = "center"; ctx.fillText(this.myName + " " + t("mp_you"), me.x, me.y - 28); ctx.shadowBlur = 0;
         const bw = 40; ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(me.x - bw / 2, me.y - 24, bw, 5);
         ctx.fillStyle = teamCol; ctx.fillRect(me.x - bw / 2, me.y - 24, bw * (me.hp / MP_CONFIG.PLAYER_HP), 5);
       }
     } else {
-      ctx.save(); ctx.fillStyle = "rgba(255,0,85,.7)"; ctx.font = "700 16px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = "#ff0055"; ctx.shadowBlur = 12; ctx.textAlign = "center"; ctx.fillText("☠️ 重生中(3s)...", me.x, me.y - 30); ctx.restore();
+      ctx.save(); ctx.fillStyle = "rgba(255,0,85,.7)"; ctx.font = "700 16px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = "#ff0055"; ctx.shadowBlur = 12; ctx.textAlign = "center"; ctx.fillText(t("mp_respawning"), me.x, me.y - 30); ctx.restore();
     }
 
     this.bullets.forEach(b => {

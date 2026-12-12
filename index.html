@@ -349,6 +349,52 @@
     .top-bar-actions{gap:4px}
     .top-bar-actions .icon-btn{padding:3px 6px;font-size:.68rem}
   }
+
+  /* ===== SPACING FIX v3: no title/tag overlap, zh+en @390px ===== */
+  .panel{padding:16px 16px 18px}
+  .top-bar{gap:10px;margin-bottom:12px;padding-bottom:10px}
+  .top-bar-actions{gap:6px}
+  .menu-stats{margin:4px 0 10px;gap:8px}
+  .section-label{margin:14px 0 8px;line-height:1.35}
+  .skin-bar{gap:8px;padding:2px 2px 10px;margin-bottom:6px}
+  .skin-chip{padding:8px 14px;white-space:nowrap}
+  .skin-name{font-size:.82rem;letter-spacing:.06em;white-space:nowrap}
+  .mode-card{padding:13px 15px;margin-bottom:6px}
+  .mode-title{font-size:clamp(.92rem,4.4vw,1.05rem);letter-spacing:.06em;line-height:1.35}
+  .mode-desc{margin-top:5px;line-height:1.45}
+  .grid{gap:10px;margin:8px 0 14px}
+  .armory-card{padding:12px;gap:6px;min-height:118px}
+  .shop-head{display:flex;align-items:center;gap:8px;padding-right:0;min-width:0}
+  .shop-icon{width:32px;height:32px}
+  .armory-card .shop-title{flex:1 1 auto;min-width:0;font-size:clamp(.8rem,3.9vw,1.02rem);
+    letter-spacing:.03em;line-height:1.25;overflow-wrap:break-word}
+  .armory-card .tag{position:static;flex:0 0 auto;margin-left:auto;padding:3px 7px;font-size:.68rem;white-space:nowrap}
+  .armory-card .shop-desc{margin:2px 0 4px 40px;font-size:.8rem;letter-spacing:.05em;line-height:1.35}
+  .armory-card .price{margin-left:40px;font-size:clamp(.8rem,3.8vw,.98rem);letter-spacing:.04em;white-space:nowrap;line-height:1.3}
+  .btn-row{gap:10px;margin-top:12px}
+  .btn-row .action-btn{padding:14px 8px;line-height:1.3}
+  /* Skill/HUD buttons: reliable multitouch press, customisable transform */
+  .skill-btn,#build-fab,.icon-btn{touch-action:none;-webkit-user-select:none;user-select:none}
+  .skill-btn,#build-fab-wrap,#hud .icon-btn{transform-origin:center center;will-change:transform}
+  .skill-btn:active{filter:brightness(1.5)}
+  /* DIY button-layout controls */
+  .layout-controls{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .layout-controls select{width:100%;background:#0f172a;color:#fff;border:1.5px solid var(--accent);
+    padding:9px 10px;font-family:var(--font-cyber);font-size:.85rem;letter-spacing:.06em}
+  .layout-row{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--bg-card);
+    border:1px solid var(--border-subtle);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+  .layout-row label{flex:0 0 118px;font-size:.78rem;font-weight:800;letter-spacing:.06em;color:#a5fbff;
+    text-shadow:0 0 8px rgba(0,243,255,.6)}
+  .layout-row input[type=range]{flex:1;accent-color:#00f3ff;min-width:0}
+  .layout-val{flex:0 0 52px;text-align:right;font-family:var(--font-mono);font-size:.8rem;color:var(--warning);
+    text-shadow:0 0 9px rgba(255,238,0,.8)}
+  @media (max-width:560px){
+    .panel{padding:13px 12px 15px}
+    .armory-card{padding:10px;min-height:108px}
+    .shop-icon{width:28px;height:28px}
+    .armory-card .shop-desc,.armory-card .price{margin-left:36px}
+    .layout-row label{flex-basis:96px;font-size:.72rem}
+  }
 </style>
 </head>
 <body data-state="MENU">
@@ -360,7 +406,7 @@
 <div id="ach-toast">
   <div class="ach-icon" id="ach-toast-icon">🏆</div>
   <div>
-    <div style="font-size:.68rem;color:var(--warning);font-weight:800;font-family:var(--font-cyber);">ACHIEVEMENT UNLOCKED</div>
+    <div style="font-size:.68rem;color:var(--warning);font-weight:800;font-family:var(--font-cyber);" data-i18n="ach_unlocked">ACHIEVEMENT UNLOCKED</div>
     <div style="font-size:.88rem;font-weight:800;color:#fff;" id="ach-toast-title">First Blood</div>
   </div>
 </div>
@@ -382,8 +428,8 @@
       <button type="button" class="icon-btn" id="hud-afk-btn">◈ AFK: OFF</button>
       <button type="button" class="icon-btn" id="hud-diy-btn">🎨 DIY</button>
       <button type="button" class="icon-btn hidden" id="hud-god-btn" style="border-color:var(--warning);color:var(--warning);">⚡ GOD</button>
-      <button type="button" class="icon-btn" id="hud-fullscreen-btn" title="全屏">⛶</button>
-      <button type="button" class="icon-btn" id="hud-settings-btn">⚙️</button>
+      <button type="button" class="icon-btn" id="hud-fullscreen-btn" title="全屏" data-i18n-title="hud_fullscreen_title">⛶</button>
+      <button type="button" class="icon-btn" id="hud-settings-btn" title="設置" data-i18n-title="hud_settings_title">⚙️</button>
       <button type="button" class="icon-btn" id="hud-exit-btn" style="border-color:rgba(255,0,85,.6);color:#ff4d88;" data-i18n="hud_pause">⏸ 暫停</button>
     </div>
     <div class="stat-pill" style="margin-top:2px;"><span data-i18n="hud_wave">WAVE</span> <span id="wave-text" style="color:var(--accent);">1</span></div>
@@ -422,29 +468,29 @@
 <div id="build-radial" class="hidden"></div>
 
 <div id="god-panel" class="hidden">
-  <h4><span>⚡ GOD CONSOLE</span><button type="button" class="icon-btn" id="god-close-btn" style="padding:2px 6px;">✕</button></h4>
-  <div id="god-auth-badge" style="font-size:.66rem;color:var(--danger);margin-bottom:6px;">🔒 未授權：不計紀錄</div>
-  <div class="god-row"><span>無敵模式</span><button type="button" class="god-toggle" id="god-inv-btn">OFF</button></div>
-  <div class="god-row"><span>一擊必殺</span><button type="button" class="god-toggle" id="god-ohk-btn">OFF</button></div>
-  <div class="god-row"><span>技能零冷卻</span><button type="button" class="god-toggle" id="god-cd-btn">OFF</button></div>
-  <div class="god-row"><span>全圖吸寶石</span><button type="button" class="god-toggle" id="god-mag-btn">OFF</button></div>
-  <div class="god-row"><span>遊戲速度</span><button type="button" class="god-toggle" id="god-spd-btn">1x</button></div>
-  <div class="god-row"><span>刷怪倍率</span><button type="button" class="god-toggle" id="god-spw-btn">1x</button></div>
+  <h4><span data-i18n="god_console">⚡ GOD CONSOLE</span><button type="button" class="icon-btn" id="god-close-btn" style="padding:2px 6px;">✕</button></h4>
+  <div id="god-auth-badge" style="font-size:.66rem;color:var(--danger);margin-bottom:6px;" data-i18n="god_auth_no">🔒 未授權：不計紀錄</div>
+  <div class="god-row"><span data-i18n="god_inv">無敵模式</span><button type="button" class="god-toggle" id="god-inv-btn">OFF</button></div>
+  <div class="god-row"><span data-i18n="god_ohk">一擊必殺</span><button type="button" class="god-toggle" id="god-ohk-btn">OFF</button></div>
+  <div class="god-row"><span data-i18n="god_cd">技能零冷卻</span><button type="button" class="god-toggle" id="god-cd-btn">OFF</button></div>
+  <div class="god-row"><span data-i18n="god_mag">全圖吸寶石</span><button type="button" class="god-toggle" id="god-mag-btn">OFF</button></div>
+  <div class="god-row"><span data-i18n="god_spd">遊戲速度</span><button type="button" class="god-toggle" id="god-spd-btn">1x</button></div>
+  <div class="god-row"><span data-i18n="god_spw">刷怪倍率</span><button type="button" class="god-toggle" id="god-spw-btn">1x</button></div>
   <div style="height:1px;background:rgba(255,238,0,.3);margin:8px 0;"></div>
-  <div style="font-size:.66rem;color:var(--warning);font-weight:800;margin-bottom:5px;">💰 資源控制</div>
-  <div class="god-row"><span>無限星幣</span><button type="button" class="god-toggle" id="god-infcoin-btn">OFF</button></div>
-  <div class="god-row build-god-row hidden"><span>無限建造幣</span><button type="button" class="god-toggle" id="god-bc-inf-btn">OFF</button></div>
-  <div class="god-row build-god-row hidden"><span>建造幣 +1000</span><button type="button" class="god-toggle" id="god-bc-add-btn">+1000</button></div>
+  <div style="font-size:.66rem;color:var(--warning);font-weight:800;margin-bottom:5px;" data-i18n="god_resources">💰 資源控制</div>
+  <div class="god-row"><span data-i18n="god_infcoin">無限星幣</span><button type="button" class="god-toggle" id="god-infcoin-btn">OFF</button></div>
+  <div class="god-row build-god-row hidden"><span data-i18n="god_bc_inf">無限建造幣</span><button type="button" class="god-toggle" id="god-bc-inf-btn">OFF</button></div>
+  <div class="god-row build-god-row hidden"><span data-i18n="god_bc_add">建造幣 +1000</span><button type="button" class="god-toggle" id="god-bc-add-btn">+1000</button></div>
   <div style="height:1px;background:rgba(255,238,0,.3);margin:8px 0;"></div>
-  <div style="font-size:.66rem;color:var(--warning);font-weight:800;margin-bottom:5px;">🎰 抽獎控制</div>
-  <div class="god-row"><span>幸運倍率</span><button type="button" class="god-toggle" id="god-luck-btn">1x</button></div>
-  <div class="god-row"><span>必出未解鎖機體</span><button type="button" class="god-toggle" id="god-gacha-guarantee-btn">OFF</button></div>
+  <div style="font-size:.66rem;color:var(--warning);font-weight:800;margin-bottom:5px;" data-i18n="god_gacha_ctrl">🎰 抽獎控制</div>
+  <div class="god-row"><span data-i18n="god_luck">幸運倍率</span><button type="button" class="god-toggle" id="god-luck-btn">1x</button></div>
+  <div class="god-row"><span data-i18n="god_guarantee">必出未解鎖機體</span><button type="button" class="god-toggle" id="god-gacha-guarantee-btn">OFF</button></div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px;">
-    <button type="button" class="icon-btn" id="god-unlock-all-btn" style="justify-content:center;grid-column:1/-1;color:var(--neon-pink);border-color:var(--neon-pink);">解鎖全部機體</button>
-    <button type="button" class="icon-btn" id="god-coin-btn" style="justify-content:center;color:var(--warning);border-color:var(--warning);">+10萬星幣</button>
-    <button type="button" class="icon-btn" id="god-lvl-btn" style="justify-content:center;">+1 升級</button>
-    <button type="button" class="icon-btn" id="god-boss-btn" style="justify-content:center;">召喚BOSS</button>
-    <button type="button" class="icon-btn" id="god-nuke-btn" style="justify-content:center;">清場秒殺</button>
+    <button type="button" class="icon-btn" id="god-unlock-all-btn" style="justify-content:center;grid-column:1/-1;color:var(--neon-pink);border-color:var(--neon-pink);" data-i18n="god_unlock_all">解鎖全部機體</button>
+    <button type="button" class="icon-btn" id="god-coin-btn" style="justify-content:center;color:var(--warning);border-color:var(--warning);" data-i18n="god_coin10">+10萬星幣</button>
+    <button type="button" class="icon-btn" id="god-lvl-btn" style="justify-content:center;" data-i18n="god_lvl">+1 升級</button>
+    <button type="button" class="icon-btn" id="god-boss-btn" style="justify-content:center;" data-i18n="god_boss">召喚BOSS</button>
+    <button type="button" class="icon-btn" id="god-nuke-btn" style="justify-content:center;" data-i18n="god_nuke">清場秒殺</button>
   </div>
 </div>
 
@@ -458,8 +504,8 @@
 <div id="teleport-overlay" class="hidden">
   <div class="tp-panel">
     <button type="button" class="tp-close" id="tp-close-btn">✕</button>
-    <div class="tp-head">📡 座標傳送 // GRID WARP</div>
-    <div class="tp-sub">選擇 Xi + Zj 星區座標進行相位跳躍</div>
+    <div class="tp-head" data-i18n="tp_head">📡 座標傳送 // GRID WARP</div>
+    <div class="tp-sub" data-i18n="tp_sub">選擇 Xi + Zj 星區座標進行相位跳躍</div>
     <div class="tp-grid" id="tp-grid"></div>
   </div>
 </div>
@@ -475,7 +521,7 @@
         <button type="button" class="icon-btn" id="account-btn"><span id="account-name-txt" data-i18n="btn_account">[存檔]</span></button>
         <button type="button" class="icon-btn" id="open-diy-btn" style="border-color:var(--accent);color:var(--accent);">DIY</button>
         <button type="button" class="icon-btn" id="open-afk-btn" style="border-color:var(--success);color:var(--success);">AFK (<span id="afk-menu-badge">0</span>)</button>
-        <button type="button" class="icon-btn" id="open-gacha-btn" style="border-color:var(--neon-pink);color:#ff80bf;">抽獎</button>
+        <button type="button" class="icon-btn" id="open-gacha-btn" style="border-color:var(--neon-pink);color:#ff80bf;" data-i18n="btn_gacha">抽獎</button>
         <button type="button" class="icon-btn" id="open-mp-btn" style="border-color:var(--purple);color:#d8b4fe;" data-i18n="btn_mp">聯機</button>
         <button type="button" class="icon-btn" id="ach-btn"><span data-i18n="btn_ach">成就</span></button>
         <button type="button" class="icon-btn" id="open-settings-btn"><span data-i18n="btn_settings">設置</span></button>
@@ -540,7 +586,7 @@
       <button type="button" class="icon-btn" id="mp-copy-code-btn" style="margin-top:6px;border-color:var(--warning);color:var(--warning);" data-i18n="mp_copy">📋 複製房間碼</button>
     </div>
 
-    <div style="font-size:.75rem;color:var(--text-muted);margin-top:12px;margin-bottom:4px;">玩家列表：</div>
+    <div style="font-size:.75rem;color:var(--text-muted);margin-top:12px;margin-bottom:4px;" data-i18n="mp_players">玩家列表：</div>
     <div id="mp-player-list" style="max-height:180px;overflow-y:auto;"></div>
 
     <div id="mp-host-controls" class="hidden btn-row" style="margin-top:14px;">
@@ -566,37 +612,58 @@
   <div class="panel" style="max-width:520px;">
     <button type="button" class="close-x-btn" data-close="diy-overlay">✕</button>
     <h2 style="color:var(--accent);margin-bottom:4px;" data-i18n="diy_title">🎨 賽博 DIY 工坊</h2>
-    <p class="sub" data-i18n="diy_sub">自訂彈幕與炮塔外觀</p>
+    <p class="sub" data-i18n="diy_sub2">自訂彈幕、炮塔外觀與戰鬥按鍵</p>
     <div class="diy-tabs">
       <div class="diy-tab active" data-diytab="weapon" data-i18n="diy_tab_wpn">💥 彈幕設定</div>
       <div class="diy-tab" data-diytab="turret" data-i18n="diy_tab_turret">🗼 炮塔造型</div>
+      <div class="diy-tab" data-diytab="buttons" data-i18n="diy_tab_buttons">⬢ 按鍵佈局</div>
     </div>
     <div id="diy-panel-weapon">
-      <div class="setting-row"><span>彈幕形狀</span>
+      <div class="setting-row"><span data-i18n="diy_bullet_shape">彈幕形狀</span>
         <select id="diy-bullet-shape" style="background:#0f172a;color:#fff;border:1px solid var(--accent);padding:5px 8px;border-radius:6px;font-family:inherit;">
-          <option value="CIRCLE">能量球</option><option value="STAR">手裏劍</option><option value="HEART">霓虹心</option><option value="DIAMOND">晶體刃</option><option value="LASER">激光束</option>
+          <option value="CIRCLE" data-i18n="opt_energy_ball">能量球</option><option value="STAR" data-i18n="opt_shuriken">手裏劍</option><option value="HEART" data-i18n="opt_heart">霓虹心</option><option value="DIAMOND" data-i18n="opt_crystal">晶體刃</option><option value="LASER" data-i18n="opt_laser">激光束</option>
         </select></div>
-      <div class="setting-row"><span>彈幕顏色</span><input type="color" id="diy-bullet-color" value="#00f3ff" style="width:46px;height:30px;border:none;background:transparent;cursor:pointer;"></div>
-      <div class="setting-row"><span>彈道軌跡</span>
+      <div class="setting-row"><span data-i18n="diy_bullet_color">彈幕顏色</span><input type="color" id="diy-bullet-color" value="#00f3ff" style="width:46px;height:30px;border:none;background:transparent;cursor:pointer;"></div>
+      <div class="setting-row"><span data-i18n="diy_bullet_traj">彈道軌跡</span>
         <select id="diy-bullet-traj" style="background:#0f172a;color:#fff;border:1px solid var(--accent);padding:5px 8px;border-radius:6px;font-family:inherit;">
-          <option value="STRAIGHT">直線直射</option><option value="WAVE">正弦波浪</option><option value="SPIRAL">螺旋擴散</option>
+          <option value="STRAIGHT" data-i18n="opt_straight">直線直射</option><option value="WAVE" data-i18n="opt_wave">正弦波浪</option><option value="SPIRAL" data-i18n="opt_spiral">螺旋擴散</option>
         </select></div>
-      <div class="setting-row"><span>彈體大小 (<span id="diy-bsize-val">1.0x</span>)</span><input type="range" id="diy-bsize-slider" min="0.6" max="2.2" step="0.2" value="1.0"></div>
+      <div class="setting-row"><span><span data-i18n="diy_bullet_size">彈體大小</span> (<span id="diy-bsize-val">1.0x</span>)</span><input type="range" id="diy-bsize-slider" min="0.6" max="2.2" step="0.2" value="1.0"></div>
     </div>
     <div id="diy-panel-turret" class="hidden">
-      <div class="setting-row"><span>炮塔底座幾何</span>
+      <div class="setting-row"><span data-i18n="diy_turret_shape">炮塔底座幾何</span>
         <select id="diy-turret-shape" style="background:#0f172a;color:#fff;border:1px solid var(--accent);padding:5px 8px;border-radius:6px;font-family:inherit;">
-          <option value="HEX">六角蜂巢</option><option value="OCTA">八角重裝</option><option value="TRI">三角稜鏡</option>
+          <option value="HEX" data-i18n="opt_hex">六角蜂巢</option><option value="OCTA" data-i18n="opt_octa">八角重裝</option><option value="TRI" data-i18n="opt_tri">三角稜鏡</option>
         </select></div>
-      <div class="setting-row"><span>炮塔主題色</span><input type="color" id="diy-turret-color" value="#00ff9d" style="width:46px;height:30px;border:none;background:transparent;cursor:pointer;"></div>
+      <div class="setting-row"><span data-i18n="diy_turret_color">炮塔主題色</span><input type="color" id="diy-turret-color" value="#00ff9d" style="width:46px;height:30px;border:none;background:transparent;cursor:pointer;"></div>
       <div style="margin-top:8px;background:rgba(4,6,12,.9);border:1px solid var(--border-subtle);border-radius:10px;padding:8px;text-align:center;">
-        <div style="font-size:.7rem;color:var(--accent);font-weight:800;margin-bottom:4px;">極簡 NEON 建築預覽</div>
+        <div style="font-size:.7rem;color:var(--accent);font-weight:800;margin-bottom:4px;" data-i18n="diy_preview">極簡 NEON 建築預覽</div>
         <canvas id="diy-turret-preview-canvas" width="440" height="96" style="width:100%;max-width:440px;height:96px;margin:0 auto;border-radius:6px;"></canvas>
       </div>
     </div>
+
+    <div id="diy-panel-buttons" class="hidden">
+      <div class="section-label" data-i18n="layout_title">戰鬥按鍵自定義</div>
+      <p class="sub" data-i18n="layout_sub">揀按鍵，調大小同位置，即時生效並自動儲存</p>
+      <div class="layout-controls">
+        <label style="font-size:.78rem;font-weight:800;color:#a5fbff;" data-i18n="layout_select">選擇按鍵</label>
+        <select id="layout-btn-select"></select>
+        <div class="layout-row"><label data-i18n="layout_size">大小</label>
+          <input type="range" id="layout-size-slider" min="0.7" max="1.6" step="0.05" value="1">
+          <span class="layout-val" id="layout-size-val">1.00x</span></div>
+        <div class="layout-row"><label data-i18n="layout_x">左右位置 (X)</label>
+          <input type="range" id="layout-x-slider" min="-140" max="140" step="2" value="0">
+          <span class="layout-val" id="layout-x-val">0</span></div>
+        <div class="layout-row"><label data-i18n="layout_y">上下位置 (Y)</label>
+          <input type="range" id="layout-y-slider" min="-180" max="120" step="2" value="0">
+          <span class="layout-val" id="layout-y-val">0</span></div>
+        <button type="button" class="action-btn btn-secondary" id="layout-reset-btn" data-i18n="layout_reset">↺ 重置所有按鍵佈局</button>
+        <div id="layout-msg" style="font-size:.72rem;color:var(--success);min-height:14px;"></div>
+      </div>
+    </div>
     <div class="btn-row" style="margin-top:12px;">
-      <button type="button" class="action-btn btn-success" id="diy-save-btn">💾 儲存並套用 DIY</button>
-      <button type="button" class="action-btn btn-secondary" data-close="diy-overlay">關閉</button>
+      <button type="button" class="action-btn btn-success" id="diy-save-btn" data-i18n="diy_save">💾 儲存並套用 DIY</button>
+      <button type="button" class="action-btn btn-secondary" data-close="diy-overlay" data-i18n="btn_close">關閉</button>
     </div>
   </div>
 </div>
@@ -604,33 +671,33 @@
 <div id="settings-overlay" class="overlay modal-overlay hidden">
   <div class="panel" style="max-width:480px;">
     <button type="button" class="close-x-btn" data-close="settings-overlay">✕</button>
-    <h2 id="settings-title-secret" style="color:var(--accent);margin-bottom:4px;cursor:pointer;" title="連點 5 下解鎖隱藏選單" data-i18n="set_title">⚙️ 系統設置</h2>
+    <h2 id="settings-title-secret" style="color:var(--accent);margin-bottom:4px;cursor:pointer;" title="連點 5 下解鎖隱藏選單" data-i18n-title="set_secret_title" data-i18n="set_title">⚙️ 系統設置</h2>
     <p class="sub" data-i18n="set_sub">調整音效、畫質與語言</p>
     <div class="setting-row"><span data-i18n="set_sfx">🔊 遊戲音效</span><button type="button" class="icon-btn" id="set-sfx-btn">ON</button></div>
     <div class="setting-row"><span data-i18n="set_glow">✨ 雙層霓虹光暈</span><button type="button" class="icon-btn" id="set-glow-btn">ON</button></div>
     <div class="setting-row"><span data-i18n="set_map">🗺️ 顯示雷達小地圖</span><button type="button" class="icon-btn" id="set-map-btn">ON</button></div>
     <div class="setting-row"><span data-i18n="set_god_vis">⚡ 顯示 GOD 按鈕</span><button type="button" class="icon-btn" id="set-god-vis-btn">OFF</button></div>
-    <div class="setting-row"><span data-i18n="set_god_off">🧹 一鍵關閉所有作弊</span><button type="button" class="icon-btn" id="set-god-off-btn" style="border-color:var(--warning);color:var(--warning);">執行</button></div>
+    <div class="setting-row"><span data-i18n="set_god_off">🧹 一鍵關閉所有作弊</span><button type="button" class="icon-btn" id="set-god-off-btn" style="border-color:var(--warning);color:var(--warning);" data-i18n="set_execute">執行</button></div>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span data-i18n="set_god_pass">🎟️ 活動優惠碼</span><span id="set-god-status" style="font-size:.7rem;color:var(--text-muted);">未驗證</span>
       </div>
       <div style="display:flex;gap:6px;">
-        <input type="password" id="set-god-pass-input" placeholder="輸入優惠碼解鎖..." style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid var(--border-subtle);background:#04060c;color:#fff;font-family:inherit;">
-        <button type="button" class="icon-btn" id="set-god-pass-btn" style="border-color:var(--accent);color:var(--accent);">兌換</button>
+        <input type="password" id="set-god-pass-input" placeholder="輸入優惠碼解鎖..." data-i18n-placeholder="promo_placeholder2" style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid var(--border-subtle);background:#04060c;color:#fff;font-family:inherit;">
+        <button type="button" class="icon-btn" id="set-god-pass-btn" style="border-color:var(--accent);color:var(--accent);" data-i18n="btn_redeem">兌換</button>
       </div>
       <div id="set-pass-msg" style="font-size:.7rem;min-height:14px;"></div>
     </div>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-      <span>📡 熱更新伺服器網址（留空＝只用本地）</span>
+      <span data-i18n="set_hot_base">📡 熱更新伺服器網址（留空＝只用本地）</span>
       <div style="display:flex;gap:6px;">
         <input type="text" id="hot-base-input" placeholder="https://your.host/neon/" style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid var(--border-subtle);background:#04060c;color:var(--accent);font-family:var(--font-mono);font-size:.75rem;">
-        <button type="button" class="icon-btn" id="hot-base-save-btn" style="border-color:var(--success);color:var(--success);">儲存</button>
+        <button type="button" class="icon-btn" id="hot-base-save-btn" style="border-color:var(--success);color:var(--success);" data-i18n="btn_save">儲存</button>
       </div>
       <div id="hot-base-msg" style="font-size:.68rem;color:var(--text-muted);min-height:14px;"></div>
     </div>
     <div class="setting-row"><span data-i18n="set_lang">🌐 介面語言</span><button type="button" class="icon-btn" id="set-lang-btn">繁體中文 / EN</button></div>
-    <div class="setting-row"><span style="color:var(--danger);" data-i18n="set_reset">⚠️ 重置所有存檔</span><button type="button" class="icon-btn" id="set-reset-btn" style="border-color:var(--danger);color:var(--danger);">重置</button></div>
+    <div class="setting-row"><span style="color:var(--danger);" data-i18n="set_reset">⚠️ 重置所有存檔</span><button type="button" class="icon-btn" id="set-reset-btn" style="border-color:var(--danger);color:var(--danger);" data-i18n="set_reset_btn">重置</button></div>
     <div class="btn-row"><button type="button" class="action-btn btn-secondary" data-close="settings-overlay" data-i18n="btn_close">關閉</button></div>
   </div>
 </div>
@@ -646,8 +713,8 @@
     <div class="btn-row" style="flex-direction:column;">
       <button type="button" class="action-btn" id="pause-resume-btn" data-i18n="btn_resume">▶️ 繼續作戰</button>
       <button type="button" class="action-btn btn-success" id="pause-afk-btn" data-i18n="btn_pause_afk">🤖 切換 AFK 託管並繼續</button>
-      <button type="button" class="action-btn btn-secondary" id="pause-diy-btn">🎨 打開 DIY 工坊</button>
-      <button type="button" class="action-btn btn-secondary" id="pause-settings-btn">⚙️ 系統設置</button>
+      <button type="button" class="action-btn btn-secondary" id="pause-diy-btn" data-i18n="pause_diy">🎨 打開 DIY 工坊</button>
+      <button type="button" class="action-btn btn-secondary" id="pause-settings-btn" data-i18n="pause_settings">⚙️ 系統設置</button>
       <button type="button" class="action-btn btn-danger" id="pause-quit-btn" data-i18n="btn_quit_run">🏠 結算並返回基地</button>
     </div>
   </div>
@@ -655,7 +722,7 @@
 
 <div id="levelup-overlay" class="overlay modal-overlay hidden">
   <div class="panel" style="max-width:600px;">
-    <button type="button" class="close-x-btn" id="levelup-skip-x" title="略過">✕</button>
+    <button type="button" class="close-x-btn" id="levelup-skip-x" title="略過" data-i18n-title="lvl_skip_title">✕</button>
     <h2 style="color:var(--purple);text-align:center;" data-i18n="lvl_title">⚡ 系統升級</h2>
     <p class="sub" style="text-align:center;" data-i18n="lvl_sub">三選一戰術模組強化</p>
     <div class="grid" id="upgrade-choices"></div>
@@ -690,15 +757,15 @@
     <p class="sub" data-i18n="gacha_desc">抽取限定機體模型、巨額星幣與強化晶片</p>
     <div class="stat-pill gold-text" style="justify-content:center;font-size:1rem;">₵ <span id="gacha-bank-txt">0</span></div>
     <div class="gacha-box">
-      <div style="font-size:.72rem;color:var(--text-muted);line-height:1.5;">UR 5% ｜ SSR 15% ｜ SR 30% ｜ R 50%<br><span style="color:var(--accent);">重複稀有度自動轉星幣</span></div>
+      <div style="font-size:.72rem;color:var(--text-muted);line-height:1.5;">UR 5% ｜ SSR 15% ｜ SR 30% ｜ R 50%<br><span style="color:var(--accent);" data-i18n="gacha_dup_note">重複稀有度自動轉星幣</span></div>
       <div class="gacha-results-grid" id="gacha-results">
         <div style="grid-column:1/-1;color:var(--text-muted);padding:16px 0;" data-i18n="gacha_empty">點擊下方按鈕開始抽取</div>
       </div>
     </div>
     <div class="btn-row">
-      <button type="button" class="action-btn" id="gacha-1-btn">🎲 單抽 (150 ₵)</button>
-      <button type="button" class="action-btn btn-purple" id="gacha-10-btn">🔥 十連抽 (1350 ₵)</button>
-      <button type="button" class="action-btn btn-ad" id="gacha-ad-btn">🎬 免費單抽</button>
+      <button type="button" class="action-btn" id="gacha-1-btn" data-i18n="gacha_1">🎲 單抽 (150 ₵)</button>
+      <button type="button" class="action-btn btn-purple" id="gacha-10-btn" data-i18n="gacha_10">🔥 十連抽 (1350 ₵)</button>
+      <button type="button" class="action-btn btn-ad" id="gacha-ad-btn" data-i18n="gacha_free">🎬 免費單抽</button>
     </div>
   </div>
 </div>
@@ -711,13 +778,13 @@
     <div style="margin-bottom:10px;">
       <label style="font-size:.74rem;color:var(--text-muted);display:block;margin-bottom:4px;" data-i18n="acc_callsign">指揮官呼號:</label>
       <div style="display:flex;gap:6px;">
-        <input type="text" id="commander-input" maxlength="16" placeholder="輸入名稱..." style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border-subtle);background:#04060c;color:#fff;font-family:inherit;">
+        <input type="text" id="commander-input" maxlength="16" placeholder="輸入名稱..." data-i18n-placeholder="acc_name_ph" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border-subtle);background:#04060c;color:#fff;font-family:inherit;">
         <button type="button" class="icon-btn" id="save-callsign-btn" style="border-color:var(--success);color:var(--success);" data-i18n="btn_save">儲存</button>
       </div>
     </div>
     <div style="margin-bottom:10px;">
       <label style="font-size:.74rem;color:var(--text-muted);display:block;margin-bottom:4px;" data-i18n="acc_code">存檔備份碼:</label>
-      <textarea id="save-code-box" rows="3" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border-subtle);background:#04060c;color:var(--accent);font-family:var(--font-mono);font-size:.75rem;" placeholder="匯出或貼上存檔碼..."></textarea>
+      <textarea id="save-code-box" rows="3" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border-subtle);background:#04060c;color:var(--accent);font-family:var(--font-mono);font-size:.75rem;" placeholder="匯出或貼上存檔碼..." data-i18n-placeholder="acc_code_ph"></textarea>
     </div>
     <div id="acc-status-msg" style="font-size:.74rem;color:var(--success);margin-bottom:8px;min-height:16px;"></div>
     <div class="btn-row">
@@ -773,7 +840,7 @@
 <div id="ad-overlay" class="overlay hidden">
   <div class="panel" style="max-width:340px;text-align:center;">
     <div class="spinner"></div>
-    <h3 id="ad-status-title" style="margin-bottom:6px;color:var(--accent);">正在連線贊助商訊號...</h3>
+    <h3 id="ad-status-title" style="margin-bottom:6px;color:var(--accent);" data-i18n="ad_title">正在連線贊助商訊號...</h3>
     <p id="ad-timer-text" style="color:var(--text-muted);font-size:.84rem;">請稍候 (2s)</p>
   </div>
 </div>

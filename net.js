@@ -30,7 +30,7 @@ const Net = {
         console.warn("[Net] CDN 載入失敗，嘗試下一個...", e);
       }
     }
-    throw new Error("所有 PeerJS CDN 載入失敗，請檢查網路連線");
+    throw new Error(typeof t === "function" ? t("net_cdn_fail") : "PeerJS CDN load failed");
   },
 
   getPeerOptions() {
@@ -74,7 +74,7 @@ const Net = {
         if (e?.type !== "unavailable-id") throw e;
       }
     }
-    throw lastError || new Error("無法建立房間，請再試一次");
+    throw lastError || new Error(typeof t === "function" ? t("net_host_fail") : "Could not create room");
   },
 
   _hostOnce(code) {
@@ -88,7 +88,7 @@ const Net = {
         if (!peer.open && !settled) {
           settled = true;
           try { peer.destroy(); } catch (e) {}
-          reject(new Error("連線超時，PeerJS 伺服器可能被封鎖 (香港網路常見)。請嘗試開啟 VPN 或使用自建伺服器。"));
+          reject(new Error(typeof t === "function" ? t("net_host_timeout") : "Connection timed out"));
         }
       }, 10000);
 
@@ -142,7 +142,7 @@ const Net = {
       // 以前只等 peer.open；房間唔存在／NAT 連唔通時 conn 永遠唔 open，
       // 個 promise 就會無限 hang。成個 join 流程一齊計時。
       const timeout = setTimeout(() => {
-        fail(new Error("連線超時：房間可能不存在、房主已離線，或者雙方網路 NAT 阻擋 WebRTC。請確認房間碼，或者試下轉 Wi-Fi／流動數據。"));
+        fail(new Error(typeof t === "function" ? t("net_join_timeout") : "Connection timed out"));
       }, 12000);
 
       peer.on("open", id => {
@@ -162,7 +162,7 @@ const Net = {
 
       peer.on("error", e => {
         if (e?.type === "peer-unavailable") {
-          fail(new Error("找不到呢個房間，請確認房間碼同房主係咪仲喺大廳"));
+          fail(new Error(typeof t === "function" ? t("net_room_not_found") : "Room not found"));
         } else {
           fail(e);
         }

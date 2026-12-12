@@ -336,7 +336,7 @@ function tryBuildAt(worldX, worldY) {
   const cost = (GodMode.zeroCooldown || GodMode.enabled) ? 0 : (BUILD_COSTS[selectedBuildingType] || 25);
   if (buildCoins < cost && !GodMode.infiniteBuildCoins) {
     AudioSys.playHit();
-    addFloatText(player.x, player.y - 25, "⚠️ 建造幣不足！", "#ff0055");
+    addFloatText(player.x, player.y - 25, (typeof t === "function" ? t("msg_build_coins") : "⚠️ Not enough build coins!"), "#ff0055");
     updateBuildCoinsUI();
     return;
   }
