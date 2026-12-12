@@ -16,15 +16,33 @@ let W = window.innerWidth, H = window.innerHeight;
 
 function resizeCanvas() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
-  W = window.innerWidth;
-  H = window.innerHeight;
+  const vv = window.visualViewport;
+  W = Math.round(vv ? vv.width : window.innerWidth);
+  H = Math.round(vv ? vv.height : window.innerHeight);
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  document.body.setAttribute("data-orientation", W >= H ? "landscape" : "portrait");
+}
+let _resizeTimer = null;
+function handleViewportChange() {
+  // Rotate mid-battle: drop stuck touches first, then resize + re-clamp
+  // custom buttons into the new viewport. Game state is untouched.
+  if (typeof resetJoystick === "function") resetJoystick();
+  if (typeof resetManualFire === "function") resetManualFire();
+  resizeCanvas();
+  clearTimeout(_resizeTimer);
+  _resizeTimer = setTimeout(() => {
+    resizeCanvas();
+    if (typeof DiySys !== "undefined") DiySys.applyLayout();
+  }, 120);
 }
 resizeCanvas();
-window.addEventListener("resize", resizeCanvas);
-window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 200));
+window.addEventListener("resize", handleViewportChange);
+window.addEventListener("orientationchange", () => setTimeout(handleViewportChange, 60));
+if (window.visualViewport) window.visualViewport.addEventListener("resize", handleViewportChange);
 
 const MAP_BORDER_PAD = 4;
 

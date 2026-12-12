@@ -133,6 +133,9 @@ bindClick("set-sfx-btn", () => { SaveSys.data.settings.sfx = !SaveSys.data.setti
 bindClick("set-glow-btn", () => { SaveSys.data.settings.neonGlow = !SaveSys.data.settings.neonGlow; SaveSys.save(); SettingsSys.syncUI(); });
 bindClick("set-map-btn", () => { SaveSys.data.settings.showMinimap = !SaveSys.data.settings.showMinimap; SaveSys.save(); SettingsSys.syncUI(); });
 bindClick("set-god-vis-btn", () => { SaveSys.data.settings.showGodBtn = !SaveSys.data.settings.showGodBtn; SaveSys.save(); SettingsSys.syncUI(); });
+document.querySelectorAll("[data-orient]").forEach(btn => {
+  btn.onclick = () => OrientationMgr.setMode(btn.getAttribute("data-orient"));
+});
 bindClick("set-god-off-btn", () => {
   GodMode.disableAll();
   const msg = document.getElementById("set-pass-msg");

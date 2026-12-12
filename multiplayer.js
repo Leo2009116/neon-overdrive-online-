@@ -517,6 +517,7 @@ const MP = {
     document.getElementById("build-fab-wrap")?.classList.add("hidden");
     document.getElementById("active-skills-hud")?.classList.add("hidden");
     state = "PLAY"; syncBodyStateAttr();
+    if (typeof OrientationMgr !== "undefined") OrientationMgr.apply({ toast: false });
 
     if (this.isHost) this._tickTimer = setInterval(() => this.hostTick(), 1000 / MP_CONFIG.TICK_RATE);
     if (!this.isHost) this._inputTimer = setInterval(() => this.clientSendInput(), 1000 / MP_CONFIG.INPUT_RATE);

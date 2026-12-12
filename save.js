@@ -15,7 +15,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false },
+    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto" },
     diy: {
       bulletShape: "CIRCLE", bulletColor: "#00f3ff", bulletTraj: "STRAIGHT",
       bulletScale: 1.0, turretShape: "HEX", turretColor: "#00ff9d"
@@ -58,7 +58,8 @@ const SaveSys = {
     const ps = (parsed.settings && typeof parsed.settings === "object") ? parsed.settings : {};
     out.settings = {
       sfx: ps.sfx !== false, neonGlow: ps.neonGlow !== false,
-      showMinimap: ps.showMinimap !== false, showGodBtn: !!ps.showGodBtn
+      showMinimap: ps.showMinimap !== false, showGodBtn: !!ps.showGodBtn,
+      orientation: ["auto", "landscape", "portrait"].includes(ps.orientation) ? ps.orientation : "auto"
     };
     const pd = (parsed.diy && typeof parsed.diy === "object") ? parsed.diy : {};
     const color = (v, d) => /^#[0-9a-fA-F]{6}$/.test(v || "") ? v : d;
