@@ -1,4 +1,4 @@
-name = "neon-overdrive"
+name = "neon-overdrive-online"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 

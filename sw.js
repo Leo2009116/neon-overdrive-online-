@@ -1,4 +1,4 @@
-const VERSION = "20261212-server1"; // keep in sync with index.html VERSION
+const VERSION = "20261212-server2"; // keep in sync with index.html VERSION
 const CACHE = "neon-ovd-online-v6-" + VERSION;
 const FILES = [
   "data.js", "save.js", "decor.js", "engine.js", "gacha.js",
