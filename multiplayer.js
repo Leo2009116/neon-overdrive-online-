@@ -31,6 +31,7 @@ const MP = {
   _startSeq: 0,
   _lastStartMatchStart: 0,
   botsEnabled: true,
+  aiCount: "auto", // "auto" = fill to 3v3, or 0-5 chosen by host
   _fx: [],
   _fxRender: [],
   _botSeq: 0,
@@ -125,6 +126,37 @@ const MP = {
     document.getElementById("mp-result-overlay")?.classList.add("hidden");
     this.finished = false;
     this.hostStartMatch(); // resets scores/K-D/timer, refills bots
+  },
+
+  _normalizeAiCount(v) {
+    if (v === "auto" || v === undefined || v === null) return "auto";
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(5, Math.round(n))) : "auto";
+  },
+
+  _loadAiCount() {
+    try {
+      const saved = localStorage.getItem("neon_mp_ai_count");
+      if (saved !== null) { this.aiCount = this._normalizeAiCount(saved === "auto" ? "auto" : Number(saved)); }
+      else if (localStorage.getItem("neon_mp_bots") === "0") this.aiCount = 0; // migrate old toggle
+    } catch (e) {}
+    this.botsEnabled = this.aiCount !== 0;
+    return this.aiCount;
+  },
+
+  _setAiCount(v, persist) {
+    this.aiCount = this._normalizeAiCount(v);
+    this.botsEnabled = this.aiCount !== 0;
+    if (persist) {
+      try { localStorage.setItem("neon_mp_ai_count", String(this.aiCount)); } catch (e) {}
+    }
+  },
+
+  // How many bots to add given current humans (cap: 6 total, 3v3).
+  _aiTargetCount(humanCount) {
+    const room = Math.max(0, MP_CONFIG.MAX_PLAYERS - humanCount);
+    if (this.aiCount === "auto") return room;
+    return Math.min(this._normalizeAiCount(this.aiCount), room);
   },
 
   setAfk(on) {
@@ -438,15 +470,15 @@ const MP = {
     });
     bind("mp-settings-btn", () => { if (typeof openSettingsModal === "function") openSettingsModal(); });
     bind("mp-leave-match-btn", () => this.exitLobby());
-    const botsToggle = document.getElementById("mp-bots-toggle");
-    if (botsToggle && !botsToggle.dataset.bound) {
-      botsToggle.dataset.bound = "1";
-      try { this.botsEnabled = localStorage.getItem("neon_mp_bots") !== "0"; } catch (e) {}
-      botsToggle.checked = this.botsEnabled;
-      botsToggle.addEventListener("change", () => {
-        this.botsEnabled = !!botsToggle.checked;
-        try { localStorage.setItem("neon_mp_bots", this.botsEnabled ? "1" : "0"); } catch (e) {}
-        if (this.isHost) this.broadcastLobbyState();
+    const aiSelect = document.getElementById("mp-ai-count");
+    if (aiSelect && !aiSelect.dataset.bound) {
+      aiSelect.dataset.bound = "1";
+      this._loadAiCount();
+      aiSelect.value = String(this.aiCount);
+      aiSelect.addEventListener("change", () => {
+        if (!this.isHost) return;
+        this._setAiCount(aiSelect.value === "auto" ? "auto" : Number(aiSelect.value), true);
+        this.broadcastLobbyState();
         this.renderLobbyPlayers();
       });
     }
@@ -639,26 +671,37 @@ const MP = {
     if (data.type === "join") {
       const id = conn.peer;
       if (this.active) {
-        // A real player can take over an AI bot slot mid-match.
-        const botEntry = this.botsEnabled
-          ? Object.entries(this.players).find(([, p]) => p.bot)
-          : null;
-        if (!botEntry) {
-          Net.sendTo(conn, { type: "error", msgKey: "mp_in_match", msg: t("mp_in_match") });
-          setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
-          return;
+        // Join directly if there is room; replace an AI bot only when
+        // the match is full (cap), keeping team sizes balanced.
+        const total = Object.keys(this.players).length;
+        let team = null, spawnX = MAP_SIZE / 2, spawnY = MAP_SIZE / 2, spawnAngle = 0;
+        if (total < MP_CONFIG.MAX_PLAYERS) {
+          const redCount = Object.values(this.players).filter(p => p.team === "red").length;
+          const blueCount = total - redCount;
+          team = blueCount < redCount ? "blue" : "red";
+          if (team === "red" && redCount >= MP_CONFIG.TEAM_MAX) team = "blue";
+          if (team === "blue" && blueCount >= MP_CONFIG.TEAM_MAX) team = "red";
+          spawnX = team === "red" ? 400 : MAP_SIZE - 400;
+          spawnAngle = team === "red" ? 0 : Math.PI;
+        } else {
+          const botEntry = Object.entries(this.players).find(([, p]) => p.bot);
+          if (!botEntry) {
+            Net.sendTo(conn, { type: "error", msgKey: "mp_in_match", msg: t("mp_in_match") });
+            setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
+            return;
+          }
+          const [botId, bot] = botEntry;
+          team = bot.team; spawnX = bot.x; spawnY = bot.y; spawnAngle = bot.angle || 0;
+          delete this.players[botId];
+          if (this._respawnTimers[botId]) { clearTimeout(this._respawnTimers[botId]); delete this._respawnTimers[botId]; }
         }
-        const [botId, bot] = botEntry;
-        const team = bot.team;
         this.players[id] = this._initCombat({
-          x: bot.x, y: bot.y, hp: MP_CONFIG.PLAYER_HP, team, angle: bot.angle || 0,
-          skin: data.skin, cons: data.cons,
+          x: spawnX, y: spawnY, hp: MP_CONFIG.PLAYER_HP, team, angle: spawnAngle,
+          skin: data.skin, cons: data.cons, kills: 0, deaths: 0,
           alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now()
         });
         this.players[id].hp = this.players[id].maxHp;
-        delete this.players[botId];
-        if (this._respawnTimers[botId]) { clearTimeout(this._respawnTimers[botId]); delete this._respawnTimers[botId]; }
-        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled });
+        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount });
         const teams = {}; const playerList = [];
         Object.entries(this.players).forEach(([pid, p]) => {
           teams[pid] = p.team;
@@ -682,7 +725,7 @@ const MP = {
 
       this.players[id] = this._initCombat({ x: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, y: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, hp: MP_CONFIG.PLAYER_HP, team, angle: 0, skin: data.skin, cons: data.cons, alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now() });
       this.players[id].hp = this.players[id].maxHp;
-      Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled });
+      Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount });
       this.broadcastLobbyState(); this.renderLobbyPlayers();
     } else if (data.type === "skill") {
       if (this.active && ["parry", "nova", "warp"].includes(data.skill)) {
@@ -729,7 +772,7 @@ const MP = {
 
   broadcastLobbyState() {
     const list = Object.entries(this.players).map(([id, p]) => ({ id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp, skin: p.skin, cons: p.cons, bot: !!p.bot, afk: !!p.afk, god: !!p.god }));
-    Net.broadcast({ type: "lobby", players: list, scores: this.scores, botsEnabled: this.botsEnabled });
+    Net.broadcast({ type: "lobby", players: list, scores: this.scores, botsEnabled: this.botsEnabled, aiCount: this.aiCount });
   },
 
   clientHandleMessage(data) {
@@ -737,7 +780,8 @@ const MP = {
     if (data.type === "welcome") {
       this._joinRejected = false;
       this.myId = data.yourId; this.myTeam = data.yourTeam;
-      if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
+      if (data.aiCount !== undefined) this._setAiCount(data.aiCount, false);
+      else if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
       if (data.proto !== 2) this.setStatus(t("mp_update_needed"));
       else this.setStatus(t("mp_ready") + " · " + t(this.myTeam === "red" ? "mp_team_red" : "mp_team_blue"));
     } else if (data.type === "lobby") {
@@ -749,7 +793,8 @@ const MP = {
         map[p.id].god = !!p.god;
       });
       this.players = map; if (data.scores) this.scores = data.scores;
-      if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
+      if (data.aiCount !== undefined) this._setAiCount(data.aiCount, false);
+      else if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
       this.renderLobbyPlayers();
     } else if (data.type === "start") {
       // Host resends start for reliability; ignore duplicates of the
@@ -944,29 +989,33 @@ const MP = {
 
   _fillBots() {
     this._removeBots();
-    if (!this.botsEnabled) return;
+    const humans = Object.values(this.players).filter(p => !p.bot);
+    const target = this._aiTargetCount(humans.length);
+    if (target <= 0) { this.botsEnabled = this.aiCount !== 0; return; }
     const used = new Set(Object.values(this.players).map(p => p.name));
-    ["red", "blue"].forEach(team => {
-      let count = Object.values(this.players).filter(p => p.team === team).length;
-      while (count < MP_CONFIG.TEAM_MAX) {
-        let name = this.BOT_NAMES[Math.floor(Math.random() * this.BOT_NAMES.length)];
-        let guard = 0;
-        while (used.has(name + " [AI]") && guard++ < 20) name = this.BOT_NAMES[Math.floor(Math.random() * this.BOT_NAMES.length)];
-        const label = name + " [AI]";
-        used.add(label);
-        const id = "bot-" + (++this._botSeq) + "-" + Math.random().toString(36).slice(2, 7);
-        const botSkin = typeof HULL_SKINS !== "undefined"
-          ? HULL_SKINS[Math.floor(Math.random() * HULL_SKINS.length)].id : "vanguard";
-        this.players[id] = this._initCombat({
-          x: MAP_SIZE / 2, y: MAP_SIZE / 2, hp: MP_CONFIG.PLAYER_HP, team,
-          skin: botSkin, cons: Math.floor(Math.random() * 3),
-          angle: team === "red" ? 0 : Math.PI, alive: true, name: label, bot: true,
-          lastUpdate: performance.now()
-        });
-        this.players[id].hp = this.players[id].maxHp;
-        count++;
-      }
-    });
+    for (let i = 0; i < target; i++) {
+      const redCount = Object.values(this.players).filter(p => p.team === "red").length;
+      const blueCount = Object.values(this.players).filter(p => p.team === "blue").length;
+      let team = blueCount < redCount ? "blue" : "red";
+      if (team === "red" && redCount >= MP_CONFIG.TEAM_MAX) team = "blue";
+      if (team === "blue" && blueCount >= MP_CONFIG.TEAM_MAX) team = "red";
+      if ((team === "red" ? redCount : blueCount) >= MP_CONFIG.TEAM_MAX) break;
+      let name = this.BOT_NAMES[Math.floor(Math.random() * this.BOT_NAMES.length)];
+      let guard = 0;
+      while (used.has(name + " [AI]") && guard++ < 20) name = this.BOT_NAMES[Math.floor(Math.random() * this.BOT_NAMES.length)];
+      const label = name + " [AI]";
+      used.add(label);
+      const id = "bot-" + (++this._botSeq) + "-" + Math.random().toString(36).slice(2, 7);
+      const botSkin = typeof HULL_SKINS !== "undefined"
+        ? HULL_SKINS[Math.floor(Math.random() * HULL_SKINS.length)].id : "vanguard";
+      this.players[id] = this._initCombat({
+        x: MAP_SIZE / 2, y: MAP_SIZE / 2, hp: MP_CONFIG.PLAYER_HP, team,
+        skin: botSkin, cons: Math.floor(Math.random() * 3),
+        angle: team === "red" ? 0 : Math.PI, alive: true, name: label, bot: true,
+        lastUpdate: performance.now()
+      });
+      this.players[id].hp = this.players[id].maxHp;
+    }
   },
 
   // Shared brain for AI bots and AFK humans (host simulated).
@@ -1647,14 +1696,19 @@ const MP = {
       div.appendChild(teamSpan);
       box.appendChild(div);
     });
-    const botsRow = document.getElementById("mp-bots-row");
-    if (botsRow) botsRow.classList.toggle("hidden", !this.isHost);
-    const botsToggle = document.getElementById("mp-bots-toggle");
-    if (botsToggle && document.activeElement !== botsToggle) botsToggle.checked = !!this.botsEnabled;
-    if (this.botsEnabled && !this.active) {
+    const aiSelect = document.getElementById("mp-ai-count");
+    if (aiSelect) {
+      if (document.activeElement !== aiSelect) aiSelect.value = String(this.aiCount);
+      aiSelect.disabled = !this.isHost; // host-only editable, clients see synced value
+      aiSelect.style.opacity = this.isHost ? "1" : "0.65";
+    }
+    if (!this.active) {
+      const humans = Object.values(this.players).filter(p => !p.bot).length;
       const note = document.createElement("div");
       note.style.cssText = "padding:6px 8px;font-size:.72rem;color:var(--accent);text-align:center;";
-      note.textContent = t("mp_bots_note");
+      note.textContent = this.aiCount === "auto"
+        ? t("mp_bots_note")
+        : t("mp_ai_note") + this._aiTargetCount(humans) + " AI";
       box.appendChild(note);
     }
   },
