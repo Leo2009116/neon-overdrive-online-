@@ -829,6 +829,7 @@
 <script>
 (function () {
   "use strict";
+  var VERSION = "20261212-turn1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js","save.js","gacha.js","decor.js","parry.js","systems.js","engine.js","net.js","multiplayer.js","ui.js","main.js"];
 
   var origGetById = document.getElementById.bind(document);
@@ -915,7 +916,7 @@
 
     try {
       for (var i = 0; i < FILES.length; i++) {
-        await loadScript(FILES[i], 10000);
+        await loadScript(FILES[i] + "?v=" + VERSION, 10000);
       }
       document.dispatchEvent(new Event("neon-ready"));
     } catch (err) {
@@ -926,8 +927,18 @@
   boot();
 
   if ("serviceWorker" in navigator) {
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadController) return; // first install: no reload needed
+      try {
+        var k = "neon_sw_reloaded_" + VERSION;
+        if (sessionStorage.getItem(k)) return;
+        sessionStorage.setItem(k, "1");
+      } catch (e) { return; }
+      location.reload();
+    });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("sw.js").catch(function () {});
+      navigator.serviceWorker.register("sw.js?v=" + VERSION).catch(function () {});
     });
   }
 })();
