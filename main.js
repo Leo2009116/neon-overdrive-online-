@@ -8,6 +8,7 @@ document.addEventListener("neon-ready", () => {
   buildRadial();
   buildTeleportGrid();
   if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
+  if (typeof DiySys !== "undefined") DiySys.applyLayout();
 
   try {
     const base = localStorage.getItem("neon_hot_base") || "";
