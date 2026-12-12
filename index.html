@@ -378,6 +378,27 @@
   .menu-stats{margin:4px 0 10px;gap:8px}
   .section-label{margin:14px 0 8px;line-height:1.35}
   .skin-bar{gap:8px;padding:2px 2px 10px;margin-bottom:6px}
+  /* ===== CONSTELLATION 命座 ===== */
+  .skin-cons{font-family:var(--font-mono,monospace);font-weight:900;font-size:.72rem;color:#ffee00;text-shadow:0 0 8px rgba(255,238,0,.8)}
+  .cons-pips{display:inline-flex;gap:2px;align-items:center}
+  .cons-pip{width:7px;height:7px;transform:rotate(45deg);border:1px solid rgba(255,255,255,.35);background:transparent;display:inline-block}
+  .cons-pip.on{background:#ffee00;border-color:#ffee00;box-shadow:0 0 7px #ffee00}
+  .cons-panel{--skin-color:#00f3ff;border:1.5px solid var(--skin-color);background:linear-gradient(145deg,rgba(0,243,255,.07),rgba(184,41,255,.06) 55%,rgba(6,10,20,.95));padding:10px 12px;margin:0 0 12px;box-shadow:0 0 14px color-mix(in srgb,var(--skin-color) 35%,transparent)}
+  .cons-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:8px}
+  .cons-title{font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;font-size:.78rem;letter-spacing:.08em;color:#ffee00;text-shadow:0 0 10px rgba(255,238,0,.7)}
+  .cons-plane{font-weight:900;color:#fff}
+  .cons-level{font-family:var(--font-mono,monospace);font-weight:900;color:var(--skin-color)}
+  .cons-nodes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  @media (max-width:560px){.cons-nodes{grid-template-columns:1fr}}
+  .cons-node{display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.35);opacity:.55;min-width:0}
+  .cons-node.on{opacity:1;border-color:#ffee00;box-shadow:inset 0 0 12px rgba(255,238,0,.12)}
+  .cons-node-lvl{font-family:var(--font-mono,monospace);font-weight:900;color:#ffee00;flex:0 0 auto}
+  .cons-node-body{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .cons-node-body strong{font-size:.8rem;color:#fff}
+  .cons-node-body small{font-size:.72rem;color:var(--text-muted);line-height:1.35}
+  .cons-node-state{margin-left:auto;flex:0 0 auto}
+  .gacha-cons-up{border-color:#ffee00!important;box-shadow:0 0 14px rgba(255,238,0,.55);color:#fff}
+
   .skin-chip{padding:8px 14px;white-space:nowrap}
   .skin-name{font-size:.82rem;letter-spacing:.06em;white-space:nowrap}
   .mode-card{padding:13px 15px;margin-bottom:6px}
@@ -566,6 +587,7 @@
 
     <div class="section-label" data-i18n="Select_hull">選擇機體 (HULL):</div>
     <div class="skin-bar" id="skin-selector-bar"></div>
+    <div id="constellation-panel" class="cons-panel"></div>
 
     <div class="mode-card">
       <div class="mode-title" data-i18n="mode_classic">經典波次 + 大Boss</div>
@@ -881,8 +903,8 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261212-mpbots1"; // bump on every release: busts SW + CDN cache for all game JS
-  var FILES = ["data.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
+  var VERSION = "20261212-const1"; // bump on every release: busts SW + CDN cache for all game JS
+  var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
     return new Promise(function (res, rej) {

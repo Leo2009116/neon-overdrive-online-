@@ -18,7 +18,7 @@ const ParrySys = {
 
   start() {
     if (!this.canStart()) { AudioSys.playHit(); return false; }
-    this.active = this.WINDOW;
+    this.active = Math.round(this.WINDOW * (player.fx?.parryWindowMult || 1));
     this.cd = this.CD;
     if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
     AudioSys.playParry();
@@ -70,7 +70,7 @@ const ParrySys = {
           x: player.x, y: player.y,
           vx: Math.cos(a) * 15, vy: Math.sin(a) * 15,
           baseAngle: a, speed: 15, r: 5,
-          dmg: getEffectivePlayerDmg() * 1.6,
+          dmg: getEffectivePlayerDmg() * 1.6 * (player.fx?.parryReflectMult || 1),
           pierce: 2, ricochet: 1,
           color: "#00f3ff", shape: "DIAMOND", traj: "STRAIGHT", tick: 0
         });
@@ -82,11 +82,18 @@ const ParrySys = {
       if (!e || e.hp <= 0) continue;
       const d = Math.hypot(e.x - player.x, e.y - player.y);
       if (d < 480) {
-        e.hp -= getEffectivePlayerDmg() * 3;
+        e.hp -= getEffectivePlayerDmg() * 3 * (player.fx?.parryReflectMult || 1);
         addFloatText(e.x, e.y - 14, "REFLECT", "#00f3ff");
       }
     }
 
+    if (player.fx?.parryHeal > 0) {
+      player.hp = Math.min(player.maxHp, player.hp + player.fx.parryHeal);
+      addFloatText(player.x, player.y - 48, "+" + player.fx.parryHeal + " HP", "#00ff9d");
+    }
+    if (player.fx?.parryChain > 0 && typeof constAoe === "function") {
+      constAoe(player.x, player.y, 420, getEffectivePlayerDmg() * (player.fx.parryChain / 30), "#00f3ff");
+    }
     if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
     SaveSys.data.parryCount = (SaveSys.data.parryCount || 0) + 1;
     if (SaveSys.data.parryCount >= 20) AchievementSys.unlock("parry_master");
