@@ -30,6 +30,148 @@ const MP = {
   _joinRejected: false,
   _startSeq: 0,
   _lastStartMatchStart: 0,
+  botsEnabled: true,
+  _fx: [],
+  _fxRender: [],
+  _botSeq: 0,
+  SKILL: { PARRY_CD: 1600, PARRY_WINDOW: 480, NOVA_CD: 7000, NOVA_R: 330, NOVA_DMG: 45, WARP_CD: 5000, WARP_DIST: 300 },
+  BOT_NAMES: ["VEX","JUNO","ORION","NOVA-7","KAIRO","LYRA","ZEPHYR","ONYX","RUNE","SABLE","ECHO","VOLT"],
+
+  _initCombat(p) {
+    p.afk = !!p.afk; p.bot = !!p.bot;
+    p.god = false; p.godInv = false; p.godOhk = false; p.godCd = false;
+    p.parryUntil = 0; p.parryCdUntil = 0; p.novaCdUntil = 0; p.warpCdUntil = 0;
+    p.stunUntil = 0; p.dashUntil = 0; p._fireReadyAt = p._fireReadyAt || 0;
+    p._aimErr = 0; p._aimErrAt = 0; p._strafeSeed = Math.random() * 10;
+    return p;
+  },
+
+  _addFx(k, x, y, team, id) {
+    const fx = { k, x: Math.round(x), y: Math.round(y), team: team || "", id: id || "" };
+    this._fx.push(fx);
+    this._fxRender.push({ ...fx, at: performance.now() });
+    if (this._fxRender.length > 40) this._fxRender.splice(0, this._fxRender.length - 40);
+  },
+
+  _syncOwnGod(p) {
+    const on = typeof GodMode !== "undefined" && GodMode.promoActive;
+    p.godInv = !!(on && GodMode.invincible);
+    p.godOhk = !!(on && GodMode.oneHitKill);
+    p.godCd = !!(on && GodMode.zeroCooldown);
+    p.god = p.godInv || p.godOhk || p.godCd;
+  },
+
+  syncGod() {
+    if (!this.active) return;
+    const me = this.players[this.myId];
+    if (this.isHost) { if (me) this._syncOwnGod(me); return; }
+    const on = typeof GodMode !== "undefined" && GodMode.promoActive;
+    Net.send({ type: "god", inv: !!(on && GodMode.invincible), ohk: !!(on && GodMode.oneHitKill), cd: !!(on && GodMode.zeroCooldown) });
+  },
+
+  setAfk(on) {
+    const me = this.players[this.myId];
+    if (me) me.afk = !!on;
+    if (this.active && !this.isHost) Net.send({ type: "afk", on: !!on });
+    this.updateMPHud();
+  },
+
+  useSkill(skill) {
+    if (!this.active || this.finished) return false;
+    const me = this.players[this.myId];
+    if (!me || !me.alive) return false;
+    const angle = Number.isFinite(this._mouseAngle) ? this._mouseAngle : me.angle;
+    if (this.isHost) return this.hostApplySkill(this.myId, skill, angle);
+    // Client: send intent only; host validates cooldown/effects.
+    Net.send({ type: "skill", skill, angle });
+    const now = performance.now();
+    if (skill === "parry" && now >= (me.parryCdUntil || 0)) { me.parryUntil = now + this.SKILL.PARRY_WINDOW; me.parryCdUntil = now + this.SKILL.PARRY_CD; }
+    if (skill === "nova" && now >= (me.novaCdUntil || 0)) me.novaCdUntil = now + this.SKILL.NOVA_CD;
+    if (skill === "warp" && now >= (me.warpCdUntil || 0)) me.warpCdUntil = now + this.SKILL.WARP_CD;
+    return true;
+  },
+
+  hostApplySkill(id, skill, angle) {
+    const p = this.players[id];
+    if (!p || !p.alive || !this.active || this.finished) return false;
+    const now = performance.now();
+    const zeroCd = !!p.godCd;
+    if (skill === "parry") {
+      if (!zeroCd && now < (p.parryCdUntil || 0)) return false;
+      p.parryUntil = now + this.SKILL.PARRY_WINDOW;
+      p.parryCdUntil = zeroCd ? 0 : now + this.SKILL.PARRY_CD;
+      this._addFx("parry", p.x, p.y, p.team, id);
+      return true;
+    }
+    if (skill === "nova") {
+      if (!zeroCd && now < (p.novaCdUntil || 0)) return false;
+      p.novaCdUntil = zeroCd ? 0 : now + this.SKILL.NOVA_CD;
+      this._addFx("nova", p.x, p.y, p.team, id);
+      const R = this.SKILL.NOVA_R;
+      for (let j = this.enemies.length - 1; j >= 0; j--) {
+        const e = this.enemies[j];
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d <= R + e.r) {
+          e.hp -= p.godOhk ? 9999 : this.SKILL.NOVA_DMG;
+          const a = Math.atan2(e.y - p.y, e.x - p.x);
+          e.x += Math.cos(a) * 90; e.y += Math.sin(a) * 90;
+          this.resolveCollision(e, e.r);
+          if (e.hp <= 0) { this.scores[p.team]++; this.enemies.splice(j, 1); }
+        }
+      }
+      Object.entries(this.players).forEach(([oid, o]) => {
+        if (oid === id || !o.alive || o.team === p.team) return;
+        const d = Math.hypot(o.x - p.x, o.y - p.y);
+        if (d <= R) {
+          const a = Math.atan2(o.y - p.y, o.x - p.x);
+          o.x = Math.max(0, Math.min(MAP_SIZE, o.x + Math.cos(a) * 110));
+          o.y = Math.max(0, Math.min(MAP_SIZE, o.y + Math.sin(a) * 110));
+          this.resolveCollision(o, MP_CONFIG.PLAYER_RADIUS);
+          this.damagePlayer(oid, p.godOhk ? 100 : this.SKILL.NOVA_DMG, id);
+        }
+      });
+      return true;
+    }
+    if (skill === "warp") {
+      if (!zeroCd && now < (p.warpCdUntil || 0)) return false;
+      p.warpCdUntil = zeroCd ? 0 : now + this.SKILL.WARP_CD;
+      const a = Number.isFinite(angle) ? angle : (p.angle || 0);
+      this._addFx("warp", p.x, p.y, p.team, id);
+      p.x = Math.max(0, Math.min(MAP_SIZE, p.x + Math.cos(a) * this.SKILL.WARP_DIST));
+      p.y = Math.max(0, Math.min(MAP_SIZE, p.y + Math.sin(a) * this.SKILL.WARP_DIST));
+      this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
+      p.x = Math.max(0, Math.min(MAP_SIZE, p.x));
+      p.y = Math.max(0, Math.min(MAP_SIZE, p.y));
+      p.dashUntil = now + 280;
+      p.angle = a;
+      this._addFx("warp", p.x, p.y, p.team, id);
+      return true;
+    }
+    return false;
+  },
+
+  // Returns "parried" | "blocked" | "hit" | "dead" | "none".
+  damagePlayer(id, dmg, attackerId) {
+    const p = this.players[id];
+    if (!p || !p.alive) return "none";
+    const now = performance.now();
+    if (now < (p.parryUntil || 0)) {
+      p.parryUntil = 0; p.parryCdUntil = 0; p.warpCdUntil = 0; // perfect parry refresh
+      this._addFx("perfect", p.x, p.y, p.team, id);
+      return "parried";
+    }
+    if (now < (p.dashUntil || 0)) return "blocked";
+    if (p.godInv) { this._addFx("godblock", p.x, p.y, p.team, id); return "blocked"; }
+    p.hp -= Math.max(0, Math.min(100, dmg));
+    if (p.hp <= 0) {
+      p.hp = 0; p.alive = false;
+      const atk = attackerId && this.players[attackerId];
+      if (atk && atk.team !== p.team && this.scores[atk.team] !== undefined) this.scores[atk.team]++;
+      this.scheduleRespawn(id);
+      return "dead";
+    }
+    return "hit";
+  },
 
   clearMatchTimers() {
     if (this._tickTimer) { clearInterval(this._tickTimer); this._tickTimer = null; }
@@ -125,6 +267,26 @@ const MP = {
       else startBtn.onclick = () => this.hostStartMatch();
     }
     bind("mp-result-return-btn", () => this.returnToLobby());
+    bind("mp-afk-btn", () => { if (typeof AfkSys !== "undefined") AfkSys.toggleAutoBattle(); });
+    bind("mp-god-btn", () => document.getElementById("god-panel")?.classList.toggle("hidden"));
+    bind("mp-diy-btn", () => {
+      document.getElementById("diy-overlay")?.classList.remove("hidden");
+      if (typeof DiySys !== "undefined") DiySys.init();
+    });
+    bind("mp-settings-btn", () => { if (typeof openSettingsModal === "function") openSettingsModal(); });
+    bind("mp-leave-match-btn", () => this.exitLobby());
+    const botsToggle = document.getElementById("mp-bots-toggle");
+    if (botsToggle && !botsToggle.dataset.bound) {
+      botsToggle.dataset.bound = "1";
+      try { this.botsEnabled = localStorage.getItem("neon_mp_bots") !== "0"; } catch (e) {}
+      botsToggle.checked = this.botsEnabled;
+      botsToggle.addEventListener("change", () => {
+        this.botsEnabled = !!botsToggle.checked;
+        try { localStorage.setItem("neon_mp_bots", this.botsEnabled ? "1" : "0"); } catch (e) {}
+        if (this.isHost) this.broadcastLobbyState();
+        this.renderLobbyPlayers();
+      });
+    }
 
     bind("mp-hud-collapse-btn", () => {
       const left = document.getElementById("mp-hud-left");
@@ -173,6 +335,9 @@ const MP = {
   },
 
   returnToLobby() {
+    this._removeBots();
+    document.body.classList.remove("mp-active");
+    document.getElementById("active-skills-hud")?.classList.add("hidden");
     this.clearMatchTimers();
     this.resetInput();
     this.active = false;
@@ -198,6 +363,8 @@ const MP = {
   },
 
   exitLobby() {
+    document.body.classList.remove("mp-active");
+    document.getElementById("active-skills-hud")?.classList.add("hidden");
     this._sessionSeq++;
     this.clearMatchTimers();
     this.resetInput();
@@ -230,11 +397,11 @@ const MP = {
     Net.init({
       onOpen: (code) => {
         this.myId = Net.myPeerId;
-        this.players[this.myId] = {
+        this.players[this.myId] = this._initCombat({
           x: MAP_SIZE / 2, y: MAP_SIZE / 2,
           hp: MP_CONFIG.PLAYER_HP, team: this.myTeam,
           angle: 0, alive: true, name, lastUpdate: performance.now()
-        };
+        });
         this.showRoomCode(code);
         this.setStatus(t("mp_waiting"));
         this.renderLobbyPlayers();
@@ -309,8 +476,31 @@ const MP = {
     if (data.type === "join") {
       const id = conn.peer;
       if (this.active) {
-        Net.sendTo(conn, { type: "error", msgKey: "mp_in_match", msg: t("mp_in_match") });
-        setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
+        // A real player can take over an AI bot slot mid-match.
+        const botEntry = this.botsEnabled
+          ? Object.entries(this.players).find(([, p]) => p.bot)
+          : null;
+        if (!botEntry) {
+          Net.sendTo(conn, { type: "error", msgKey: "mp_in_match", msg: t("mp_in_match") });
+          setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
+          return;
+        }
+        const [botId, bot] = botEntry;
+        const team = bot.team;
+        this.players[id] = this._initCombat({
+          x: bot.x, y: bot.y, hp: MP_CONFIG.PLAYER_HP, team, angle: bot.angle || 0,
+          alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now()
+        });
+        delete this.players[botId];
+        if (this._respawnTimers[botId]) { clearTimeout(this._respawnTimers[botId]); delete this._respawnTimers[botId]; }
+        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled });
+        const teams = {}; const playerList = [];
+        Object.entries(this.players).forEach(([pid, p]) => {
+          teams[pid] = p.team;
+          playerList.push({ id: pid, x: p.x, y: p.y, hp: p.hp, team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god });
+        });
+        Net.sendTo(conn, { type: "start", seq: this._startSeq, obstacles: this.obstacles, players: playerList, teams, matchStart: this.matchStart, matchEnd: this.matchEnd });
+        this.renderLobbyPlayers();
         return;
       }
       if (!this.players[id] && Object.keys(this.players).length >= MP_CONFIG.MAX_PLAYERS) {
@@ -325,12 +515,26 @@ const MP = {
       if (team === "red" && redCount >= MP_CONFIG.TEAM_MAX) team = "blue";
       if (team === "blue" && blueCount >= MP_CONFIG.TEAM_MAX) team = "red";
 
-      this.players[id] = { x: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, y: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, hp: MP_CONFIG.PLAYER_HP, team, angle: 0, alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now(), _fireReadyAt: 0 };
-      Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team });
+      this.players[id] = this._initCombat({ x: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, y: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, hp: MP_CONFIG.PLAYER_HP, team, angle: 0, alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now() });
+      Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled });
       this.broadcastLobbyState(); this.renderLobbyPlayers();
+    } else if (data.type === "skill") {
+      if (this.active && ["parry", "nova", "warp"].includes(data.skill)) {
+        this.hostApplySkill(conn.peer, data.skill, Number(data.angle));
+      }
+    } else if (data.type === "afk") {
+      const p = this.players[conn.peer];
+      if (p) { p.afk = !!data.on; this.broadcastLobbyState(); this.renderLobbyPlayers(); }
+    } else if (data.type === "god") {
+      const p = this.players[conn.peer];
+      if (p) {
+        p.godInv = !!data.inv; p.godOhk = !!data.ohk; p.godCd = !!data.cd;
+        p.god = p.godInv || p.godOhk || p.godCd;
+        this.broadcastLobbyState(); this.renderLobbyPlayers();
+      }
     } else if (data.type === "input") {
       const p = this.players[conn.peer];
-      if (p && this.active && p.alive) {
+      if (p && this.active && p.alive && !p.afk) {
         const x = Number(data.x), y = Number(data.y), angle = Number(data.angle);
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(angle)) return;
         const now = performance.now();
@@ -358,8 +562,8 @@ const MP = {
   },
 
   broadcastLobbyState() {
-    const list = Object.entries(this.players).map(([id, p]) => ({ id, name: p.name, team: p.team, hp: p.hp }));
-    Net.broadcast({ type: "lobby", players: list, scores: this.scores });
+    const list = Object.entries(this.players).map(([id, p]) => ({ id, name: p.name, team: p.team, hp: p.hp, bot: !!p.bot, afk: !!p.afk, god: !!p.god }));
+    Net.broadcast({ type: "lobby", players: list, scores: this.scores, botsEnabled: this.botsEnabled });
   },
 
   clientHandleMessage(data) {
@@ -367,22 +571,30 @@ const MP = {
     if (data.type === "welcome") {
       this._joinRejected = false;
       this.myId = data.yourId; this.myTeam = data.yourTeam;
-      this.setStatus(t("mp_ready") + " · " + t(this.myTeam === "red" ? "mp_team_red" : "mp_team_blue"));
+      if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
+      if (data.proto !== 2) this.setStatus(t("mp_update_needed"));
+      else this.setStatus(t("mp_ready") + " · " + t(this.myTeam === "red" ? "mp_team_red" : "mp_team_blue"));
     } else if (data.type === "lobby") {
       if (this.active) return;
       const map = {};
       (data.players || []).forEach(p => {
         const old = this.players[p.id] || {};
-        map[p.id] = { x: old.x ?? MAP_SIZE / 2, y: old.y ?? MAP_SIZE / 2, hp: p.hp, team: p.team, angle: old.angle || 0, alive: true, name: p.name, lastUpdate: performance.now() };
+        map[p.id] = this._initCombat({ x: old.x ?? MAP_SIZE / 2, y: old.y ?? MAP_SIZE / 2, hp: p.hp, team: p.team, angle: old.angle || 0, alive: true, name: p.name, bot: !!p.bot, afk: !!p.afk, lastUpdate: performance.now() });
+        map[p.id].god = !!p.god;
       });
-      this.players = map; if (data.scores) this.scores = data.scores; this.renderLobbyPlayers();
+      this.players = map; if (data.scores) this.scores = data.scores;
+      if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
+      this.renderLobbyPlayers();
     } else if (data.type === "start") {
       // Host resends start for reliability; ignore duplicates of the
       // match already running instead of resetting it mid-game.
       if (this.active && Number(data.matchStart) === this.matchStart) return;
       this.obstacles = data.obstacles || [];
       this.players = {};
-      (data.players || []).forEach(p => { this.players[p.id] = { x: p.x, y: p.y, hp: p.hp, team: p.team, angle: 0, alive: true, name: p.name, lastUpdate: performance.now() }; });
+      (data.players || []).forEach(p => {
+        this.players[p.id] = this._initCombat({ x: p.x, y: p.y, hp: p.hp, team: p.team, angle: 0, alive: true, name: p.name, bot: !!p.bot, afk: !!p.afk, lastUpdate: performance.now() });
+        this.players[p.id].god = !!p.god;
+      });
       this.myTeam = data.teams?.[this.myId] || this.players[this.myId]?.team || "blue";
       this.scores = { red: 0, blue: 0 };
       this.finished = false;
@@ -397,19 +609,27 @@ const MP = {
         seen.add(upd.id);
         let p = this.players[upd.id];
         if (!p) {
-          p = { x: upd.x, y: upd.y, hp: upd.hp, team: upd.team || "blue", angle: upd.angle || 0, alive: upd.alive, name: upd.name || "Player", lastUpdate: performance.now() };
+          p = this._initCombat({ x: upd.x, y: upd.y, hp: upd.hp, team: upd.team || "blue", angle: upd.angle || 0, alive: upd.alive, name: upd.name || "Player", bot: !!upd.bot, afk: !!upd.afk, lastUpdate: performance.now() });
           this.players[upd.id] = p;
           return;
         }
         const wasAlive = p.alive;
         if (upd.team) p.team = upd.team;
         if (upd.name) p.name = upd.name;
+        p.bot = !!upd.bot; p.afk = !!upd.afk; p.god = !!upd.god;
+        p.parryUntil = upd.parry ? performance.now() + 220 : 0;
+        if (upd.cd) {
+          const nowMs = performance.now();
+          p.parryCdUntil = nowMs + (upd.cd.parry || 0);
+          p.novaCdUntil = nowMs + (upd.cd.nova || 0);
+          p.warpCdUntil = nowMs + (upd.cd.warp || 0);
+        }
         if (upd.id === this.myId) {
           p.hp = upd.hp;
           p.alive = upd.alive;
           // 重生嗰下必須 snap 去房主位置，否則客機會用屍體位置覆蓋重生點。
           if (!wasAlive && upd.alive) { p.x = upd.x; p.y = upd.y; }
-          else if (!p.alive) { p.x = upd.x; p.y = upd.y; }
+          else if (!p.alive || p.afk) { p.x = upd.x; p.y = upd.y; p.angle = upd.angle; }
           else if (Math.hypot(p.x - upd.x, p.y - upd.y) > 300) { p.x = upd.x; p.y = upd.y; }
         } else {
           if (!wasAlive && upd.alive) { p.x = upd.x; p.y = upd.y; }
@@ -424,6 +644,7 @@ const MP = {
       Object.keys(this.players).forEach(id => { if (!seen.has(id)) delete this.players[id]; });
       this.bullets = data.bullets || [];
       this.enemies = data.enemies || [];
+      (data.fx || []).forEach(fx => this._fxRender.push({ ...fx, at: performance.now() }));
       if (data.scores) this.scores = data.scores;
       if (data.finished && !this.finished) this.endMatch(data.winner);
       this.updateMPHud();
@@ -451,6 +672,107 @@ const MP = {
     });
   },
 
+  _removeBots() {
+    Object.keys(this.players).forEach(id => {
+      if (this.players[id].bot) {
+        delete this.players[id];
+        if (this._respawnTimers[id]) { clearTimeout(this._respawnTimers[id]); delete this._respawnTimers[id]; }
+      }
+    });
+  },
+
+  _fillBots() {
+    this._removeBots();
+    if (!this.botsEnabled) return;
+    const used = new Set(Object.values(this.players).map(p => p.name));
+    ["red", "blue"].forEach(team => {
+      let count = Object.values(this.players).filter(p => p.team === team).length;
+      while (count < MP_CONFIG.TEAM_MAX) {
+        let name = this.BOT_NAMES[Math.floor(Math.random() * this.BOT_NAMES.length)];
+        let guard = 0;
+        while (used.has(name + " [AI]") && guard++ < 20) name = this.BOT_NAMES[Math.floor(Math.random() * this.BOT_NAMES.length)];
+        const label = name + " [AI]";
+        used.add(label);
+        const id = "bot-" + (++this._botSeq) + "-" + Math.random().toString(36).slice(2, 7);
+        this.players[id] = this._initCombat({
+          x: MAP_SIZE / 2, y: MAP_SIZE / 2, hp: MP_CONFIG.PLAYER_HP, team,
+          angle: team === "red" ? 0 : Math.PI, alive: true, name: label, bot: true,
+          lastUpdate: performance.now()
+        });
+        count++;
+      }
+    });
+  },
+
+  // Shared brain for AI bots and AFK humans (host simulated).
+  _brainStep(id, p, dt, now) {
+    if (!p.alive || now < (p.stunUntil || 0)) return;
+    let target = null, targetIsPlayer = false, bestD = 1e12;
+    Object.entries(this.players).forEach(([oid, o]) => {
+      if (oid === id || !o.alive || o.team === p.team) return;
+      const d = Math.hypot(o.x - p.x, o.y - p.y);
+      if (d < bestD) { bestD = d; target = o; targetIsPlayer = true; }
+    });
+    this.enemies.forEach(e => {
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d < bestD) { bestD = d; target = e; targetIsPlayer = false; }
+    });
+    const tx = target ? target.x : MAP_SIZE / 2;
+    const ty = target ? target.y : MAP_SIZE / 2;
+    const dist = Math.hypot(tx - p.x, ty - p.y);
+    const want = targetIsPlayer ? 340 : 270;
+    let mx = 0, my = 0;
+    if (dist > 1) {
+      const ux = (tx - p.x) / dist, uy = (ty - p.y) / dist;
+      const radial = dist > want + 60 ? 1 : dist < want - 80 ? -0.8 : 0;
+      const strafe = Math.sin(now / 950 + (p._strafeSeed || 0)) * 0.75;
+      mx = ux * radial + -uy * strafe;
+      my = uy * radial + ux * strafe;
+    }
+    // Obstacle avoidance: push tangentially when one is close ahead.
+    for (const o of this.obstacles) {
+      const d = Math.hypot(p.x - o.x, p.y - o.y);
+      if (d < o.r + 90 && d > 0.01) {
+        mx += ((p.x - o.x) / d) * 1.2;
+        my += ((p.y - o.y) / d) * 1.2;
+      }
+    }
+    const len = Math.hypot(mx, my);
+    if (len > 0.05) {
+      const spd = MP_CONFIG.PLAYER_SPEED * 60 * dt * (p.bot ? 0.92 : 1);
+      p.x = Math.max(0, Math.min(MAP_SIZE, p.x + (mx / len) * spd));
+      p.y = Math.max(0, Math.min(MAP_SIZE, p.y + (my / len) * spd));
+      this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
+      p.x = Math.max(0, Math.min(MAP_SIZE, p.x));
+      p.y = Math.max(0, Math.min(MAP_SIZE, p.y));
+    }
+    if (target) {
+      if (now - (p._aimErrAt || 0) > 420) {
+        p._aimErrAt = now;
+        const err = p.bot ? 0.15 : 0.06;
+        p._aimErr = (Math.random() * 2 - 1) * err;
+      }
+      p.angle = Math.atan2(ty - p.y, tx - p.x) + (p._aimErr || 0);
+      const fireCd = MP_CONFIG.FIRE_DELAY * (1000 / 60) * (p.bot ? 1.45 : 1.05);
+      if (dist < 680 && now >= (p._fireReadyAt || 0)) {
+        this.spawnBulletFor(id, p);
+        p._fireReadyAt = now + fireCd;
+      }
+      // Skills, used sensibly not spammed.
+      const incoming = this.bullets.some(b => b.team !== p.team &&
+        Math.hypot(b.x - p.x, b.y - p.y) < 150 &&
+        (b.vx * (p.x - b.x) + b.vy * (p.y - b.y)) > 0);
+      if (incoming && (!p.bot || Math.random() < 0.6)) this.hostApplySkill(id, "parry", p.angle);
+      const foesNear = Object.values(this.players).filter(o => o.alive && o.team !== p.team && Math.hypot(o.x - p.x, o.y - p.y) < 300).length
+        + this.enemies.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < 300).length;
+      if (foesNear >= 2) this.hostApplySkill(id, "nova", p.angle);
+      if (p.hp <= 30 && targetIsPlayer && dist < 380) {
+        this.hostApplySkill(id, "warp", Math.atan2(p.y - ty, p.x - tx));
+      }
+    }
+    p.lastUpdate = now;
+  },
+
   hostStartMatch() {
     if (!this.isHost || this.active) return;
     // Solo start allowed (host alone = 1 player) for testing.
@@ -475,6 +797,7 @@ const MP = {
     }
     this.obstacles = obs;
 
+    this._fillBots();
     const teams = {}; const playerList = []; let redIdx = 0, blueIdx = 0;
     Object.entries(this.players).forEach(([id, p]) => {
       let sx, sy;
@@ -482,10 +805,12 @@ const MP = {
       else { sx = MAP_SIZE - 400; sy = MAP_SIZE / 2 + (blueIdx - 1) * 160; blueIdx++; }
       p.x = sx; p.y = sy; p.hp = MP_CONFIG.PLAYER_HP; p.alive = true;
       p.angle = p.team === "red" ? 0 : Math.PI;
-      p._fireReadyAt = 0;
+      const keepAfk = !!p.afk;
+      this._initCombat(p); p.afk = keepAfk;
+      if (id === this.myId) { this._syncOwnGod(p); p.afk = typeof AfkSys !== "undefined" && !!AfkSys.autoBattle; }
       p.lastUpdate = performance.now();
       this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
-      teams[id] = p.team; playerList.push({ id, x: p.x, y: p.y, hp: p.hp, team: p.team, name: p.name });
+      teams[id] = p.team; playerList.push({ id, x: p.x, y: p.y, hp: p.hp, team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god });
     });
 
     this.matchStart = Date.now(); this.matchEnd = this.matchStart + MP_CONFIG.MATCH_DURATION;
@@ -515,7 +840,11 @@ const MP = {
     document.getElementById("mp-hud")?.classList.remove("hidden");
     document.getElementById("hud")?.classList.add("hidden");
     document.getElementById("build-fab-wrap")?.classList.add("hidden");
-    document.getElementById("active-skills-hud")?.classList.add("hidden");
+    document.getElementById("active-skills-hud")?.classList.remove("hidden");
+    document.body.classList.add("mp-active");
+    this._fx = []; this._fxRender = [];
+    this.syncGod();
+    if (typeof AfkSys !== "undefined") this.setAfk(!!AfkSys.autoBattle);
     state = "PLAY"; syncBodyStateAttr();
     if (typeof OrientationMgr !== "undefined") OrientationMgr.apply({ toast: false });
 
@@ -535,6 +864,18 @@ const MP = {
       this.finished = true; this.broadcastState(winner); this.endMatch(winner); return;
     }
 
+    // Host god/AFK flags follow the local toggles live.
+    const hostMe = this.players[this.myId];
+    if (hostMe) {
+      this._syncOwnGod(hostMe);
+      hostMe.afk = typeof AfkSys !== "undefined" && !!AfkSys.autoBattle;
+    }
+    const dt = 1 / MP_CONFIG.TICK_RATE;
+    const nowMs = performance.now();
+    Object.entries(this.players).forEach(([id, p]) => {
+      if (p.bot || p.afk) this._brainStep(id, p, dt, nowMs);
+    });
+
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
       b.x += b.vx; b.y += b.vy;
@@ -548,7 +889,7 @@ const MP = {
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const e = this.enemies[j];
           if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r + 10) {
-            e.hp -= MP_CONFIG.BULLET_DMG; hit = true;
+            e.hp -= (this.players[b.ownerId]?.godOhk ? 9999 : MP_CONFIG.BULLET_DMG); hit = true;
             if (e.hp <= 0) { this.scores[b.team] += 1; this.enemies.splice(j, 1); }
             break;
           }
@@ -560,12 +901,17 @@ const MP = {
         for (const [id, p] of Object.entries(this.players)) {
           if (!p.alive || p.team === b.team) continue;
           if (Math.hypot(b.x - p.x, b.y - p.y) < MP_CONFIG.PLAYER_RADIUS + b.r + 35) {
-            p.hp -= MP_CONFIG.BULLET_DMG; 
-            hit = true;
-            if (p.hp <= 0) {
-              p.hp = 0; p.alive = false; 
-              if (this.scores[b.team] !== undefined) this.scores[b.team]++;
-              this.scheduleRespawn(id);
+            const dmg = this.players[b.ownerId]?.godOhk ? 100 : MP_CONFIG.BULLET_DMG;
+            const res = this.damagePlayer(id, dmg, b.ownerId);
+            if (res === "parried") {
+              // Perfect parry: reflect the bullet back at the shooter team.
+              const a = Math.atan2(b.y - p.y, b.x - p.x);
+              b.x = p.x + Math.cos(a) * 24; b.y = p.y + Math.sin(a) * 24;
+              b.vx = Math.cos(a) * MP_CONFIG.BULLET_SPEED * 1.25;
+              b.vy = Math.sin(a) * MP_CONFIG.BULLET_SPEED * 1.25;
+              b.team = p.team; b.ownerId = id;
+            } else {
+              hit = true;
             }
             break;
           }
@@ -611,11 +957,8 @@ const MP = {
         if (e._hitCooldown <= 0 && Math.hypot(e.x - target.x, e.y - target.y) < e.r + MP_CONFIG.PLAYER_RADIUS + 10) {
           // 以前係每個 host tick 都扣血，等於 400 DPS；改為每秒最多撞一次。
           e._hitCooldown = MP_CONFIG.TICK_RATE;
-          target.hp -= 20; e.hp -= 30;
-          if (target.hp <= 0) {
-            target.hp = 0; target.alive = false;
-            this.scheduleRespawn(targetId);
-          }
+          const res = this.damagePlayer(targetId, 20, null);
+          e.hp -= res === "parried" ? 60 : 30;
           if (e.hp <= 0) this.enemies.splice(j, 1);
         }
       }
@@ -630,11 +973,22 @@ const MP = {
   },
 
   broadcastState(winner) {
-    const playersUpd = Object.entries(this.players).map(([id, p]) => ({ id, x: p.x, y: p.y, hp: p.hp, alive: p.alive, angle: p.angle, team: p.team, name: p.name }));
+    const nowMs = performance.now();
+    const playersUpd = Object.entries(this.players).map(([id, p]) => ({
+      id, x: Math.round(p.x), y: Math.round(p.y), hp: p.hp, alive: p.alive, angle: p.angle,
+      team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god,
+      parry: nowMs < (p.parryUntil || 0),
+      cd: {
+        parry: Math.max(0, Math.round((p.parryCdUntil || 0) - nowMs)),
+        nova: Math.max(0, Math.round((p.novaCdUntil || 0) - nowMs)),
+        warp: Math.max(0, Math.round((p.warpCdUntil || 0) - nowMs))
+      }
+    }));
     const bulletsUpd = this.bullets.map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, team: b.team, r: b.r }));
     const enemiesUpd = this.enemies.map(e => ({ x: e.x, y: e.y, hp: e.hp, maxHp: e.maxHp, r: e.r }));
     
-    Net.broadcast({ type: "state", players: playersUpd, bullets: bulletsUpd, enemies: enemiesUpd, scores: this.scores, finished: this.finished, winner });
+    const fx = this._fx; this._fx = [];
+    Net.broadcast({ type: "state", players: playersUpd, bullets: bulletsUpd, enemies: enemiesUpd, scores: this.scores, finished: this.finished, winner, fx });
     this.updateMPHud();
   },
 
@@ -656,11 +1010,15 @@ const MP = {
 
     window.addEventListener("keydown", e => {
       this._keys[e.code] = true;
-      if (this.active && (e.code === "KeyJ" || e.code === "Space")) this.input.shoot = true;
+      if (!this.active || e.repeat) return;
+      if (e.code === "KeyJ") this.useSkill("parry");
+      else if (e.code === "KeyE") this.useSkill("nova");
+      else if (e.code === "Space") { e.preventDefault(); this.useSkill("warp"); }
+      else if (e.code === "KeyF") this.input.shoot = true;
     });
     window.addEventListener("keyup", e => {
       this._keys[e.code] = false;
-      if (e.code === "KeyJ" || e.code === "Space") this.input.shoot = false;
+      if (e.code === "KeyF") this.input.shoot = false;
     });
     window.addEventListener("blur", () => this.resetInput());
     window.addEventListener("mouseup", () => { this.input.shoot = false; });
@@ -735,6 +1093,7 @@ const MP = {
     if (!this.active) return;
     const me = this.players[this.myId];
     if (!me || !me.alive) { this._lastStepAt = performance.now(); return; }
+    if (me.afk) { this._lastStepAt = performance.now(); this.input.shoot = false; return; }
 
     const now = performance.now();
     const dt = Math.min(0.05, Math.max(0, (now - (this._lastStepAt || now)) / 1000));
@@ -798,6 +1157,26 @@ const MP = {
     const myHpBar = document.getElementById("mp-my-hp-bar"); if (myHpBar && me) myHpBar.style.width = `${Math.max(0, (me.hp / MP_CONFIG.PLAYER_HP) * 100)}%`;
     const myTeamEl = document.getElementById("mp-my-team");
     if (myTeamEl) { myTeamEl.textContent = t(this.myTeam === "red" ? "mp_team_red" : "mp_team_blue"); myTeamEl.style.color = this.myTeam === "red" ? "#ff0055" : "#00aaff"; }
+    const afkBtn = document.getElementById("mp-afk-btn");
+    if (afkBtn) {
+      const on = typeof AfkSys !== "undefined" && !!AfkSys.autoBattle;
+      afkBtn.textContent = on ? "◈ AFK: ON" : "◈ AFK: OFF";
+      afkBtn.classList.toggle("afk-active-pill", on);
+    }
+    const godBtn = document.getElementById("mp-god-btn");
+    if (godBtn) {
+      const show = typeof GodMode !== "undefined" && GodMode.promoActive &&
+        !!(typeof SaveSys !== "undefined" && SaveSys.data?.settings?.showGodBtn);
+      godBtn.classList.toggle("hidden", !show);
+    }
+    // Skill cooldown overlays in MP.
+    if (me) {
+      const nowMs = performance.now();
+      const setH = (id, pct) => { const e = document.getElementById(id); if (e) e.style.height = Math.max(0, Math.min(100, pct)) + "%"; };
+      setH("parry-cd-fill", Math.max(0, (me.parryCdUntil || 0) - nowMs) / this.SKILL.PARRY_CD * 100);
+      setH("nova-cd-fill", Math.max(0, (me.novaCdUntil || 0) - nowMs) / this.SKILL.NOVA_CD * 100);
+      setH("dash-cd-fill", Math.max(0, (me.warpCdUntil || 0) - nowMs) / this.SKILL.WARP_CD * 100);
+    }
     const timerEl = document.getElementById("mp-timer");
     if (timerEl) {
       if (!this.matchEnd) timerEl.textContent = "--:--";
@@ -824,7 +1203,7 @@ const MP = {
       div.style.cssText = `padding:8px;border-radius:8px;margin-bottom:6px;border:1.5px solid ${p.team === "red" ? "#ff0055" : "#00aaff"};background:rgba(12,18,34,.9);font-size:.82rem;display:flex;justify-content:space-between;`;
       // 玩家名係遠端輸入，唔可以用 innerHTML，否則可以注入 HTML。
       const nameSpan = document.createElement("span");
-      nameSpan.textContent = `${p.team === "red" ? "🔴" : "🔵"} ${p.name || "Player"}${id === this.myId ? " " + t("mp_you") : ""}`;
+      nameSpan.textContent = `${p.team === "red" ? "🔴" : "🔵"} ${p.name || "Player"}${id === this.myId ? " " + t("mp_you") : ""}${p.god ? " ⚡GOD" : ""}${p.afk ? " ◈AFK" : ""}`;
       const teamSpan = document.createElement("span");
       teamSpan.style.color = p.team === "red" ? "#ff0055" : "#00aaff";
       teamSpan.style.fontWeight = "800";
@@ -833,6 +1212,16 @@ const MP = {
       div.appendChild(teamSpan);
       box.appendChild(div);
     });
+    const botsRow = document.getElementById("mp-bots-row");
+    if (botsRow) botsRow.classList.toggle("hidden", !this.isHost);
+    const botsToggle = document.getElementById("mp-bots-toggle");
+    if (botsToggle && document.activeElement !== botsToggle) botsToggle.checked = !!this.botsEnabled;
+    if (this.botsEnabled && !this.active) {
+      const note = document.createElement("div");
+      note.style.cssText = "padding:6px 8px;font-size:.72rem;color:var(--accent);text-align:center;";
+      note.textContent = t("mp_bots_note");
+      box.appendChild(note);
+    }
   },
 
   draw() {
@@ -874,6 +1263,18 @@ const MP = {
         ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.team === "red" ? "#ff0055" : "#00aaff"; ctx.font = "700 12px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8; ctx.textAlign = "center"; ctx.fillText("☠️ " + (p.name || "Player"), p.x, p.y); ctx.restore(); return;
       }
       if (window.NeonDecor?.renderRemotePlayer) window.NeonDecor.renderRemotePlayer(ctx, p, !SaveSys.data.settings.neonGlow);
+      const badges = `${p.god ? "⚡GOD " : ""}${p.afk ? "◈AFK" : ""}`.trim();
+      if (badges) {
+        ctx.save(); ctx.fillStyle = p.god ? "#ffee00" : "#00ff9d";
+        ctx.font = "800 10px Orbitron, 'Noto Sans TC', sans-serif"; ctx.textAlign = "center";
+        ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
+        ctx.fillText(badges, p.x, p.y - 42); ctx.restore();
+      }
+      if (performance.now() < (p.parryUntil || 0)) {
+        ctx.save(); ctx.strokeStyle = "#ffee00"; ctx.lineWidth = 3;
+        ctx.shadowColor = "#ffee00"; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 30, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
     });
 
     if (me.alive) {
@@ -892,6 +1293,23 @@ const MP = {
       ctx.save(); ctx.fillStyle = "rgba(255,0,85,.7)"; ctx.font = "700 16px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = "#ff0055"; ctx.shadowBlur = 12; ctx.textAlign = "center"; ctx.fillText(t("mp_respawning"), me.x, me.y - 30); ctx.restore();
     }
 
+    // Skill FX rings (nova/parry/perfect/warp/godblock), synced via state.
+    const fxNow = performance.now();
+    this._fxRender = this._fxRender.filter(fx => fxNow - fx.at < 550);
+    this._fxRender.forEach(fx => {
+      const k = (fxNow - fx.at) / 550;
+      const maxR = fx.k === "nova" ? this.SKILL.NOVA_R : fx.k === "perfect" ? 150 : 70;
+      const col = fx.k === "nova" ? "#ff007f" : fx.k === "warp" ? "#b829ff" : fx.k === "godblock" ? "#ffee00" : "#00f3ff";
+      ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 3;
+      ctx.shadowColor = col; ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(fx.x, fx.y, 12 + maxR * k, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    });
+    if (me.alive && performance.now() < (me.parryUntil || 0)) {
+      ctx.save(); ctx.strokeStyle = "#ffee00"; ctx.lineWidth = 3;
+      ctx.shadowColor = "#ffee00"; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(me.x, me.y, 30, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+
     this.bullets.forEach(b => {
       const col = b.team === "red" ? "#ff3366" : "#33aaff";
       ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 12; ctx.fillStyle = col;
@@ -904,7 +1322,7 @@ const MP = {
   },
 
   drawMPMinimap() {
-    const size = Math.min(140, W * 0.2); const x0 = 12, y0 = 128; const k = size / MAP_SIZE;
+    const size = Math.min(110, W * 0.26); const x0 = 8, y0 = (H > W ? 92 : 104); const k = size / MAP_SIZE;
     ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = "rgba(4,6,12,.85)"; ctx.fillRect(x0, y0, size, size);
     ctx.strokeStyle = "rgba(0,243,255,.6)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0, y0, size, size);
     

@@ -62,6 +62,9 @@ const AfkSys = {
     if (btn) { btn.textContent = this.autoBattle ? "◈ AFK: ON" : "◈ AFK: OFF"; btn.classList.toggle("afk-active-pill", this.autoBattle); }
     const quick = document.getElementById("afk-Quick-btn");
     if (quick) quick.classList.toggle("afk-on", this.autoBattle);
+    const mpBtn = document.getElementById("mp-afk-btn");
+    if (mpBtn) { mpBtn.textContent = this.autoBattle ? "◈ AFK: ON" : "◈ AFK: OFF"; mpBtn.classList.toggle("afk-active-pill", this.autoBattle); }
+    if (typeof MP !== "undefined" && MP.active) MP.setAfk(this.autoBattle);
     if (this.autoBattle) AfkSys.updateUI();
   },
 
