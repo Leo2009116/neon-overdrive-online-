@@ -10,6 +10,7 @@ let obstacles = [];
 let score = 0, runCoins = 0, bankedCoins = 0, wave = 1, waveTimer = 0, spawnTimer = 0, crateTimer = 0;
 let screenShake = 0, revivedThisRun = false, doubledThisRun = false;
 let slowmoTick = 0;
+let slowmoUntil = 0; // wall-clock watchdog: slowmo can never outlive this
 let timeScale = 1;
 
 let selectedBuildingType = null;
@@ -300,7 +301,7 @@ function initRun() {
     GodMode.gachaGuarantee || GodMode.speedMult > 1 || GodMode.spawnMult > 1 ||
     GodMode.luckMult > 1 || GodMode.dmgMult > 1);
   ParrySys.active = 0; ParrySys.cd = 0;
-  slowmoTick = 0; timeScale = 1;
+  slowmoTick = 0; slowmoUntil = 0; timeScale = 1;
   selectedBuildingType = null;
   resetJoystick();
   resetManualFire();
@@ -374,7 +375,8 @@ function spawnEnemy(forceBoss = false) {
 }
 
 function addParticles(x, y, color, count = 6) {
-  if (particles.length > 220) return;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  if (particles.length > 220) particles.splice(0, particles.length - 220);
   for (let i = 0; i < count; i++) {
     const ang = Math.random() * Math.PI * 2;
     const spd = 1 + Math.random() * 4.5;
@@ -574,7 +576,7 @@ function stepSimulation() {
   }
 
   // slowmoTick is decremented once per frame in main.js gameLoop only.
-  const ts = timeScale;
+  const ts = Number.isFinite(timeScale) ? Math.min(1, Math.max(0.1, timeScale)) : 1;
 
   let mx = 0, my = 0;
   if (keys["KeyW"] || keys["ArrowUp"]) my -= 1;
@@ -798,10 +800,12 @@ function stepSimulation() {
       if (d < player.r + g.r) {
         if (g.type === "XP") {
           player.xp += g.val;
-          while (player.xp >= player.nextXp) {
+          if (!Number.isFinite(player.nextXp) || player.nextXp < 1) player.nextXp = 10;
+          if (!Number.isFinite(player.xp) || player.xp < 0) player.xp = 0;
+          for (let guard = 0; player.xp >= player.nextXp && guard < 100; guard++) {
             player.xp -= player.nextXp;
             player.lvl++;
-            player.nextXp = Math.floor(player.nextXp * 1.5);
+            player.nextXp = Math.max(1, Math.floor(player.nextXp * 1.5));
             player.pendingUpgrades++;
           }
           if (player.pendingUpgrades > 0 && state === "PLAY") triggerLevelUp();

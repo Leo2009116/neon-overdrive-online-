@@ -39,27 +39,44 @@ document.addEventListener("neon-ready", () => {
 let _mpPrevState = null;
 
 function gameLoop(time) {
-  if (typeof MP !== "undefined" && MP.active) {
-    MP.stepLocal();
-    MP.draw();
-    if (!MP.isHost) MP.updateMPHud();
-    requestAnimationFrame(gameLoop);
-    return;
-  }
-
-  if (state === "PLAY") {
-    if (slowmoTick > 0) { slowmoTick--; timeScale = 0.35; }
-    else timeScale = 1;
-
-    ParrySys.update();
-    if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
-
-    const loops = GodMode.speedMult || 1;
-    for (let i = 0; i < loops; i++) {
-      if (state !== "PLAY") break;
-      stepSimulation();
-    }
-  }
-  draw();
+  // Schedule next frame FIRST: an exception in step/draw must never
+  // kill the rAF chain and freeze the screen permanently.
   requestAnimationFrame(gameLoop);
+  try {
+    if (typeof MP !== "undefined" && MP.active) {
+      MP.stepLocal();
+      MP.draw();
+      if (!MP.isHost) MP.updateMPHud();
+      return;
+    }
+
+    // Slowmo watchdog: tick down in EVERY state (level-up / pause /
+    // game-over used to freeze the countdown), and hard-stop by
+    // wall clock so bullet-time can never stick.
+    if (slowmoTick > 0) {
+      slowmoTick--;
+      if (slowmoUntil && performance.now() > slowmoUntil) slowmoTick = 0;
+      if (state !== "PLAY") slowmoTick = 0;
+    }
+    timeScale = slowmoTick > 0 ? 0.4 : 1;
+    if (slowmoTick <= 0) slowmoUntil = 0;
+
+    if (state === "PLAY") {
+      ParrySys.update();
+      if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
+
+      const loops = Math.min(3, Math.max(1, GodMode.speedMult || 1));
+      for (let i = 0; i < loops; i++) {
+        if (state !== "PLAY") break;
+        stepSimulation();
+      }
+    } else if (ParrySys.flashTick > 0) {
+      ParrySys.flashTick--;
+    }
+    draw();
+  } catch (err) {
+    // Never freeze on a frame error: reset slowmo and keep looping.
+    slowmoTick = 0; slowmoUntil = 0; timeScale = 1;
+    if (!gameLoop._errLogged) { gameLoop._errLogged = true; console.error("[gameLoop]", err); }
+  }
 }
