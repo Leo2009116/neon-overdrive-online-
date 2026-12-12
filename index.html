@@ -544,6 +544,7 @@
     <button type="button" class="icon-btn" id="god-unlock-all-btn" style="justify-content:center;grid-column:1/-1;color:var(--neon-pink);border-color:var(--neon-pink);" data-i18n="god_unlock_all">解鎖全部機體</button>
     <button type="button" class="icon-btn" id="god-coin-btn" style="justify-content:center;color:var(--warning);border-color:var(--warning);" data-i18n="god_coin10">+10萬星幣</button>
     <button type="button" class="icon-btn" id="god-lvl-btn" style="justify-content:center;" data-i18n="god_lvl">+1 升級</button>
+    <button type="button" class="icon-btn" id="god-all-upgrades-btn" style="justify-content:center;grid-column:1/-1;color:var(--success);border-color:var(--success);" data-i18n="god_all_upgrades">✦ 獲得全部三選一升級</button>
     <button type="button" class="icon-btn" id="god-boss-btn" style="justify-content:center;" data-i18n="god_boss">召喚BOSS</button>
     <button type="button" class="icon-btn" id="god-nuke-btn" style="justify-content:center;" data-i18n="god_nuke">清場秒殺</button>
   </div>
@@ -656,6 +657,19 @@
       </label>
     </div>
 
+    <div style="margin-top:10px;display:grid;gap:8px;">
+      <label style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;border:1.5px solid var(--purple);border-radius:10px;background:rgba(184,41,255,.07);font-family:var(--font-cyber);flex-wrap:wrap;">
+        <span data-i18n="mp_mode">⚔️ 模式</span>
+        <select id="mp-game-mode" style="background:#0f172a;color:#fff;border:1.5px solid var(--purple);padding:8px 10px;border-radius:8px;font-family:inherit;font-weight:900;min-height:40px;">
+          <option value="classic" data-i18n="mp_mode_classic">經典（小怪+PVP）</option>
+          <option value="pvp" data-i18n="mp_mode_pvp">純PVP（無小怪·擊殺得分）</option>
+        </select>
+      </label>
+      <label style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;border:1.5px solid var(--warning);border-radius:10px;background:rgba(255,238,0,.06);font-family:var(--font-cyber);cursor:pointer;">
+        <input type="checkbox" id="mp-afk-disable" style="width:20px;height:20px;accent-color:var(--warning);">
+        <span data-i18n="mp_afk_disable">🚫 整局禁用 AFK</span>
+      </label>
+    </div>
     <div id="mp-host-controls" class="hidden btn-row" style="margin-top:14px;">
       <button type="button" class="action-btn btn-success" id="mp-start-btn" data-i18n="mp_start">▶️ 開始對戰</button>
       <button type="button" class="action-btn btn-secondary" id="mp-leave-btn-2" data-i18n="mp_leave">🚪 離開房間</button>
@@ -916,7 +930,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261212-mp5min1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261213-pvpafk1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {

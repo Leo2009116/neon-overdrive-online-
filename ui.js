@@ -298,6 +298,12 @@ bindClick("god-lvl-btn", () => {
   }
   GodMode.markUsed();
 });
+bindClick("god-all-upgrades-btn", () => {
+  if (!player || typeof RUN_UPGRADES === "undefined") return;
+  RUN_UPGRADES.forEach(u => { try { u.apply(player); } catch (e) {} });
+  player.hp = player.maxHp; GodMode.markUsed(); updateHUD();
+  if (typeof addFloatText === "function") addFloatText(player.x, player.y - 40, "✦ ALL UPGRADES!", "#00ff9d");
+});
 bindClick("god-boss-btn", () => { if (state === "PLAY") spawnEnemy(true); GodMode.markUsed(); });
 bindClick("god-nuke-btn", () => { for (let i = enemies.length - 1; i >= 0; i--) handleEnemyDeath(enemies[i], i); GodMode.markUsed(); });
 

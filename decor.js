@@ -88,7 +88,48 @@
     }
   }
 
+
+  // Growth appearance: stage 0-5 from run level + constellation.
+  // Each plane evolves differently: wing shape, halo, trail, decals.
+  const GROWTH = {
+    vanguard:{wing:"swept",trail:"#00f3ff"}, phantom:{wing:"bat",trail:"#b829ff"},
+    crimson:{wing:"blade",trail:"#ff0055"}, gold:{wing:"crown",trail:"#ffee00"},
+    emerald:{wing:"leaf",trail:"#00ff9d"}, starlight:{wing:"star",trail:"#ffdd00"},
+    void:{wing:"ring",trail:"#b829ff"}, tempest:{wing:"bolt",trail:"#00f3ff"},
+    nova:{wing:"petal",trail:"#ff80bf"}
+  };
+  function growthStage(p){ const lvl=p.lvl||1, cons=p.cons||p.consLvl||0;
+    return Math.max(0,Math.min(5,Math.floor((lvl-1)/3)+Math.ceil(cons/2))); }
+  function drawGrowth(ctx,model,accent,r,stage,now){
+    if(stage<=0) return; const g=GROWTH[model]||GROWTH.vanguard;
+    const s=1+stage*0.07;
+    // engine trail flames
+    ctx.save(); ctx.globalAlpha=.55; ctx.fillStyle=g.trail;
+    for(const side of[-1,1]){ ctx.beginPath();
+      ctx.moveTo(-r*.7,side*r*.35); ctx.lineTo(-r*(1.1+stage*.28+Math.sin(now*.02+side)*.15),side*r*.12);
+      ctx.lineTo(-r*.7,side*r*.05); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    // evolved wings per plane
+    ctx.save(); ctx.strokeStyle=accent; ctx.lineWidth=2; ctx.shadowColor=accent; ctx.shadowBlur=8;
+    for(const side of[-1,1]){ ctx.beginPath();
+      if(g.wing==="bat"){ ctx.moveTo(0,side*r*.5); ctx.quadraticCurveTo(-r*.6,side*r*(1.2+stage*.18),-r*1.25,side*r*.75); ctx.quadraticCurveTo(-r*.7,side*r*.95,-r*.35,side*r*.55); }
+      else if(g.wing==="ring"){ ctx.arc(0,0,r*(1.15+stage*.12),side>0?.4:Math.PI+.4,side>0?Math.PI-.4:Math.PI*2-.4); }
+      else if(g.wing==="bolt"){ ctx.moveTo(r*.2,side*r*.5); ctx.lineTo(-r*.5,side*r*(1.15+stage*.15)); ctx.lineTo(-r*.15,side*r*.8); ctx.lineTo(-r*1.05,side*r*1.05); }
+      else if(g.wing==="crown"||g.wing==="star"){ for(let i=0;i<stage+1;i++){ const x=-r*.2-i*r*.28; ctx.moveTo(x,side*r*.55); ctx.lineTo(x-r*.18,side*r*(1.05+stage*.1)); ctx.lineTo(x-r*.36,side*r*.55);} }
+      else { ctx.moveTo(r*.25,side*r*.45); ctx.lineTo(-r*(.75+stage*.14),side*r*(1.05+stage*.14)); ctx.lineTo(-r*.55,side*r*.4); }
+      ctx.stroke(); }
+    ctx.restore();
+    if(stage>=3){ ctx.save(); ctx.strokeStyle=g.trail; ctx.globalAlpha=.8; ctx.lineWidth=1.8;
+      ctx.shadowColor=g.trail; ctx.shadowBlur=12; ctx.beginPath();
+      ctx.arc(0,0,r*(1.35+stage*.08)+Math.sin(now*.005)*2,0,Math.PI*2); ctx.stroke(); ctx.restore(); }
+    if(stage>=5){ ctx.save(); ctx.fillStyle="#fff"; ctx.shadowColor=accent; ctx.shadowBlur=16;
+      for(let i=0;i<6;i++){ const a=now*.002+i*Math.PI/3;
+        ctx.beginPath(); ctx.arc(Math.cos(a)*r*1.7,Math.sin(a)*r*1.7,2.4,0,Math.PI*2); ctx.fill(); } ctx.restore(); }
+    return s;
+  }
+
   window.NeonDecor = {
+    growthStage, GROWTH,
     maxDpr: 3,
     bgColor: "#04060c",
     buildingColors: { TURRET: "#ff0055", TESLA: "#00f3ff", HEAL: "#00ff9d", MINER: "#ffee00", WALL: "#38bdf8", VORTEX: "#b829ff" },
@@ -101,6 +142,9 @@
       ctx.scale(1, 0.86);
       ctx.lineJoin = "round"; ctx.lineCap = "round";
       const accent = isInvincible ? "#ffee00" : (skin.color || player.skinColor || "#00f3ff");
+      const stage = growthStage(player);
+      drawGrowth(ctx, skin.model || "vanguard", accent, player.r || 16, stage, performance.now());
+      ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       drawShipModel(ctx, skin.model || "vanguard", accent, player.r || 16);
       ctx.fillStyle = "#060a14"; ctx.fill();
       drawGlowStroke(ctx, accent, 2.2, 6, lowGlow);
@@ -224,6 +268,10 @@
       ctx.scale(1, 0.86);
       ctx.lineJoin = "round";
       const teamCol = p.team === "red" ? "#ff0055" : "#00aaff";
+      const stage = growthStage(p);
+      drawGrowth(ctx, p.skin || "vanguard", p.skinColor || teamCol, 16, stage, performance.now());
+      ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
+      drawShipModel(ctx, p.skin || "vanguard", teamCol, 16);
       ctx.beginPath();
       ctx.moveTo(18, 0); ctx.lineTo(-12, -12); ctx.lineTo(-6, 0); ctx.lineTo(-12, 12);
       ctx.closePath();

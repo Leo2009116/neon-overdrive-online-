@@ -57,6 +57,7 @@ const AfkSys = {
   MAX_HOURS: 12,
 
   toggleAutoBattle() {
+    if (typeof MP !== "undefined" && MP.active && MP.afkDisabled && !this.autoBattle) return;
     this.autoBattle = !this.autoBattle;
     const btn = document.getElementById("hud-afk-btn");
     if (btn) { btn.textContent = this.autoBattle ? "◈ AFK: ON" : "◈ AFK: OFF"; btn.classList.toggle("afk-active-pill", this.autoBattle); }
