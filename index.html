@@ -641,6 +641,7 @@
     <div id="diy-panel-buttons" class="hidden">
       <div class="section-label" data-i18n="layout_title">戰鬥按鍵自定義</div>
       <p class="sub" data-i18n="layout_sub">揀按鍵，調大小同位置，即時生效並自動儲存</p>
+      <button type="button" class="action-btn btn-pink" id="layout-editor-btn" data-i18n="layout_editor" style="width:100%;margin-bottom:10px;">⬢ 進入佈局編輯（拖拉）</button>
       <div class="layout-controls">
         <label style="font-size:.78rem;font-weight:800;color:#a5fbff;" data-i18n="layout_select">選擇按鍵</label>
         <select id="layout-btn-select"></select>
@@ -648,11 +649,14 @@
           <input type="range" id="layout-size-slider" min="0.7" max="1.6" step="0.05" value="1">
           <span class="layout-val" id="layout-size-val">1.00x</span></div>
         <div class="layout-row"><label data-i18n="layout_x">左右位置 (X)</label>
-          <input type="range" id="layout-x-slider" min="-140" max="140" step="2" value="0">
+          <input type="range" id="layout-x-slider" min="-420" max="420" step="2" value="0">
           <span class="layout-val" id="layout-x-val">0</span></div>
         <div class="layout-row"><label data-i18n="layout_y">上下位置 (Y)</label>
-          <input type="range" id="layout-y-slider" min="-180" max="120" step="2" value="0">
+          <input type="range" id="layout-y-slider" min="-420" max="420" step="2" value="0">
           <span class="layout-val" id="layout-y-val">0</span></div>
+        <div class="layout-row"><label data-i18n="layout_opacity">透明度</label>
+          <input type="range" id="layout-opacity-slider" min="0.25" max="1" step="0.05" value="1">
+          <span class="layout-val" id="layout-opacity-val">100%</span></div>
         <button type="button" class="action-btn btn-secondary" id="layout-reset-btn" data-i18n="layout_reset">↺ 重置所有按鍵佈局</button>
         <div id="layout-msg" style="font-size:.72rem;color:var(--success);min-height:14px;"></div>
       </div>
@@ -829,8 +833,8 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261212-debug1"; // bump on every release: busts SW + CDN cache for all game JS
-  var FILES = ["data.js","save.js","gacha.js","decor.js","parry.js","systems.js","engine.js","net.js","multiplayer.js","ui.js","main.js"];
+  var VERSION = "20261212-pubg1"; // bump on every release: busts SW + CDN cache for all game JS
+  var FILES = ["data.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
     return new Promise(function (res, rej) {
