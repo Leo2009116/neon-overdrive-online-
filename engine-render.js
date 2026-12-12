@@ -135,7 +135,8 @@ function draw() {
     ctx.translate(a.x, a.y); ctx.rotate(a.angle);
     ctx.globalAlpha = a.alpha;
     ctx.fillStyle = player.skinColor;
-    ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
+    if (window.NeonDecor?.drawShipModel) { window.NeonDecor.drawShipModel(ctx, getSelectedSkinObj().model || "vanguard", player.skinColor, player.r); ctx.fill(); }
+    else { ctx.beginPath(); ctx.moveTo(player.r,0); ctx.lineTo(-player.r,player.r*.7); ctx.lineTo(-player.r,-player.r*.7); ctx.closePath(); ctx.fill(); }
     ctx.restore();
   });
 
@@ -151,27 +152,16 @@ function draw() {
     ctx.fill(); ctx.restore();
   }
 
-  if (ParrySys.active > 0) {
-    ctx.strokeStyle = "#ffee00"; ctx.lineWidth = 3; ctx.globalAlpha = 0.9;
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, player.r + 12 + Math.sin(performance.now() * 0.05) * 3, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-  if (ParrySys.flashTick > 0) {
-    ctx.strokeStyle = "#00f3ff"; ctx.lineWidth = 4;
-    ctx.globalAlpha = ParrySys.flashTick / 16;
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, player.r + 22, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-
-  if (player.shield > 0) {
-    ctx.strokeStyle = "#00f3ff"; ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, player.r + 4, 0, Math.PI * 2);
-    ctx.stroke();
+  // Parry/shield outlines conform to the hull — no circle around the plane.
+  // Shield itself is drawn inside NeonDecor.renderPlayerShip.
+  if ((ParrySys.active > 0 || ParrySys.flashTick > 0) && window.NeonDecor?.drawShieldOutline) {
+    ctx.save();
+    ctx.translate(player.x, player.y); ctx.rotate(player.angle); ctx.scale(1, 0.86);
+    const flash = ParrySys.flashTick > 0;
+    window.NeonDecor.drawShieldOutline(ctx, currentSkin.model || "vanguard", player.r,
+      flash ? "#00f3ff" : "#ffee00", flash ? ParrySys.flashTick / 16 : 0.9,
+      flash ? 0.35 : 0.12 + Math.sin(performance.now() * 0.05) * 0.04);
+    ctx.restore();
   }
 
   if (player.orbitals > 0) {

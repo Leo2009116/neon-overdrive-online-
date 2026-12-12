@@ -52,9 +52,15 @@
         }
         ctx.closePath(); break;
       case "void":
-        ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2);
-        ctx.moveTo(r * 0.45, 0);
-        ctx.arc(0, 0, r * 0.45, 0, Math.PI * 2); break;
+        // Angular void shard hull — no circular ring silhouette.
+        ctx.moveTo(r * 1.3, 0); ctx.lineTo(r * 0.25, -r * 0.72);
+        ctx.lineTo(-r * 0.55, -r * 1.05); ctx.lineTo(-r * 0.35, -r * 0.28);
+        ctx.lineTo(-r * 1.05, 0); ctx.lineTo(-r * 0.35, r * 0.28);
+        ctx.lineTo(-r * 0.55, r * 1.05); ctx.lineTo(r * 0.25, r * 0.72);
+        ctx.closePath();
+        ctx.moveTo(r * 0.55, 0); ctx.lineTo(0, -r * 0.38);
+        ctx.lineTo(-r * 0.55, 0); ctx.lineTo(0, r * 0.38);
+        ctx.closePath(); break;
       case "tempest":
         ctx.moveTo(r * 1.3, 0); ctx.lineTo(-r * 0.3, -r * 0.9);
         ctx.lineTo(-r * 0.05, 0); ctx.lineTo(-r * 0.3, r * 0.9);
@@ -95,7 +101,7 @@
     vanguard:{wing:"swept",trail:"#00f3ff"}, phantom:{wing:"bat",trail:"#b829ff"},
     crimson:{wing:"blade",trail:"#ff0055"}, gold:{wing:"crown",trail:"#ffee00"},
     emerald:{wing:"leaf",trail:"#00ff9d"}, starlight:{wing:"star",trail:"#ffdd00"},
-    void:{wing:"ring",trail:"#b829ff"}, tempest:{wing:"bolt",trail:"#00f3ff"},
+    void:{wing:"shard",trail:"#b829ff"}, tempest:{wing:"bolt",trail:"#00f3ff"},
     nova:{wing:"petal",trail:"#ff80bf"}
   };
   function growthStage(p){ const lvl=p.lvl||1, cons=p.cons||p.consLvl||0;
@@ -113,23 +119,56 @@
     ctx.save(); ctx.strokeStyle=accent; ctx.lineWidth=2; ctx.shadowColor=accent; ctx.shadowBlur=8;
     for(const side of[-1,1]){ ctx.beginPath();
       if(g.wing==="bat"){ ctx.moveTo(0,side*r*.5); ctx.quadraticCurveTo(-r*.6,side*r*(1.2+stage*.18),-r*1.25,side*r*.75); ctx.quadraticCurveTo(-r*.7,side*r*.95,-r*.35,side*r*.55); }
-      else if(g.wing==="ring"){ ctx.arc(0,0,r*(1.15+stage*.12),side>0?.4:Math.PI+.4,side>0?Math.PI-.4:Math.PI*2-.4); }
+      else if(g.wing==="shard"){ ctx.moveTo(r*.35,side*r*.45); ctx.lineTo(-r*.25,side*r*(1.05+stage*.14)); ctx.lineTo(-r*.75,side*r*.72); ctx.lineTo(-r*.95,side*r*1.12); ctx.lineTo(-r*.35,side*r*.42); }
       else if(g.wing==="bolt"){ ctx.moveTo(r*.2,side*r*.5); ctx.lineTo(-r*.5,side*r*(1.15+stage*.15)); ctx.lineTo(-r*.15,side*r*.8); ctx.lineTo(-r*1.05,side*r*1.05); }
       else if(g.wing==="crown"||g.wing==="star"){ for(let i=0;i<stage+1;i++){ const x=-r*.2-i*r*.28; ctx.moveTo(x,side*r*.55); ctx.lineTo(x-r*.18,side*r*(1.05+stage*.1)); ctx.lineTo(x-r*.36,side*r*.55);} }
       else { ctx.moveTo(r*.25,side*r*.45); ctx.lineTo(-r*(.75+stage*.14),side*r*(1.05+stage*.14)); ctx.lineTo(-r*.55,side*r*.4); }
       ctx.stroke(); }
     ctx.restore();
-    if(stage>=3){ ctx.save(); ctx.strokeStyle=g.trail; ctx.globalAlpha=.8; ctx.lineWidth=1.8;
-      ctx.shadowColor=g.trail; ctx.shadowBlur=12; ctx.beginPath();
-      ctx.arc(0,0,r*(1.35+stage*.08)+Math.sin(now*.005)*2,0,Math.PI*2); ctx.stroke(); ctx.restore(); }
-    if(stage>=5){ ctx.save(); ctx.fillStyle="#fff"; ctx.shadowColor=accent; ctx.shadowBlur=16;
-      for(let i=0;i<6;i++){ const a=now*.002+i*Math.PI/3;
-        ctx.beginPath(); ctx.arc(Math.cos(a)*r*1.7,Math.sin(a)*r*1.7,2.4,0,Math.PI*2); ctx.fill(); } ctx.restore(); }
+    if(stage>=3){ // angular evolution chevrons — deliberately no halo ring
+      ctx.save(); ctx.strokeStyle=g.trail; ctx.globalAlpha=.75; ctx.lineWidth=1.8;
+      ctx.shadowColor=g.trail; ctx.shadowBlur=10;
+      for(const side of[-1,1]){ ctx.beginPath();
+        ctx.moveTo(-r*.55,side*r*.62); ctx.lineTo(-r*1.05,side*r*(1.18+stage*.07));
+        ctx.lineTo(-r*1.28,side*r*.88); ctx.stroke(); }
+      ctx.restore(); }
+    if(stage>=5){ // diamond sparks at wing tips, not orbiting dots
+      ctx.save(); ctx.fillStyle="#fff"; ctx.shadowColor=accent; ctx.shadowBlur=14;
+      for(const side of[-1,1]){ const x=-r*1.18, y=side*r*1.18, d=3.2+Math.sin(now*.01+side)*.7;
+        ctx.beginPath(); ctx.moveTo(x,y-d); ctx.lineTo(x+d,y); ctx.lineTo(x,y+d); ctx.lineTo(x-d,y);
+        ctx.closePath(); ctx.fill(); } ctx.restore(); }
     return s;
   }
 
+
+  // Shield follows the plane silhouette: a scaled hull outline plus a
+  // miniature hull-shaped core. No circular bubble/ring for any plane.
+  function drawShieldOutline(ctx, model, r, color, alpha = 0.9, pulse = 0) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.shadowColor = color; ctx.shadowBlur = 10;
+    ctx.lineWidth = 2;
+    drawShipModel(ctx, model, color, r * (1.28 + pulse));
+    ctx.stroke();
+    ctx.globalAlpha = alpha * 0.45;
+    ctx.lineWidth = 1.2;
+    drawShipModel(ctx, model, color, r * (1.48 + pulse));
+    ctx.stroke();
+    ctx.restore();
+  }
+  function drawPlaneCore(ctx, model, r, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.shadowColor = color; ctx.shadowBlur = 10;
+    drawShipModel(ctx, model, color, r * 0.24);
+    ctx.fill();
+    ctx.restore();
+  }
+
   window.NeonDecor = {
-    growthStage, GROWTH,
+    growthStage, GROWTH, drawShieldOutline, drawPlaneCore, drawShipModel,
     maxDpr: 3,
     bgColor: "#04060c",
     buildingColors: { TURRET: "#ff0055", TESLA: "#00f3ff", HEAL: "#00ff9d", MINER: "#ffee00", WALL: "#38bdf8", VORTEX: "#b829ff" },
@@ -148,9 +187,11 @@
       drawShipModel(ctx, skin.model || "vanguard", accent, player.r || 16);
       ctx.fillStyle = "#060a14"; ctx.fill();
       drawGlowStroke(ctx, accent, 2.2, 6, lowGlow);
-      ctx.beginPath();
-      ctx.arc(0, 0, (player.r || 16) * 0.22, 0, Math.PI * 2);
-      ctx.fillStyle = "#fff"; ctx.fill();
+      drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, "#fff");
+      if (player.shield > 0) {
+        const pulse = Math.sin(performance.now() * 0.008) * 0.025;
+        drawShieldOutline(ctx, skin.model || "vanguard", (player.r || 16) * (1 + stage * 0.05), "#00f3ff", 0.92, pulse);
+      }
       ctx.restore();
     },
 
@@ -272,14 +313,13 @@
       drawGrowth(ctx, p.skin || "vanguard", p.skinColor || teamCol, 16, stage, performance.now());
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       drawShipModel(ctx, p.skin || "vanguard", teamCol, 16);
-      ctx.beginPath();
-      ctx.moveTo(18, 0); ctx.lineTo(-12, -12); ctx.lineTo(-6, 0); ctx.lineTo(-12, 12);
-      ctx.closePath();
       ctx.fillStyle = "#060a14"; ctx.fill();
       drawGlowStroke(ctx, teamCol, 2.2, 6, lowGlow);
-      ctx.beginPath();
-      ctx.arc(0, 0, 4, 0, Math.PI * 2);
-      ctx.fillStyle = "#fff"; ctx.fill();
+      drawPlaneCore(ctx, p.skin || "vanguard", 16, "#fff");
+      if (p.shield > 0) {
+        const pulse = Math.sin(performance.now() * 0.008) * 0.025;
+        drawShieldOutline(ctx, p.skin || "vanguard", 16 * (1 + stage * 0.05), "#00f3ff", 0.92, pulse);
+      }
       ctx.restore();
       ctx.save();
       ctx.fillStyle = teamCol;
