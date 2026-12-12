@@ -430,8 +430,6 @@ function initRun() {
   resetJoystick();
   resetManualFire();
 
-  document.getElementById("revive-ad-btn")?.classList.remove("hidden");
-  document.getElementById("double-ad-btn")?.classList.remove("hidden");
   document.getElementById("hud")?.classList.remove("hidden");
   syncBuildModeVisibility();
   document.getElementById("active-skills-hud")?.classList.remove("hidden");

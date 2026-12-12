@@ -50,7 +50,6 @@
   button.action-btn{appearance:none;border:1.5px solid rgba(0,243,255,.5);border-radius:10px;padding:10px 16px;font-size:.88rem;font-weight:800;cursor:pointer;color:#04060c;background:var(--accent);display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;min-width:125px;font-family:inherit;box-shadow:0 0 14px rgba(0,243,255,.45);transition:.15s}
   button.action-btn:hover{filter:brightness(1.12);box-shadow:0 0 22px rgba(0,243,255,.75)}
   button.btn-secondary{background:rgba(15,23,42,.9);color:var(--text-main);border:1.5px solid var(--border-subtle);box-shadow:none}
-  button.btn-ad{background:var(--warning);color:#04060c;border-color:#fef08a;box-shadow:0 0 14px rgba(255,238,0,.45)}
   button.btn-purple{background:var(--purple);color:#fff;border-color:#e879f9;box-shadow:0 0 14px rgba(184,41,255,.5)}
   button.btn-success{background:var(--success);color:#04060c;border-color:#a7f3d0;box-shadow:0 0 14px rgba(0,255,157,.45)}
   button.btn-danger{background:var(--danger);color:#fff;border-color:#fda4af;box-shadow:0 0 14px rgba(255,0,85,.5)}
@@ -130,7 +129,6 @@
   .help-list{text-align:left;font-size:.8rem;color:var(--text-muted);line-height:1.55;margin:8px 0 14px;display:flex;flex-direction:column;gap:6px}
   .setting-row{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:10px;margin-bottom:7px}
   .afk-active-pill{border-color:var(--success)!important;color:var(--success)!important}
-  #ad-overlay{z-index:100;background:rgba(3,5,10,.96);justify-content:center}
   .spinner{width:40px;height:40px;border:3.5px solid rgba(0,243,255,.2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
   @keyframes spin{to{transform:rotate(360deg)}}
   #scanlines{position:fixed;inset:0;pointer-events:none;z-index:4;background:repeating-linear-gradient(to bottom,rgba(0,243,255,.035) 0 1px,transparent 1px 3px);mix-blend-mode:screen}
@@ -312,7 +310,6 @@
   .deploy-btn::before{content:"▶";font-size:.85em}
   .mp-btn{color:#fff;text-shadow:0 0 10px rgba(255,255,255,.85),0 0 22px rgba(255,0,127,.7)}
   .mp-btn::before{content:"◎"}
-  .btn-ad{flex-basis:100%}
   /* Other menu headings: gradient neon, not plain */
   h2{color:#a5fbff;background:linear-gradient(92deg,#00f3ff,#ffffff 55%,#ff7ac2);
     -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
@@ -550,7 +547,6 @@
       <button type="button" class="action-btn deploy-btn" id="start-btn" data-i18n="btn_deploy">投放作戰單元</button>
       <!-- 已經刪除 onclick 屬性，防止衝突 -->
       <button type="button" class="action-btn btn-pink mp-btn" id="open-mp-btn-2" data-i18n="btn_mp">聯機</button>
-      <button type="button" class="action-btn btn-ad" id="ad-bonus-btn" data-i18n="btn_ad_500">領取 +500 ₵</button>
     </div>
   </div>
 </div>
@@ -726,10 +722,6 @@
     <h2 style="color:var(--purple);text-align:center;" data-i18n="lvl_title">⚡ 系統升級</h2>
     <p class="sub" style="text-align:center;" data-i18n="lvl_sub">三選一戰術模組強化</p>
     <div class="grid" id="upgrade-choices"></div>
-    <div class="btn-row">
-      <button type="button" class="action-btn btn-ad" id="reroll-ad-btn" data-i18n="btn_reroll">🎬 重抽模組</button>
-      <button type="button" class="action-btn btn-purple" id="takeall-ad-btn" data-i18n="btn_takeall">🎬 全拿三個模組！</button>
-    </div>
   </div>
 </div>
 
@@ -745,7 +737,6 @@
     </div>
     <div class="btn-row">
       <button type="button" class="action-btn btn-success" id="claim-afk-btn" data-i18n="btn_claim">領取收益</button>
-      <button type="button" class="action-btn btn-ad" id="claim-afk-2x-btn" data-i18n="btn_claim_2x">🎬 雙倍領取 (2x)</button>
     </div>
   </div>
 </div>
@@ -765,7 +756,6 @@
     <div class="btn-row">
       <button type="button" class="action-btn" id="gacha-1-btn" data-i18n="gacha_1">🎲 單抽 (150 ₵)</button>
       <button type="button" class="action-btn btn-purple" id="gacha-10-btn" data-i18n="gacha_10">🔥 十連抽 (1350 ₵)</button>
-      <button type="button" class="action-btn btn-ad" id="gacha-ad-btn" data-i18n="gacha_free">🎬 免費單抽</button>
     </div>
   </div>
 </div>
@@ -830,20 +820,11 @@
       <div style="font-size:1.85rem;font-weight:900;color:var(--warning);margin-top:2px;font-family:var(--font-cyber);">+ ₵ <span id="go-coins">0</span></div>
     </div>
     <div class="btn-row">
-      <button type="button" class="action-btn btn-success" id="revive-ad-btn" data-i18n="btn_revive">🎬 滿血復活繼續打</button>
-      <button type="button" class="action-btn btn-ad" id="double-ad-btn" data-i18n="btn_double">🎬 雙倍結算星幣</button>
       <button type="button" class="action-btn btn-secondary" id="return-menu-btn" data-i18n="btn_return">返回基地</button>
     </div>
   </div>
 </div>
 
-<div id="ad-overlay" class="overlay hidden">
-  <div class="panel" style="max-width:340px;text-align:center;">
-    <div class="spinner"></div>
-    <h3 id="ad-status-title" style="margin-bottom:6px;color:var(--accent);" data-i18n="ad_title">正在連線贊助商訊號...</h3>
-    <p id="ad-timer-text" style="color:var(--text-muted);font-size:.84rem;">請稍候 (2s)</p>
-  </div>
-</div>
 
 <script>
 (function () {
