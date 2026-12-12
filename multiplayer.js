@@ -28,6 +28,8 @@ const MP = {
   _hudCollapsed: false,
   _sessionSeq: 0,
   _joinRejected: false,
+  _startSeq: 0,
+  _lastStartMatchStart: 0,
 
   clearMatchTimers() {
     if (this._tickTimer) { clearInterval(this._tickTimer); this._tickTimer = null; }
@@ -112,7 +114,16 @@ const MP = {
       }
     });
     
-    bind("mp-start-btn", () => this.hostStartMatch());
+    // Start must respond to touch immediately (click can be cancelled
+    // on mobile); bindPress is defined in ui.js, loaded after this
+    // file but before enterLobby() ever runs. Guard against stacking
+    // listeners because bindDynamicUI runs on every lobby entry.
+    const startBtn = document.getElementById("mp-start-btn");
+    if (startBtn && !startBtn.dataset.pressBound) {
+      startBtn.dataset.pressBound = "1";
+      if (typeof bindPress === "function") bindPress("mp-start-btn", () => this.hostStartMatch());
+      else startBtn.onclick = () => this.hostStartMatch();
+    }
     bind("mp-result-return-btn", () => this.returnToLobby());
 
     bind("mp-hud-collapse-btn", () => {
@@ -255,6 +266,11 @@ const MP = {
     Net.disconnect();
     Net.init({
       onOpen: () => { this.myId = Net.myPeerId; Net.send({ type: "join", name }); },
+      onStage: (stage) => {
+        if (session !== this._sessionSeq) return;
+        const key = { connecting: "mp_stage_connecting", finding: "mp_stage_finding", channel: "mp_stage_channel", retry: "mp_stage_retry" }[stage];
+        if (key) this.setStatus(t(key));
+      },
       onMessage: (data) => this.clientHandleMessage(data),
       onClose: () => {
         if (session !== this._sessionSeq) return;
@@ -354,6 +370,9 @@ const MP = {
       });
       this.players = map; if (data.scores) this.scores = data.scores; this.renderLobbyPlayers();
     } else if (data.type === "start") {
+      // Host resends start for reliability; ignore duplicates of the
+      // match already running instead of resetting it mid-game.
+      if (this.active && Number(data.matchStart) === this.matchStart) return;
       this.obstacles = data.obstacles || [];
       this.players = {};
       (data.players || []).forEach(p => { this.players[p.id] = { x: p.x, y: p.y, hp: p.hp, team: p.team, angle: 0, alive: true, name: p.name, lastUpdate: performance.now() }; });
@@ -424,8 +443,12 @@ const MP = {
   },
 
   hostStartMatch() {
-    if (!this.isHost) return;
+    if (!this.isHost || this.active) return;
+    // Solo start allowed (host alone = 1 player) for testing.
     if (Object.keys(this.players).length < 1) { alert(t("mp_need_player")); return; }
+    this.setStatus(t("mp_starting"));
+    const startBtn = document.getElementById("mp-start-btn");
+    if (startBtn) { startBtn.disabled = true; startBtn.textContent = t("mp_starting"); }
     
     const obs = [];
     let attempts = 0;
@@ -461,8 +484,16 @@ const MP = {
     this.enemies = [];
     this._enemySpawnTimer = 0;
 
-    Net.broadcast({ type: "start", obstacles: this.obstacles, players: playerList, teams, matchStart: this.matchStart, matchEnd: this.matchEnd });
+    const startMsg = { type: "start", seq: ++this._startSeq, obstacles: this.obstacles, players: playerList, teams, matchStart: this.matchStart, matchEnd: this.matchEnd };
+    this._lastStartMatchStart = this.matchStart;
+    Net.broadcast(startMsg);
     this.beginMatch();
+    // Reliability resends: a client whose channel opened late (or a
+    // dropped first packet) still enters the match. Clients dedupe
+    // by matchStart, so duplicates are harmless.
+    [700, 2000].forEach(delay => setTimeout(() => {
+      if (this.active && this.isHost && this.matchStart === startMsg.matchStart) Net.broadcast(startMsg);
+    }, delay));
   },
 
   beginMatch() {
@@ -768,6 +799,13 @@ const MP = {
   },
 
   renderLobbyPlayers() {
+    // Host start button: always enabled in lobby, even solo.
+    const startBtn = document.getElementById("mp-start-btn");
+    if (startBtn && this.isHost && !this.active) {
+      startBtn.disabled = false;
+      const n = Object.keys(this.players).length;
+      startBtn.textContent = n <= 1 ? t("mp_start_solo") : t("mp_start");
+    }
     const box = document.getElementById("mp-player-list");
     if (!box) return;
     box.innerHTML = "";
