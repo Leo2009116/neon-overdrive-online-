@@ -833,7 +833,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261212-parryfix1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261212-freezefix1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
@@ -891,6 +891,7 @@
     if (base && base.slice(-1) !== "/") base += "/";
 
     if (base) {
+      var hotExecuted = false;
       try {
         var r = await fetch(base + "manifest.json?t=" + Date.now(), { cache: "no-store" });
         if (r.ok) {
@@ -900,23 +901,62 @@
           var ver = m.version || "1.0.0";
           var isSameVer = (ver === localVer);
           var texts = await fetchTexts(base, ver, isSameVer);
+          hotExecuted = true; // partial execution: local fallback would redeclare let/const and explode
           await loadTexts(texts);
           try { localStorage.setItem("neon_hot_ver", ver); } catch (e) {}
           document.dispatchEvent(new Event("neon-ready"));
           return;
         }
       } catch (e) {
+        if (hotExecuted) { showBootError(e); return; }
         console.warn("[HOT] 遠端伺服器無法連線，自動切換回本地檔案:", e);
       }
     }
 
+    // Loader must survive a stale/mixed CDN deploy (new index.html
+    // but a split JS file still 404 on some edge): retry each file
+    // with a fresh cache-bust, and NEVER leave a frozen silent menu
+    // if boot ultimately fails — show a reload prompt instead.
+    async function loadWithRetry(file) {
+      var lastErr = null;
+      for (var attempt = 0; attempt < 4; attempt++) {
+        try {
+          var bust = attempt === 0 ? VERSION : VERSION + "-r" + attempt + "-" + Date.now();
+          await loadScript(file + "?v=" + bust, 10000);
+          return;
+        } catch (e) {
+          lastErr = e;
+          await new Promise(function (r) { setTimeout(r, 600 * (attempt + 1)); });
+        }
+      }
+      throw lastErr || new Error("load fail " + file);
+    }
+    function showBootError(err) {
+      console.error("[BOOT ERROR] 本地遊戲腳本載入失敗:", err);
+      var box = document.createElement("div");
+      box.id = "boot-error";
+      box.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(3,5,12,.96);color:#0ff;font-family:sans-serif;text-align:center;padding:24px";
+      box.innerHTML = "<div style='font-size:1.1rem;font-weight:800'>載入失敗 / LOAD FAILED</div>" +
+        "<div style='color:#9ad;font-size:.85rem;max-width:420px'>新版本部署緊或者網絡問題，撳重新載入通常就得。<br>Deploy in progress or network issue — reload usually fixes it.</div>" +
+        "<button id='boot-reload-btn' style='padding:12px 28px;font-size:1rem;font-weight:800;color:#031018;background:#0ff;border:0;border-radius:8px;cursor:pointer'>重新載入 RELOAD</button>";
+      document.body.appendChild(box);
+      document.getElementById("boot-reload-btn").onclick = function () { location.reload(); };
+      // One automatic reload (guarded) heals most stale-mix cases.
+      try {
+        var k = "neon_boot_reloaded_" + VERSION;
+        if (!sessionStorage.getItem(k)) {
+          sessionStorage.setItem(k, "1");
+          setTimeout(function () { location.reload(); }, 1200);
+        }
+      } catch (e) {}
+    }
     try {
       for (var i = 0; i < FILES.length; i++) {
-        await loadScript(FILES[i] + "?v=" + VERSION, 10000);
+        await loadWithRetry(FILES[i]);
       }
       document.dispatchEvent(new Event("neon-ready"));
     } catch (err) {
-      console.error("[BOOT ERROR] 本地遊戲腳本載入失敗:", err);
+      showBootError(err);
     }
   }
 

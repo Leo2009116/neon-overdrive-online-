@@ -11,11 +11,11 @@ function syncBodyStateAttr() { document.body.setAttribute("data-state", state); 
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d");
-let dpr = Math.min(window.devicePixelRatio || 1, 3);
+let dpr = Math.min(window.devicePixelRatio || 1, 2);
 let W = window.innerWidth, H = window.innerHeight;
 
 function resizeCanvas() {
-  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth;
   H = window.innerHeight;
   canvas.width = Math.round(W * dpr);
