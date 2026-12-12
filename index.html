@@ -833,7 +833,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261212-freezefix2"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261212-freezefix3"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
@@ -928,6 +928,14 @@
     // with a fresh cache-bust, and NEVER leave a frozen silent menu
     // if boot ultimately fails — show a reload prompt instead.
     var deployBroken = false; // first fallback success => skip retries for the rest
+    var rawCache = {}; // parallel prefetch: execution stays in order, fetching doesn't
+    function rawText(file) {
+      if (!rawCache[file]) {
+        rawCache[file] = fetch("https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/" + file + "?t=" + Date.now(), { cache: "no-store" })
+          .then(function (r) { if (!r.ok) throw new Error("raw fetch " + r.status + " " + file); return r.text(); });
+      }
+      return rawCache[file];
+    }
     async function loadWithRetry(file) {
       var lastErr = null;
       for (var attempt = 0; attempt < (deployBroken ? 0 : 3); attempt++) {
@@ -945,12 +953,11 @@
       // buttons). Fetch the file straight from the GitHub repo main
       // branch and execute it, so a deploy gap can never brick boot.
       try {
-        var ctrl = new AbortController();
-        var timer = setTimeout(function () { ctrl.abort(); }, 8000);
-        var r = await fetch("https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/" + file + "?t=" + Date.now(), { cache: "no-store", signal: ctrl.signal });
-        clearTimeout(timer);
-        if (!r.ok) throw new Error("raw fetch " + r.status + " " + file);
-        var txt = await r.text();
+        if (!deployBroken) FILES.forEach(function (f) { rawText(f).catch(function () {}); });
+        var txt = await Promise.race([
+          rawText(file),
+          new Promise(function (_, rej) { setTimeout(function () { rej(new Error("raw timeout " + file)); }, 15000); })
+        ]);
         // Inline execution: no Blob/URL.createObjectURL dependency.
         var s = document.createElement("script");
         s.textContent = txt + "\n//# sourceURL=fallback/" + file;
