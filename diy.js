@@ -27,7 +27,7 @@ const DiySys = {
       return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt;
     };
     v = (v && typeof v === "object") ? v : {};
-    return { scale: num(v.scale, 0.7, 1.6, 1), x: num(v.x, -420, 420, 0), y: num(v.y, -420, 420, 0), opacity: num(v.opacity, 0.25, 1, 1) };
+    return { scale: num(v.scale, 0.7, 1.6, 1), x: num(v.x, -900, 900, 0), y: num(v.y, -900, 900, 0), opacity: num(v.opacity, 0.25, 1, 1) };
   },
 
   getLayout(id) {
