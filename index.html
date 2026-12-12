@@ -656,10 +656,10 @@
           <input type="range" id="layout-size-slider" min="0.7" max="1.6" step="0.05" value="1">
           <span class="layout-val" id="layout-size-val">1.00x</span></div>
         <div class="layout-row"><label data-i18n="layout_x">左右位置 (X)</label>
-          <input type="range" id="layout-x-slider" min="-420" max="420" step="2" value="0">
+          <input type="range" id="layout-x-slider" min="-900" max="900" step="2" value="0">
           <span class="layout-val" id="layout-x-val">0</span></div>
         <div class="layout-row"><label data-i18n="layout_y">上下位置 (Y)</label>
-          <input type="range" id="layout-y-slider" min="-420" max="420" step="2" value="0">
+          <input type="range" id="layout-y-slider" min="-900" max="900" step="2" value="0">
           <span class="layout-val" id="layout-y-val">0</span></div>
         <div class="layout-row"><label data-i18n="layout_opacity">透明度</label>
           <input type="range" id="layout-opacity-slider" min="0.25" max="1" step="0.05" value="1">
@@ -849,7 +849,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261212-rotate1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261212-layoutfix1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
