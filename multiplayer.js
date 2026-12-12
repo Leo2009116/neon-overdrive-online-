@@ -66,6 +66,8 @@ const MP = {
     p.stunUntil = 0; p.dashUntil = 0; p._fireReadyAt = p._fireReadyAt || 0;
     p._aimErr = 0; p._aimErrAt = 0; p._strafeSeed = Math.random() * 10;
     p.aegisUsed = false; p.afterWarpUntil = 0; p.slowUntil = 0; p.constTick = 0; p.shotCount = 0;
+    p.kills = Number.isFinite(p.kills) ? p.kills : 0;
+    p.deaths = Number.isFinite(p.deaths) ? p.deaths : 0;
     this._applyLoadout(p, p.skin, p.cons);
     if (!Number.isFinite(p.hp) || p.hp > p.maxHp) p.hp = p.maxHp;
     p.shield = p.maxShield;
@@ -93,6 +95,36 @@ const MP = {
     if (this.isHost) { if (me) this._syncOwnGod(me); return; }
     const on = typeof GodMode !== "undefined" && GodMode.promoActive;
     Net.send({ type: "god", inv: !!(on && GodMode.invincible), ohk: !!(on && GodMode.oneHitKill), cd: !!(on && GodMode.zeroCooldown) });
+  },
+
+  // Team kill credit: nothing counts once time is up, so in-flight
+  // bullets/skills can never change the result after 0:00.
+  _creditKill(team, ownerId) {
+    if (this.finished) return false;
+    if (this.active && this.matchEnd && Date.now() >= this.matchEnd) return false;
+    if (this.scores[team] === undefined) return false;
+    this.scores[team]++;
+    const owner = ownerId && this.players[ownerId];
+    if (owner) owner.kills = (owner.kills || 0) + 1;
+    return true;
+  },
+
+  _buildResult() {
+    const winner = this.scores.red > this.scores.blue ? "red"
+      : this.scores.blue > this.scores.red ? "blue" : "draw";
+    const players = Object.entries(this.players).map(([id, pl]) => ({
+      id, name: pl.name || "Player", team: pl.team, bot: !!pl.bot,
+      kills: pl.kills || 0, deaths: pl.deaths || 0
+    })).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+    return { winner, scores: { ...this.scores }, players,
+             mvpId: players.length ? players[0].id : null };
+  },
+
+  rematch() {
+    if (!this.isHost || this.active) return;
+    document.getElementById("mp-result-overlay")?.classList.add("hidden");
+    this.finished = false;
+    this.hostStartMatch(); // resets scores/K-D/timer, refills bots
   },
 
   setAfk(on) {
@@ -144,7 +176,7 @@ const MP = {
           const a = Math.atan2(e.y - p.y, e.x - p.x);
           e.x += Math.cos(a) * 90; e.y += Math.sin(a) * 90;
           this.resolveCollision(e, e.r);
-          if (e.hp <= 0) { this.scores[p.team]++; this.enemies.splice(j, 1); }
+          if (e.hp <= 0) { this._creditKill(p.team, id); this.enemies.splice(j, 1); }
         }
       }
       Object.entries(this.players).forEach(([oid, o]) => {
@@ -183,7 +215,7 @@ const MP = {
           const e = this.enemies[j];
           if (Math.hypot(e.x - p.x, e.y - p.y) <= R * 0.85 + e.r) {
             e.hp -= p.godOhk ? 9999 : echoDmg;
-            if (e.hp <= 0) { this.scores[p.team]++; this.enemies.splice(j, 1); }
+            if (e.hp <= 0) { this._creditKill(p.team, id); this.enemies.splice(j, 1); }
           }
         }
         Object.entries(this.players).forEach(([oid, o]) => {
@@ -222,7 +254,7 @@ const MP = {
               e.x += ((p.x - e.x) / d) * 70; e.y += ((p.y - e.y) / d) * 70;
             }
             e.hp -= p.godOhk ? 9999 : bombDmg;
-            if (e.hp <= 0) { this.scores[p.team]++; this.enemies.splice(j, 1); }
+            if (e.hp <= 0) { this._creditKill(p.team, id); this.enemies.splice(j, 1); }
           }
         }
         Object.entries(this.players).forEach(([oid, o]) => {
@@ -252,7 +284,8 @@ const MP = {
   // Returns "parried" | "blocked" | "hit" | "dead" | "none".
   damagePlayer(id, dmg, attackerId) {
     const p = this.players[id];
-    if (!p || !p.alive) return "none";
+    if (!p || !p.alive || this.finished) return "none";
+    if (this.active && this.matchEnd && Date.now() >= this.matchEnd) return "none";
     const now = performance.now();
     if (now < (p.parryUntil || 0)) {
       p.parryUntil = 0; p.parryCdUntil = 0; p.warpCdUntil = 0; // perfect parry refresh
@@ -268,7 +301,7 @@ const MP = {
           const e = this.enemies[j];
           if (Math.hypot(e.x - p.x, e.y - p.y) <= 420) {
             e.hp -= chainDmg;
-            if (e.hp <= 0) { this.scores[p.team]++; this.enemies.splice(j, 1); }
+            if (e.hp <= 0) { this._creditKill(p.team, id); this.enemies.splice(j, 1); }
           }
         }
       }
@@ -291,8 +324,9 @@ const MP = {
     }
     if (p.hp <= 0) {
       p.hp = 0; p.alive = false;
+      p.deaths = (p.deaths || 0) + 1;
       const atk = attackerId && this.players[attackerId];
-      if (atk && atk.team !== p.team && this.scores[atk.team] !== undefined) this.scores[atk.team]++;
+      if (atk && atk.team !== p.team) this._creditKill(atk.team, attackerId);
       this.scheduleRespawn(id);
       return "dead";
     }
@@ -395,6 +429,7 @@ const MP = {
       else startBtn.onclick = () => this.hostStartMatch();
     }
     bind("mp-result-return-btn", () => this.returnToLobby());
+    bind("mp-result-rematch-btn", () => this.rematch());
     bind("mp-afk-btn", () => { if (typeof AfkSys !== "undefined") AfkSys.toggleAutoBattle(); });
     bind("mp-god-btn", () => document.getElementById("god-panel")?.classList.toggle("hidden"));
     bind("mp-diy-btn", () => {
@@ -627,9 +662,9 @@ const MP = {
         const teams = {}; const playerList = [];
         Object.entries(this.players).forEach(([pid, p]) => {
           teams[pid] = p.team;
-          playerList.push({ id: pid, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp, shield: p.shield, skin: p.skin, cons: p.cons, team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god });
+          playerList.push({ id: pid, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp, shield: p.shield, skin: p.skin, cons: p.cons, team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god, kills: p.kills || 0, deaths: p.deaths || 0 });
         });
-        Net.sendTo(conn, { type: "start", seq: this._startSeq, obstacles: this.obstacles, players: playerList, teams, matchStart: this.matchStart, matchEnd: this.matchEnd });
+        Net.sendTo(conn, { type: "start", seq: this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: this.scores, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: Math.max(0, this.matchEnd - Date.now()) });
         this.renderLobbyPlayers();
         return;
       }
@@ -723,16 +758,20 @@ const MP = {
       this.obstacles = data.obstacles || [];
       this.players = {};
       (data.players || []).forEach(p => {
-        this.players[p.id] = this._initCombat({ x: p.x, y: p.y, hp: p.hp, team: p.team, angle: 0, skin: p.skin, cons: p.cons, alive: true, name: p.name, bot: !!p.bot, afk: !!p.afk, lastUpdate: performance.now() });
+        this.players[p.id] = this._initCombat({ x: p.x, y: p.y, hp: p.hp, team: p.team, angle: 0, skin: p.skin, cons: p.cons, alive: true, name: p.name, bot: !!p.bot, afk: !!p.afk, kills: p.kills || 0, deaths: p.deaths || 0, lastUpdate: performance.now() });
         if (Number.isFinite(p.shield)) this.players[p.id].shield = p.shield;
         this.players[p.id].god = !!p.god;
       });
       this.myTeam = data.teams?.[this.myId] || this.players[this.myId]?.team || "blue";
-      this.scores = { red: 0, blue: 0 };
+      this.scores = data.scores && Number.isFinite(data.scores.red)
+        ? { red: data.scores.red, blue: data.scores.blue || 0 } : { red: 0, blue: 0 };
       this.finished = false;
       this.bullets = []; this.enemies = [];
       this.matchStart = Number(data.matchStart) || Date.now();
-      this.matchEnd = Number(data.matchEnd) || (this.matchStart + MP_CONFIG.MATCH_DURATION);
+      // Host clock is authoritative: remainMs beats wall-clock skew.
+      this.matchEnd = Number.isFinite(data.remainMs)
+        ? Date.now() + Math.max(0, data.remainMs)
+        : (Number(data.matchEnd) || (this.matchStart + MP_CONFIG.MATCH_DURATION));
       this.beginMatch();
     } else if (data.type === "state") {
       if (!this.active) return; // 忽略上一場遲到嘅 state packet
@@ -749,6 +788,8 @@ const MP = {
         if (upd.team) p.team = upd.team;
         if (upd.name) p.name = upd.name;
         p.bot = !!upd.bot; p.afk = !!upd.afk; p.god = !!upd.god;
+        if (Number.isFinite(upd.kills)) p.kills = upd.kills;
+        if (Number.isFinite(upd.deaths)) p.deaths = upd.deaths;
         if (upd.skin && (upd.skin !== p.skin || upd.cons !== p.cons)) this._applyLoadout(p, upd.skin, upd.cons);
         if (Number.isFinite(upd.maxHp)) p.maxHp = upd.maxHp;
         if (Number.isFinite(upd.shield)) p.shield = upd.shield;
@@ -781,7 +822,10 @@ const MP = {
       this.enemies = data.enemies || [];
       (data.fx || []).forEach(fx => this._fxRender.push({ ...fx, at: performance.now() }));
       if (data.scores) this.scores = data.scores;
-      if (data.finished && !this.finished) this.endMatch(data.winner);
+      if (Number.isFinite(data.remainMs) && !data.finished) {
+        this.matchEnd = Date.now() + Math.max(0, data.remainMs);
+      }
+      if (data.finished && !this.finished) this.endMatch(data.winner, data.result);
       this.updateMPHud();
     } else if (data.type === "error") {
       this._joinRejected = true;
@@ -859,7 +903,7 @@ const MP = {
         if (e === target) continue;
         if (Math.hypot(e.x - target.x, e.y - target.y) <= 130) {
           e.hp -= boom;
-          if (e.hp <= 0) { this.scores[b.team]++; this.enemies.splice(j, 1); }
+          if (e.hp <= 0) { this._creditKill(b.team, b.ownerId); this.enemies.splice(j, 1); }
         }
       }
       this._addFx("nova", target.x, target.y, b.team, b.ownerId);
@@ -1027,12 +1071,12 @@ const MP = {
       p.x = sx; p.y = sy; p.alive = true;
       p.angle = p.team === "red" ? 0 : Math.PI;
       const keepAfk = !!p.afk;
-      this._initCombat(p); p.afk = keepAfk;
+      this._initCombat(p); p.afk = keepAfk; p.kills = 0; p.deaths = 0;
       p.hp = p.maxHp; p.shield = p.maxShield;
       if (id === this.myId) { this._syncOwnGod(p); p.afk = typeof AfkSys !== "undefined" && !!AfkSys.autoBattle; }
       p.lastUpdate = performance.now();
       this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
-      teams[id] = p.team; playerList.push({ id, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp, shield: p.shield, skin: p.skin, cons: p.cons, team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god });
+      teams[id] = p.team; playerList.push({ id, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp, shield: p.shield, skin: p.skin, cons: p.cons, team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god, kills: 0, deaths: 0 });
     });
 
     this.matchStart = Date.now(); this.matchEnd = this.matchStart + MP_CONFIG.MATCH_DURATION;
@@ -1040,7 +1084,7 @@ const MP = {
     this.enemies = [];
     this._enemySpawnTimer = 0;
 
-    const startMsg = { type: "start", seq: ++this._startSeq, obstacles: this.obstacles, players: playerList, teams, matchStart: this.matchStart, matchEnd: this.matchEnd };
+    const startMsg = { type: "start", seq: ++this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: { red: 0, blue: 0 }, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: MP_CONFIG.MATCH_DURATION };
     this._lastStartMatchStart = this.matchStart;
     Net.broadcast(startMsg);
     this.beginMatch();
@@ -1081,9 +1125,14 @@ const MP = {
   hostTick() {
     if (!this.active) return;
     const now = Date.now();
-    if (now > this.matchEnd && !this.finished) {
-      const winner = this.scores.red > this.scores.blue ? "red" : this.scores.blue > this.scores.red ? "blue" : "draw";
-      this.finished = true; this.broadcastState(winner); this.endMatch(winner); return;
+    if (this.matchEnd && now >= this.matchEnd && !this.finished) {
+      // 5:00 — freeze combat first so nothing in flight can count.
+      this.finished = true;
+      this.bullets = [];
+      const result = this._buildResult();
+      this.broadcastState(result.winner, result);
+      this.endMatch(result.winner, result);
+      return;
     }
 
     // Host god/AFK flags follow the local toggles live.
@@ -1150,7 +1199,7 @@ const MP = {
                 if (d > 10) { e.x += ((p.x - e.x) / d) * 60; e.y += ((p.y - e.y) / d) * 60; }
                 e.slowUntil = nowMs + 2000;
                 e.hp -= MP_CONFIG.BULLET_DMG * 1.6;
-                if (e.hp <= 0) { this.scores[p.team]++; this.enemies.splice(j, 1); }
+                if (e.hp <= 0) { this._creditKill(p.team, id); this.enemies.splice(j, 1); }
               }
             }
           }
@@ -1197,7 +1246,7 @@ const MP = {
             b._hitIds.push(e);
             e.hp -= this._mpBulletHitFx(b, e, false);
             if (e.hp <= 0) {
-              this.scores[b.team] += 1; this.enemies.splice(j, 1);
+              this._creditKill(b.team, b.ownerId); this.enemies.splice(j, 1);
               const owner = this.players[b.ownerId];
               if (owner?.fx?.lifestealKill > 0 && owner.alive) {
                 owner.hp = Math.min(owner.maxHp, owner.hp + owner.fx.lifestealKill);
@@ -1314,20 +1363,17 @@ const MP = {
       }
     }
 
-    if (!this.finished && (this.scores.red >= MP_CONFIG.WIN_SCORE || this.scores.blue >= MP_CONFIG.WIN_SCORE)) {
-      this.finished = true; const winner = this.scores.red >= MP_CONFIG.WIN_SCORE ? "red" : "blue";
-      this.broadcastState(winner); this.endMatch(winner); return;
-    }
-
+    // No early win: match always runs the full 5:00, most kills wins.
     this.broadcastState();
   },
 
-  broadcastState(winner) {
+  broadcastState(winner, result) {
     const nowMs = performance.now();
     const playersUpd = Object.entries(this.players).map(([id, p]) => ({
       id, x: Math.round(p.x), y: Math.round(p.y), hp: p.hp, alive: p.alive, angle: p.angle,
       team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god,
       skin: p.skin, cons: p.cons, maxHp: p.maxHp, shield: Math.round(p.shield || 0),
+      kills: p.kills || 0, deaths: p.deaths || 0,
       parry: nowMs < (p.parryUntil || 0),
       cd: {
         parry: Math.max(0, Math.round((p.parryCdUntil || 0) - nowMs)),
@@ -1339,7 +1385,7 @@ const MP = {
     const enemiesUpd = this.enemies.map(e => ({ x: e.x, y: e.y, hp: e.hp, maxHp: e.maxHp, r: e.r }));
     
     const fx = this._fx; this._fx = [];
-    Net.broadcast({ type: "state", players: playersUpd, bullets: bulletsUpd, enemies: enemiesUpd, scores: this.scores, finished: this.finished, winner, fx });
+    Net.broadcast({ type: "state", players: playersUpd, bullets: bulletsUpd, enemies: enemiesUpd, scores: this.scores, finished: this.finished, winner, result: result || null, remainMs: this.matchEnd ? Math.max(0, this.matchEnd - Date.now()) : null, fx });
     this.updateMPHud();
   },
 
@@ -1480,24 +1526,60 @@ const MP = {
     this.input.mx = mx; this.input.my = my;
   },
 
-  endMatch(winner) {
+  endMatch(winner, result) {
     this.clearMatchTimers();
     this.resetInput();
     this.finished = true;
+    this.bullets = [];
+    const res = result && Array.isArray(result.players) ? result : this._buildResult();
+    winner = res.winner || winner;
+    if (res.scores) this.scores = res.scores;
     const overlay = document.getElementById("mp-result-overlay");
     if (overlay) {
       overlay.classList.remove("hidden");
       const titleEl = document.getElementById("mp-result-title");
       if (titleEl) {
-        if (winner === "draw") titleEl.textContent = t("mp_draw");
-        else if (winner === this.myTeam) titleEl.textContent = t("mp_win");
-        else titleEl.textContent = t("mp_lose");
-        titleEl.style.color = (winner === this.myTeam) ? "var(--success)" : "var(--danger)";
+        titleEl.textContent = winner === "draw" ? t("mp_draw")
+          : winner === this.myTeam ? t("mp_win") : t("mp_lose");
+        titleEl.style.color = winner === "draw" ? "var(--warning)"
+          : (winner === this.myTeam) ? "var(--success)" : "var(--danger)";
+      }
+      const subEl = document.getElementById("mp-result-sub");
+      if (subEl) {
+        subEl.textContent = t("mp_time_up") + " · " + (winner === "draw"
+          ? t("mp_draw")
+          : t(winner === "red" ? "mp_team_red" : "mp_team_blue") + " 🏆");
       }
       const scoreEl = document.getElementById("mp-result-score");
       if (scoreEl) scoreEl.textContent = `🔴 ${this.scores.red} : ${this.scores.blue} 🔵`;
+      const mvp = res.players.find(pl => pl.id === res.mvpId) || res.players[0];
+      const mvpEl = document.getElementById("mp-result-mvp");
+      if (mvpEl) mvpEl.textContent = mvp
+        ? `${t("mp_mvp")}: ${mvp.name}${mvp.bot ? "" : ""} · ${mvp.kills} ${t("mp_kills")} / ${mvp.deaths} ${t("mp_deaths")}` : "";
+      const kdEl = document.getElementById("mp-result-kd");
+      if (kdEl) {
+        kdEl.innerHTML = "";
+        res.players.forEach(pl => {
+          const row = document.createElement("div");
+          row.className = "kd-row" + (mvp && pl.id === mvp.id ? " kd-mvp" : "");
+          row.style.border = `1px solid ${pl.team === "red" ? "rgba(255,0,85,.55)" : "rgba(0,170,255,.55)"}`;
+          const nameSpan = document.createElement("span");
+          // Remote names: textContent only, never innerHTML.
+          nameSpan.textContent = `${pl.team === "red" ? "🔴" : "🔵"} ${pl.name}${pl.id === this.myId ? " " + t("mp_you") : ""}${mvp && pl.id === mvp.id ? " 🏆" : ""}`;
+          const kdSpan = document.createElement("span");
+          kdSpan.textContent = `${pl.kills} ${t("mp_kills")} · ${pl.deaths} ${t("mp_deaths")}`;
+          row.appendChild(nameSpan); row.appendChild(kdSpan);
+          kdEl.appendChild(row);
+        });
+      }
+      const rematchBtn = document.getElementById("mp-result-rematch-btn");
+      if (rematchBtn) {
+        rematchBtn.classList.toggle("hidden", !this.isHost);
+        rematchBtn.textContent = t("mp_rematch");
+      }
     }
     this.active = false;
+    this.updateMPHud();
   },
 
   updateMPHud() {
@@ -1530,10 +1612,12 @@ const MP = {
     }
     const timerEl = document.getElementById("mp-timer");
     if (timerEl) {
-      if (!this.matchEnd) timerEl.textContent = "--:--";
+      if (!this.matchEnd) { timerEl.textContent = "5:00"; timerEl.classList.remove("mp-timer-warn", "mp-timer-final"); }
       else {
         const remain = Math.max(0, Math.ceil((this.matchEnd - Date.now()) / 1000));
         timerEl.textContent = `${Math.floor(remain / 60)}:${String(remain % 60).padStart(2, "0")}`;
+        timerEl.classList.toggle("mp-timer-final", remain <= 10);
+        timerEl.classList.toggle("mp-timer-warn", remain > 10 && remain <= 30);
       }
     }
   },

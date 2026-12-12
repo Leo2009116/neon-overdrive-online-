@@ -146,7 +146,12 @@
   #mp-score-display{display:flex;gap:16px;align-items:center;font-family:var(--font-cyber);font-weight:900;font-size:1.15rem}
   #mp-red-score{color:#ff0055;text-shadow:0 0 10px rgba(255,0,85,.7)}
   #mp-blue-score{color:#00aaff;text-shadow:0 0 10px rgba(0,170,255,.7)}
-  #mp-timer{font-family:var(--font-mono);font-size:.95rem;color:var(--warning);font-weight:900}
+  #mp-timer{font-family:var(--font-mono);font-size:1.25rem;color:var(--warning);font-weight:900;letter-spacing:.06em;text-shadow:0 0 12px rgba(255,238,0,.55)}
+  #mp-timer.mp-timer-warn{color:#ff9500;text-shadow:0 0 14px rgba(255,149,0,.8)}
+  #mp-timer.mp-timer-final{color:#ff0055;font-size:1.45rem;text-shadow:0 0 18px rgba(255,0,85,.95);animation:mpTimerPulse .5s ease-in-out infinite alternate}
+  @keyframes mpTimerPulse{from{transform:scale(1)}to{transform:scale(1.14)}}
+  #mp-result-kd .kd-row{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:4px;border-radius:8px;background:rgba(12,18,34,.9);font-size:.8rem;font-family:var(--font-mono)}
+  #mp-result-kd .kd-row.kd-mvp{border:1.5px solid var(--warning);box-shadow:0 0 14px rgba(255,238,0,.35)}
   #mp-my-team{font-family:var(--font-cyber);font-weight:900;font-size:.85rem}
   #mp-my-hp-bar{height:100%;background:var(--success);transition:width .15s linear}
 
@@ -495,7 +500,7 @@
       <span style="color:var(--text-muted);font-size:.8rem;">VS</span>
       <span id="mp-blue-score">0</span>
     </div>
-    <div id="mp-timer" style="transition: all 0.3s ease;">3:00</div>
+    <div id="mp-timer" style="transition: all 0.3s ease;">5:00</div>
     <div id="mp-hud-btns">
       <button type="button" class="icon-btn" id="mp-afk-btn">◈ AFK: OFF</button>
       <button type="button" class="icon-btn hidden" id="mp-god-btn" style="border-color:var(--warning);color:var(--warning);">⚡ GOD</button>
@@ -611,6 +616,7 @@
     <button type="button" class="close-x-btn" id="mp-leave-btn">✕</button>
     <h2 style="color:var(--purple);margin-bottom:4px;" data-i18n="mp_title">🌐 聯機大廳</h2>
     <p class="sub" data-i18n="mp_sub">PVE 怪物生存 + PVP 陣營大亂鬥</p>
+    <div data-i18n="mp_rule" style="text-align:center;font-family:var(--font-cyber);font-weight:900;color:var(--warning);letter-spacing:.08em;margin:2px 0 8px;text-shadow:0 0 12px rgba(255,238,0,.55);">⏱️ 5分鐘 · 擊殺最多一方獲勝</div>
     <div id="mp-status" style="font-size:.75rem;color:var(--accent);min-height:16px;margin-bottom:10px;text-align:center;font-family:var(--font-mono);">—</div>
 
     <div id="mp-mode-select">
@@ -657,9 +663,12 @@
 <div id="mp-result-overlay" class="overlay modal-overlay hidden">
   <div class="panel" style="max-width:400px;text-align:center;">
     <h1 id="mp-result-title" style="font-size:2rem;">🎉 勝利！</h1>
-    <p class="sub" data-i18n="mp_result">對戰結果</p>
-    <div id="mp-result-score" style="font-size:2.5rem;font-weight:900;color:var(--warning);margin:20px 0;font-family:var(--font-cyber);">🔴 0 : 0 🔵</div>
+    <p class="sub" id="mp-result-sub" data-i18n="mp_result">對戰結果</p>
+    <div id="mp-result-score" style="font-size:2.5rem;font-weight:900;color:var(--warning);margin:14px 0 6px;font-family:var(--font-cyber);">🔴 0 : 0 🔵</div>
+    <div id="mp-result-mvp" style="font-family:var(--font-cyber);font-weight:900;color:var(--accent);margin-bottom:10px;text-shadow:0 0 12px rgba(0,243,255,.6);"></div>
+    <div id="mp-result-kd" style="max-height:38vh;overflow-y:auto;margin-bottom:14px;"></div>
     <div class="btn-row">
+      <button type="button" class="action-btn btn-success" id="mp-result-rematch-btn" data-i18n="mp_rematch">🔄 再來一場</button>
       <button type="button" class="action-btn" id="mp-result-return-btn" data-i18n="mp_return">返回大廳</button>
     </div>
   </div>
@@ -903,7 +912,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261212-const1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261212-mp5min1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
