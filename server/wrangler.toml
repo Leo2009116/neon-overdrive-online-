@@ -1,0 +1,14 @@
+name = "neon-overdrive"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# One Durable Object per room code.
+# new_sqlite_classes = SQLite-backed DO, required on the Workers
+# FREE plan (KV-backed DO classes need a paid plan).
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
