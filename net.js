@@ -41,7 +41,15 @@ const Net = {
           { urls: 'stun:stun.l.google.com:19302' },
           { urls: 'stun:stun1.l.google.com:19302' },
           { urls: 'stun:stun2.l.google.com:19302' },
-          { urls: 'stun:stun3.l.google.com:19302' }
+          { urls: 'stun:stun3.l.google.com:19302' },
+          // TURN relay fallback: STUN alone cannot traverse symmetric
+          // NAT / carrier CGNAT (the common "join timeout" cause).
+          // OpenRelay public/free tier with sample credentials; for
+          // production reliability use your own Metered/Cloudflare
+          // TURN account and swap these credentials.
+          { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
         ]
       }
     };
@@ -104,6 +112,12 @@ const Net = {
         this.wireConn(conn);
       });
 
+      // Signaling socket drop != match over: reconnect so the room
+      // code stays joinable instead of silently dying in the lobby.
+      peer.on("disconnected", () => {
+        if (!peer.destroyed) { try { peer.reconnect(); } catch (e) {} }
+      });
+
       peer.on("error", e => {
         clearTimeout(timeout);
         if (!settled) {
@@ -122,10 +136,32 @@ const Net = {
     this.isHost = false;
     this.roomCode = String(code || "").toUpperCase().trim();
 
+    // TURN allocation + ICE through CGNAT is slow: 12s was too short.
+    // Two attempts (~25s budget each stage flow); room-not-found is
+    // definitive and does not retry.
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt > 0 && this.handlers.onStage) this.handlers.onStage("retry");
+      try {
+        return await this._joinOnce(attempt === 0 ? 20000 : 25000);
+      } catch (e) {
+        lastError = e;
+        if (e?.type === "peer-unavailable" || e?.noRetry) throw e;
+        // Clean the failed peer before retrying with a fresh one.
+        try { if (this.peer) this.peer.destroy(); } catch (err) {}
+        this.peer = null; this.hostConn = null;
+      }
+    }
+    throw lastError || new Error(typeof t === "function" ? t("net_join_timeout") : "Connection timed out");
+  },
+
+  _joinOnce(timeoutMs) {
+    const stage = (name) => { if (this.handlers.onStage) this.handlers.onStage(name); };
     return new Promise((resolve, reject) => {
       let settled = false;
       const peer = new Peer(undefined, this.getPeerOptions());
       this.peer = peer;
+      stage("connecting");
 
       const fail = e => {
         if (settled) {
@@ -139,17 +175,32 @@ const Net = {
         reject(e);
       };
 
-      // 以前只等 peer.open；房間唔存在／NAT 連唔通時 conn 永遠唔 open，
-      // 個 promise 就會無限 hang。成個 join 流程一齊計時。
       const timeout = setTimeout(() => {
         fail(new Error(typeof t === "function" ? t("net_join_timeout") : "Connection timed out"));
-      }, 12000);
+      }, timeoutMs);
+
+      peer.on("disconnected", () => {
+        if (!peer.destroyed && !settled) { try { peer.reconnect(); } catch (e) {} }
+      });
 
       peer.on("open", id => {
         this.myPeerId = id;
+        stage("finding");
         const conn = peer.connect(this.PEER_PREFIX + this.roomCode, { reliable: true });
         this.hostConn = conn;
         this.wireConn(conn, true);
+        stage("channel");
+
+        // ICE failure (NAT blocked even via TURN) should fail fast so
+        // the automatic retry can start instead of waiting full timeout.
+        const pc = conn.peerConnection;
+        if (pc && pc.addEventListener) {
+          pc.addEventListener("iceconnectionstatechange", () => {
+            if (pc.iceConnectionState === "failed") {
+              fail(new Error(typeof t === "function" ? t("net_join_timeout") : "ICE failed"));
+            }
+          });
+        }
 
         conn.on("open", () => {
           clearTimeout(timeout);
@@ -162,7 +213,9 @@ const Net = {
 
       peer.on("error", e => {
         if (e?.type === "peer-unavailable") {
-          fail(new Error(typeof t === "function" ? t("net_room_not_found") : "Room not found"));
+          const err = new Error(typeof t === "function" ? t("net_room_not_found") : "Room not found");
+          err.type = "peer-unavailable"; err.noRetry = true;
+          fail(err);
         } else {
           fail(e);
         }
@@ -179,6 +232,7 @@ const Net = {
       if (this.handlers.onMessage) this.handlers.onMessage(data, conn);
     });
     conn.on("close", () => {
+      conn._closed = true;
       const i = this.conns.indexOf(conn);
       if (i >= 0) this.conns.splice(i, 1);
       if (this.handlers.onClose) this.handlers.onClose(conn);
@@ -189,10 +243,21 @@ const Net = {
   },
 
   broadcast(msg) {
-    this.conns = this.conns.filter(c => c.open);
+    // Keep still-connecting conns: dropping them here meant a client
+    // whose data channel was not open yet never received "start"
+    // and sat in the lobby while the host played ("入到房開唔到局").
+    this.conns = this.conns.filter(c => c.open || !c._closed);
+    let sent = 0;
     this.conns.forEach(c => {
-      try { c.send(msg); } catch (e) {}
+      if (c.open) {
+        try { c.send(msg); sent++; } catch (e) {}
+      } else if (msg && msg.type === "start") {
+        // Queue the start packet until the channel opens.
+        c.once ? c.once("open", () => { try { c.send(msg); } catch (e) {} })
+               : c.on("open", () => { try { c.send(msg); } catch (e) {} });
+      }
     });
+    return sent;
   },
 
   send(msg) {
