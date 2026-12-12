@@ -38,9 +38,9 @@ bindClick("pause-quit-btn", backToMainMenuFromRun);
 bindClick("return-menu-btn", backToMainMenuFromRun);
 bindClick("gameover-close-x", backToMainMenuFromRun);
 
-bindPress("dash-btn", openTeleportGrid);
-bindPress("nova-btn", triggerOverdriveBurst);
-bindPress("parry-btn", () => ParrySys.start());
+bindPress("dash-btn", () => { if (typeof MP !== "undefined" && MP.active) MP.useSkill("warp"); else openTeleportGrid(); });
+bindPress("nova-btn", () => { if (typeof MP !== "undefined" && MP.active) MP.useSkill("nova"); else triggerOverdriveBurst(); });
+bindPress("parry-btn", () => { if (typeof MP !== "undefined" && MP.active) MP.useSkill("parry"); else ParrySys.start(); });
 bindPress("hud-afk-btn", () => AfkSys.toggleAutoBattle());
 bindPress("afk-Quick-btn", () => AfkSys.toggleAutoBattle());
 bindClick("pause-afk-btn", () => { AfkSys.toggleAutoBattle(); resumeFromPause(); });
@@ -252,9 +252,9 @@ if (promoInputEl) {
 bindClick("god-close-btn", () => document.getElementById("god-panel")?.classList.add("hidden"));
 bindClick("hud-god-btn", () => document.getElementById("god-panel")?.classList.toggle("hidden"));
 
-bindClick("god-inv-btn", () => { GodMode.invincible = !GodMode.invincible; GodMode.markUsed(); });
-bindClick("god-ohk-btn", () => { GodMode.oneHitKill = !GodMode.oneHitKill; GodMode.markUsed(); });
-bindClick("god-cd-btn", () => { GodMode.zeroCooldown = !GodMode.zeroCooldown; GodMode.markUsed(); });
+bindClick("god-inv-btn", () => { GodMode.invincible = !GodMode.invincible; GodMode.markUsed(); if (typeof MP !== "undefined" && MP.active) MP.syncGod(); });
+bindClick("god-ohk-btn", () => { GodMode.oneHitKill = !GodMode.oneHitKill; GodMode.markUsed(); if (typeof MP !== "undefined" && MP.active) MP.syncGod(); });
+bindClick("god-cd-btn", () => { GodMode.zeroCooldown = !GodMode.zeroCooldown; GodMode.markUsed(); if (typeof MP !== "undefined" && MP.active) MP.syncGod(); });
 bindClick("god-mag-btn", () => { GodMode.globalMagnet = !GodMode.globalMagnet; GodMode.markUsed(); });
 bindClick("god-spd-btn", () => { GodMode.speedMult = GodMode.speedMult >= 3 ? 1 : GodMode.speedMult + 1; GodMode.markUsed(); });
 bindClick("god-spw-btn", () => { GodMode.spawnMult = GodMode.spawnMult >= 5 ? 1 : GodMode.spawnMult + 2; GodMode.markUsed(); });
