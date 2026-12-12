@@ -42,7 +42,7 @@ const I18N = {
     help_3: "📡 <strong>座標傳送 (WARP)：</strong>點 WARP 或按 Space 開啟九宮格，選 Xi + Zj 瞬移到對應星區，附短暫無敵。",
     help_4: "⛨ <strong>完美格擋 (PARRY)：</strong>按 J 或 PARRY 按鈕，判定窗口內受擊＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY 同 WARP 冷卻，可直接再用；普通格擋唔會刷新冷卻。",
     help_5: "⚡ <strong>NOVA：</strong>E 鍵釋放超新星震波清彈幕。",
-    help_6: "🌐 <strong>多人對戰：</strong>主選單 → 🌐 聯機 → 創建/加入房間 → 選陣營 → 主機開始。",
+    help_6: "🌐 <strong>多人對戰：</strong>主選單 → 🌐 聯機 → 創建/加入房間 → 選陣營 → 主機開始。⏱️ 5分鐘 · 擊殺最多一方獲勝。",
     btn_got_it: "明白！",
     go_title: "系統離線 // 戰敗", go_loot: "本局獲得星幣",
     btn_revive: "滿血復活繼續打", btn_double: "雙倍結算星幣", btn_return: "返回基地",
@@ -75,7 +75,7 @@ const I18N = {
     mp_wait_next: "等待房主開始下一場...", mp_player_left: "有玩家已離開，等待玩家加入...",
     mp_conn_fail: "❌ 連線失敗: ", mp_in_match: "對戰進行中，請等下一場再加入", mp_room_full: "房間已滿",
     mp_error_generic: "錯誤", mp_need_player: "至少需要 1 名玩家", mp_not_loaded: "聯機模組未載入，請重新整理頁面或重啟 APP！",
-    mp_bots_fill: "🤖 AI 補位（補滿 3v3）", mp_bots_note: "🤖 開局時 AI 會補滿 3v3，真人加入會取代 AI", mp_update_needed: "⚠️ 房主版本較舊，技能/AI 可能唔生效，請更新遊戲",
+    mp_bots_fill: "🤖 AI 補位（補滿 3v3）", mp_bots_note: "🤖 開局時 AI 會補滿 3v3，真人加入會取代 AI", mp_rule: "⏱️ 5分鐘 · 擊殺最多一方獲勝", mp_rematch: "🔄 再來一場", mp_mvp: "🏆 MVP", mp_kills: "擊殺", mp_deaths: "死亡", mp_time_up: "⏰ 時間到！", mp_wait_rematch: "等待房主再開一場...", mp_update_needed: "⚠️ 房主版本較舊，技能/AI 可能唔生效，請更新遊戲",
     net_cdn_fail: "聯機模組載入失敗，請檢查網路連線", net_host_fail: "無法建立房間，請再試一次",
     net_host_timeout: "連線超時，PeerJS 伺服器可能被封鎖。請嘗試開啟 VPN 或使用自建伺服器。",
     net_join_timeout: "連線超時：中繼伺服器連唔上，或者房主已離線。請確認房間碼，或者試下轉 Wi-Fi／流動數據。",
@@ -159,7 +159,7 @@ const I18N = {
     help_3: "📡 <strong>GRID WARP:</strong> Press WARP or Space, pick Xi + Zj to phase-jump with brief invincibility.",
     help_4: "⛨ <strong>PERFECT PARRY:</strong> Press J or PARRY. Hit inside the window = no damage + reflect + bullet-time + instant PARRY & WARP CD reset, reusable at once. Normal parry does not refresh CD.",
     help_5: "⚡ <strong>NOVA:</strong> Press E to release an overdrive shockwave.",
-    help_6: "🌐 <strong>Multiplayer:</strong> Main menu → 🌐 Online → Create/Join room → Pick team → Host starts.",
+    help_6: "🌐 <strong>Multiplayer:</strong> Main menu → 🌐 Online → Create/Join room → Pick team → Host starts. ⏱️ 5 min · most kills wins.",
     btn_got_it: "Got It!",
     go_title: "SYSTEM OFFLINE", go_loot: "Coins Harvested",
     btn_revive: "Revive Full HP", btn_double: "Double Coins (2x)", btn_return: "Return to Base",
@@ -192,7 +192,7 @@ const I18N = {
     mp_wait_next: "Waiting for host to start next match...", mp_player_left: "A player left. Waiting for players...",
     mp_conn_fail: "❌ Connection failed: ", mp_in_match: "Match in progress — join the next one", mp_room_full: "Room is full",
     mp_error_generic: "Error", mp_need_player: "At least 1 player required", mp_not_loaded: "Online module not loaded. Refresh the page or restart the app!",
-    mp_bots_fill: "🤖 AI fill (to 3v3)", mp_bots_note: "🤖 AI fills teams to 3v3 at start; real players replace AI", mp_update_needed: "⚠️ Host is on an old build — skills/AI may not work. Please update",
+    mp_bots_fill: "🤖 AI fill (to 3v3)", mp_bots_note: "🤖 AI fills teams to 3v3 at start; real players replace AI", mp_rule: "⏱️ 5 min · most kills wins", mp_rematch: "🔄 Rematch", mp_mvp: "🏆 MVP", mp_kills: "Kills", mp_deaths: "Deaths", mp_time_up: "⏰ Time up!", mp_wait_rematch: "Waiting for host to rematch...", mp_update_needed: "⚠️ Host is on an old build — skills/AI may not work. Please update",
     net_cdn_fail: "Online module failed to load. Check your connection.", net_host_fail: "Could not create room. Try again.",
     net_host_timeout: "Connection timed out; the PeerJS server may be blocked. Try a VPN or your own server.",
     net_join_timeout: "Connection timed out: relay server unreachable or host offline. Check the code or switch Wi-Fi/data.",
@@ -279,8 +279,7 @@ const MP_CONFIG = {
   PLAYER_RADIUS: 16,
   PLAYER_SPEED: 4.3,
   FIRE_DELAY: 12,
-  MATCH_DURATION: 180000,
-  WIN_SCORE: 10,
+  MATCH_DURATION: 300000, // 5:00, most kills wins (no early win)
   OBSTACLE_COUNT: 10
 };
 
