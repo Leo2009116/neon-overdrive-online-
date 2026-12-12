@@ -102,7 +102,7 @@ function closeTeleportGrid() {
 }
 
 bindClick("start-btn", () => {
-  OrientationMgr.requestLandscape();
+  OrientationMgr.applyOnBattleStart();
   document.getElementById("menu-overlay")?.classList.add("hidden");
   state = "PLAY";
   initRun();

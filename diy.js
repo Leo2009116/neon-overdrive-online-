@@ -36,12 +36,26 @@ const DiySys = {
   },
 
   applyLayout() {
+    const vw = window.innerWidth, vh = window.innerHeight, M = 4;
     this.LAYOUT_BUTTONS.forEach(b => {
       const el = document.getElementById(b.id);
       if (!el) return;
       const v = this.getLayout(b.id);
       el.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.scale})`;
       el.style.opacity = String(v.opacity);
+      // After rotate, a saved offset can push the button off-screen.
+      // Nudge the *rendered* position back inside (saved x/y unchanged,
+      // so rotating back restores the user's layout).
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return; // hidden: clamp on next resize/show
+      let dx = 0, dy = 0;
+      if (r.left < M) dx = M - r.left;
+      else if (r.right > vw - M) dx = (vw - M) - r.right;
+      if (r.top < M) dy = M - r.top;
+      else if (r.bottom > vh - M) dy = (vh - M) - r.bottom;
+      if (dx || dy) {
+        el.style.transform = `translate(${v.x + dx}px, ${v.y + dy}px) scale(${v.scale})`;
+      }
     });
   },
 

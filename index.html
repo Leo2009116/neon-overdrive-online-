@@ -128,6 +128,12 @@
   .rarity-R{border-color:var(--accent);color:var(--text-muted)}
   .help-list{text-align:left;font-size:.8rem;color:var(--text-muted);line-height:1.55;margin:8px 0 14px;display:flex;flex-direction:column;gap:6px}
   .setting-row{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:10px;margin-bottom:7px}
+  .orient-group{display:flex;gap:6px;flex:1}
+  .orient-btn{flex:1;min-height:44px;padding:8px 4px;border-radius:8px;background:rgba(15,23,42,.9);border:1.5px solid var(--border-subtle);color:var(--text-muted);font-weight:900;font-size:.82rem;cursor:pointer;font-family:var(--font-cyber);letter-spacing:.05em;touch-action:manipulation}
+  .orient-btn.selected{border-color:var(--accent);color:#02141c;background:linear-gradient(92deg,var(--accent),#a5fbff);box-shadow:0 0 16px rgba(0,243,255,.65);text-shadow:none}
+  #orient-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(160%);max-width:min(92vw,480px);background:rgba(6,10,20,.96);border:1.5px solid var(--warning);color:#fff;border-radius:10px;padding:9px 14px;font-size:.78rem;font-weight:800;text-align:center;z-index:96;transition:transform .3s ease;pointer-events:none;box-shadow:0 0 22px rgba(255,238,0,.45);font-family:var(--font-cyber)}
+  #orient-toast.show{transform:translateX(-50%) translateY(0)}
+  @media (orientation:portrait){#hud{gap:5px}.hud-group{max-width:47vw}.hud-top-right{max-width:47vw}#mp-hud{padding:6px 8px}.mp-hud-box{padding:5px 8px}}
   .afk-active-pill{border-color:var(--success)!important;color:var(--success)!important}
   .spinner{width:40px;height:40px;border:3.5px solid rgba(0,243,255,.2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
   @keyframes spin{to{transform:rotate(360deg)}}
@@ -408,6 +414,7 @@
   </div>
 </div>
 
+<div id="orient-toast" role="status"></div>
 <div id="god-penalty-banner" class="hidden" data-i18n="god_banner">⚠️ 測試模式：紀錄與成就暫停</div>
 
 <div id="hud" class="hidden">
@@ -676,6 +683,15 @@
     <div class="setting-row"><span data-i18n="set_sfx">🔊 遊戲音效</span><button type="button" class="icon-btn" id="set-sfx-btn">ON</button></div>
     <div class="setting-row"><span data-i18n="set_glow">✨ 雙層霓虹光暈</span><button type="button" class="icon-btn" id="set-glow-btn">ON</button></div>
     <div class="setting-row"><span data-i18n="set_map">🗺️ 顯示雷達小地圖</span><button type="button" class="icon-btn" id="set-map-btn">ON</button></div>
+    <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+      <span data-i18n="set_orientation">📱 螢幕方向（戰鬥中可自由旋轉）</span>
+      <div class="orient-group" role="group" aria-label="Screen orientation">
+        <button type="button" class="orient-btn selected" data-orient="auto" aria-pressed="true" data-i18n="set_orient_auto">自動</button>
+        <button type="button" class="orient-btn" data-orient="landscape" aria-pressed="false" data-i18n="set_orient_landscape">橫屏</button>
+        <button type="button" class="orient-btn" data-orient="portrait" aria-pressed="false" data-i18n="set_orient_portrait">直屏</button>
+      </div>
+      <div id="set-orient-msg" style="font-size:.7rem;min-height:14px;"></div>
+    </div>
     <div class="setting-row"><span data-i18n="set_god_vis">⚡ 顯示 GOD 按鈕</span><button type="button" class="icon-btn" id="set-god-vis-btn">OFF</button></div>
     <div class="setting-row"><span data-i18n="set_god_off">🧹 一鍵關閉所有作弊</span><button type="button" class="icon-btn" id="set-god-off-btn" style="border-color:var(--warning);color:var(--warning);" data-i18n="set_execute">執行</button></div>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;">
@@ -833,7 +849,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261212-freezefix3"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261212-rotate1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
