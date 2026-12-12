@@ -18,7 +18,7 @@ const MP = {
   matchEnd: 0,
   finished: false,
   input: { mx: 0, my: 0, angle: 0, shoot: false },
-  
+
   _tickTimer: null,
   _inputTimer: null,
   _respawnTimers: {},
@@ -31,6 +31,8 @@ const MP = {
   _startSeq: 0,
   _lastStartMatchStart: 0,
   botsEnabled: true,
+  mode: "classic", // classic=PvE+PvP, pvp=no mobs, kills only
+  afkDisabled: false, // host: whole match no AFK
   aiCount: "auto", // "auto" = fill to 3v3, or 0-5 chosen by host
   _fx: [],
   _fxRender: [],
@@ -159,7 +161,14 @@ const MP = {
     return Math.min(this._normalizeAiCount(this.aiCount), room);
   },
 
-  setAfk(on) {
+  _normalizeMode(v){ return v==="pvp" ? "pvp" : "classic"; },
+  _loadMatchOpts(){ try{ this.mode=this._normalizeMode(localStorage.getItem("neon_mp_mode")); this.afkDisabled=localStorage.getItem("neon_mp_afk_disabled")==="1"; }catch(e){} },
+  _setMatchOpts(mode,afkDisabled,persist){ this.mode=this._normalizeMode(mode); this.afkDisabled=!!afkDisabled;
+    if(this.afkDisabled){ Object.values(this.players).forEach(p=>p.afk=false);
+      if(typeof AfkSys!=="undefined"&&AfkSys.autoBattle) AfkSys.toggleAutoBattle(false); }
+    if(persist){ try{ localStorage.setItem("neon_mp_mode",this.mode); localStorage.setItem("neon_mp_afk_disabled",this.afkDisabled?"1":"0"); }catch(e){} }
+    this.updateMPHud(); },
+  setAfk(on) { if(this.afkDisabled) on=false;
     const me = this.players[this.myId];
     if (me) me.afk = !!on;
     if (this.active && !this.isHost) Net.send({ type: "afk", on: !!on });
@@ -420,18 +429,18 @@ const MP = {
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     bind("mp-leave-btn", () => this.exitLobby());
     bind("mp-leave-btn-2", () => this.exitLobby());
-    
+
     bind("mp-create-btn", () => {
       document.getElementById("mp-mode-select").classList.add("hidden");
       this.setStatus(t("mp_loading_module"));
       this.hostRoom();
     });
-    
+
     bind("mp-join-btn", () => {
       document.getElementById("mp-mode-select").classList.add("hidden");
       document.getElementById("mp-join-form").classList.remove("hidden");
     });
-    
+
     bind("mp-join-confirm-btn", () => {
       const codeEl = document.getElementById("mp-code-input");
       const code = (codeEl?.value || "").trim().toUpperCase();
@@ -439,7 +448,7 @@ const MP = {
       document.getElementById("mp-join-form").classList.add("hidden");
       this.joinRoom(code);
     });
-    
+
     bind("mp-copy-code-btn", () => {
       const el = document.getElementById("mp-room-code-display");
       if (el) {
@@ -449,7 +458,7 @@ const MP = {
         }).catch(() => alert(t("mp_copy_manual") + el.textContent));
       }
     });
-    
+
     // Start must respond to touch immediately (click can be cancelled
     // on mobile); bindPress is defined in ui.js, loaded after this
     // file but before enterLobby() ever runs. Guard against stacking
@@ -483,13 +492,18 @@ const MP = {
       });
     }
 
+    const modeSel=document.getElementById("mp-game-mode"), afkDis=document.getElementById("mp-afk-disable");
+    if(modeSel && !modeSel.dataset.bound){ modeSel.dataset.bound="1"; this._loadMatchOpts(); modeSel.value=this.mode;
+      if(afkDis) afkDis.checked=this.afkDisabled;
+      const apply=()=>{ if(!this.isHost) return; this._setMatchOpts(modeSel.value, afkDis&&afkDis.checked, true); this.broadcastLobbyState(); this.renderLobbyPlayers(); };
+      modeSel.addEventListener("change",apply); if(afkDis) afkDis.addEventListener("change",apply); }
     bind("mp-hud-collapse-btn", () => {
       const left = document.getElementById("mp-hud-left");
       const right = document.getElementById("mp-hud-right");
       const scoreBox = document.getElementById("mp-score-display");
       const timer = document.getElementById("mp-timer");
       const btn = document.getElementById("mp-hud-collapse-btn");
-      
+
       this._hudCollapsed = !this._hudCollapsed;
       if (this._hudCollapsed) {
         left.style.display = "none";
@@ -701,7 +715,7 @@ const MP = {
           alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now()
         });
         this.players[id].hp = this.players[id].maxHp;
-        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount });
+        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled });
         const teams = {}; const playerList = [];
         Object.entries(this.players).forEach(([pid, p]) => {
           teams[pid] = p.team;
@@ -725,7 +739,7 @@ const MP = {
 
       this.players[id] = this._initCombat({ x: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, y: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, hp: MP_CONFIG.PLAYER_HP, team, angle: 0, skin: data.skin, cons: data.cons, alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now() });
       this.players[id].hp = this.players[id].maxHp;
-      Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount });
+      Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled });
       this.broadcastLobbyState(); this.renderLobbyPlayers();
     } else if (data.type === "skill") {
       if (this.active && ["parry", "nova", "warp"].includes(data.skill)) {
@@ -733,7 +747,7 @@ const MP = {
       }
     } else if (data.type === "afk") {
       const p = this.players[conn.peer];
-      if (p) { p.afk = !!data.on; this.broadcastLobbyState(); this.renderLobbyPlayers(); }
+      if (p) { p.afk = this.afkDisabled ? false : !!data.on; this.broadcastLobbyState(); this.renderLobbyPlayers(); }
     } else if (data.type === "god") {
       const p = this.players[conn.peer];
       if (p) {
@@ -772,7 +786,7 @@ const MP = {
 
   broadcastLobbyState() {
     const list = Object.entries(this.players).map(([id, p]) => ({ id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp, skin: p.skin, cons: p.cons, bot: !!p.bot, afk: !!p.afk, god: !!p.god }));
-    Net.broadcast({ type: "lobby", players: list, scores: this.scores, botsEnabled: this.botsEnabled, aiCount: this.aiCount });
+    Net.broadcast({ type: "lobby", players: list, scores: this.scores, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled });
   },
 
   clientHandleMessage(data) {
@@ -781,6 +795,7 @@ const MP = {
       this._joinRejected = false;
       this.myId = data.yourId; this.myTeam = data.yourTeam;
       if (data.aiCount !== undefined) this._setAiCount(data.aiCount, false);
+        if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
       else if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
       if (data.proto !== 2) this.setStatus(t("mp_update_needed"));
       else this.setStatus(t("mp_ready") + " · " + t(this.myTeam === "red" ? "mp_team_red" : "mp_team_blue"));
@@ -794,12 +809,14 @@ const MP = {
       });
       this.players = map; if (data.scores) this.scores = data.scores;
       if (data.aiCount !== undefined) this._setAiCount(data.aiCount, false);
+        if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
       else if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
       this.renderLobbyPlayers();
     } else if (data.type === "start") {
       // Host resends start for reliability; ignore duplicates of the
       // match already running instead of resetting it mid-game.
       if (this.active && Number(data.matchStart) === this.matchStart) return;
+      if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
       this.obstacles = data.obstacles || [];
       this.players = {};
       (data.players || []).forEach(p => {
@@ -1094,7 +1111,7 @@ const MP = {
     this.setStatus(t("mp_starting"));
     const startBtn = document.getElementById("mp-start-btn");
     if (startBtn) { startBtn.disabled = true; startBtn.textContent = t("mp_starting"); }
-    
+
     const obs = [];
     let attempts = 0;
     while (obs.length < 60 && attempts < 2000) {
@@ -1102,7 +1119,7 @@ const MP = {
       const r = 40 + Math.random() * 80;
       const x = 300 + Math.random() * (MAP_SIZE - 600);
       const y = 300 + Math.random() * (MAP_SIZE - 600);
-      if (Math.hypot(x - MAP_SIZE / 2, y - MAP_SIZE / 2) < 400) continue; 
+      if (Math.hypot(x - MAP_SIZE / 2, y - MAP_SIZE / 2) < 400) continue;
       let overlap = false;
       for (const o of obs) {
         if (Math.hypot(x - o.x, y - o.y) < r + o.r + 30) { overlap = true; break; }
@@ -1122,7 +1139,7 @@ const MP = {
       const keepAfk = !!p.afk;
       this._initCombat(p); p.afk = keepAfk; p.kills = 0; p.deaths = 0;
       p.hp = p.maxHp; p.shield = p.maxShield;
-      if (id === this.myId) { this._syncOwnGod(p); p.afk = typeof AfkSys !== "undefined" && !!AfkSys.autoBattle; }
+      if (id === this.myId) { this._syncOwnGod(p); p.afk = !this.afkDisabled && typeof AfkSys !== "undefined" && !!AfkSys.autoBattle; }
       p.lastUpdate = performance.now();
       this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
       teams[id] = p.team; playerList.push({ id, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp, shield: p.shield, skin: p.skin, cons: p.cons, team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god, kills: 0, deaths: 0 });
@@ -1133,7 +1150,7 @@ const MP = {
     this.enemies = [];
     this._enemySpawnTimer = 0;
 
-    const startMsg = { type: "start", seq: ++this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: { red: 0, blue: 0 }, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: MP_CONFIG.MATCH_DURATION };
+    const startMsg = { type: "start", seq: ++this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: { red: 0, blue: 0 }, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: MP_CONFIG.MATCH_DURATION, mode: this.mode, afkDisabled: this.afkDisabled };
     this._lastStartMatchStart = this.matchStart;
     Net.broadcast(startMsg);
     this.beginMatch();
@@ -1159,7 +1176,7 @@ const MP = {
     document.body.classList.add("mp-active");
     this._fx = []; this._fxRender = [];
     this.syncGod();
-    if (typeof AfkSys !== "undefined") this.setAfk(!!AfkSys.autoBattle);
+    if (typeof AfkSys !== "undefined") this.setAfk(!this.afkDisabled && !!AfkSys.autoBattle);
     state = "PLAY"; syncBodyStateAttr();
     if (typeof OrientationMgr !== "undefined") OrientationMgr.apply({ toast: false });
 
@@ -1188,7 +1205,7 @@ const MP = {
     const hostMe = this.players[this.myId];
     if (hostMe) {
       this._syncOwnGod(hostMe);
-      hostMe.afk = typeof AfkSys !== "undefined" && !!AfkSys.autoBattle;
+      hostMe.afk = !this.afkDisabled && typeof AfkSys !== "undefined" && !!AfkSys.autoBattle;
     }
     const dt = 1 / MP_CONFIG.TICK_RATE;
     const nowMs = performance.now();
@@ -1359,10 +1376,11 @@ const MP = {
       }
     }
 
+    if (this.mode === "pvp") this.enemies = [];
     this._enemySpawnTimer++;
-    if (this._enemySpawnTimer > 40) { 
+    if (this.mode !== "pvp" && this._enemySpawnTimer > 40) {
       this._enemySpawnTimer = 0;
-      if (this.enemies.length < 30) { 
+      if (this.enemies.length < 30) {
         const ang = Math.random() * Math.PI * 2;
         const dist = 600 + Math.random() * 400;
         this.enemies.push({
@@ -1382,7 +1400,7 @@ const MP = {
         const d = Math.hypot(p.x - e.x, p.y - e.y);
         if (d < minD) { minD = d; target = p; targetId = id; }
       }
-      
+
       if (e.burnTick > 0) {
         e.burnTick--; e.hp -= e.burnDmg || 0.3;
         if (e.hp <= 0) { this.enemies.splice(j, 1); continue; }
@@ -1432,7 +1450,7 @@ const MP = {
     }));
     const bulletsUpd = this.bullets.map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, team: b.team, r: b.r }));
     const enemiesUpd = this.enemies.map(e => ({ x: e.x, y: e.y, hp: e.hp, maxHp: e.maxHp, r: e.r }));
-    
+
     const fx = this._fx; this._fx = [];
     Net.broadcast({ type: "state", players: playersUpd, bullets: bulletsUpd, enemies: enemiesUpd, scores: this.scores, finished: this.finished, winner, result: result || null, remainMs: this.matchEnd ? Math.max(0, this.matchEnd - Date.now()) : null, fx });
     this.updateMPHud();
@@ -1642,7 +1660,8 @@ const MP = {
     const afkBtn = document.getElementById("mp-afk-btn");
     if (afkBtn) {
       const on = typeof AfkSys !== "undefined" && !!AfkSys.autoBattle;
-      afkBtn.textContent = on ? "◈ AFK: ON" : "◈ AFK: OFF";
+      afkBtn.textContent = this.afkDisabled ? "◈ AFK: 🚫" : on ? "◈ AFK: ON" : "◈ AFK: OFF";
+      afkBtn.disabled = !!this.afkDisabled; afkBtn.style.opacity = this.afkDisabled ? ".45" : "";
       afkBtn.classList.toggle("afk-active-pill", on);
     }
     const godBtn = document.getElementById("mp-god-btn");
@@ -1702,6 +1721,9 @@ const MP = {
       aiSelect.disabled = !this.isHost; // host-only editable, clients see synced value
       aiSelect.style.opacity = this.isHost ? "1" : "0.65";
     }
+    const modeSel = document.getElementById("mp-game-mode"), afkDis = document.getElementById("mp-afk-disable");
+    if (modeSel) { if (document.activeElement !== modeSel) modeSel.value = this.mode; modeSel.disabled = !this.isHost; modeSel.style.opacity = this.isHost ? "1" : "0.65"; }
+    if (afkDis) { afkDis.checked = !!this.afkDisabled; afkDis.disabled = !this.isHost; }
     if (!this.active) {
       const humans = Object.values(this.players).filter(p => !p.bot).length;
       const note = document.createElement("div");
@@ -1721,9 +1743,9 @@ const MP = {
     let camY = Math.max(0, Math.min(MAP_SIZE - H, me.y - H / 2));
     if (W >= MAP_SIZE) camX = (MAP_SIZE - W) / 2;
     if (H >= MAP_SIZE) camY = (MAP_SIZE - H) / 2;
-    
+
     ctx.save(); ctx.translate(-camX, -camY);
-    
+
     ctx.strokeStyle = "rgba(0,243,255,.05)"; ctx.lineWidth = 1; ctx.beginPath();
     for (let x = 0; x <= MAP_SIZE; x += 100) { ctx.moveTo(x, 0); ctx.lineTo(x, MAP_SIZE); }
     for (let y = 0; y <= MAP_SIZE; y += 100) { ctx.moveTo(0, y); ctx.lineTo(MAP_SIZE, y); }
@@ -1814,10 +1836,10 @@ const MP = {
     const size = Math.min(110, W * 0.26); const x0 = 8, y0 = (H > W ? 92 : 104); const k = size / MAP_SIZE;
     ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = "rgba(4,6,12,.85)"; ctx.fillRect(x0, y0, size, size);
     ctx.strokeStyle = "rgba(0,243,255,.6)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0, y0, size, size);
-    
+
     this.obstacles.forEach(o => { ctx.fillStyle = "rgba(255,128,255,.3)"; ctx.beginPath(); ctx.arc(x0 + o.x * k, y0 + o.y * k, Math.max(1, o.r * k), 0, Math.PI * 2); ctx.fill(); });
     this.enemies.forEach(e => { ctx.fillStyle = "#ff00aa"; ctx.beginPath(); ctx.arc(x0 + e.x * k, y0 + e.y * k, 2, 0, Math.PI * 2); ctx.fill(); });
-    
+
     Object.entries(this.players).forEach(([id, p]) => {
       if (!p.alive) return; ctx.fillStyle = id === this.myId ? "#ffee00" : (p.team === "red" ? "#ff0055" : "#00aaff");
       ctx.beginPath(); ctx.arc(x0 + p.x * k, y0 + p.y * k, id === this.myId ? 4 : 3, 0, Math.PI * 2); ctx.fill();
