@@ -171,6 +171,7 @@ function syncBuildModeVisibility() {
   document.querySelectorAll(".build-god-row").forEach(el => el.classList.toggle("hidden", !unlocked));
   const help2 = document.querySelector('[data-i18n="help_2"]');
   if (help2) help2.classList.toggle("hidden", !unlocked);
+  if (unlocked && typeof buildRadial === "function") buildRadial();
   if (!unlocked) {
     selectedBuildingType = null;
     document.querySelectorAll(".radial-slot").forEach(slot => slot.classList.remove("selected"));
@@ -360,7 +361,7 @@ function tryBuildAt(worldX, worldY) {
 }
 
 function teleportTo(i, j) {
-  if (!player) return false;
+  if (!player || state !== "PLAY" || player.hp <= 0) return false;
   if (player.dashCd > 0 && !GodMode.zeroCooldown) {
     AudioSys.playHit();
     addFloatText(player.x, player.y - 26, "WARP COOLDOWN", "#ff0055");
@@ -423,7 +424,10 @@ function initRun() {
   shockwaves = []; lightningBolts = []; afterimages = [];
   score = 0; runCoins = 0; bankedCoins = 0; wave = 1; waveTimer = 0; spawnTimer = 0; crateTimer = 0;
   revivedThisRun = false; doubledThisRun = false; returnToPause = false; resumePlayOnClose = false;
-  GodMode.usedThisRun = false;
+  GodMode.usedThisRun = !!(GodMode.invincible || GodMode.oneHitKill || GodMode.zeroCooldown ||
+    GodMode.globalMagnet || GodMode.infiniteCoins || GodMode.infiniteBuildCoins ||
+    GodMode.gachaGuarantee || GodMode.speedMult > 1 || GodMode.spawnMult > 1 ||
+    GodMode.luckMult > 1 || GodMode.dmgMult > 1);
   ParrySys.active = 0; ParrySys.cd = 0;
   slowmoTick = 0; timeScale = 1;
   selectedBuildingType = null;
@@ -541,6 +545,7 @@ function rollUpgradeChoices() {
 }
 
 function finishLevelUpStep() {
+  if (state !== "LEVEL_UP" || !player) return;
   player.pendingUpgrades = Math.max(0, player.pendingUpgrades - 1);
   if (player.pendingUpgrades > 0) rollUpgradeChoices();
   else {
@@ -642,6 +647,7 @@ function triggerGameOver() {
     : `你在第 ${wave} 波撐了下來（分數：${score}）`;
   const gc = document.getElementById("go-coins");
   if (gc) gc.textContent = runCoins;
+  document.getElementById("teleport-overlay")?.classList.add("hidden");
   document.getElementById("gameover-overlay")?.classList.remove("hidden");
 }
 
@@ -759,8 +765,8 @@ function stepSimulation() {
   if (AfkSys.autoBattle) {
     if (target) { player.angle = Math.atan2(target.y - player.y, target.x - player.x); firing = true; }
     else if (len > 0) player.angle = Math.atan2(player.lastDirY, player.lastDirX);
-  } else if (manualFire.touchId !== null && Math.hypot(manualFire.dx, manualFire.dy) > 0.25) {
-    player.angle = Math.atan2(manualFire.dy, manualFire.dx);
+  } else if (manualFire.touchId !== null) {
+    if (Math.hypot(manualFire.dx, manualFire.dy) > 0.25) player.angle = Math.atan2(manualFire.dy, manualFire.dx);
     firing = true;
   } else if (keys["KeyF"] || keys["KeyK"]) {
     player.angle = Math.atan2(player.lastDirY, player.lastDirX);
@@ -844,7 +850,9 @@ function stepSimulation() {
     for (let j = enemies.length - 1; j >= 0; j--) {
       const e = enemies[j];
       if (!e || e.hp <= 0) continue;
+      if (b._hitSet && b._hitSet.has(e)) continue;
       if (Math.hypot(b.x - e.x, b.y - e.y) < b.r + e.r) {
+        (b._hitSet || (b._hitSet = new Set())).add(e);
         const isCrit = Math.random() < player.critChance;
         const finalDmg = isCrit ? b.dmg * player.critMult : b.dmg;
         e.hp -= finalDmg;

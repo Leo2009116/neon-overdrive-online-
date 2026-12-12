@@ -224,6 +224,7 @@ const MP = {
     this.isHost = true;
     this._sessionSeq++;
     this.myTeam = "red"; // 房主固定紅隊
+    const session = this._sessionSeq;
     Net.disconnect();
 
     Net.init({
@@ -252,7 +253,10 @@ const MP = {
       onError: (e) => { if (!this.active) this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
     });
 
-    try { await Net.host(); } catch (e) { Net.disconnect(); this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
+    try { await Net.host(); } catch (e) {
+      if (session !== this._sessionSeq) return; // stale: newer session owns Net
+      Net.disconnect(); this.setStatus(t("mp_conn_fail") + (e?.message || e));
+    }
   },
 
   async joinRoom(code) {
@@ -285,7 +289,10 @@ const MP = {
       onError: (e) => { if (!this.active) this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
     });
 
-    try { await Net.join(code); } catch (e) { Net.disconnect(); this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
+    try { await Net.join(code); } catch (e) {
+      if (session !== this._sessionSeq) return;
+      Net.disconnect(); this.setStatus(t("mp_conn_fail") + (e?.message || e));
+    }
   },
 
   showRoomCode(code) {
@@ -425,6 +432,8 @@ const MP = {
       this.setStatus(data.msgKey ? t(data.msgKey) : (data.msg || t("mp_error_generic")));
       document.getElementById("mp-mode-select")?.classList.remove("hidden");
       document.getElementById("mp-join-form")?.classList.add("hidden");
+      // Rejected by host: leave the room for real (frees server slot).
+      setTimeout(() => { if (this._joinRejected && !this.active) Net.disconnect(); }, 300);
     }
   },
 

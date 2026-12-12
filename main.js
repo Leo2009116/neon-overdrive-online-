@@ -9,6 +9,7 @@ document.addEventListener("neon-ready", () => {
   buildTeleportGrid();
   if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
   if (typeof DiySys !== "undefined") DiySys.applyLayout();
+  AfkSys.updateUI();
 
   try {
     const base = localStorage.getItem("neon_hot_base") || "";
