@@ -13,7 +13,7 @@
 // ============================================================
 
 const Net = {
-  SERVER_URL: "wss://neon-overdrive.<account>.workers.dev", // TODO replace <account> after deploy
+  SERVER_URL: "wss://neon-overdrive-online.auyukyeung2025.workers.dev",
   ENABLE_PEERJS_FALLBACK: true,
   PEERJS_CDNS: [
     "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
