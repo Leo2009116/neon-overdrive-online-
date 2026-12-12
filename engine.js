@@ -148,11 +148,47 @@ let buildings = [];
 let currentChoices = [];
 
 const touchJoy = { active: false, id: null, startX: 0, startY: 0, curX: 0, curY: 0, dx: 0, dy: 0 };
+// Manual firing: mouse hold / second touch (twin-stick) / F-K keys. AFK is the only auto-fire.
+const manualFire = { mouse: false, touchId: null, startX: 0, startY: 0, dx: 0, dy: 0 };
 const mouseWorldPos = { x: MAP_SIZE / 2, y: MAP_SIZE / 2, active: false };
 const keys = {};
 
 function resetJoystick() {
   touchJoy.active = false; touchJoy.id = null; touchJoy.dx = 0; touchJoy.dy = 0;
+}
+function resetManualFire() {
+  manualFire.mouse = false; manualFire.touchId = null; manualFire.dx = 0; manualFire.dy = 0;
+}
+// Build mode is promo-only: hidden in normal play AND in god panel without promo.
+function isBuildUnlocked() {
+  return typeof GodMode !== "undefined" && GodMode.isPromoActive();
+}
+function syncBuildModeVisibility() {
+  const unlocked = isBuildUnlocked();
+  const inRun = ["PLAY", "PAUSE", "LEVEL_UP"].includes(state);
+  const wrap = document.getElementById("build-fab-wrap");
+  if (wrap) wrap.classList.toggle("hidden", !(unlocked && inRun));
+  document.querySelectorAll(".build-god-row").forEach(el => el.classList.toggle("hidden", !unlocked));
+  const help2 = document.querySelector('[data-i18n="help_2"]');
+  if (help2) help2.classList.toggle("hidden", !unlocked);
+  if (!unlocked) {
+    selectedBuildingType = null;
+    document.querySelectorAll(".radial-slot").forEach(slot => slot.classList.remove("selected"));
+    const radial = document.getElementById("build-radial");
+    if (radial) { radial.classList.add("hidden"); radial.classList.remove("open"); }
+    if (typeof radialOpen !== "undefined") radialOpen = false;
+  }
+}
+function updateSkillCdOverlays() {
+  if (!player) return;
+  const setH = (id, pct) => { const e = document.getElementById(id); if (e) e.style.height = Math.max(0, Math.min(100, pct)) + "%"; };
+  setH("dash-cd-fill", player.dashCd / (player.dashMaxCd || 1) * 100);
+  setH("nova-cd-fill", player.burstCd / (player.burstMaxCd || 1) * 100);
+  setH("parry-cd-fill", ParrySys.cd / (ParrySys.CD || 1) * 100);
+  const pb = document.getElementById("parry-btn");
+  if (pb) pb.classList.toggle("on-cd", ParrySys.cd > 0 && ParrySys.active <= 0);
+  const db = document.getElementById("dash-btn");
+  if (db) db.classList.toggle("on-cd", player.dashCd > 0 && !GodMode.zeroCooldown);
 }
 
 function isPointInsideHud(clientX, clientY) {
@@ -174,15 +210,16 @@ window.addEventListener("keydown", e => {
   if (typeof MP !== "undefined" && MP.active) return;
   if (state !== "PLAY") return;
 
-  if (e.code === "Space") { e.preventDefault(); openTeleportGrid(); }
-  if (e.code === "KeyJ") { e.preventDefault(); ParrySys.start(); }
-  if (e.code === "KeyE") { e.preventDefault(); triggerOverdriveBurst(); }
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) openTeleportGrid(); }
+  if (e.code === "KeyJ") { e.preventDefault(); if (!e.repeat) ParrySys.start(); }
+  if (e.code === "KeyE") { e.preventDefault(); if (!e.repeat) triggerOverdriveBurst(); }
   if (e.code === "Escape" && selectedBuildingType) selectBuildSlot(selectedBuildingType);
 
   const mapKey = { Digit1: "TURRET", Digit2: "TESLA", Digit3: "HEAL", Digit4: "MINER", Digit5: "WALL", Digit6: "VORTEX" };
-  if (mapKey[e.code]) selectBuildSlot(mapKey[e.code]);
+  if (mapKey[e.code] && isBuildUnlocked()) selectBuildSlot(mapKey[e.code]);
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });
+window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; resetManualFire(); resetJoystick(); });
 
 canvas.addEventListener("contextmenu", e => {
   e.preventDefault();
@@ -201,27 +238,28 @@ canvas.addEventListener("mousedown", e => {
   if (typeof MP !== "undefined" && MP.active) return;
   if (state !== "PLAY") return;
   if (e.button === 2) { if (selectedBuildingType) selectBuildSlot(selectedBuildingType); return; }
+  if (e.button !== 0) return;
   if (isPointInsideHud(e.clientX, e.clientY)) return;
   AudioSys.init();
-  if (selectedBuildingType && player) {
-    const wPos = screenToWorld(e.clientX, e.clientY);
+  const wPos = screenToWorld(e.clientX, e.clientY);
+  mouseWorldPos.x = clampToMap(wPos.x, 24);
+  mouseWorldPos.y = clampToMap(wPos.y, 24);
+  mouseWorldPos.active = true;
+  if (selectedBuildingType && player && isBuildUnlocked()) {
     tryBuildAt(wPos.x, wPos.y);
     return;
   }
-  touchJoy.active = true; touchJoy.id = "mouse";
-  touchJoy.startX = e.clientX; touchJoy.startY = e.clientY;
-  touchJoy.curX = e.clientX; touchJoy.curY = e.clientY;
-  touchJoy.dx = 0; touchJoy.dy = 0;
+  manualFire.mouse = true;
 });
 window.addEventListener("mousemove", e => {
   if (typeof MP !== "undefined" && MP.active) return;
-  if (!touchJoy.active || touchJoy.id !== "mouse") return;
-  const dx = e.clientX - touchJoy.startX, dy = e.clientY - touchJoy.startY;
-  const dist = Math.hypot(dx, dy), maxR = 48;
-  touchJoy.dx = dist > 0 ? (dx / dist) * Math.min(1, dist / maxR) : 0;
-  touchJoy.dy = dist > 0 ? (dy / dist) * Math.min(1, dist / maxR) : 0;
+  if (!player || state !== "PLAY") return;
+  const wPos = screenToWorld(e.clientX, e.clientY);
+  mouseWorldPos.x = clampToMap(wPos.x, 24);
+  mouseWorldPos.y = clampToMap(wPos.y, 24);
+  mouseWorldPos.active = true;
 });
-window.addEventListener("mouseup", () => { if (touchJoy.id === "mouse") resetJoystick(); });
+window.addEventListener("mouseup", e => { if (e.button === 0) manualFire.mouse = false; });
 
 canvas.addEventListener("touchstart", e => {
   if (typeof MP !== "undefined" && MP.active) return;
@@ -229,7 +267,7 @@ canvas.addEventListener("touchstart", e => {
   AudioSys.init();
   for (const tTouch of e.changedTouches) {
     if (isPointInsideHud(tTouch.clientX, tTouch.clientY)) continue;
-    if (selectedBuildingType && player) {
+    if (selectedBuildingType && player && isBuildUnlocked()) {
       e.preventDefault();
       const wPos = screenToWorld(tTouch.clientX, tTouch.clientY);
       tryBuildAt(wPos.x, wPos.y);
@@ -241,20 +279,31 @@ canvas.addEventListener("touchstart", e => {
       touchJoy.startX = tTouch.clientX; touchJoy.startY = tTouch.clientY;
       touchJoy.curX = tTouch.clientX; touchJoy.curY = tTouch.clientY;
       touchJoy.dx = 0; touchJoy.dy = 0;
+    } else if (manualFire.touchId === null && tTouch.identifier !== touchJoy.id) {
+      // Second finger: twin-stick aim + fire while held.
+      e.preventDefault();
+      manualFire.touchId = tTouch.identifier;
+      manualFire.startX = tTouch.clientX; manualFire.startY = tTouch.clientY;
+      manualFire.dx = 0; manualFire.dy = 0;
     }
   }
 }, { passive: false });
 
 window.addEventListener("touchmove", e => {
   if (typeof MP !== "undefined" && MP.active) return;
-  if (!touchJoy.active) return;
   for (const tTouch of e.changedTouches) {
-    if (tTouch.identifier === touchJoy.id) {
+    if (touchJoy.active && tTouch.identifier === touchJoy.id) {
       if (e.cancelable) e.preventDefault();
       const dx = tTouch.clientX - touchJoy.startX, dy = tTouch.clientY - touchJoy.startY;
       const dist = Math.hypot(dx, dy), maxR = 48;
       touchJoy.dx = dist > 0 ? (dx / dist) * Math.min(1, dist / maxR) : 0;
       touchJoy.dy = dist > 0 ? (dy / dist) * Math.min(1, dist / maxR) : 0;
+    } else if (tTouch.identifier === manualFire.touchId) {
+      if (e.cancelable) e.preventDefault();
+      const dx = tTouch.clientX - manualFire.startX, dy = tTouch.clientY - manualFire.startY;
+      const dist = Math.hypot(dx, dy), maxR = 48;
+      manualFire.dx = dist > 0 ? (dx / dist) * Math.min(1, dist / maxR) : 0;
+      manualFire.dy = dist > 0 ? (dy / dist) * Math.min(1, dist / maxR) : 0;
     }
   }
 }, { passive: false });
@@ -262,6 +311,7 @@ window.addEventListener("touchmove", e => {
 const endTouch = e => {
   for (const tTouch of e.changedTouches) {
     if (tTouch.identifier === touchJoy.id) resetJoystick();
+    if (tTouch.identifier === manualFire.touchId) { manualFire.touchId = null; manualFire.dx = 0; manualFire.dy = 0; }
   }
 };
 window.addEventListener("touchend", endTouch);
@@ -273,6 +323,7 @@ function updateBuildCoinsUI() {
 }
 
 function selectBuildSlot(type) {
+  if (!isBuildUnlocked()) { selectedBuildingType = null; syncBuildModeVisibility(); return false; }
   selectedBuildingType = selectedBuildingType === type ? null : type;
   document.querySelectorAll(".radial-slot").forEach(slot => {
     slot.classList.toggle("selected", slot.getAttribute("data-build") === selectedBuildingType);
@@ -280,7 +331,8 @@ function selectBuildSlot(type) {
 }
 
 function tryBuildAt(worldX, worldY) {
-  if (!selectedBuildingType || !player) return;
+  if (!isBuildUnlocked()) { selectedBuildingType = null; syncBuildModeVisibility(); return false; }
+  if (!selectedBuildingType || !player) return false;
   const cost = (GodMode.zeroCooldown || GodMode.enabled) ? 0 : (BUILD_COSTS[selectedBuildingType] || 25);
   if (buildCoins < cost && !GodMode.infiniteBuildCoins) {
     AudioSys.playHit();
@@ -361,7 +413,7 @@ function initRun() {
     multishot: 1, pierce: 1, ricochet: 0, orbitals: 0, orbitalAngle: 0,
     teslaLvl: 0, missileLvl: 0, missileTick: 0, empLvl: 0, empTick: 0,
     droneLvl: 0, droneAngle: 0, droneTick: 0, vampLvl: 0,
-    dashCd: 0, dashMaxCd: 300, dashActive: 0,
+    dashCd: 0, dashMaxCd: 300, dashActive: 0, hurtCd: 0,
     burstCd: 0, burstMaxCd: 420,
     overdriveBuffTick: 0, magnetRadius: 150, xp: 0, nextXp: 10, lvl: 1, pendingUpgrades: 0
   };
@@ -374,12 +426,14 @@ function initRun() {
   GodMode.usedThisRun = false;
   ParrySys.active = 0; ParrySys.cd = 0;
   slowmoTick = 0; timeScale = 1;
+  selectedBuildingType = null;
   resetJoystick();
+  resetManualFire();
 
   document.getElementById("revive-ad-btn")?.classList.remove("hidden");
   document.getElementById("double-ad-btn")?.classList.remove("hidden");
   document.getElementById("hud")?.classList.remove("hidden");
-  document.getElementById("build-fab-wrap")?.classList.remove("hidden");
+  syncBuildModeVisibility();
   document.getElementById("active-skills-hud")?.classList.remove("hidden");
   document.getElementById("boss-hud")?.classList.add("hidden");
 
@@ -514,15 +568,7 @@ function updateHUD() {
   setT("score-text", score);
   setT("coin-text", runCoins);
 
-  const dashPct = player.dashCd / (player.dashMaxCd || 1) * 100;
-  const dEl = document.getElementById("dash-cd-fill");
-  if (dEl) dEl.style.height = `${dashPct}%`;
-  const novaPct = player.burstCd / (player.burstMaxCd || 1) * 100;
-  const nEl = document.getElementById("nova-cd-fill");
-  if (nEl) nEl.style.height = `${novaPct}%`;
-  const pPct = ParrySys.cd / (ParrySys.CD || 1) * 100;
-  const pEl = document.getElementById("parry-cd-fill");
-  if (pEl) pEl.style.height = `${pPct}%`;
+  updateSkillCdOverlays();
 
   const activeBoss = enemies.find(e => e.type === "BOSS");
   const bossHud = document.getElementById("boss-hud");
@@ -564,8 +610,12 @@ function pointInObstacle(x, y) {
 }
 
 function damagePlayer(amount) {
-  if (GodMode.invincible || player.dashActive > 0) return;
+  if (!player || GodMode.invincible) return;
+  // Perfect parry check BEFORE dash i-frames, so parry during warp can trigger.
   if (ParrySys.tryParry()) return;
+  if (player.dashActive > 0) return;
+  if (player.hurtCd > 0) return;
+  player.hurtCd = 24;
 
   player.shieldRegenTick = 0;
   if (player.shield > 0) {
@@ -648,10 +698,7 @@ function stepSimulation() {
     updateBuildCoinsUI();
   }
 
-  if (slowmoTick > 0) {
-    slowmoTick--;
-    if (slowmoTick === 0) timeScale = 1;
-  }
+  // slowmoTick is decremented once per frame in main.js gameLoop only.
   const ts = timeScale;
 
   let mx = 0, my = 0;
@@ -696,6 +743,7 @@ function stepSimulation() {
     if (player.dashActive % 2 === 0) afterimages.push({ x: player.x, y: player.y, angle: player.angle, alpha: 0.65 });
   }
   if (player.dashCd > 0) player.dashCd--;
+  if (player.hurtCd > 0) player.hurtCd--;
   if (player.burstCd > 0) player.burstCd--;
   if (player.overdriveBuffTick > 0) player.overdriveBuffTick--;
 
@@ -708,12 +756,28 @@ function stepSimulation() {
   }
 
   const target = findNearestEnemy(player.x, player.y, 680);
-  if (target) player.angle = Math.atan2(target.y - player.y, target.x - player.x);
-  else if (len > 0) player.angle = Math.atan2(player.lastDirY, player.lastDirX);
+  // Manual aim/fire. Only AFK autoBattle auto-aims and auto-fires.
+  let firing = false;
+  if (AfkSys.autoBattle) {
+    if (target) { player.angle = Math.atan2(target.y - player.y, target.x - player.x); firing = true; }
+    else if (len > 0) player.angle = Math.atan2(player.lastDirY, player.lastDirX);
+  } else if (manualFire.touchId !== null && Math.hypot(manualFire.dx, manualFire.dy) > 0.25) {
+    player.angle = Math.atan2(manualFire.dy, manualFire.dx);
+    firing = true;
+  } else if (keys["KeyF"] || keys["KeyK"]) {
+    player.angle = Math.atan2(player.lastDirY, player.lastDirX);
+    firing = true;
+  } else if (mouseWorldPos.active) {
+    player.angle = Math.atan2(mouseWorldPos.y - player.y, mouseWorldPos.x - player.x);
+    firing = manualFire.mouse;
+  } else if (len > 0) {
+    player.angle = Math.atan2(player.lastDirY, player.lastDirX);
+  }
 
-  player.fireTick++;
   const effDelay = player.overdriveBuffTick > 0 ? player.fireDelay * 0.55 : player.fireDelay;
-  if (player.fireTick >= effDelay && target) {
+  if (!firing) player.fireTick = Math.min(player.fireTick + 1, effDelay);
+  else player.fireTick++;
+  if (firing && player.fireTick >= effDelay) {
     player.fireTick = 0;
     AudioSys.playShoot();
     const diy = SaveSys.data.diy;
@@ -750,7 +814,7 @@ function stepSimulation() {
     const dx = player.x + Math.cos(player.droneAngle) * 45;
     const dy = player.y + Math.sin(player.droneAngle) * 45;
     player.droneTick++;
-    if (player.droneTick > 25 && target) {
+    if (player.droneTick > 25 && target && (AfkSys.autoBattle || firing)) {
       player.droneTick = 0;
       const ang = Math.atan2(target.y - dy, target.x - dx);
       bullets.push({
@@ -824,7 +888,9 @@ function stepSimulation() {
       }
     }
 
-    if (Math.hypot(player.x - e.x, player.y - e.y) < e.r + player.r) {
+    if (e.contactCd > 0) e.contactCd--;
+    if (Math.hypot(player.x - e.x, player.y - e.y) < e.r + player.r && !(e.contactCd > 0)) {
+      e.contactCd = 45;
       damagePlayer(e.type === "BOSS" ? 40 : 10);
       if (enemies.indexOf(e) < 0) continue;
       e.hp -= 50;
@@ -872,7 +938,7 @@ function stepSimulation() {
     }
   }
 
-  for (let i = buildings.length - 1; i >= 0; i--) {
+  for (let i = (isBuildUnlocked() ? buildings.length - 1 : -1); i >= 0; i--) {
     const b = buildings[i];
     b.tick++;
     if (b.hitFlash > 0) b.hitFlash--;
@@ -1189,7 +1255,7 @@ function draw() {
     ctx.globalAlpha = 1;
   });
 
-  if (selectedBuildingType && mouseWorldPos.active && !touchJoy.active) {
+  if (isBuildUnlocked() && selectedBuildingType && mouseWorldPos.active && !touchJoy.active) {
     ctx.globalAlpha = 0.5;
     renderBuilding(ctx, {
       x: mouseWorldPos.x, y: mouseWorldPos.y, hp: 100, maxHp: 100, r: 20,

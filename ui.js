@@ -19,6 +19,7 @@ function applyTranslations() {
   });
   buildRadial();
   updateMenuText();
+  if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
 }
 
 function updateMenuText() {
@@ -107,12 +108,12 @@ function renderSkins() {
 }
 
 const BUILD_DEFS = [
-  { type: "TURRET", icon: "🔫", key: "1" },
+  { type: "TURRET", icon: "⌖", key: "1" },
   { type: "TESLA", icon: "⚡", key: "2" },
-  { type: "HEAL", icon: "💚", key: "3" },
-  { type: "MINER", icon: "⛏️", key: "4" },
-  { type: "WALL", icon: "🧱", key: "5" },
-  { type: "VORTEX", icon: "🌀", key: "6" }
+  { type: "HEAL", icon: "✚", key: "3" },
+  { type: "MINER", icon: "⬢", key: "4" },
+  { type: "WALL", icon: "▦", key: "5" },
+  { type: "VORTEX", icon: "◎", key: "6" }
 ];
 
 let radialOpen = false;
@@ -121,6 +122,9 @@ function buildRadial() {
   const box = document.getElementById("build-radial");
   if (!box || typeof BUILD_COSTS === "undefined") return;
   box.innerHTML = "";
+  if (typeof isBuildUnlocked === "function" && !isBuildUnlocked()) {
+    box.classList.add("hidden"); box.classList.remove("open"); radialOpen = false; return;
+  }
   const R = 100;
   const start = -Math.PI / 2;
   const end = 0;
@@ -143,6 +147,10 @@ function toggleRadial(force) {
   const box = document.getElementById("build-radial");
   const fab = document.getElementById("build-fab");
   if (!box || !fab) return;
+  if (typeof isBuildUnlocked === "function" && !isBuildUnlocked()) {
+    radialOpen = false; box.classList.add("hidden"); box.classList.remove("open");
+    syncBuildModeVisibility(); return;
+  }
   radialOpen = (typeof force === "boolean") ? force : !radialOpen;
   box.classList.toggle("open", radialOpen);
   box.classList.toggle("hidden", !radialOpen);
@@ -227,6 +235,9 @@ function backToMainMenuFromRun() {
   document.getElementById("menu-overlay")?.classList.remove("hidden");
   document.getElementById("hud")?.classList.add("hidden");
   document.getElementById("build-fab-wrap")?.classList.add("hidden");
+  toggleRadial(false);
+  selectedBuildingType = null;
+  if (typeof resetManualFire === "function") resetManualFire();
   document.getElementById("active-skills-hud")?.classList.add("hidden");
   document.getElementById("god-panel")?.classList.add("hidden");
   state = "MENU";
@@ -249,7 +260,7 @@ bindClick("pause-afk-btn", () => { AfkSys.toggleAutoBattle(); resumeFromPause();
 
 bindClick("tp-close-btn", closeTeleportGrid);
 
-bindClick("build-fab", (e) => { e.stopPropagation(); AudioSys.init(); toggleRadial(); });
+bindClick("build-fab", (e) => { e.stopPropagation(); if (!isBuildUnlocked()) { syncBuildModeVisibility(); return; } AudioSys.init(); toggleRadial(); });
 
 document.querySelectorAll("[data-close]").forEach(btn => {
   btn.onclick = () => handleSubModalClose(btn.getAttribute("data-close"));
@@ -295,7 +306,7 @@ bindClick("pause-settings-btn", () => {
 });
 
 bindClick("ach-btn", () => { document.getElementById("ach-overlay")?.classList.remove("hidden"); AchievementSys.render(); });
-bindClick("help-btn", () => { document.getElementById("help-overlay")?.classList.remove("hidden"); });
+bindClick("help-btn", () => { syncBuildModeVisibility(); document.getElementById("help-overlay")?.classList.remove("hidden"); });
 
 bindClick("open-gacha-btn", () => {
   document.getElementById("gacha-overlay")?.classList.remove("hidden");
@@ -395,7 +406,7 @@ bindClick("set-god-off-btn", () => {
 bindClick("set-reset-btn", () => {
   if (confirm("警告：此操作將刪除所有星幣、升級與解鎖項目，確定要重置嗎？")) {
     localStorage.removeItem(SaveSys.key);
-    localStorage.removeItem("neon_promo");
+    GodMode.clearPromo();
     location.reload();
   }
 });
@@ -476,6 +487,7 @@ function handlePromoRedeem() {
   if (ok) {
     if (SaveSys?.data?.settings) { SaveSys.data.settings.showGodBtn = true; SaveSys.save(); }
     SettingsSys.syncUI();
+    syncBuildModeVisibility();
     if (input) { input.value = ""; input.placeholder = "🎟️ 優惠碼已兌換生效"; }
     if (msg) { msg.textContent = "🎉 優惠碼兌換成功！已解鎖免廣告福利與專屬特權面板！"; msg.style.color = "var(--success)"; }
   } else {
@@ -519,11 +531,12 @@ bindClick("god-infcoin-btn", () => {
   GodMode.markUsed();
 });
 bindClick("god-bc-inf-btn", () => {
+  if (!requirePromoCodeAlert()) return;
   GodMode.infiniteBuildCoins = !GodMode.infiniteBuildCoins;
   if (GodMode.infiniteBuildCoins) { buildCoins = Math.max(buildCoins, 9999); updateBuildCoinsUI(); }
   GodMode.markUsed();
 });
-bindClick("god-bc-add-btn", () => { buildCoins += 1000; updateBuildCoinsUI(); GodMode.markUsed(); });
+bindClick("god-bc-add-btn", () => { if (!requirePromoCodeAlert()) return; buildCoins += 1000; updateBuildCoinsUI(); GodMode.markUsed(); });
 bindClick("god-unlock-all-btn", () => {
   if (!requirePromoCodeAlert()) return;
   HULL_SKINS.forEach(s => { if (!SaveSys.data.unlockedSkins.includes(s.id)) SaveSys.data.unlockedSkins.push(s.id); });

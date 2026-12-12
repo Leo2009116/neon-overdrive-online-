@@ -60,37 +60,59 @@ const Net = {
 
   async host() {
     await this.loadPeerJS();
-    const code = this.genCode();
     this.isHost = true;
-    this.roomCode = code;
-    const fullId = this.PEER_PREFIX + code;
 
+    // 房間碼撞名時自動換碼重試，唔好直接失敗。
+    let lastError = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = this.genCode();
+      this.roomCode = code;
+      try {
+        return await this._hostOnce(code);
+      } catch (e) {
+        lastError = e;
+        if (e?.type !== "unavailable-id") throw e;
+      }
+    }
+    throw lastError || new Error("無法建立房間，請再試一次");
+  },
+
+  _hostOnce(code) {
+    const fullId = this.PEER_PREFIX + code;
     return new Promise((resolve, reject) => {
-      this.peer = new Peer(fullId, this.getPeerOptions());
-      
+      let settled = false;
+      const peer = new Peer(fullId, this.getPeerOptions());
+      this.peer = peer;
+
       const timeout = setTimeout(() => {
-        if (!this.peer.open) {
-          this.peer.destroy();
+        if (!peer.open && !settled) {
+          settled = true;
+          try { peer.destroy(); } catch (e) {}
           reject(new Error("連線超時，PeerJS 伺服器可能被封鎖 (香港網路常見)。請嘗試開啟 VPN 或使用自建伺服器。"));
         }
       }, 10000);
 
-      this.peer.on("open", id => {
+      peer.on("open", id => {
         clearTimeout(timeout);
         this.myPeerId = id;
         if (this.handlers.onOpen) this.handlers.onOpen(code);
-        resolve(code);
+        if (!settled) { settled = true; resolve(code); }
       });
-      
-      this.peer.on("connection", conn => {
+
+      peer.on("connection", conn => {
         this.conns.push(conn);
         this.wireConn(conn);
       });
-      
-      this.peer.on("error", e => {
+
+      peer.on("error", e => {
         clearTimeout(timeout);
-        if (this.handlers.onError) this.handlers.onError(e);
-        reject(e);
+        if (!settled) {
+          settled = true;
+          try { peer.destroy(); } catch (err) {}
+          reject(e);
+        } else if (this.handlers.onError) {
+          this.handlers.onError(e);
+        }
       });
     });
   },
@@ -98,48 +120,60 @@ const Net = {
   async join(code) {
     await this.loadPeerJS();
     this.isHost = false;
-    this.roomCode = code.toUpperCase().trim();
+    this.roomCode = String(code || "").toUpperCase().trim();
 
     return new Promise((resolve, reject) => {
-      this.peer = new Peer(undefined, this.getPeerOptions());
-      
-      const timeout = setTimeout(() => {
-        if (!this.peer.open) {
-          this.peer.destroy();
-          reject(new Error("連線超時，PeerJS 伺服器可能被封鎖。請嘗試開啟 VPN。"));
-        }
-      }, 10000);
+      let settled = false;
+      const peer = new Peer(undefined, this.getPeerOptions());
+      this.peer = peer;
 
-      this.peer.on("open", id => {
+      const fail = e => {
+        if (settled) {
+          if (this.handlers.onError) this.handlers.onError(e);
+          return;
+        }
+        settled = true;
         clearTimeout(timeout);
+        try { peer.destroy(); } catch (err) {}
+        if (this.peer === peer) this.peer = null;
+        reject(e);
+      };
+
+      // 以前只等 peer.open；房間唔存在／NAT 連唔通時 conn 永遠唔 open，
+      // 個 promise 就會無限 hang。成個 join 流程一齊計時。
+      const timeout = setTimeout(() => {
+        fail(new Error("連線超時：房間可能不存在、房主已離線，或者雙方網路 NAT 阻擋 WebRTC。請確認房間碼，或者試下轉 Wi-Fi／流動數據。"));
+      }, 12000);
+
+      peer.on("open", id => {
         this.myPeerId = id;
-        const conn = this.peer.connect(this.PEER_PREFIX + this.roomCode, { reliable: true });
+        const conn = peer.connect(this.PEER_PREFIX + this.roomCode, { reliable: true });
         this.hostConn = conn;
         this.wireConn(conn, true);
-        
+
         conn.on("open", () => {
+          clearTimeout(timeout);
           if (this.handlers.onOpen) this.handlers.onOpen(this.roomCode);
-          resolve();
+          if (!settled) { settled = true; resolve(); }
         });
-        
-        conn.on("error", e => {
-          if (this.handlers.onError) this.handlers.onError(e);
-          reject(e);
-        });
+
+        conn.on("error", fail);
       });
-      
-      this.peer.on("error", e => {
-        clearTimeout(timeout);
-        if (this.handlers.onError) this.handlers.onError(e);
-        reject(e);
+
+      peer.on("error", e => {
+        if (e?.type === "peer-unavailable") {
+          fail(new Error("找不到呢個房間，請確認房間碼同房主係咪仲喺大廳"));
+        } else {
+          fail(e);
+        }
       });
     });
   },
 
-  wireConn(conn, isHostSide = false) {
+  wireConn(conn, isClientSide = false) {
     conn.on("open", () => {
-      if (isHostSide && this.handlers.onConnected) this.handlers.onConnected(conn);
-      if (!isHostSide && this.handlers.onPeerConnected) this.handlers.onPeerConnected(conn);
+      if (isClientSide && this.handlers.onConnected) this.handlers.onConnected(conn);
+      if (!isClientSide && this.handlers.onPeerConnected) this.handlers.onPeerConnected(conn);
     });
     conn.on("data", data => {
       if (this.handlers.onMessage) this.handlers.onMessage(data, conn);
@@ -155,8 +189,9 @@ const Net = {
   },
 
   broadcast(msg) {
+    this.conns = this.conns.filter(c => c.open);
     this.conns.forEach(c => {
-      try { if (c.open) c.send(msg); } catch (e) {}
+      try { c.send(msg); } catch (e) {}
     });
   },
 
@@ -169,7 +204,9 @@ const Net = {
   },
 
   disconnect() {
+    this.handlers = {}; // 唔好畀 async close event 影響下一個 session
     try { if (this.hostConn) this.hostConn.close(); } catch (e) {}
+    this.conns.forEach(c => { try { c.close(); } catch (e) {} });
     try { if (this.peer) this.peer.destroy(); } catch (e) {}
     this.peer = null;
     this.conns = [];
@@ -178,4 +215,5 @@ const Net = {
     this.roomCode = "";
     this.myPeerId = "";
   }
+
 };
