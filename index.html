@@ -833,7 +833,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261212-freezefix1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261212-freezefix2"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
@@ -867,14 +867,24 @@
   }
 
   function loadTexts(texts) {
-    return texts.reduce(function (p, txt, i) {
-      return p.then(function () {
-        var blob = new Blob([txt + "\n//# sourceURL=hot/" + FILES[i]], { type: "text/javascript" });
-        var url = URL.createObjectURL(blob);
-        return loadScript(url, 10000).then(function () { URL.revokeObjectURL(url); });
-      });
-    }, Promise.resolve());
+    // Inline execution in order: synchronous, no Blob URL dependency.
+    texts.forEach(function (txt, i) {
+      var s = document.createElement("script");
+      s.textContent = txt + "\n//# sourceURL=hot/" + FILES[i];
+      document.body.appendChild(s);
+      s.remove();
+    });
+    return Promise.resolve();
   }
+
+  // Visible build stamp: user screenshot can prove which build ran.
+  try {
+    var stamp = document.createElement("div");
+    stamp.id = "build-stamp";
+    stamp.textContent = VERSION;
+    stamp.style.cssText = "position:fixed;right:6px;bottom:4px;z-index:6;color:rgba(0,243,255,.55);font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.08em;pointer-events:none;text-shadow:0 0 6px rgba(0,243,255,.6)";
+    document.body.appendChild(stamp);
+  } catch (e) {}
 
   async function boot() {
     if (document.fonts && document.fonts.ready) {
@@ -917,19 +927,41 @@
     // but a split JS file still 404 on some edge): retry each file
     // with a fresh cache-bust, and NEVER leave a frozen silent menu
     // if boot ultimately fails — show a reload prompt instead.
+    var deployBroken = false; // first fallback success => skip retries for the rest
     async function loadWithRetry(file) {
       var lastErr = null;
-      for (var attempt = 0; attempt < 4; attempt++) {
+      for (var attempt = 0; attempt < (deployBroken ? 0 : 3); attempt++) {
         try {
           var bust = attempt === 0 ? VERSION : VERSION + "-r" + attempt + "-" + Date.now();
           await loadScript(file + "?v=" + bust, 10000);
           return;
         } catch (e) {
           lastErr = e;
-          await new Promise(function (r) { setTimeout(r, 600 * (attempt + 1)); });
+          await new Promise(function (r) { setTimeout(r, 500 * (attempt + 1)); });
         }
       }
-      throw lastErr || new Error("load fail " + file);
+      // Self-heal a broken deploy (2026-12-12: gh-pages published new
+      // index.html but 10 split JS files 404'd -> menu with dead
+      // buttons). Fetch the file straight from the GitHub repo main
+      // branch and execute it, so a deploy gap can never brick boot.
+      try {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function () { ctrl.abort(); }, 8000);
+        var r = await fetch("https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/" + file + "?t=" + Date.now(), { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!r.ok) throw new Error("raw fetch " + r.status + " " + file);
+        var txt = await r.text();
+        // Inline execution: no Blob/URL.createObjectURL dependency.
+        var s = document.createElement("script");
+        s.textContent = txt + "\n//# sourceURL=fallback/" + file;
+        document.body.appendChild(s);
+        s.remove();
+        console.warn("[BOOT] " + file + " 由 GitHub repo fallback 載入（deploy 缺檔）");
+        deployBroken = true;
+        return;
+      } catch (e) {
+        throw lastErr || e;
+      }
     }
     function showBootError(err) {
       console.error("[BOOT ERROR] 本地遊戲腳本載入失敗:", err);
