@@ -235,9 +235,11 @@
       ctx.restore();
       ctx.save();
       ctx.fillStyle = teamCol;
-      ctx.font = "bold 11px Orbitron, sans-serif";
+      ctx.font = "700 11px Orbitron, 'Noto Sans TC', sans-serif";
+      ctx.shadowColor = teamCol; ctx.shadowBlur = 8;
       ctx.textAlign = "center";
       ctx.fillText(p.name || "???", p.x, p.y - MP_CONFIG.PLAYER_RADIUS - 10);
+      ctx.shadowBlur = 0;
       if (p.hp < MP_CONFIG.PLAYER_HP) {
         const bw = 34, bh = 4;
         ctx.fillStyle = "rgba(0,0,0,.7)";

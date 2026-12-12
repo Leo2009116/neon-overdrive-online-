@@ -823,7 +823,7 @@ const MP = {
     Object.entries(this.players).forEach(([id, p]) => {
       if (id === this.myId) return;
       if (!p.alive) {
-        ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.team === "red" ? "#ff0055" : "#00aaff"; ctx.font = "bold 12px Orbitron, sans-serif"; ctx.textAlign = "center"; ctx.fillText("☠️ " + (p.name || "Player"), p.x, p.y); ctx.restore(); return;
+        ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.team === "red" ? "#ff0055" : "#00aaff"; ctx.font = "700 12px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8; ctx.textAlign = "center"; ctx.fillText("☠️ " + (p.name || "Player"), p.x, p.y); ctx.restore(); return;
       }
       if (window.NeonDecor?.renderRemotePlayer) window.NeonDecor.renderRemotePlayer(ctx, p, !SaveSys.data.settings.neonGlow);
     });
@@ -836,12 +836,12 @@ const MP = {
         ctx.fillStyle = "#060a14"; ctx.fill();
         ctx.strokeStyle = teamCol; ctx.lineWidth = 2.5; ctx.shadowColor = teamCol; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
         ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
-        ctx.fillStyle = teamCol; ctx.font = "bold 11px Orbitron, sans-serif"; ctx.textAlign = "center"; ctx.fillText(this.myName + " (You)", me.x, me.y - 28);
+        ctx.fillStyle = teamCol; ctx.font = "700 11px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = teamCol; ctx.shadowBlur = 8; ctx.textAlign = "center"; ctx.fillText(this.myName + " (You)", me.x, me.y - 28); ctx.shadowBlur = 0;
         const bw = 40; ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(me.x - bw / 2, me.y - 24, bw, 5);
         ctx.fillStyle = teamCol; ctx.fillRect(me.x - bw / 2, me.y - 24, bw * (me.hp / MP_CONFIG.PLAYER_HP), 5);
       }
     } else {
-      ctx.save(); ctx.fillStyle = "rgba(255,0,85,.7)"; ctx.font = "bold 16px Orbitron, sans-serif"; ctx.textAlign = "center"; ctx.fillText("☠️ 重生中(3s)...", me.x, me.y - 30); ctx.restore();
+      ctx.save(); ctx.fillStyle = "rgba(255,0,85,.7)"; ctx.font = "700 16px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = "#ff0055"; ctx.shadowBlur = 12; ctx.textAlign = "center"; ctx.fillText("☠️ 重生中(3s)...", me.x, me.y - 30); ctx.restore();
     }
 
     this.bullets.forEach(b => {

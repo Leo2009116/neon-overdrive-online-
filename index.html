@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Noto+Sans+TC:wght@500;700;900&family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 
 <style>
   :root{
@@ -163,6 +163,64 @@
   .radial-slot .r-icon{color:var(--accent);text-shadow:0 0 9px var(--accent);font-family:var(--font-cyber)}
   #fire-hint{position:fixed;right:88px;bottom:24px;z-index:11;pointer-events:none;color:var(--accent);font-family:var(--font-cyber);font-size:.58rem;font-weight:900;letter-spacing:.14em;text-shadow:0 0 9px rgba(0,243,255,.8);opacity:.75}
   body[data-state="MENU"] #fire-hint,body[data-state="PAUSE"] #fire-hint{display:none}
+  /* ===== CYBERPUNK // NEON TYPOGRAPHY (all text) ===== */
+  :root{
+    --font-display:'Audiowide','Orbitron','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    --font-cyber:'Orbitron','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    --font-ui:'Rajdhani','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    --font-mono:'Share Tech Mono','Rajdhani',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  body{font-family:var(--font-ui);letter-spacing:.03em}
+  /* Logo / main title: gradient + glitch glow */
+  h1{font-family:var(--font-display);letter-spacing:.06em;text-transform:uppercase;
+    background:linear-gradient(92deg,#00f3ff 0%,#b6fbff 34%,#ffffff 50%,#ff7ac2 72%,#ff007f 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+    text-shadow:none;filter:drop-shadow(2px 0 rgba(255,0,127,.55)) drop-shadow(-2px 0 rgba(0,243,255,.65)) drop-shadow(0 0 18px rgba(0,243,255,.45))}
+  h2,h3,h4{font-family:var(--font-cyber);letter-spacing:.1em;text-transform:uppercase;color:#eafcff;
+    text-shadow:0 0 8px rgba(0,243,255,.75),0 0 22px rgba(184,41,255,.35)}
+  h2::after{content:"";display:block;width:72px;height:2px;margin-top:6px;
+    background:linear-gradient(90deg,var(--accent),var(--neon-pink),transparent);
+    box-shadow:0 0 10px rgba(0,243,255,.8)}
+  .panel h2::after,.modal-overlay h2::after{margin-left:auto;margin-right:auto}
+  /* Subtitles / body copy: Chinese gets neon treatment too */
+  .sub,.card p,.help-list,.tp-sub,.setting-row,.ach-item,.gacha-item{
+    font-family:var(--font-ui);letter-spacing:.06em;color:var(--text-muted);
+    text-shadow:0 0 7px rgba(0,243,255,.28)}
+  .sub{font-family:var(--font-cyber);font-size:.74rem;letter-spacing:.16em;text-transform:uppercase}
+  .help-list strong,.card h3{font-family:var(--font-cyber);letter-spacing:.08em;color:#fff;
+    text-shadow:0 0 9px rgba(0,243,255,.8)}
+  /* Buttons & labels */
+  button.action-btn{font-family:var(--font-cyber);letter-spacing:.14em;text-transform:uppercase;
+    text-shadow:0 0 6px rgba(255,255,255,.45)}
+  .icon-btn,.god-toggle,.skin-chip,.skill-btn,.tp-cell,.radial-slot{
+    font-family:var(--font-cyber);letter-spacing:.1em;text-transform:uppercase;
+    text-shadow:0 0 8px rgba(0,243,255,.65)}
+  .card .tag,.card .price,.stat-pill{font-family:var(--font-cyber);letter-spacing:.1em}
+  /* Numbers / timers / codes: tabular mono */
+  #hp-text,#shield-text,#lvl-text,#wave-text,#score-text,#coin-text,#bank-coins,
+  #best-wave-txt,#gacha-bank-txt,#fps-txt,#mp-timer,#mp-score-display,#mp-my-hp,
+  #build-coins-txt,.fab-coins,.r-cost,.card .price{
+    font-family:var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:.06em;
+    text-shadow:0 0 9px currentColor}
+  #mp-room-code-display,#mp-code-input{font-family:var(--font-mono);letter-spacing:.35em;
+    text-shadow:0 0 16px rgba(0,243,255,.9),0 0 34px rgba(184,41,255,.5)}
+  /* Inputs & selects */
+  input,select,textarea{font-family:var(--font-ui);letter-spacing:.08em;color:#eafcff;caret-color:var(--accent)}
+  input::placeholder,textarea::placeholder{color:rgba(125,211,252,.55);letter-spacing:.12em;text-transform:uppercase}
+  input:focus,select:focus,textarea:focus{outline:1px solid var(--accent);box-shadow:0 0 14px rgba(0,243,255,.55)}
+  /* HUD / boss / toast / banners */
+  #boss-hud .b-title,.tp-head{font-family:var(--font-display);letter-spacing:.18em;
+    text-shadow:0 0 12px currentColor,0 0 28px rgba(255,0,85,.45)}
+  #ach-toast,#god-penalty-banner,#god-panel{font-family:var(--font-cyber);letter-spacing:.08em}
+  #mp-result-score{font-family:var(--font-display);letter-spacing:.08em;
+    text-shadow:0 0 18px rgba(255,238,0,.75),0 0 40px rgba(255,0,127,.45)}
+  .gold-text{color:var(--warning);text-shadow:0 0 10px rgba(255,238,0,.65)}
+  @media (max-width:560px){
+    h1{letter-spacing:.03em}
+    .sub{letter-spacing:.1em}
+    button.action-btn{letter-spacing:.08em}
+  }
+
   @media (orientation:portrait){#fire-hint{right:8px;bottom:64px}
     #hud{padding:6px 8px}
     .hud-group{padding:5px 8px}
