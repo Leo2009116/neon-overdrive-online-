@@ -645,10 +645,14 @@
     <div style="font-size:.75rem;color:var(--text-muted);margin-top:12px;margin-bottom:4px;" data-i18n="mp_players">玩家列表：</div>
     <div id="mp-player-list" style="max-height:180px;overflow-y:auto;"></div>
 
-    <div id="mp-bots-row" class="hidden" style="margin-top:12px;">
-      <label style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;border:1.5px solid var(--accent);border-radius:10px;background:rgba(0,243,255,.07);cursor:pointer;font-family:var(--font-cyber);letter-spacing:.08em;">
-        <input type="checkbox" id="mp-bots-toggle" checked style="width:20px;height:20px;accent-color:#00f3ff;">
-        <span data-i18n="mp_bots_fill">🤖 AI 補位（補滿 3v3）</span>
+    <div id="mp-bots-row" style="margin-top:12px;">
+      <label style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;border:1.5px solid var(--accent);border-radius:10px;background:rgba(0,243,255,.07);font-family:var(--font-cyber);letter-spacing:.08em;flex-wrap:wrap;">
+        <span data-i18n="mp_ai_count">🤖 AI 數量</span>
+        <select id="mp-ai-count" style="background:#0f172a;color:#fff;border:1.5px solid var(--accent);padding:8px 10px;border-radius:8px;font-family:inherit;font-weight:900;min-height:40px;">
+          <option value="auto" data-i18n="mp_ai_auto">自動（補滿 3v3）</option>
+          <option value="0">0</option><option value="1">1</option><option value="2">2</option>
+          <option value="3">3</option><option value="4">4</option><option value="5">5</option>
+        </select>
       </label>
     </div>
 
