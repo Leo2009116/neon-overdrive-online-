@@ -791,8 +791,7 @@ export class Sim {
       p.input.angle = Math.max(-Math.PI * 4, Math.min(Math.PI * 4, msg.angle));
     }
     p.lastInputAt = now;
-    if (msg.afk !== undefined) this.setAfk(id, msg.afk);
-    if (msg.god && typeof msg.god === "object") this.setGod(id, msg.god);
+    // afk/god only via dedicated messages (other-bucket rate limit), not input smuggling.
     return true;
   }
 

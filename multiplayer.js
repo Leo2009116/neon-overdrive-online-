@@ -597,6 +597,9 @@ const MP = {
     }
     const me = this.players[this.myId];
     if (!me) return false;
+    const _now = performance.now();
+    if (this._readySentAt != null && _now - this._readySentAt < 300) return false;
+    this._readySentAt = _now;
     me.ready = !me.ready; // optimistic; lobby broadcast confirms
     if (this._simulates()) {
       this.broadcastLobbyState();
@@ -635,6 +638,7 @@ const MP = {
   rematch() {
     if (!this.isHost || this.active) return;
     document.getElementById("mp-result-overlay")?.classList.add("hidden");
+    ["settings-overlay","account-overlay","pause-overlay","diy-overlay","god-panel"].forEach(id=>document.getElementById(id)?.classList.add("hidden"));
     document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
     if (this.serverAuth) {
       this.setStatus(t("mp_press_ready"));
@@ -820,6 +824,12 @@ const MP = {
     if (!this.active || this.finished) return false;
     const me = this.players[this.myId];
     if (!me || !me.alive) return false;
+    const _now = performance.now();
+    const _cdUntil = skill==="parry"?(me.parryCdUntil||0):skill==="nova"?(me.novaCdUntil||0):skill==="warp"?(me.warpCdUntil||0):0;
+    if (!me.godCd && _now < _cdUntil) return false; // don't spam server other-bucket during CD
+    this._skillSentAt = this._skillSentAt || {};
+    if (this._skillSentAt[skill] != null && _now - this._skillSentAt[skill] < 150) return false;
+    this._skillSentAt[skill] = _now;
     const angle = Number.isFinite(InputSys.angle) ? InputSys.angle : me.angle;
     if (this._simulates()) return this.hostApplySkill(this.myId, skill, angle);
     // Intent only; server/host validates cooldown/effects.

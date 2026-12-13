@@ -14,6 +14,11 @@ bindClick("pause-resume-btn", resumeFromPause);
 bindClick("pause-resume-x", resumeFromPause);
 
 function backToMainMenuFromRun() {
+  // MP pause-quit must leave the session, not orphan it behind menu.
+  if (typeof MP !== "undefined" && (MP.active || (typeof Net !== "undefined" && Net.roomCode))) {
+    document.getElementById("pause-overlay")?.classList.add("hidden");
+    MP.exitLobby(); return;
+  }
   if (typeof DiySys !== "undefined") DiySys.closeForBattle();
   bankUnbankedCoins();
   document.getElementById("pause-overlay")?.classList.add("hidden");

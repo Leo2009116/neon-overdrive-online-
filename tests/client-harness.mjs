@@ -23,8 +23,13 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261213-debugfix1') && read("sw.js").includes('20261213-debugfix1'),
+assert.ok(html.includes('20261213-nvidiafix1') && read("sw.js").includes('20261213-nvidiafix1'),
   "VERSION bumped in index + sw");
+// NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
+assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
+assert.ok(read("multiplayer.js").includes('"settings-overlay","account-overlay","pause-overlay"'), "exitLobby overlay cleanup");
+assert.ok(read("multiplayer.js").includes("_skillSentAt") && read("multiplayer.js").includes("_readySentAt"), "skill/ready throttle");
+assert.ok(!read("server/sim.js").includes("msg.afk !== undefined"), "no input afk/god smuggling");
 // Mega update markers: maps, fake RT, events, UI overhaul.
 for (const [f, marks] of Object.entries({
   "data.js": ["neon-city","void-rift","solar-forge","MAPS"],
