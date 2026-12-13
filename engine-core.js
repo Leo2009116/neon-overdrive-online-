@@ -34,10 +34,74 @@ function clearCanvasFrame() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-let dprCap = 2; // adaptive quality governor lowers this on slow devices
+// Clarity modes: HD prioritizes sharpness, Auto is the default
+// balance, Smooth is for weak devices. The governor sheds VFX
+// tiers first and only then lowers DPR toward the mode floor.
+const QUALITY_MODES = {
+  hd:     { cap: 2.5, floor: 2.0 },
+  auto:   { cap: 2.0, floor: 1.5 },
+  smooth: { cap: 1.5, floor: 1.0 }
+};
+function savedQualityMode() {
+  const m = (typeof SaveSys !== "undefined" && SaveSys.data?.settings?.qualityMode) || "auto";
+  return QUALITY_MODES[m] ? m : "auto";
+}
+let qualityMode = savedQualityMode();
+let pendingQualityMode = null;
+let dprCap = QUALITY_MODES[qualityMode].cap;
 let dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+window.__neonVfxTier = 0; // 0 full, 1 reduced, 2 low, 3 minimal
+window.__neonQuality = "high";
+function setVfxTier(tier) {
+  tier = Math.max(0, Math.min(3, Math.round(tier) || 0));
+  window.__neonVfxTier = tier;
+  window.__neonQuality = tier === 0 ? "high" : tier === 1 ? "med" : "low";
+  if (document.documentElement) document.documentElement.dataset.vfxTier = String(tier);
+  return tier;
+}
+function qualityInPlay() {
+  return (typeof state !== "undefined" && state === "PLAY") ||
+    (typeof MP !== "undefined" && MP.active && state !== "PAUSE");
+}
+function applyQualityMode(mode) {
+  if (!QUALITY_MODES[mode]) mode = "auto";
+  qualityMode = mode;
+  pendingQualityMode = null;
+  setVfxTier(0);
+  setDprCap(QUALITY_MODES[mode].cap);
+  return mode;
+}
+function setQualityMode(mode) {
+  if (!QUALITY_MODES[mode]) mode = "auto";
+  if (typeof SaveSys !== "undefined" && SaveSys.data?.settings) {
+    SaveSys.data.settings.qualityMode = mode;
+    SaveSys.save();
+  }
+  // Reallocating the backing store mid-battle can corrupt present
+  // on some Android GPUs: defer until pause/menu/next run.
+  if (qualityInPlay()) { pendingQualityMode = mode; return mode; }
+  return applyQualityMode(mode);
+}
+function applyPendingQualityMode() {
+  if (!pendingQualityMode || qualityInPlay()) return false;
+  applyQualityMode(pendingQualityMode);
+  return true;
+}
+window.NeonQuality = {
+  modes: QUALITY_MODES,
+  mode: () => qualityMode,
+  pendingMode: () => pendingQualityMode,
+  setMode: setQualityMode,
+  applyPending: applyPendingQualityMode,
+  tier: () => window.__neonVfxTier || 0,
+  setTier: setVfxTier,
+  dpr: () => dpr,
+  dprCap: () => dprCap,
+  floor: () => QUALITY_MODES[qualityMode].floor,
+  cap: () => QUALITY_MODES[qualityMode].cap
+};
 function setDprCap(cap) {
-  cap = Math.max(1, Math.min(2, cap));
+  cap = Math.max(1, Math.min(2.5, cap));
   if (Math.abs(cap - dprCap) < 0.01) return;
   dprCap = cap;
   resizeCanvas();
@@ -123,28 +187,30 @@ function drawPolygonPath(c, sides, radius, rotation = 0) {
 // heat. Unknown/absent fields fall back to the plain DIY look.
 function renderBulletShape(c, b, opts = {}) {
   if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
-  const lowGlow = !!(opts.lowGlow || opts.quality === "low" ||
-    (typeof window !== "undefined" && window.__neonQuality === "low"));
+  const tier = Number.isFinite(opts.tier) ? opts.tier
+    : (typeof window !== "undefined" ? (window.__neonVfxTier || 0) : 0);
+  const density = Number.isFinite(opts.density) ? opts.density : 0;
+  const lowGlow = !!(opts.lowGlow || opts.quality === "low" || tier >= 2 || density > 170);
   const r = Math.min(16, Number.isFinite(b.r) && b.r > 0 ? b.r : 5);
   const vx = Number.isFinite(b.vx) ? b.vx : 0;
   const vy = Number.isFinite(b.vy) ? b.vy : 0;
   const angle = (vx || vy) ? Math.atan2(vy, vx)
     : (Number.isFinite(b.angle) ? b.angle : (b.baseAngle || 0));
   const heat = Math.max(0, Math.min(1, b.heat || 0));
-  let color = b.color || "#00f3ff";
-  if (b.kind === "drone") color = b.color || "#ffee00";
-  if (b.kind === "missile") color = b.color || "#ff6a00";
-  if (heat > 0.65) color = "#ffb300"; // overheated barrels run amber
+  const color = b.color || "#00f3ff";
+  const pal = (typeof window !== "undefined" && window.NeonDecor?.paletteFromColor)
+    ? window.NeonDecor.paletteFromColor(color)
+    : { primary: color, light: "#ffffff", deep: "#02040a" };
 
   // Motion trail from the previous position (skipped on low quality).
-  if (opts.trail !== false && !lowGlow && (vx || vy)) {
+  if (opts.trail !== false && tier === 0 && density <= 90 && (vx || vy)) {
     c.save();
-    c.globalAlpha = 0.32;
-    c.strokeStyle = color;
-    c.lineWidth = Math.max(1.2, r * 0.65);
+    c.globalAlpha = 0.24;
+    c.strokeStyle = pal.primary;
+    c.lineWidth = Math.max(1, r * 0.5);
     c.lineCap = "round";
     c.beginPath();
-    c.moveTo(b.x - vx * 1.8, b.y - vy * 1.8);
+    c.moveTo(b.x - vx * 1.25, b.y - vy * 1.25);
     c.lineTo(b.x, b.y);
     c.stroke();
     c.restore();
@@ -197,7 +263,7 @@ function renderBulletShape(c, b, opts = {}) {
     // Flickering exhaust flame behind the body.
     const flame = r * (1.1 + Math.random() * 0.7);
     c.globalAlpha = lowGlow ? 0.7 : 0.9;
-    c.fillStyle = "#ffb300";
+    c.fillStyle = pal.light;
     c.beginPath();
     c.moveTo(-r * 1.5, -r * 0.42);
     c.lineTo(-r * 1.5 - flame, 0);
@@ -205,7 +271,7 @@ function renderBulletShape(c, b, opts = {}) {
     c.closePath(); c.fill();
     c.globalAlpha = 1;
     // Tail fins.
-    c.fillStyle = "#ff3d00";
+    c.fillStyle = pal.deep;
     c.beginPath();
     c.moveTo(-r * 0.9, -r * 0.5); c.lineTo(-r * 1.7, -r * 1.05); c.lineTo(-r * 1.45, -r * 0.35);
     c.closePath(); c.fill();
@@ -215,16 +281,14 @@ function renderBulletShape(c, b, opts = {}) {
   }
 
   buildPath();
-  c.fillStyle = color;
+  c.fillStyle = pal.primary;
   c.fill();
-  if (!lowGlow && opts.glow !== false) {
-    // Double-stroke glow: wide faint halo + tight bright edge.
-    c.globalAlpha = 0.28;
-    c.strokeStyle = color;
-    c.lineWidth = 4;
-    c.stroke();
-    c.globalAlpha = 0.85;
-    c.lineWidth = 1.4;
+  if (!lowGlow && opts.glow !== false && density <= 140) {
+    // One clean edge stroke; the old double halo turned dense
+    // spiral/multishot patterns into mush and cost fill-rate.
+    c.globalAlpha = tier === 0 ? 0.75 : 0.5;
+    c.strokeStyle = pal.light;
+    c.lineWidth = 1.2;
     c.stroke();
     c.globalAlpha = 1;
   }
@@ -233,14 +297,14 @@ function renderBulletShape(c, b, opts = {}) {
     // Amber heat tint over the DIY color.
     buildPath();
     c.globalAlpha = heat * 0.55;
-    c.fillStyle = "#ffb300";
+    c.fillStyle = pal.light;
     c.fill();
     c.globalAlpha = 1;
   }
 
   if (prism) {
-    // Magenta prism outline marks ricochet rounds.
-    c.strokeStyle = "#ff00e5";
+    // Prism outline marks ricochet rounds (shape, not a fixed hue).
+    c.strokeStyle = pal.light;
     c.lineWidth = 1.6;
     c.beginPath();
     c.moveTo(r * 1.9, 0); c.lineTo(0, r * 1.15);

@@ -172,16 +172,16 @@ const DiySys = {
     const el = id => document.getElementById(id);
     if (typeof NeonUI !== "undefined") {
       if (el("diy-bullet-shape")) NeonUI.segmented(el("diy-bullet-shape"), [
-        { value: "CIRCLE", label: t("opt_energy_ball"), color: "#00f3ff" },
-        { value: "STAR", label: t("opt_shuriken"), color: "#ffee00" },
-        { value: "HEART", label: t("opt_heart"), color: "#ff007f" },
-        { value: "DIAMOND", label: t("opt_crystal"), color: "#b829ff" },
-        { value: "LASER", label: t("opt_laser"), color: "#ff6a00" }
+        { value: "CIRCLE", label: t("opt_energy_ball"), color: planeBulletColor(SaveSys.data.selectedSkin) },
+        { value: "STAR", label: t("opt_shuriken"), color: planeBulletColor(SaveSys.data.selectedSkin) },
+        { value: "HEART", label: t("opt_heart"), color: planeBulletColor(SaveSys.data.selectedSkin) },
+        { value: "DIAMOND", label: t("opt_crystal"), color: planeBulletColor(SaveSys.data.selectedSkin) },
+        { value: "LASER", label: t("opt_laser"), color: planeBulletColor(SaveSys.data.selectedSkin) }
       ], d.bulletShape, v => this._applyDiy({ bulletShape: v }));
       if (el("diy-bullet-traj")) NeonUI.segmented(el("diy-bullet-traj"), [
-        { value: "STRAIGHT", label: t("opt_straight"), color: "#00f3ff" },
-        { value: "WAVE", label: t("opt_wave"), color: "#00ff9d" },
-        { value: "SPIRAL", label: t("opt_spiral"), color: "#b829ff" }
+        { value: "STRAIGHT", label: t("opt_straight"), color: planeBulletColor(SaveSys.data.selectedSkin) },
+        { value: "WAVE", label: t("opt_wave"), color: planeBulletColor(SaveSys.data.selectedSkin) },
+        { value: "SPIRAL", label: t("opt_spiral"), color: planeBulletColor(SaveSys.data.selectedSkin) }
       ], d.bulletTraj, v => this._applyDiy({ bulletTraj: v }));
       if (el("diy-bsize-slider")) NeonUI.slider(el("diy-bsize-slider"), {
         min: 0.6, max: 2.2, step: 0.2, value: d.bulletScale,

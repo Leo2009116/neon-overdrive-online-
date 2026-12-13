@@ -23,7 +23,7 @@ const ParrySys = {
     this.cd = (typeof GodMode !== "undefined" && GodMode.zeroCooldown) ? 0 : this.CD;
     if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
     AudioSys.playParry();
-    addFloatText(player.x, player.y - 26, "PARRY READY", "#ffee00");
+    addFloatText(player.x, player.y - 26, "PARRY READY", planePalette(player.skinId).light);
     return true;
   },
 
@@ -52,11 +52,12 @@ const ParrySys = {
     screenShake = 11;
 
     if (shockwaves.length > 24) shockwaves.splice(0, shockwaves.length - 24);
-    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 460, color: "#00f3ff", alpha: 1 });
-    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 320, color: "#ff007f", alpha: 0.9 });
-    addParticles(player.x, player.y, "#00f3ff", 26);
-    addParticles(player.x, player.y, "#ffee00", 18);
-    addFloatText(player.x, player.y - 34, "PERFECT PARRY // CD RESET", "#ffee00");
+    const pal = planePalette(player.skinId);
+    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 420, color: pal.primary, alpha: 0.95 });
+    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 290, color: pal.light, alpha: 0.8 });
+    addParticles(player.x, player.y, pal.primary, 14);
+    addParticles(player.x, player.y, pal.light, 8);
+    addFloatText(player.x, player.y - 34, "PERFECT PARRY // CD RESET", pal.light);
 
     let reflected = 0;
     for (let i = enemyBullets.length - 1; i >= 0; i--) {
@@ -73,7 +74,7 @@ const ParrySys = {
           baseAngle: a, speed: 15, r: 5,
           dmg: getEffectivePlayerDmg() * 1.6 * (player.fx?.parryReflectMult || 1),
           pierce: 2, ricochet: 1,
-          color: "#00f3ff", shape: "DIAMOND", traj: "STRAIGHT", tick: 0
+          color: planePalette(player.skinId).primary, shape: "DIAMOND", traj: "STRAIGHT", tick: 0
         });
       }
     }
@@ -84,16 +85,16 @@ const ParrySys = {
       const d = Math.hypot(e.x - player.x, e.y - player.y);
       if (d < 480) {
         e.hp -= getEffectivePlayerDmg() * 3 * (player.fx?.parryReflectMult || 1);
-        addFloatText(e.x, e.y - 14, "REFLECT", "#00f3ff");
+        addFloatText(e.x, e.y - 14, "REFLECT", planePalette(player.skinId).light);
       }
     }
 
     if (player.fx?.parryHeal > 0) {
       player.hp = Math.min(player.maxHp, player.hp + player.fx.parryHeal);
-      addFloatText(player.x, player.y - 48, "+" + player.fx.parryHeal + " HP", "#00ff9d");
+      addFloatText(player.x, player.y - 48, "+" + player.fx.parryHeal + " HP", planePalette(player.skinId).light);
     }
     if (player.fx?.parryChain > 0 && typeof constAoe === "function") {
-      constAoe(player.x, player.y, 420, getEffectivePlayerDmg() * (player.fx.parryChain / 30), "#00f3ff");
+      constAoe(player.x, player.y, 420, getEffectivePlayerDmg() * (player.fx.parryChain / 30), planePalette(player.skinId).primary);
     }
     if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
     SaveSys.data.parryCount = (SaveSys.data.parryCount || 0) + 1;

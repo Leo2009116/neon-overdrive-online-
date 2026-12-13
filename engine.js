@@ -19,6 +19,9 @@ let upgradeLockoutUntil = 0;
 // Combat VFX pools (visual only, capped): ricochet/pierce trails,
 // vamp leech motes flying to the player, muzzle chevron flashes.
 let trailSegs = [], vampMotes = [], muzzleFlashes = [];
+function currentPlanePalette() {
+  return planePalette(player?.skinId || SaveSys?.data?.selectedSkin || DEFAULT_SKIN);
+}
 
 const touchJoy = { active: false, id: null, startX: 0, startY: 0, curX: 0, curY: 0, dx: 0, dy: 0 };
 // Manual firing: mouse hold / second touch (twin-stick) / F-K keys. AFK is the only auto-fire.
@@ -166,10 +169,10 @@ function teleportTo(i, j) {
   const tx = clampToMap((i - 0.5) * cell, player.r);
   const ty = clampToMap((j - 0.5) * cell, player.r);
 
-  addParticles(player.x, player.y, "#b829ff", 16);
-  shockwaves.push({ x: player.x, y: player.y, r: 6, maxR: 130, color: "#b829ff", alpha: 0.9 });
+  addParticles(player.x, player.y, currentPlanePalette().primary, 10);
+  shockwaves.push({ x: player.x, y: player.y, r: 6, maxR: 110, color: currentPlanePalette().primary, alpha: 0.85 });
   const wfx = player.fx || {};
-  if (wfx.warpBomb > 0) constAoe(player.x, player.y, 190, getEffectivePlayerDmg() * (wfx.warpBomb / 30), "#b829ff", { pull: !!wfx.warpPull });
+  if (wfx.warpBomb > 0) constAoe(player.x, player.y, 190, getEffectivePlayerDmg() * (wfx.warpBomb / 30), currentPlanePalette().primary, { pull: !!wfx.warpPull });
   if (wfx.warpHeal > 0) player.hp = Math.min(player.maxHp, player.hp + wfx.warpHeal);
   if (wfx.warpResetParry && typeof ParrySys !== "undefined") ParrySys.cd = 0;
   player.afterWarpTick = 120;
@@ -179,9 +182,9 @@ function teleportTo(i, j) {
   player.dashActive = 14;
 
   AudioSys.playDash();
-  addParticles(tx, ty, "#00f3ff", 22);
-  shockwaves.push({ x: tx, y: ty, r: 8, maxR: 170, color: "#00f3ff", alpha: 0.95 });
-  addFloatText(tx, ty - 32, `X${i}Z${j} WARP`, "#00f3ff");
+  addParticles(tx, ty, currentPlanePalette().light, 12);
+  shockwaves.push({ x: tx, y: ty, r: 8, maxR: 145, color: currentPlanePalette().light, alpha: 0.9 });
+  addFloatText(tx, ty - 32, `X${i}Z${j} WARP`, currentPlanePalette().light);
   return true;
 }
 
@@ -203,7 +206,7 @@ function initRun() {
         pierceAdd:0, ricochetAdd:0, magnetAdd:0, droneAdd:0, novaCdMult:1, warpCdMult:1 };
   player = {
     x: MAP_SIZE / 2, y: MAP_SIZE / 2, r: 16, angle: -Math.PI / 2, lastDirX: 0, lastDirY: -1,
-    skinColor: skin.color, skinId: skin.id, consLvl, fx,
+    skinColor: planePalette(skin.id).primary, skinId: skin.id, consLvl, fx,
     maxHp: 100 + (d.hpLvl || 0) * 25 + fx.hpBonus,
     hp: 100 + (d.hpLvl || 0) * 25 + fx.hpBonus,
     maxShield: (d.shieldLvl || 0) * 20 + fx.shieldBonus,
@@ -266,10 +269,10 @@ function triggerOverdriveBurst() {
   AudioSys.playNova();
   screenShake = 12;
   const radius = 330 * (fx.novaRadiusMult || 1);
-  shockwaves.push({ x: player.x, y: player.y, r: 15, maxR: radius, color: "#ff007f", alpha: 1 });
+  shockwaves.push({ x: player.x, y: player.y, r: 15, maxR: radius, color: currentPlanePalette().primary, alpha: 0.95 });
   enemyBullets = [];
   const burstDmg = getEffectivePlayerDmg() * 3.8 * (fx.novaDmgMult || 1);
-  const doBlast = (dmg, rad) => constAoe(player.x, player.y, rad, dmg, "#ff007f",
+  const doBlast = (dmg, rad) => constAoe(player.x, player.y, rad, dmg, currentPlanePalette().primary,
     { pull: !!fx.novaPull, slow: !!fx.novaSlow, burn: !!fx.novaBurn });
   doBlast(burstDmg, radius);
   if (fx.novaEcho > 0) doBlast(burstDmg * fx.novaEcho, radius * 0.85);
@@ -279,13 +282,13 @@ function triggerOverdriveBurst() {
       const e = enemies[i];
       if (!e || e.hp <= 0) continue;
       e.hp -= burstDmg * 0.35; chained++;
-      shockwaves.push({ x: e.x, y: e.y, r: 4, maxR: 44, color: "#00f3ff", alpha: 0.9 });
+      shockwaves.push({ x: e.x, y: e.y, r: 4, maxR: 40, color: currentPlanePalette().light, alpha: 0.85 });
       if (e.hp <= 0) handleEnemyDeath(e, i);
     }
   }
   if (fx.novaHeal > 0) {
     player.hp = Math.min(player.maxHp, player.hp + fx.novaHeal);
-    addFloatText(player.x, player.y - 30, "+" + fx.novaHeal + " HP", "#00ff9d");
+    addFloatText(player.x, player.y - 30, "+" + fx.novaHeal + " HP", currentPlanePalette().light);
   }
   if (fx.novaShield > 0 && player.maxShield > 0) {
     player.shield = Math.min(player.maxShield, player.shield + fx.novaShield);
@@ -304,7 +307,7 @@ function getEffectivePlayerDmg() {
 
 // Constellation AoE helper (warp bomb / crit boom / periodic / nova echo).
 function constAoe(x, y, radius, dmg, color, opts = {}) {
-  shockwaves.push({ x, y, r: 10, maxR: radius, color: color || "#ffee00", alpha: 0.9 });
+  shockwaves.push({ x, y, r: 10, maxR: radius, color: color || currentPlanePalette().primary, alpha: 0.85 });
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
     if (!e || e.hp <= 0) continue;
@@ -318,7 +321,7 @@ function constAoe(x, y, radius, dmg, color, opts = {}) {
     if (opts.slow) e.slowUntil = performance.now() + 2500;
     if (opts.burn) { e.burnTick = 180; e.burnDmg = Math.max(e.burnDmg || 0, dmg * 0.08); }
     e.hp -= dmg;
-    addParticles(e.x, e.y, color || "#ffee00", 5);
+    addParticles(e.x, e.y, color || currentPlanePalette().primary, 3);
     if (e.hp <= 0) handleEnemyDeath(e, i);
   }
 }
@@ -360,10 +363,10 @@ function spawnEnemy(forceBoss = false) {
 
 function addParticles(x, y, color, count = 6) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-  if (typeof window !== "undefined" && window.__neonQuality === "low") {
-    count = Math.max(count > 0 ? 1 : 0, Math.round(count * 0.5));
-  }
-  if (particles.length > 220) particles.splice(0, particles.length - 220);
+  const tier = typeof window !== "undefined" ? (window.__neonVfxTier || 0) : 0;
+  const cap = [180, 130, 80, 45][tier] || 180;
+  count = Math.max(count > 0 ? 1 : 0, Math.round(count * [1, 0.7, 0.45, 0.25][tier]));
+  if (particles.length > cap) particles.splice(0, particles.length - cap);
   for (let i = 0; i < count; i++) {
     const ang = Math.random() * Math.PI * 2;
     const spd = 1 + Math.random() * 4.5;
@@ -372,42 +375,59 @@ function addParticles(x, y, color, count = 6) {
       life: 1, decay: 0.035 + Math.random() * 0.025, color, size: 2 + Math.random() * 2.5
     });
   }
-  if (particles.length > 220) particles.splice(0, particles.length - 220);
+  if (particles.length > cap) particles.splice(0, particles.length - cap);
 }
 
 // --- Combat VFX spawners (visual only; never affect hitbox/dmg) ---
 function pushTrailSeg(x1, y1, x2, y2, color, width = 2) {
-  trailSegs.push({ x1, y1, x2, y2, color: color || "#00f3ff", width, life: 1, decay: 0.07 });
-  if (trailSegs.length > 32) trailSegs.splice(0, trailSegs.length - 32);
+  trailSegs.push({ x1, y1, x2, y2, color: color || currentPlanePalette().primary, width, life: 1, decay: 0.1 });
+  const cap = [24, 16, 8, 0][window.__neonVfxTier || 0];
+  if (trailSegs.length > cap) trailSegs.splice(0, trailSegs.length - cap);
 }
 function pushMuzzleFlash(x, y, angle, color, scale = 1) {
-  muzzleFlashes.push({ x, y, angle, color: color || "#ffee00", scale, life: 1, decay: 0.24 });
-  if (muzzleFlashes.length > 6) muzzleFlashes.splice(0, muzzleFlashes.length - 6);
+  muzzleFlashes.push({ x, y, angle, color: color || currentPlanePalette().primary, scale, life: 1, decay: 0.3 });
+  const cap = [5, 4, 2, 0][window.__neonVfxTier || 0];
+  if (muzzleFlashes.length > cap) muzzleFlashes.splice(0, muzzleFlashes.length - cap);
 }
 // Leech motes arc from the kill point to the player; the +HP float is
 // aggregated and throttled to ~1/sec so vamp builds don't spam text.
 function spawnVampMotes(x, y, healed) {
   if (!player || !(healed > 0)) return;
-  const n = Math.min(6, 2 + Math.ceil(healed));
+  const n = Math.min([5,4,3,2][window.__neonVfxTier || 0], 2 + Math.ceil(healed));
   for (let i = 0; i < n; i++) {
     vampMotes.push({
       sx: x + (Math.random() - 0.5) * 18, sy: y + (Math.random() - 0.5) * 18,
       t: 0, dur: 24 + Math.random() * 14, bend: (Math.random() - 0.5) * 90,
-      color: "#ff2e63", size: 2.4 + Math.random() * 1.8
+      color: currentPlanePalette().primary, size: 2.4 + Math.random() * 1.8
     });
   }
-  if (vampMotes.length > 24) vampMotes.splice(0, vampMotes.length - 24);
+  if (vampMotes.length > 16) vampMotes.splice(0, vampMotes.length - 16);
   player._vampFloatAcc = (player._vampFloatAcc || 0) + healed;
   if ((player._vampFloatTick || 0) <= 0) {
-    addFloatText(player.x, player.y - 30, "+" + Math.round(player._vampFloatAcc) + " HP", "#ff2e63");
+    addFloatText(player.x, player.y - 30, "+" + Math.round(player._vampFloatAcc) + " HP", currentPlanePalette().light);
     player._vampFloatAcc = 0;
     player._vampFloatTick = 60;
   }
 }
 
 function addFloatText(x, y, txt, color = "#fff") {
-  if (floatTexts.length > 40) floatTexts.shift();
-  floatTexts.push({ x, y, txt: String(txt), color, life: 1, vy: -1.1 });
+  const cap = [24, 18, 10, 6][window.__neonVfxTier || 0];
+  while (floatTexts.length >= cap) floatTexts.shift();
+  floatTexts.push({ x, y, txt: String(txt), color, life: 1, vy: -0.9 });
+}
+let _critTextAt = 0, _critAgg = 0, _critFloat = null;
+function addCritText(x, y) {
+  const now = performance.now();
+  const tier = window.__neonVfxTier || 0;
+  if (now - _critTextAt < (tier >= 2 ? 700 : 420) && _critFloat && floatTexts.includes(_critFloat)) {
+    _critAgg++;
+    _critFloat.txt = `CRIT ×${_critAgg}`;
+    _critFloat.x = x; _critFloat.y = y - 12; _critFloat.life = 1;
+    return;
+  }
+  _critTextAt = now; _critAgg = 1;
+  addFloatText(x, y - 12, "CRIT!", currentPlanePalette().light);
+  _critFloat = floatTexts[floatTexts.length - 1];
 }
 
 function autoPickWanted() {
@@ -449,7 +469,8 @@ function pickAutoUpgrade(choices) {
   return choices[0];
 }
 function applyUpgradeCore(u) {
-  const accent = u.accent || "#00f3ff";
+  const pal = currentPlanePalette();
+  const accent = pal.primary;
   try {
     u.apply(player);
   } catch (err) {
@@ -460,9 +481,9 @@ function applyUpgradeCore(u) {
   const isEn = SaveSys.data.lang === "en";
   const title = (isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
   shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 96, color: accent, alpha: 0.95 });
-  addParticles(player.x, player.y, accent, 10);
+  addParticles(player.x, player.y, pal.light, 7);
   addFloatText(player.x, player.y - 34,
-    `${title} Lv.${player.upgradeCounts[u.id]}`, accent);
+    `${title} Lv.${player.upgradeCounts[u.id]}`, pal.light);
   return title;
 }
 // Resolve every pending level-up without the modal (setting ON, or
@@ -526,8 +547,9 @@ function rollUpgradeChoices() {
       : "";
     pendingEl.classList.toggle("hidden", !(player.pendingUpgrades > 1));
   }
+  const pal = currentPlanePalette();
   currentChoices.forEach((u, idx) => {
-    const accent = u.accent || "#00f3ff";
+    const accent = pal.primary;
     const stack = player.upgradeCounts[u.id] || 0;
     const title = (isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
     const card = document.createElement("button");
@@ -538,9 +560,9 @@ function rollUpgradeChoices() {
     card.style.animationDelay = (idx * 70) + "ms";
     card.innerHTML =
       `<span class="tag upgrade-stack-tag" style="border-color:${accent};">Lv.${stack} \u2192 ${stack + 1}</span>` +
-      `<svg class="upgrade-icon" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${u.icon || ""}"/></svg>` +
+      `<svg class="upgrade-icon" viewBox="0 0 24 24" fill="none" stroke="${pal.light}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${u.icon || ""}"/></svg>` +
       `<div class="upgrade-copy"><h3 class="shop-title">${title}</h3><p class="shop-desc" style="margin-left:0;">${isEn ? u.descEn : u.descZh}</p></div>` +
-      `<div class="price" style="margin-left:0;color:${accent};">${t("upgrade_select")}</div>`;
+      `<div class="price" style="margin-left:0;color:${pal.light};">${t("upgrade_select")}</div>`;
     card.onclick = () => chooseUpgrade(u);
     box.appendChild(card);
   });
@@ -669,8 +691,8 @@ function damagePlayer(amount) {
     player.aegisUsed = true;
     player.hp = Math.round(player.maxHp * 0.3);
     player.hurtCd = 90;
-    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 300, color: "#ffee00", alpha: 1 });
-    addFloatText(player.x, player.y - 36, "⬢ AEGIS!", "#ffee00");
+    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 300, color: currentPlanePalette().light, alpha: 0.95 });
+    addFloatText(player.x, player.y - 36, "⬢ AEGIS!", currentPlanePalette().light);
     AudioSys.playPowerup();
   }
   updateHUD();
@@ -803,7 +825,7 @@ function stepSimulation() {
     player._vampFloatTick--;
     if (player._vampFloatTick <= 0 && player._vampFloatAcc > 0) {
       addFloatText(player.x, player.y - 30,
-        "+" + Math.round(player._vampFloatAcc) + " HP", "#ff2e63");
+        "+" + Math.round(player._vampFloatAcc) + " HP", currentPlanePalette().light);
       player._vampFloatAcc = 0;
     }
   }
@@ -820,15 +842,15 @@ function stepSimulation() {
         const a = Math.atan2(tgt.y - player.y, tgt.x - player.x) + (m - 1) * 0.3;
         bullets.push({ x: player.x, y: player.y, vx: Math.cos(a) * 12, vy: Math.sin(a) * 12,
           baseAngle: a, speed: 12, r: 6, dmg: getEffectivePlayerDmg() * 1.2,
-          pierce: 1, ricochet: 0, color: "#ffee00", shape: "DIAMOND", traj: "STRAIGHT", tick: 0, homing: 0.09 });
+          pierce: 1, ricochet: 0, color: currentPlanePalette().primary, shape: "DIAMOND", traj: "STRAIGHT", tick: 0, homing: 0.09, kind: "periodic" });
       }
     }
     if (cfx.periodic === "void" && player.constTick >= 360) {
       player.constTick = 0;
       const tgt = findNearestEnemy(player.x, player.y, 700);
       const bx = tgt ? tgt.x : player.x, by = tgt ? tgt.y : player.y;
-      addFloatText(bx, by - 40, "⬢ EVENT HORIZON", "#b829ff");
-      constAoe(bx, by, 320, getEffectivePlayerDmg() * 1.6, "#b829ff", { pull: true, slow: true });
+      addFloatText(bx, by - 40, "⬢ EVENT HORIZON", currentPlanePalette().light);
+      constAoe(bx, by, 320, getEffectivePlayerDmg() * 1.6, currentPlanePalette().primary, { pull: true, slow: true });
     }
   }
 
@@ -907,7 +929,7 @@ function stepSimulation() {
           e.hp -= effDmg * 0.22;
           if (!(player._orbitalSparkCd[i] > 0)) {
             player._orbitalSparkCd[i] = 10; // spark throttle per blade
-            addParticles(ox, oy, "#00ff9d", 2);
+            if (i < 8) addParticles(ox, oy, currentPlanePalette().light, 1);
           }
         }
       }
@@ -930,9 +952,9 @@ function stepSimulation() {
           baseAngle: ang, speed: 12, r: 4, dmg: effDmg * 0.4,
           pierce: 1, ricochet: 0, pierce0: 1, ricochet0: 0,
           kind: "drone", heat: 0,
-          color: "#ffee00", shape: "DIAMOND", traj: "STRAIGHT", tick: 0
+          color: currentPlanePalette().primary, shape: "DIAMOND", traj: "STRAIGHT", tick: 0
         });
-        pushMuzzleFlash(dx, dy, ang, "#ffee00", 0.7);
+        pushMuzzleFlash(dx, dy, ang, currentPlanePalette().light, 0.6);
       }
     }
   }
@@ -966,12 +988,12 @@ function stepSimulation() {
       b.x += b.vx; b.y += b.vy;
     }
 
-    if (b.kind === "missile" && b.tick % 3 === 0 && particles.length < 190) {
+    if (b.kind === "missile" && b.tick % 4 === 0 && (window.__neonVfxTier || 0) < 2 && particles.length < 120) {
       particles.push({
         x: b.x - b.vx * 0.6, y: b.y - b.vy * 0.6,
         vx: -b.vx * 0.04 + (Math.random() - 0.5) * 0.6,
         vy: -b.vy * 0.04 + (Math.random() - 0.5) * 0.6,
-        life: 0.8, decay: 0.045, color: "#ff9a3c", size: 3 + Math.random() * 2
+        life: 0.65, decay: 0.06, color: currentPlanePalette().faint, size: 3 + Math.random() * 2
       });
     }
 
@@ -990,7 +1012,7 @@ function stepSimulation() {
         e.hp -= finalDmg;
         hit = true;
         addParticles(b.x, b.y, b.color, 4);
-        if (isCrit) addFloatText(b.x, b.y - 10, "CRIT!", "#ffee00");
+        if (isCrit) addCritText(b.x, b.y);
         if (player.fx?.slowOnHit) e.slowUntil = performance.now() + 1600;
         if (player.fx?.lifestealHit > 0) {
           player.hp = Math.min(player.maxHp, player.hp + finalDmg * player.fx.lifestealHit);
@@ -998,14 +1020,14 @@ function stepSimulation() {
         if (isCrit && player.fx?.critBoom > 0) {
           const boomX = e.x, boomY = e.y;
           if (e.hp <= 0) handleEnemyDeath(e, j);
-          constAoe(boomX, boomY, 130, getEffectivePlayerDmg() * (player.fx.critBoom / 40), "#ff0055");
+          constAoe(boomX, boomY, 130, getEffectivePlayerDmg() * (player.fx.critBoom / 40), currentPlanePalette().primary);
         } else if (e.hp <= 0) handleEnemyDeath(e, j);
         if (player.fx?.chainChance > 0 && Math.random() < player.fx.chainChance) {
           const nextC = findNearestEnemy(e.x, e.y, 320, e);
           if (nextC) {
             nextC.hp -= finalDmg * 0.55;
-            shockwaves.push({ x: nextC.x, y: nextC.y, r: 4, maxR: 42, color: "#00f3ff", alpha: 0.9 });
-            addFloatText(nextC.x, nextC.y - 12, "⚡CHAIN", "#00f3ff");
+            shockwaves.push({ x: nextC.x, y: nextC.y, r: 4, maxR: 40, color: currentPlanePalette().light, alpha: 0.85 });
+            addFloatText(nextC.x, nextC.y - 12, "⚡CHAIN", currentPlanePalette().light);
             if (nextC.hp <= 0) handleEnemyDeath(nextC, enemies.indexOf(nextC));
           }
         }
@@ -1014,7 +1036,7 @@ function stepSimulation() {
             const sa = b.baseAngle + off;
             bullets.push({ x: b.x, y: b.y, vx: Math.cos(sa) * b.speed, vy: Math.sin(sa) * b.speed,
               baseAngle: sa, speed: b.speed, r: b.r * 0.85, dmg: b.dmg * 0.55,
-              pierce: 1, ricochet: 0, color: "#ffdd00", shape: "DIAMOND", traj: "STRAIGHT",
+              pierce: 1, ricochet: 0, color: currentPlanePalette().light, shape: "DIAMOND", kind: "split", traj: "STRAIGHT",
               tick: 0, homing: b.homing || 0, _splitGen: 1 });
           });
         }
@@ -1022,9 +1044,9 @@ function stepSimulation() {
         if ((b.pierce0 || 0) > 1) {
           // Pierce cross/shards at the puncture point.
           const pa = b.baseAngle || 0, px = Math.cos(pa), py = Math.sin(pa);
-          pushTrailSeg(b.x - px * 14, b.y - py * 14, b.x + px * 14, b.y + py * 14, "#ff4d88", 2.2);
-          pushTrailSeg(b.x + py * 10, b.y - px * 10, b.x - py * 10, b.y + px * 10, "#ff4d88", 1.6);
-          addParticles(b.x, b.y, "#ff4d88", 3);
+          pushTrailSeg(b.x - px * 14, b.y - py * 14, b.x + px * 14, b.y + py * 14, currentPlanePalette().light, 2.2);
+          pushTrailSeg(b.x + py * 10, b.y - px * 10, b.x - py * 10, b.y + px * 10, currentPlanePalette().light, 1.6);
+          addParticles(b.x, b.y, currentPlanePalette().light, 3);
         }
         if (b.ricochet > 0) {
           b.ricochet--;
@@ -1032,10 +1054,10 @@ function stepSimulation() {
           if (nextE) {
             const a = Math.atan2(nextE.y - b.y, nextE.x - b.x);
             // Bounce node + trail from the old heading into the new one.
-            pushTrailSeg(b.x - b.vx * 2, b.y - b.vy * 2, b.x, b.y, "#ff00e5", 2.4);
-            pushTrailSeg(b.x, b.y, b.x + Math.cos(a) * 30, b.y + Math.sin(a) * 30, "#ff00e5", 2.4);
-            shockwaves.push({ x: b.x, y: b.y, r: 3, maxR: 26, color: "#ff00e5", alpha: 0.9 });
-            addParticles(b.x, b.y, "#ff00e5", 3);
+            pushTrailSeg(b.x - b.vx * 2, b.y - b.vy * 2, b.x, b.y, currentPlanePalette().light, 2.4);
+            pushTrailSeg(b.x, b.y, b.x + Math.cos(a) * 30, b.y + Math.sin(a) * 30, currentPlanePalette().light, 2.4);
+            shockwaves.push({ x: b.x, y: b.y, r: 3, maxR: 26, color: currentPlanePalette().light, alpha: 0.9 });
+            addParticles(b.x, b.y, currentPlanePalette().light, 3);
             b.vx = Math.cos(a) * b.speed; b.vy = Math.sin(a) * b.speed; b.baseAngle = a;
           }
         } else b.pierce--;
@@ -1172,7 +1194,7 @@ function stepSimulation() {
     trailSegs[i].life -= trailSegs[i].decay || 0.07;
     if (trailSegs[i].life <= 0) trailSegs.splice(i, 1);
   }
-  if (vampMotes.length > 24) vampMotes.splice(0, vampMotes.length - 24);
+  if (vampMotes.length > 16) vampMotes.splice(0, vampMotes.length - 16);
   for (let i = vampMotes.length - 1; i >= 0; i--) {
     vampMotes[i].t++;
     if (vampMotes[i].t >= vampMotes[i].dur) vampMotes.splice(i, 1);

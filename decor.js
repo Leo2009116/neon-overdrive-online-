@@ -110,7 +110,7 @@
     if(stage<=0) return; const g=GROWTH[model]||GROWTH.vanguard;
     const s=1+stage*0.07;
     // engine trail flames
-    ctx.save(); ctx.globalAlpha=.55; ctx.fillStyle=g.trail;
+    ctx.save(); ctx.globalAlpha=.5; ctx.fillStyle=shieldColorFor(model);
     for(const side of[-1,1]){ ctx.beginPath();
       ctx.moveTo(-r*.7,side*r*.35); ctx.lineTo(-r*(1.1+stage*.28+Math.sin(now*.02+side)*.15),side*r*.12);
       ctx.lineTo(-r*.7,side*r*.05); ctx.closePath(); ctx.fill(); }
@@ -126,8 +126,8 @@
       ctx.stroke(); }
     ctx.restore();
     if(stage>=3){ // angular evolution chevrons — deliberately no halo ring
-      ctx.save(); ctx.strokeStyle=g.trail; ctx.globalAlpha=.75; ctx.lineWidth=1.8;
-      ctx.shadowColor=g.trail; ctx.shadowBlur=10;
+      ctx.save(); ctx.strokeStyle=shieldColorFor(model); ctx.globalAlpha=.65; ctx.lineWidth=1.6;
+      ctx.shadowColor=shieldColorFor(model); ctx.shadowBlur=6;
       for(const side of[-1,1]){ ctx.beginPath();
         ctx.moveTo(-r*.55,side*r*.62); ctx.lineTo(-r*1.05,side*r*(1.18+stage*.07));
         ctx.lineTo(-r*1.28,side*r*.88); ctx.stroke(); }
@@ -152,6 +152,39 @@
   function shieldColorFor(model) {
     return SHIELD_COLORS[model] || SHIELD_COLORS.vanguard;
   }
+  function parseHex(color) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(color || ""));
+    if (!m) return [0, 243, 255];
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function toHex(rgb) {
+    return "#" + rgb.map(v => Math.max(0, Math.min(255, Math.round(v)))
+      .toString(16).padStart(2, "0")).join("");
+  }
+  function mixColor(a, b, t) {
+    const A = parseHex(a), B = parseHex(b);
+    return toHex(A.map((v, i) => v + (B[i] - v) * Math.max(0, Math.min(1, t))));
+  }
+  function withAlpha(color, alpha) {
+    const [r, g, b] = parseHex(color);
+    return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha))})`;
+  }
+  // One identity palette per plane. The shield seed is distinct for
+  // all nine hulls (unlike a few repeated hull colors), so every
+  // skill can share the plane color and differ by shape/motion.
+  function paletteFromColor(seed) {
+    const primary = toHex(parseHex(seed));
+    return {
+      primary,
+      light: mixColor(primary, "#ffffff", 0.48),
+      deep: mixColor(primary, "#02040a", 0.58),
+      glow: withAlpha(primary, 0.34),
+      faint: withAlpha(primary, 0.13),
+      core: "#ffffff"
+    };
+  }
+  function paletteFor(model) { return paletteFromColor(shieldColorFor(model)); }
 
   // Shield follows the plane silhouette: a scaled hull outline plus a
   // miniature hull-shaped core. No circular bubble/ring for any plane.
@@ -186,9 +219,9 @@
   }
 
   window.NeonDecor = {
-    growthStage, GROWTH, SHIELD_COLORS, shieldColorFor,
+    growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, paletteFor, paletteFromColor, mixColor, withAlpha,
     drawShieldOutline, drawPlaneCore, drawShipModel,
-    maxDpr: 3,
+    maxDpr: 2.5,
     bgColor: "#04060c",
 
     renderPlayerShip(ctx, player, skin, diy, lowGlow, isInvincible) {
@@ -198,7 +231,7 @@
       ctx.rotate(player.angle);
       ctx.scale(1, 0.86);
       ctx.lineJoin = "round"; ctx.lineCap = "round";
-      const accent = isInvincible ? "#ffee00" : (skin.color || player.skinColor || "#00f3ff");
+      const accent = isInvincible ? paletteFor(skin.model || skin.id).light : paletteFor(skin.model || skin.id || "vanguard").primary;
       const stage = growthStage(player);
       drawGrowth(ctx, skin.model || "vanguard", accent, player.r || 16, stage, performance.now());
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
@@ -258,7 +291,7 @@
       const teamCol = p.team === "red" ? "#ff0055" : "#00aaff";
       // Plane identity first: hull/core/shield in the plane's own
       // color; team stays readable via name/HP + shield outer accent.
-      const planeCol = p.skinColor || shieldColorFor(p.skin || "vanguard");
+      const planeCol = paletteFor(p.skin || "vanguard").primary;
       const shieldCol = shieldColorFor(p.skin || "vanguard");
       const stage = growthStage(p);
       drawGrowth(ctx, p.skin || "vanguard", planeCol, 16, stage, performance.now());

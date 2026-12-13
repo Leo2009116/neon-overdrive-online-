@@ -85,14 +85,14 @@ function drawLightningBolts(glowOn) {
       for (let i = 1; i < bolt.pts.length; i++) ctx.lineTo(bolt.pts[i].x, bolt.pts[i].y);
     };
     if (glowOn) {
-      ctx.globalAlpha = a * 0.35;
-      ctx.strokeStyle = bolt.color || "#00f3ff";
-      ctx.lineWidth = 6;
+      ctx.globalAlpha = a * 0.22;
+      ctx.strokeStyle = bolt.color || currentPlanePalette().primary;
+      ctx.lineWidth = 4;
       path(); ctx.stroke();
     }
     ctx.globalAlpha = a;
-    ctx.strokeStyle = bolt.color || "#00f3ff";
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = bolt.color || currentPlanePalette().primary;
+    ctx.lineWidth = 1.8;
     path(); ctx.stroke();
     ctx.globalAlpha = a * 0.95;
     ctx.strokeStyle = "#ffffff";
@@ -121,17 +121,17 @@ function drawVampMotes(glowOn) {
     const pos = at(e);
     const prev = at(Math.max(0, e - 0.09));
     ctx.globalAlpha = 0.55;
-    ctx.strokeStyle = m.color || "#ff2e63";
+    ctx.strokeStyle = m.color || currentPlanePalette().primary;
     ctx.lineWidth = 1.6;
     ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(pos.x, pos.y); ctx.stroke();
     if (glowOn) {
       ctx.globalAlpha = 0.3;
-      ctx.fillStyle = m.color || "#ff2e63";
+      ctx.fillStyle = m.color || currentPlanePalette().primary;
       ctx.beginPath(); ctx.arc(pos.x, pos.y, (m.size || 3) * 2.1, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 0.95;
-    ctx.fillStyle = m.color || "#ff2e63";
+    ctx.fillStyle = m.color || currentPlanePalette().primary;
     ctx.beginPath(); ctx.arc(pos.x, pos.y, m.size || 3, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#fff";
     ctx.beginPath(); ctx.arc(pos.x, pos.y, (m.size || 3) * 0.42, 0, Math.PI * 2); ctx.fill();
@@ -154,15 +154,15 @@ function drawMuzzleFlashes(glowOn) {
       const ox = 4 + k * 7;
       const w = 9 - k * 2.5;
       if (glowOn) {
-        ctx.globalAlpha = a * 0.35;
-        ctx.strokeStyle = m.color || "#ffee00";
+        ctx.globalAlpha = a * 0.22;
+        ctx.strokeStyle = m.color || currentPlanePalette().primary;
         ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.moveTo(ox, -w); ctx.lineTo(ox + 7, 0); ctx.lineTo(ox, w);
         ctx.stroke();
       }
       ctx.globalAlpha = a;
-      ctx.strokeStyle = k === 0 ? "#ffffff" : (m.color || "#ffee00");
+      ctx.strokeStyle = k === 0 ? "#ffffff" : (m.color || currentPlanePalette().primary);
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(ox, -w); ctx.lineTo(ox + 7, 0); ctx.lineTo(ox, w);
@@ -175,44 +175,44 @@ function drawMuzzleFlashes(glowOn) {
 
 function drawOrbitals(glowOn) {
   if (!player || !(player.orbitals > 0)) return;
-  const R = 62;
+  const pal = currentPlanePalette();
+  const shown = Math.min(8, player.orbitals); // visual cap; damage still uses all stacks
+  const R = 58;
   ctx.save();
-  // Dashed orbit ring.
-  ctx.globalAlpha = glowOn ? 0.4 : 0.25;
-  ctx.strokeStyle = "#00ff9d";
-  ctx.lineWidth = 1.4;
-  ctx.setLineDash([6, 8]);
-  ctx.lineDashOffset = -performance.now() * 0.02;
+  ctx.globalAlpha = glowOn ? 0.2 : 0.14;
+  ctx.strokeStyle = pal.primary;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 10]);
+  ctx.lineDashOffset = -performance.now() * 0.012;
   ctx.beginPath(); ctx.arc(player.x, player.y, R, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
-  for (let i = 0; i < player.orbitals; i++) {
-    const ang = player.orbitalAngle + (i * Math.PI * 2) / player.orbitals;
+  for (let i = 0; i < shown; i++) {
+    const ang = player.orbitalAngle + (i * Math.PI * 2) / shown;
     const ox = player.x + Math.cos(ang) * R;
     const oy = player.y + Math.sin(ang) * R;
-    const blade = Math.min(24, Math.max(12, 12 + player.orbitals)); // capped visual size
+    const blade = Math.max(11, 16 - shown * 0.55);
     ctx.save();
     ctx.translate(ox, oy);
-    ctx.rotate(ang + Math.PI / 2); // crescent sweeps tangentially
+    ctx.rotate(ang + Math.PI / 2);
     ctx.beginPath();
     ctx.moveTo(0, -blade);
-    ctx.quadraticCurveTo(blade * 0.72, 0, 0, blade);
-    ctx.quadraticCurveTo(blade * 0.18, 0, 0, -blade);
+    ctx.quadraticCurveTo(blade * 0.58, 0, 0, blade);
+    ctx.quadraticCurveTo(blade * 0.14, 0, 0, -blade);
     ctx.closePath();
-    ctx.fillStyle = "#06351f";
+    ctx.fillStyle = pal.deep;
     ctx.fill();
-    if (glowOn) {
-      ctx.globalAlpha = 0.35;
-      ctx.strokeStyle = "#00ff9d";
-      ctx.lineWidth = 5;
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-    ctx.strokeStyle = "#00ff9d";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = pal.primary;
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -blade * 0.72);
+    ctx.quadraticCurveTo(blade * 0.3, 0, 0, blade * 0.72);
+    ctx.strokeStyle = pal.light;
+    ctx.lineWidth = 1;
     ctx.stroke();
     ctx.fillStyle = "#fff";
-    ctx.beginPath(); ctx.arc(blade * 0.22, 0, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(blade * 0.16, 0, 1.5, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   ctx.restore();
@@ -220,6 +220,7 @@ function drawOrbitals(glowOn) {
 
 function drawDrones(glowOn) {
   if (!player || !(player.droneLvl > 0)) return;
+  const pal = currentPlanePalette();
   const shown = Math.min(4, player.droneLvl);
   const tierPips = Math.min(3, Math.ceil(player.droneLvl / 4));
   ctx.save();
@@ -228,8 +229,8 @@ function drawDrones(glowOn) {
     const dx = player.x + Math.cos(da) * 45;
     const dy = player.y + Math.sin(da) * 45;
     // Link line back to the ship.
-    ctx.globalAlpha = 0.18;
-    ctx.strokeStyle = "#ffee00";
+    ctx.globalAlpha = 0.14;
+    ctx.strokeStyle = pal.primary;
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 5]);
     ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(dx, dy); ctx.stroke();
@@ -239,30 +240,23 @@ function drawDrones(glowOn) {
     ctx.translate(dx, dy);
     ctx.rotate(da);
     // Hex mini-ship hull.
-    drawPolygonPath(ctx, 6, 9.5, 0);
+    drawPolygonPath(ctx, 6, 8.5, 0);
     ctx.fillStyle = "#060a14";
     ctx.fill();
-    if (glowOn) {
-      ctx.globalAlpha = 0.3;
-      ctx.strokeStyle = "#ffee00";
-      ctx.lineWidth = 5;
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-    ctx.strokeStyle = "#ffee00";
+    ctx.strokeStyle = pal.primary;
     ctx.lineWidth = 1.8;
     ctx.stroke();
     // Nose + muzzle dot.
     ctx.beginPath();
     ctx.moveTo(11, 0); ctx.lineTo(2, -4.5); ctx.lineTo(2, 4.5);
     ctx.closePath();
-    ctx.fillStyle = "#ffee00";
+    ctx.fillStyle = pal.primary;
     ctx.fill();
     ctx.fillStyle = "#fff";
     ctx.beginPath(); ctx.arc(11.5, 0, 1.8, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     // Tier pips under the drone.
-    ctx.fillStyle = "#ffee00";
+    ctx.fillStyle = pal.light;
     for (let p = 0; p < tierPips; p++) {
       ctx.beginPath();
       ctx.arc(dx + (p - (tierPips - 1) / 2) * 6, dy + 14, 1.7, 0, Math.PI * 2);
@@ -281,8 +275,9 @@ function draw() {
     return;
   }
 
-  const qualityLow = typeof window !== "undefined" && window.__neonQuality === "low";
-  const glowOn = !!SaveSys.data.settings.neonGlow && !qualityLow;
+  const vfxTier = typeof window !== "undefined" ? (window.__neonVfxTier || 0) : 0;
+  const qualityLow = vfxTier >= 2;
+  const glowOn = !!SaveSys.data.settings.neonGlow && vfxTier === 0;
 
   ctx.save();
 
@@ -389,32 +384,33 @@ function draw() {
     ctx.translate(player.x, player.y); ctx.rotate(player.angle); ctx.scale(1, 0.86);
     const flash = ParrySys.flashTick > 0;
     window.NeonDecor.drawShieldOutline(ctx, currentSkin.model || "vanguard", player.r,
-      flash ? "#00f3ff" : "#ffee00", flash ? ParrySys.flashTick / 16 : 0.9,
+      flash ? currentPlanePalette().light : currentPlanePalette().primary, flash ? ParrySys.flashTick / 16 : 0.9,
       flash ? 0.35 : 0.12 + Math.sin(performance.now() * 0.05) * 0.04);
     ctx.restore();
   }
 
   // Player bullets (trail/glow drop out on low quality / glow off).
-  const bulletOpts = { lowGlow: !glowOn, quality: qualityLow ? "low" : "high" };
+  const bulletOpts = { lowGlow: !glowOn, quality: qualityLow ? "low" : "high",
+    tier: vfxTier, density: bullets.length };
   bullets.forEach(b => {
     if (!inView(b.x, b.y)) return;
     renderBulletShape(ctx, b, bulletOpts);
   });
 
   // --- VFX layer, all before enemy bullets ---
-  particles.forEach(p => {
+  particles.slice(-[180,130,80,45][vfxTier]).forEach(p => {
     if (!inView(p.x, p.y)) return;
     ctx.fillStyle = p.color;
     ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
     ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1;
   });
-  shockwaves.forEach(s => {
+  shockwaves.slice(-[18,14,9,5][vfxTier]).forEach(s => {
     if (!inView(s.x, s.y)) return;
     if (glowOn) {
       ctx.strokeStyle = s.color;
       ctx.globalAlpha = Math.max(0, Math.min(1, s.alpha)) * 0.3;
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.strokeStyle = s.color;
@@ -434,10 +430,10 @@ function draw() {
   // they stay readable over every VFX layer.
   enemyBullets.forEach(b => {
     if (!inView(b.x, b.y)) return;
-    if (glowOn) {
-      ctx.globalAlpha = 0.35;
+    if (vfxTier === 0) {
+      ctx.globalAlpha = 0.22;
       ctx.fillStyle = b.color || "#ff0055";
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.65, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
     }
     ctx.fillStyle = b.color || "#ff0055";
@@ -453,11 +449,11 @@ function draw() {
     if (!inView(f.x, f.y)) return;
     ctx.fillStyle = f.color;
     ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
-    ctx.font = "700 13px 'Share Tech Mono', Orbitron, 'Noto Sans TC', monospace";
+    ctx.font = "700 12px 'Share Tech Mono', Orbitron, 'Noto Sans TC', monospace";
     ctx.textAlign = "center";
-    if (glowOn) { ctx.shadowColor = f.color; ctx.shadowBlur = 9; }
+    ctx.strokeStyle = "rgba(4,6,12,.85)"; ctx.lineWidth = 3;
+    ctx.strokeText(f.txt, f.x, f.y);
     ctx.fillText(f.txt, f.x, f.y);
-    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
   });
 

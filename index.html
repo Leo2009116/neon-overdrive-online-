@@ -128,7 +128,7 @@
   .afk-active-pill{border-color:var(--success)!important;color:var(--success)!important}
   .spinner{width:40px;height:40px;border:3.5px solid rgba(0,243,255,.2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
   @keyframes spin{to{transform:rotate(360deg)}}
-  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:4;background:repeating-linear-gradient(to bottom,rgba(0,243,255,.035) 0 1px,transparent 1px 3px)}
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:.55;background:repeating-linear-gradient(to bottom,rgba(0,243,255,.035) 0 1px,transparent 1px 3px)} html[data-vfx-tier="1"] #scanlines{opacity:.3} html[data-vfx-tier="2"] #scanlines{opacity:.12} html[data-vfx-tier="3"] #scanlines{opacity:0}
   #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.7) 100%)}
 
   /* 多人模式 HUD 樣式 */
@@ -642,7 +642,7 @@
   </div>
   <div class="hud-group" style="align-items:flex-end;">
     <div class="hud-top-right">
-      <span class="fps-pill"><span id="fps-txt">60</span> FPS</span>
+      <span class="fps-pill"><span id="fps-txt">60 FPS · 2.00x · V0</span></span>
       <button type="button" class="icon-btn" id="hud-afk-btn">◈ AFK: OFF</button>
       <button type="button" class="icon-btn" id="hud-diy-btn">🎨 DIY</button>
       <button type="button" class="icon-btn hidden" id="hud-god-btn" style="border-color:var(--warning);color:var(--warning);">⚡ GOD</button>
@@ -921,6 +921,15 @@
     <div class="setting-row"><span data-i18n="set_map">🗺️ 顯示雷達小地圖</span><button type="button" class="icon-btn" id="set-map-btn">ON</button></div>
     <div class="setting-row"><span data-i18n="set_auto_pick">✦ 三選一自動選擇</span><button type="button" class="icon-btn" id="set-auto-pick-btn" aria-pressed="false">OFF</button></div>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+      <span data-i18n="set_quality">◈ 畫面清晰度</span>
+      <div class="orient-group" role="group" aria-label="Display clarity">
+        <button type="button" class="orient-btn" data-quality="hd" aria-pressed="false" data-i18n="set_quality_hd">清晰 HD</button>
+        <button type="button" class="orient-btn selected" data-quality="auto" aria-pressed="true" data-i18n="set_quality_auto">平衡 Auto</button>
+        <button type="button" class="orient-btn" data-quality="smooth" aria-pressed="false" data-i18n="set_quality_smooth">流暢</button>
+      </div>
+      <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_quality_note">平衡 Auto 預設；戰鬥中切換會喺暫停／下一局生效</div>
+    </div>
+    <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
       <span data-i18n="set_orientation">📱 螢幕方向（戰鬥中可自由旋轉）</span>
       <div class="orient-group" role="group" aria-label="Screen orientation">
         <button type="button" class="orient-btn selected" data-orient="auto" aria-pressed="true" data-i18n="set_orient_auto">自動</button>
@@ -1092,7 +1101,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-renderfix1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261213-vfxhd1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {

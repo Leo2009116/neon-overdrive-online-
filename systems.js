@@ -96,6 +96,12 @@ const SettingsSys = {
     const autoBtn = document.getElementById("set-auto-pick-btn");
     if (autoBtn) autoBtn.setAttribute("aria-pressed", SaveSys.data.settings.autoPickUpgrade ? "true" : "false");
     if (typeof syncLevelUpAutoToggle === "function") syncLevelUpAutoToggle();
+    const quality = (typeof SaveSys !== "undefined" && SaveSys.data.settings.qualityMode) || "auto";
+    document.querySelectorAll("[data-quality]").forEach(btn => {
+      const on = btn.getAttribute("data-quality") === quality;
+      btn.classList.toggle("selected", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
     const orient = OrientationMgr.mode();
     document.querySelectorAll("[data-orient]").forEach(btn => {
       const on = btn.getAttribute("data-orient") === orient;
