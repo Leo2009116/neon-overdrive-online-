@@ -14,6 +14,11 @@ bindClick("pause-resume-btn", resumeFromPause);
 bindClick("pause-resume-x", resumeFromPause);
 
 function backToMainMenuFromRun() {
+  // MP pause-quit must leave the session, not orphan it behind menu.
+  if (typeof MP !== "undefined" && (MP.active || (typeof Net !== "undefined" && Net.roomCode))) {
+    document.getElementById("pause-overlay")?.classList.add("hidden");
+    MP.exitLobby(); return;
+  }
   if (typeof DiySys !== "undefined") DiySys.closeForBattle();
   bankUnbankedCoins();
   document.getElementById("pause-overlay")?.classList.add("hidden");
@@ -52,9 +57,11 @@ document.querySelectorAll("[data-close]").forEach(btn => {
 // DIY = pre-battle button layout only. Menu entry opens it; HUD /
 // pause entries are battle-locked (toast, no state change).
 bindClick("set-diy-btn", () => {
-  returnToPause = false; resumePlayOnClose = false;
+  // Keep returnToPause/resumePlayOnClose: settings may have been
+  // opened mid-battle. DIY is battle-locked then, so a failed open
+  // must return to settings instead of stranding state=PAUSE.
   document.getElementById("settings-overlay")?.classList.add("hidden");
-  DiySys.open();
+  if (!DiySys.open()) openSettingsModal();
 });
 bindClick("hud-diy-btn", () => { DiySys.open(); });
 bindClick("pause-diy-btn", () => { DiySys.open(); });

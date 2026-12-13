@@ -1,4 +1,4 @@
-const VERSION = "20261213-uisettings1"; // keep in sync with index.html VERSION
+const VERSION = "20261213-nvidiafix1"; // keep in sync with index.html VERSION
 const CACHE = "neon-ovd-online-v6-" + VERSION;
 const FILES = [
   "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"
