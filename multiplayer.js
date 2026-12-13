@@ -1190,6 +1190,7 @@ const MP = {
   },
 
   exitLobby() {
+    this._clearDeployGate();
     if (typeof DiySys !== "undefined") DiySys.closeForBattle();
     document.body.classList.remove("mp-active");
     document.getElementById("active-skills-hud")?.classList.add("hidden");
@@ -2071,15 +2072,21 @@ const MP = {
     this._resetReadyAll();
     document.getElementById("mp-lobby-overlay")?.classList.add("hidden");
     document.getElementById("mp-result-overlay")?.classList.add("hidden");
-    document.getElementById("menu-overlay")?.classList.add("hidden");
-    document.getElementById("mp-hud")?.classList.remove("hidden");
+    // DEPLOY gate: match is live, player presses DEPLOY on the menu
+    // to enter battle. Make it unmissable (pulse + hint) so nobody
+    // thinks the game is stuck behind the menu.
+    this._awaitingDeploy = true;
+    document.getElementById("menu-overlay")?.classList.remove("hidden");
+    document.getElementById("deploy-hint")?.classList.remove("hidden");
+    document.getElementById("start-btn")?.classList.add("deploy-pulse");
+    document.getElementById("mp-hud")?.classList.add("hidden");
     document.getElementById("hud")?.classList.add("hidden");
-    document.getElementById("active-skills-hud")?.classList.remove("hidden");
-    if (typeof DiySys !== "undefined") DiySys.applyLayout();
+    document.getElementById("active-skills-hud")?.classList.add("hidden");
     document.body.classList.add("mp-active");
     this._fx = []; this._fxRender = [];
     this.syncGod();
-    if (typeof AfkSys !== "undefined") this.setAfk(!this.afkDisabled && !!AfkSys.autoBattle);
+    if (typeof AfkSys !== "undefined")
+      this.setAfk(!this.afkDisabled && (!!AfkSys.autoBattle || this._awaitingDeploy));
     state = "PLAY"; syncBodyStateAttr();
     if (typeof OrientationMgr !== "undefined") OrientationMgr.apply({ toast: false });
 
@@ -2105,6 +2112,28 @@ const MP = {
     this.bindInput(); this.updateMPHud(); this.loopStart = performance.now();
     this._lastStepAt = performance.now();
     this._fireReadyAt = 0;
+  },
+
+  deployIntoMatch() {
+    if (!this.active || !this._awaitingDeploy) return false;
+    this._awaitingDeploy = false;
+    document.getElementById("menu-overlay")?.classList.add("hidden");
+    document.getElementById("deploy-hint")?.classList.add("hidden");
+    document.getElementById("start-btn")?.classList.remove("deploy-pulse");
+    document.getElementById("mp-hud")?.classList.remove("hidden");
+    document.getElementById("active-skills-hud")?.classList.remove("hidden");
+    if (typeof DiySys !== "undefined") DiySys.applyLayout();
+    if (typeof OrientationMgr !== "undefined") OrientationMgr.applyOnBattleStart();
+    this.resetInput();
+    if (typeof AfkSys !== "undefined")
+      this.setAfk(!this.afkDisabled && !!AfkSys.autoBattle);
+    this.updateMPHud();
+    return true;
+  },
+  _clearDeployGate() {
+    this._awaitingDeploy = false;
+    document.getElementById("deploy-hint")?.classList.add("hidden");
+    document.getElementById("start-btn")?.classList.remove("deploy-pulse");
   },
 
   // Deadline schedulers: setInterval(16.67) drifts/coalesces on
@@ -2651,6 +2680,7 @@ const MP = {
   },
 
   endMatch(winner, result) {
+    this._clearDeployGate();
     if (typeof DiySys !== "undefined") DiySys.closeForBattle();
     this.clearMatchTimers();
     this.resetInput();

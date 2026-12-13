@@ -93,17 +93,7 @@ bindClick("open-gacha-btn", () => {
   if (resBox) resBox.innerHTML = `<div style="grid-column:1/-1;color:var(--text-muted);padding:16px 0;" data-i18n="gacha_empty">${t("gacha_empty")}</div>`;
 });
 
-function gachaInsufficient(btnId, cost) {
-  const btn = document.getElementById(btnId);
-  if (btn) { btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake"); }
-  if (typeof NeonUI !== "undefined" && NeonUI.toast)
-    NeonUI.toast(t("msg_not_enough_coins")
-      .replace("{cost}", cost).replace("{have}", SaveSys.data.coins), "danger");
-}
 bindClick("gacha-1-btn", () => {
-  if (!GodMode.infiniteCoins && SaveSys.data.coins < GachaSys.COST_SINGLE) {
-    gachaInsufficient("gacha-1-btn", GachaSys.COST_SINGLE); return;
-  }
   const resBox = document.getElementById("gacha-results");
   if (resBox) resBox.innerHTML = "";
   const r = GachaSys.roll();
@@ -113,9 +103,6 @@ bindClick("gacha-1-btn", () => {
 });
 
 bindClick("gacha-10-btn", () => {
-  if (!GodMode.infiniteCoins && SaveSys.data.coins < GachaSys.COST_TEN) {
-    gachaInsufficient("gacha-10-btn", GachaSys.COST_TEN); return;
-  }
   const resBox = document.getElementById("gacha-results");
   if (resBox) resBox.innerHTML = "";
   const rs = GachaSys.rollTen();
