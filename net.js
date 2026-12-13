@@ -36,6 +36,13 @@ const Net = {
 
   _alive(gen) { return gen === this._gen && !this._closed; },
   _serverConfigured() { return !!this.SERVER_URL && !this.SERVER_URL.includes("<account>"); },
+  _serverUnavailableError() {
+    const err = new Error(typeof t === "function"
+      ? t("net_server_unavailable")
+      : "The multiplayer server is temporarily unavailable and may have reached its free daily limit. Try again later or switch Wi-Fi/data.");
+    err.type = "server-unavailable";
+    return err;
+  },
 
   async loadPeerJS() {
     if (window.Peer) return;
@@ -106,7 +113,7 @@ const Net = {
         reject(e);
       };
       const timeout = setTimeout(() => {
-        fail(new Error(typeof t === "function" ? t("net_join_timeout") : "Server unreachable"));
+        fail(this._serverUnavailableError());
       }, timeoutMs);
       ws.onmessage = ev => {
         if (!this._alive(gen)) return;
@@ -119,13 +126,16 @@ const Net = {
             this.myPeerId = msg.yourId;
             resolve(msg);
           } else if (msg.type === "__error") {
-            const err = new Error(msg.code === "room-not-found"
+            const serverUnavailable = ["server-unavailable", "rate-limit", "daily-limit", "quota-exceeded"].includes(msg.code);
+            const err = serverUnavailable ? this._serverUnavailableError() : new Error(msg.code === "room-not-found"
               ? (typeof t === "function" ? t("net_room_not_found") : "Room not found")
               : msg.code === "room-full"
               ? (typeof t === "function" ? t("mp_room_full") : "Room full")
               : msg.code);
-            err.type = msg.code === "room-not-found" ? "peer-unavailable"
-              : msg.code === "code-taken" ? "unavailable-id" : msg.code;
+            if (!serverUnavailable) {
+              err.type = msg.code === "room-not-found" ? "peer-unavailable"
+                : msg.code === "code-taken" ? "unavailable-id" : msg.code;
+            }
             fail(err);
           }
           return;
@@ -133,11 +143,11 @@ const Net = {
         this._onServerMessage(msg);
       };
       ws.onerror = () => {
-        if (!settled) fail(new Error(typeof t === "function" ? t("net_join_timeout") : "Server unreachable"));
+        if (!settled) fail(this._serverUnavailableError());
       };
       ws.onclose = () => {
         if (!settled) {
-          fail(new Error(typeof t === "function" ? t("net_join_timeout") : "Server unreachable"));
+          fail(this._serverUnavailableError());
           return;
         }
         if (!this._alive(gen) || this._closeNotified) return;
@@ -373,6 +383,7 @@ const Net = {
     this.conns = [];
     this._stage("connecting");
     let lastError = null;
+    let serverError = null;
 
     if (this._serverConfigured()) {
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -386,6 +397,7 @@ const Net = {
           return code;
         } catch (e) {
           lastError = e;
+          if (e?.type === "server-unavailable") serverError = e;
           if (e?.type === "unavailable-id") continue; // code taken: new code
           console.warn("[Net] server host failed, falling back to PeerJS:", e?.message || e);
           break; // server unreachable: fallback below
@@ -412,7 +424,9 @@ const Net = {
         if (e?.type !== "unavailable-id") break;
       }
     }
-    throw lastError || new Error(typeof t === "function" ? t("net_host_fail") : "Could not create room");
+    // If both routes fail, name the likely free-server limit instead
+    // of leaving only a generic PeerJS timeout in the lobby.
+    throw serverError || lastError || new Error(typeof t === "function" ? t("net_host_fail") : "Could not create room");
   },
 
   async join(code) {
@@ -425,6 +439,7 @@ const Net = {
     this.hostConn = null;
     this._stage("connecting");
     let lastError = null;
+    let serverError = null;
 
     if (this._serverConfigured()) {
       try {
@@ -444,6 +459,7 @@ const Net = {
         return;
       } catch (e) {
         lastError = e;
+        if (e?.type === "server-unavailable") serverError = e;
         if (!this._alive(gen)) throw e;
         if (e?.type === "room-full") throw e; // definitive: host is on server
         // Server unreachable OR room not on server (host may be
@@ -455,7 +471,16 @@ const Net = {
     if (!this.ENABLE_PEERJS_FALLBACK) {
       throw lastError || new Error(typeof t === "function" ? t("net_join_timeout") : "Connection timed out");
     }
-    const raw = await this._joinPeerJS(gen, 20000);
+    let raw;
+    try {
+      raw = await this._joinPeerJS(gen, 20000);
+    } catch (e) {
+      // Preserve a definitive room-not-found result; otherwise, if
+      // the room server was unavailable, explain the possible free
+      // daily limit instead of only showing a generic timeout.
+      if (serverError && e?.type !== "peer-unavailable") throw serverError;
+      throw e;
+    }
     if (!this._alive(gen)) throw new Error("cancelled");
     this._transport = "peerjs";
     this.myPeerId = this._peerId;
