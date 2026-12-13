@@ -2896,7 +2896,7 @@ const MP = {
     const glowOn = !!(SaveSys.data?.settings?.neonGlow) && vfxTier === 0;
     const view = { x0: camX - 90, y0: camY - 90, x1: camX + W + 90, y1: camY + H + 90 };
     const inView = (x, y) => x >= view.x0 && x <= view.x1 && y >= view.y0 && y <= view.y1;
-    ctx.strokeStyle = "rgba(0,243,255,.05)"; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.strokeStyle = glowOn ? "rgba(0,243,255,.05)" : "rgba(0,243,255,.03)"; ctx.lineWidth = 1; ctx.beginPath();
     for (let x = Math.floor(view.x0 / 100) * 100; x <= view.x1; x += 100) { ctx.moveTo(x, view.y0); ctx.lineTo(x, view.y1); }
     for (let y = Math.floor(view.y0 / 100) * 100; y <= view.y1; y += 100) { ctx.moveTo(view.x0, y); ctx.lineTo(view.x1, y); }
     ctx.stroke();
@@ -2922,21 +2922,21 @@ const MP = {
     Object.entries(this.players).forEach(([id, p]) => {
       if (id === this.myId || !inView(p.x, p.y)) return;
       if (!p.alive) {
-        ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.team === "red" ? "#ff0055" : "#00aaff"; ctx.font = "700 12px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8; ctx.textAlign = "center"; ctx.fillText("☠️ " + (p.name || "Player"), p.x, p.y); ctx.restore(); return;
+        ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.team === "red" ? "#ff0055" : "#00aaff"; ctx.font = "700 12px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = glowOn ? 8 : 0; ctx.textAlign = "center"; ctx.fillText("☠️ " + (p.name || "Player"), p.x, p.y); ctx.restore(); return;
       }
       if (window.NeonDecor?.renderRemotePlayer) window.NeonDecor.renderRemotePlayer(ctx, p, !glowOn);
       const badges = `${p.god ? "⚡GOD " : ""}${p.afk ? "◈AFK" : ""}`.trim();
       if (badges) {
         ctx.save(); ctx.fillStyle = p.god ? "#ffee00" : "#00ff9d";
         ctx.font = "800 10px Orbitron, 'Noto Sans TC', sans-serif"; ctx.textAlign = "center";
-        ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
+        ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = glowOn ? 8 : 0;
         ctx.fillText(badges, p.x, p.y - 42); ctx.restore();
       }
       if (performance.now() < (p.parryUntil || 0) && window.NeonDecor?.drawShieldOutline) {
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle || 0); ctx.scale(1, 0.86);
         window.NeonDecor.drawShieldOutline(ctx, p.skin || "vanguard", 16,
           window.NeonDecor.shieldColorFor(p.skin || "vanguard"), 0.95, 0.18,
-          p.team === "red" ? "#ff0055" : "#00aaff");
+          p.team === "red" ? "#ff0055" : "#00aaff", !glowOn);
         ctx.restore();
       }
     });
@@ -2947,7 +2947,7 @@ const MP = {
         window.NeonDecor.renderRemotePlayer(ctx, { ...me, name: this.myName + " " + t("mp_you") }, !glowOn);
       }
     } else {
-      ctx.save(); ctx.fillStyle = "rgba(255,0,85,.7)"; ctx.font = "700 16px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = "#ff0055"; ctx.shadowBlur = 12; ctx.textAlign = "center"; ctx.fillText(t("mp_respawning"), me.x, me.y - 30); ctx.restore();
+      ctx.save(); ctx.fillStyle = "rgba(255,0,85,.7)"; ctx.font = "700 16px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = "#ff0055"; ctx.shadowBlur = glowOn ? 12 : 0; ctx.textAlign = "center"; ctx.fillText(t("mp_respawning"), me.x, me.y - 30); ctx.restore();
     }
 
     // Skill FX rings (nova/parry/perfect/warp/godblock), synced via state.
@@ -2983,17 +2983,19 @@ const MP = {
       ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = col;
       ctx.lineWidth = fx.k === "nova" ? 3 : 2.2;
       ctx.beginPath(); ctx.arc(fx.x, fx.y, radius, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = (1 - k) * 0.32;
-      ctx.strokeStyle = fx.team === "red" ? "#ff0055" : "#00aaff";
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(fx.x, fx.y, radius + 3, 0, Math.PI * 2); ctx.stroke();
+      if (glowOn) {
+        ctx.globalAlpha = (1 - k) * 0.32;
+        ctx.strokeStyle = fx.team === "red" ? "#ff0055" : "#00aaff";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(fx.x, fx.y, radius + 3, 0, Math.PI * 2); ctx.stroke();
+      }
       ctx.restore();
     });
     if (me.alive && performance.now() < (me.parryUntil || 0) && window.NeonDecor?.drawShieldOutline) {
       ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(me.angle || 0); ctx.scale(1, 0.86);
       window.NeonDecor.drawShieldOutline(ctx, me.skin || "vanguard", 16,
         window.NeonDecor.shieldColorFor(me.skin || "vanguard"), 0.95, 0.18,
-        me.team === "red" ? "#ff0055" : "#00aaff");
+        me.team === "red" ? "#ff0055" : "#00aaff", !glowOn);
       ctx.restore();
     }
 
@@ -3023,7 +3025,7 @@ const MP = {
       if (typeof renderBulletShape === "function") {
         renderBulletShape(ctx, { x: b.x, y: b.y, vx, vy, r: vr, shape, color, kind,
           pierce0: b.pierce0 || 1, ricochet0: b.ricochet0 || 0 },
-          { lowGlow: !bulletGlow, tier: vfxTier, density: this.bullets.length });
+          { lowGlow: !bulletGlow, glow: !!(SaveSys.data?.settings?.neonGlow), tier: vfxTier, density: this.bullets.length });
       } else {
         ctx.fillStyle = color;
         ctx.beginPath(); ctx.arc(b.x, b.y, vr, 0, Math.PI * 2); ctx.fill();

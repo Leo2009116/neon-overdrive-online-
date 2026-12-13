@@ -17,7 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setDisplay: true, setPromo: true, setAdvanced: true } },
+    settings: { sfx: true, neonGlow: false, glowDefaultVer: 1, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setDisplay: true, setPromo: true, setAdvanced: true } },
     mpFirstWin: false,
     uiLayout: {}
   },
@@ -87,7 +87,12 @@ const SaveSys = {
     const rawCollapsed = (ps.uiCollapsed && typeof ps.uiCollapsed === "object" && !Array.isArray(ps.uiCollapsed))
       ? ps.uiCollapsed : {};
     out.settings = {
-      sfx: ps.sfx !== false, neonGlow: ps.neonGlow !== false,
+      sfx: ps.sfx !== false,
+      // One-time migration (glowDefaultVer < 1): glow/neon light
+      // defaults OFF for everyone once (players said it was too
+      // much); afterwards the toggle choice persists.
+      neonGlow: Math.floor(num(ps.glowDefaultVer, 0, 0, 99)) < 1 ? false : ps.neonGlow === true,
+      glowDefaultVer: Math.max(1, Math.floor(num(ps.glowDefaultVer, 0, 0, 99))),
       showMinimap: ps.showMinimap !== false, showGodBtn: !!ps.showGodBtn,
       orientation: ["auto", "landscape", "portrait"].includes(ps.orientation) ? ps.orientation : "auto",
       autoPickUpgrade: !!ps.autoPickUpgrade,

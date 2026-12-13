@@ -297,7 +297,7 @@ function draw() {
     x >= camX - 90 && x <= camX + W + 90 && y >= camY - 90 && y <= camY + H + 90;
 
   ctx.save();
-  ctx.strokeStyle = "rgba(0,243,255,.05)";
+  ctx.strokeStyle = glowOn ? "rgba(0,243,255,.05)" : "rgba(0,243,255,.03)";
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = Math.max(0, Math.floor((camX - 90) / 100) * 100); x <= Math.min(MAP_SIZE, camX + W + 90); x += 100) { ctx.moveTo(x, Math.max(0, camY - 90)); ctx.lineTo(x, Math.min(MAP_SIZE, camY + H + 90)); }
@@ -309,7 +309,7 @@ function draw() {
   ctx.restore();
 
   ctx.save();
-  ctx.strokeStyle = "rgba(184,41,255,.16)";
+  ctx.strokeStyle = glowOn ? "rgba(184,41,255,.16)" : "rgba(184,41,255,.08)";
   ctx.lineWidth = 2;
   const cell = MAP_SIZE / GRID_DIV;
   for (let i = 1; i < GRID_DIV; i++) {
@@ -385,12 +385,12 @@ function draw() {
     const flash = ParrySys.flashTick > 0;
     window.NeonDecor.drawShieldOutline(ctx, currentSkin.model || "vanguard", player.r,
       flash ? currentPlanePalette().light : currentPlanePalette().primary, flash ? ParrySys.flashTick / 16 : 0.9,
-      flash ? 0.35 : 0.12 + Math.sin(performance.now() * 0.05) * 0.04);
+      flash ? 0.35 : 0.12 + Math.sin(performance.now() * 0.05) * 0.04, null, !glowOn);
     ctx.restore();
   }
 
   // Player bullets (trail/glow drop out on low quality / glow off).
-  const bulletOpts = { lowGlow: !glowOn, quality: qualityLow ? "low" : "high",
+  const bulletOpts = { lowGlow: !glowOn, glow: !!SaveSys.data.settings.neonGlow, quality: qualityLow ? "low" : "high",
     tier: vfxTier, density: bullets.length };
   bullets.forEach(b => {
     if (!inView(b.x, b.y)) return;
@@ -438,7 +438,7 @@ function draw() {
     ctx.save();
     ctx.globalAlpha = 0.45 + 0.55 * efrac;
     const er = b.r * (0.55 + 0.45 * efrac);
-    if (vfxTier === 0) {
+    if (glowOn) {
       ctx.globalAlpha = 0.22;
       ctx.fillStyle = b.color || "#ff0055";
       ctx.beginPath(); ctx.arc(b.x, b.y, er * 1.65, 0, Math.PI * 2); ctx.fill();

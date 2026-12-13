@@ -90,6 +90,11 @@ const SettingsSys = {
     };
     setBtn("set-sfx-btn", SaveSys.data.settings.sfx);
     setBtn("set-glow-btn", SaveSys.data.settings.neonGlow);
+    // Glow default OFF: body.no-glow kills UI neon shadows +
+    // scanlines instantly; canvas reads the same setting per frame.
+    if (document.body) document.body.classList.toggle("no-glow", !SaveSys.data.settings.neonGlow);
+    const glowBtn = document.getElementById("set-glow-btn");
+    if (glowBtn) glowBtn.setAttribute("aria-pressed", SaveSys.data.settings.neonGlow ? "true" : "false");
     setBtn("set-map-btn", SaveSys.data.settings.showMinimap);
     setBtn("set-god-vis-btn", SaveSys.data.settings.showGodBtn);
     setBtn("set-auto-pick-btn", !!SaveSys.data.settings.autoPickUpgrade);
