@@ -1153,6 +1153,7 @@ function stepSimulation() {
     p.life -= p.decay;
     if (p.life <= 0) particles.splice(i, 1);
   }
+  if (shockwaves.length > 24) shockwaves.splice(0, shockwaves.length - 24);
   for (let i = shockwaves.length - 1; i >= 0; i--) {
     const s = shockwaves[i];
     const maxR = Number.isFinite(s.maxR) ? s.maxR : s.r + 60;
@@ -1186,6 +1187,7 @@ function stepSimulation() {
     f.y += f.vy; f.life -= 0.02;
     if (f.life <= 0) floatTexts.splice(i, 1);
   }
+  if (afterimages.length > 16) afterimages.splice(0, afterimages.length - 16);
   for (let i = afterimages.length - 1; i >= 0; i--) {
     afterimages[i].alpha -= 0.05;
     if (afterimages[i].alpha <= 0) afterimages.splice(i, 1);

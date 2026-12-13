@@ -73,7 +73,15 @@ function _qualityGovernor(frameMs) {
   // Sustained slow -> step DPR down (fill-rate is the usual culprit);
   // sustained fast -> step back up. Hysteresis avoids oscillation.
   if (_govSlow > 90 && dprCap > 1) { setDprCap(dprCap >= 2 ? 1.5 : dprCap >= 1.5 ? 1.25 : 1); _govSlow = 0; }
-  else if (_govFast > 600 && dprCap < 2) { setDprCap(dprCap < 1.25 ? 1.25 : dprCap < 1.5 ? 1.5 : 2); _govFast = 0; }
+  else if (_govFast > 600 && dprCap < 2) {
+    // Never realloc the backing store to step DPR *up* mid-match:
+    // that present-time realloc is a corruption trigger on some
+    // Android GPUs. Step up only outside play; keep counting so it
+    // applies promptly on return to menu.
+    const inPlay = (typeof state !== "undefined" && state === "PLAY") ||
+      (typeof MP !== "undefined" && MP.active);
+    if (!inPlay) { setDprCap(dprCap < 1.25 ? 1.25 : dprCap < 1.5 ? 1.5 : 2); _govFast = 0; }
+  }
   window.__neonQuality = dprCap >= 1.75 ? "high" : dprCap >= 1.25 ? "med" : "low";
 }
 
@@ -130,9 +138,12 @@ function gameLoop(time) {
     // accumulates translate every frame = scene slides off-screen).
     slowmoTick = 0; slowmoUntil = 0; timeScale = 1;
     try {
-      if (typeof ctx !== "undefined" && ctx && ctx.setTransform) {
+      if (typeof resetCanvasState === "function") resetCanvasState();
+      else if (typeof ctx !== "undefined" && ctx && ctx.setTransform) {
         const d = (typeof dpr !== "undefined" && dpr) || 1;
         ctx.setTransform(d, 0, 0, d, 0, 0);
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+        if (ctx.setLineDash) ctx.setLineDash([]);
       }
     } catch (e) {}
     const now = performance.now();

@@ -10,7 +10,30 @@ let resumePlayOnClose = false;
 function syncBodyStateAttr() { document.body.setAttribute("data-state", state); }
 
 const canvas = document.getElementById("gameCanvas");
-const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d");
+// NOTE: desynchronized:true caused partial-tile/black-rectangle present
+// corruption on some Android GPUs when combined with mid-game DPR
+// reallocs (2026-12-13 real-device screenshot). Keep alpha:false only.
+const ctx = canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d");
+// Hard-reset every piece of ctx state a render helper could leak
+// (alpha/shadow/dash/composite/transform). Called at every frame
+// start so one bad frame can never smear into all following frames.
+function resetCanvasState() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+  ctx.shadowColor = "transparent";
+  if (ctx.setLineDash) ctx.setLineDash([]);
+  ctx.lineDashOffset = 0;
+  if ("filter" in ctx) ctx.filter = "none";
+}
+// Full opaque clear in device pixels, immune to leaked state.
+function clearCanvasFrame() {
+  resetCanvasState();
+  ctx.fillStyle = "#04060c";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
 let dprCap = 2; // adaptive quality governor lowers this on slow devices
 let dpr = Math.min(window.devicePixelRatio || 1, dprCap);
 function setDprCap(cap) {
@@ -22,12 +45,22 @@ function setDprCap(cap) {
 let W = window.innerWidth, H = window.innerHeight;
 
 function resizeCanvas() {
-  dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  const newDpr = Math.min(window.devicePixelRatio || 1, dprCap);
   const vv = window.visualViewport;
-  W = Math.round(vv ? vv.width : window.innerWidth);
-  H = Math.round(vv ? vv.height : window.innerHeight);
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
+  const newW = Math.round(vv ? vv.width : window.innerWidth);
+  const newH = Math.round(vv ? vv.height : window.innerHeight);
+  const bw = Math.round(newW * newDpr), bh = Math.round(newH * newDpr);
+  // Same-size guard: assigning canvas.width (even the same value)
+  // reallocs the backing store and clears to opaque black. URL-bar
+  // visualViewport storms used to realloc many times per second.
+  if (newW === W && newH === H && bw === canvas.width && bh === canvas.height) {
+    dpr = newDpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return;
+  }
+  dpr = newDpr; W = newW; H = newH;
+  canvas.width = bw;
+  canvas.height = bh;
   canvas.style.width = W + "px";
   canvas.style.height = H + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -92,7 +125,7 @@ function renderBulletShape(c, b, opts = {}) {
   if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
   const lowGlow = !!(opts.lowGlow || opts.quality === "low" ||
     (typeof window !== "undefined" && window.__neonQuality === "low"));
-  const r = Number.isFinite(b.r) && b.r > 0 ? b.r : 5;
+  const r = Math.min(16, Number.isFinite(b.r) && b.r > 0 ? b.r : 5);
   const vx = Number.isFinite(b.vx) ? b.vx : 0;
   const vy = Number.isFinite(b.vy) ? b.vy : 0;
   const angle = (vx || vy) ? Math.atan2(vy, vx)

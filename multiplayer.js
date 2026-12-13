@@ -2678,7 +2678,7 @@ const MP = {
   },
 
   draw() {
-    ctx.fillStyle = "#04060c"; ctx.fillRect(0, 0, W, H);
+    clearCanvasFrame(); // reset leaked state + full opaque clear
     const me = this.players[this.myId];
     if (!me) return;
     let camX = Math.max(0, Math.min(MAP_SIZE - W, me.x - W / 2));
@@ -2688,7 +2688,7 @@ const MP = {
 
     ctx.save(); ctx.translate(-camX, -camY);
 
-    const glowOn = !!(SaveSys.data?.settings?.neonGlow);
+    const glowOn = !!(SaveSys.data?.settings?.neonGlow) && window.__neonQuality !== "low";
     const view = { x0: camX - 90, y0: camY - 90, x1: camX + W + 90, y1: camY + H + 90 };
     const inView = (x, y) => x >= view.x0 && x <= view.x1 && y >= view.y0 && y <= view.y1;
     ctx.strokeStyle = "rgba(0,243,255,.05)"; ctx.lineWidth = 1; ctx.beginPath();
