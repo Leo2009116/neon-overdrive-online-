@@ -110,7 +110,7 @@
     if(stage<=0) return; const g=GROWTH[model]||GROWTH.vanguard;
     const s=1+stage*0.07;
     // engine trail flames
-    ctx.save(); ctx.globalAlpha=.5; ctx.fillStyle=shieldColorFor(model);
+    ctx.save(); ctx.globalAlpha=.75; ctx.fillStyle=shieldColorFor(model);
     for(const side of[-1,1]){ ctx.beginPath();
       ctx.moveTo(-r*.7,side*r*.35); ctx.lineTo(-r*(1.1+stage*.28+Math.sin(now*.02+side)*.15),side*r*.12);
       ctx.lineTo(-r*.7,side*r*.05); ctx.closePath(); ctx.fill(); }
@@ -196,15 +196,15 @@
     ctx.lineJoin = "round"; ctx.lineCap = "round";
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = planeColor;
-    ctx.shadowColor = planeColor; ctx.shadowBlur = 10;
-    ctx.lineWidth = 2;
+    ctx.shadowColor = planeColor; ctx.shadowBlur = 14;
+    ctx.lineWidth = 3;
     drawShipModel(ctx, model, planeColor, r * (1.28 + pulse));
     ctx.stroke();
     const outer = teamColor || planeColor;
-    ctx.globalAlpha = alpha * (teamColor ? 0.38 : 0.45);
+    ctx.globalAlpha = alpha * (teamColor ? 0.5 : 0.6);
     ctx.strokeStyle = outer;
-    ctx.shadowColor = outer; ctx.shadowBlur = 8;
-    ctx.lineWidth = 1.2;
+    ctx.shadowColor = outer; ctx.shadowBlur = 10;
+    ctx.lineWidth = 1.8;
     drawShipModel(ctx, model, outer, r * (1.48 + pulse));
     ctx.stroke();
     ctx.restore();
@@ -212,9 +212,62 @@
   function drawPlaneCore(ctx, model, r, color) {
     ctx.save();
     ctx.fillStyle = color;
-    ctx.shadowColor = color; ctx.shadowBlur = 10;
-    drawShipModel(ctx, model, color, r * 0.24);
+    ctx.shadowColor = color; ctx.shadowBlur = 16;
+    drawShipModel(ctx, model, color, r * 0.32);
     ctx.fill();
+    ctx.fillStyle = "#fff";
+    drawShipModel(ctx, model, "#fff", r * 0.13);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Heavier hull: armor layers + spine + canopy + always-on engine
+  // flames. Silhouette-following only — no ring around the plane.
+  // lowGlow (VFX tier>=2 / glow off) skips flames' outer layer.
+  function drawArmorLayers(ctx, model, accent, r, stage, lowGlow) {
+    const pal = paletteFor(model);
+    const now = performance.now();
+    // Engine flames (flicker; longer with growth stage).
+    ctx.save();
+    for (const side of [-1, 1]) {
+      const flick = Math.sin(now * 0.045 + side * 2.1) * 0.16;
+      const len = r * (1.15 + stage * 0.16 + flick);
+      ctx.globalAlpha = lowGlow ? 0.55 : 0.8;
+      ctx.fillStyle = pal.primary;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.55, side * r * 0.34);
+      ctx.lineTo(-r * 0.55 - len, side * r * 0.1);
+      ctx.lineTo(-r * 0.55, side * r * 0.02);
+      ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 0.95;
+      ctx.fillStyle = pal.light;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.55, side * r * 0.24);
+      ctx.lineTo(-r * 0.55 - len * 0.55, side * r * 0.1);
+      ctx.lineTo(-r * 0.55, side * r * 0.05);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // Inner armor plate (scaled hull, deep fill + light edge).
+    drawShipModel(ctx, model, accent, r * 0.68);
+    ctx.fillStyle = pal.deep; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = pal.light; ctx.lineWidth = 1.4; ctx.stroke();
+    // Spine + canopy diamond + wing chevrons.
+    ctx.save();
+    ctx.strokeStyle = pal.light; ctx.lineWidth = 2; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(r * 1.05, 0); ctx.lineTo(-r * 0.55, 0); ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.moveTo(r * 0.52, 0); ctx.lineTo(r * 0.18, -r * 0.2);
+    ctx.lineTo(-r * 0.08, 0); ctx.lineTo(r * 0.18, r * 0.2);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.2;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(r * 0.1, side * r * 0.42);
+      ctx.lineTo(-r * 0.62, side * r * 0.82);
+      ctx.lineTo(-r * 0.78, side * r * 0.5);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -237,7 +290,8 @@
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       drawShipModel(ctx, skin.model || "vanguard", accent, player.r || 16);
       ctx.fillStyle = "#060a14"; ctx.fill();
-      drawGlowStroke(ctx, accent, 2.2, 6, lowGlow);
+      drawGlowStroke(ctx, accent, 3, 9, lowGlow);
+      drawArmorLayers(ctx, skin.model || "vanguard", accent, player.r || 16, stage, lowGlow);
       const shieldCol = shieldColorFor(skin.model || skin.id || "vanguard");
       drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, shieldCol);
       if (player.shield > 0) {
@@ -298,7 +352,8 @@
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       drawShipModel(ctx, p.skin || "vanguard", planeCol, 16);
       ctx.fillStyle = "#060a14"; ctx.fill();
-      drawGlowStroke(ctx, planeCol, 2.2, 6, lowGlow);
+      drawGlowStroke(ctx, planeCol, 3, 9, lowGlow);
+      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, 16, stage, lowGlow);
       drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol);
       if (p.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;

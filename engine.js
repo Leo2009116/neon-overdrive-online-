@@ -373,7 +373,7 @@ function addParticles(x, y, color, count = 6) {
     const spd = 1 + Math.random() * 4.5;
     particles.push({
       x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-      life: 1, decay: 0.035 + Math.random() * 0.025, color, size: 2 + Math.random() * 2.5
+      life: 1, decay: 0.035 + Math.random() * 0.025, color, size: 2.4 + Math.random() * 3.2
     });
   }
   if (particles.length > cap) particles.splice(0, particles.length - cap);
@@ -386,8 +386,8 @@ function pushTrailSeg(x1, y1, x2, y2, color, width = 2) {
   if (trailSegs.length > cap) trailSegs.splice(0, trailSegs.length - cap);
 }
 function pushMuzzleFlash(x, y, angle, color, scale = 1) {
-  muzzleFlashes.push({ x, y, angle, color: color || currentPlanePalette().primary, scale, life: 1, decay: 0.3 });
-  const cap = [5, 4, 2, 0][window.__neonVfxTier || 0];
+  muzzleFlashes.push({ x, y, angle, color: color || currentPlanePalette().primary, scale, life: 1, decay: 0.22 });
+  const cap = [8, 6, 3, 0][window.__neonVfxTier || 0];
   if (muzzleFlashes.length > cap) muzzleFlashes.splice(0, muzzleFlashes.length - cap);
 }
 // Leech motes arc from the kill point to the player; the +HP float is
@@ -893,6 +893,8 @@ function stepSimulation() {
   if (firing && player.fireTick >= effDelay) {
     player.fireTick = 0;
     AudioSys.playShoot();
+    if (player.multishot >= 3 && (window.__neonVfxTier || 0) <= 1)
+      screenShake = Math.max(screenShake, 1.4);
     const idn = planeBulletIdentity(player.skinId);
     const count = player.multishot;
     const spread = 0.14;
@@ -920,7 +922,7 @@ function stepSimulation() {
         team: "player", ownerId: "player", skinId: player.skinId,
         homing: player.fx?.homing || 0, forceCrit
       }, { identity: idn, seq: player._bulletSeq }));
-      if (count > 1) pushMuzzleFlash(mxp, myp, a, player.skinColor || "#00f3ff", 1);
+      if (i === Math.floor(count / 2)) pushMuzzleFlash(mxp, myp, a, player.skinColor || "#00f3ff", count > 1 ? 1.35 : 1.1);
     }
   }
 
@@ -1010,10 +1012,10 @@ function stepSimulation() {
   {
     let clashFx = 0;
     BulletSys.cancel(bullets, enemyBullets, (x, y) => {
-      if (++clashFx > 8) return;
-      shockwaves.push({ x, y, r: 3, maxR: 30, color: currentPlanePalette().light, alpha: 0.9 });
-      addParticles(x, y, currentPlanePalette().primary, 3);
-      addParticles(x, y, "#ff0055", 2);
+      if (++clashFx > 10) return;
+      shockwaves.push({ x, y, r: 3, maxR: 38, color: currentPlanePalette().light, alpha: 0.95 });
+      addParticles(x, y, currentPlanePalette().primary, 5);
+      addParticles(x, y, "#ff0055", 3);
     });
     if (clashFx) {
       bullets = bullets.filter(b => !b._cancelDead);
@@ -1035,7 +1037,7 @@ function stepSimulation() {
         if (player.fx?.execute && e.maxHp && e.hp < e.maxHp * 0.3) finalDmg *= 1.5;
         e.hp -= finalDmg;
         hit = true;
-        addParticles(b.x, b.y, b.color, 4);
+        addParticles(b.x, b.y, b.color, 7);
         if (isCrit) addCritText(b.x, b.y);
         if (player.fx?.slowOnHit) e.slowUntil = performance.now() + 1600;
         if (player.fx?.lifestealHit > 0) {

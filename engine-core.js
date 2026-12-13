@@ -203,16 +203,25 @@ function renderBulletShape(c, b, opts = {}) {
     : { primary: color, light: "#ffffff", deep: "#02040a" };
 
   // Motion trail from the previous position (skipped on low quality).
-  if (opts.trail !== false && tier === 0 && density <= 90 && (vx || vy)) {
+  if (opts.trail !== false && tier <= 1 && density <= 130 && (vx || vy)) {
     c.save();
-    c.globalAlpha = 0.24;
-    c.strokeStyle = pal.primary;
-    c.lineWidth = Math.max(1, r * 0.5);
     c.lineCap = "round";
+    c.globalAlpha = tier === 0 ? 0.38 : 0.2;
+    c.strokeStyle = pal.primary;
+    c.lineWidth = Math.max(1.2, r * 0.78);
     c.beginPath();
-    c.moveTo(b.x - vx * 1.25, b.y - vy * 1.25);
+    c.moveTo(b.x - vx * 1.9, b.y - vy * 1.9);
     c.lineTo(b.x, b.y);
     c.stroke();
+    if (tier === 0 && density <= 70) {
+      c.globalAlpha = 0.55;
+      c.strokeStyle = pal.light;
+      c.lineWidth = Math.max(1, r * 0.34);
+      c.beginPath();
+      c.moveTo(b.x - vx * 1.25, b.y - vy * 1.25);
+      c.lineTo(b.x, b.y);
+      c.stroke();
+    }
     c.restore();
   }
 
@@ -288,9 +297,15 @@ function renderBulletShape(c, b, opts = {}) {
   if (!lowGlow && opts.glow !== false && density <= 140) {
     // One clean edge stroke; the old double halo turned dense
     // spiral/multishot patterns into mush and cost fill-rate.
-    c.globalAlpha = tier === 0 ? 0.75 : 0.5;
+    if (tier === 0 && density <= 90) {
+      c.globalAlpha = 0.18;
+      c.strokeStyle = pal.primary;
+      c.lineWidth = 4.5;
+      c.stroke();
+    }
+    c.globalAlpha = tier === 0 ? 0.92 : 0.55;
     c.strokeStyle = pal.light;
-    c.lineWidth = 1.2;
+    c.lineWidth = 1.8;
     c.stroke();
     c.globalAlpha = 1;
   }
@@ -335,7 +350,7 @@ function renderBulletShape(c, b, opts = {}) {
     c.fillRect(-r * 1.6, -r * 0.18, r * 3.2, r * 0.36);
   } else {
     c.beginPath();
-    c.arc(b.kind === "missile" ? r * 0.5 : 0, 0, r * 0.4, 0, Math.PI * 2);
+    c.arc(b.kind === "missile" ? r * 0.5 : 0, 0, r * 0.48, 0, Math.PI * 2);
     c.fill();
   }
   c.restore();

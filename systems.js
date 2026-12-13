@@ -110,5 +110,54 @@ const SettingsSys = {
     });
 
     GodMode.syncUI();
+    if (typeof syncSettingsCollapse === "function") syncSettingsCollapse();
   }
 };
+
+// Settings groups collapse (default collapsed, header summary keeps
+// current values visible). Keys persist via settings.uiCollapsed.
+const SETTINGS_SECTIONS = [
+  ["setGeneral", "set-general-collapse-btn", "set-general-collapse-body", "set-general-summary"],
+  ["setDisplay", "set-display-collapse-btn", "set-display-collapse-body", "set-display-summary"],
+  ["setPromo", "set-promo-collapse-btn", "set-promo-collapse-body", "set-promo-summary"],
+  ["setAdvanced", "set-advanced-collapse-btn", "set-advanced-collapse-body", "set-advanced-summary"]
+];
+function syncSettingsCollapse() {
+  if (typeof document === "undefined" || !SaveSys?.data) return;
+  const s = SaveSys.data.settings || {};
+  const onOff = v => v ? "ON" : "OFF";
+  const qualityKey = { hd: "set_quality_hd", auto: "set_quality_auto", smooth: "set_quality_smooth" }[s.qualityMode] || "set_quality_auto";
+  const orientKey = { auto: "set_orient_auto", landscape: "set_orient_landscape", portrait: "set_orient_portrait" }[s.orientation] || "set_orient_auto";
+  let hotCustom = false;
+  try { hotCustom = !!localStorage.getItem("neon_hot_base"); } catch (e) {}
+  const promo = (typeof GodMode !== "undefined" && GodMode.isPromoActive && GodMode.isPromoActive())
+    ? t("promo_status_ok") : t("promo_status_no");
+  const summaries = {
+    setGeneral: `🔊 ${onOff(s.sfx)} · ✦ ${onOff(s.autoPickUpgrade)} · ${SaveSys.data.lang === "en" ? "EN" : "繁體中文"}`,
+    setDisplay: `✨${onOff(s.neonGlow)} · 🗺️${onOff(s.showMinimap)} · ${t(qualityKey)} · ${t(orientKey)}`,
+    setPromo: `${promo} · GOD ${onOff(s.showGodBtn)}`,
+    setAdvanced: hotCustom ? t("set_hot_custom") : t("set_hot_local")
+  };
+  SETTINGS_SECTIONS.forEach(([key, btnId, bodyId, sumId]) => {
+    const collapsed = typeof uiCollapsed === "function" ? uiCollapsed(key) : true;
+    const btn = document.getElementById(btnId);
+    const body = document.getElementById(bodyId);
+    const sum = document.getElementById(sumId);
+    if (btn) {
+      btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      btn.title = t(collapsed ? "section_expand" : "section_collapse");
+    }
+    if (body) {
+      body.classList.toggle("collapsed", collapsed);
+      body.setAttribute("aria-hidden", collapsed ? "true" : "false");
+      if ("inert" in body) body.inert = collapsed;
+    }
+    if (sum) sum.textContent = summaries[key] || "";
+  });
+}
+function toggleSettingsSection(key) {
+  if (typeof setUiCollapsed === "function" && typeof uiCollapsed === "function") {
+    setUiCollapsed(key, !uiCollapsed(key));
+  }
+  syncSettingsCollapse();
+}

@@ -70,6 +70,16 @@ const MP = {
     if (typeof NeonUI !== "undefined" && NeonUI.toast) NeonUI.toast(msg, tone || "cyan");
     else this.setStatus(msg);
   },
+  // Plane palette helpers (bulletid1 deleted these with the DIY
+  // block but left 6 call sites; enterLobby threw before unhide,
+  // so the MP button looked dead). Keep next to _toast.
+  _skinColor(skin) { return planePalette(skin || "vanguard").primary; },
+  _palette(skin) { return planePalette(skin || "vanguard"); },
+  // Plane palette helpers (bulletid1 deleted these with the DIY
+  // block but left 6 call sites; enterLobby threw before unhide,
+  // so the MP button looked dead). Keep next to _toast.
+  _skinColor(skin) { return planePalette(skin || "vanguard").primary; },
+  _palette(skin) { return planePalette(skin || "vanguard"); },
 
   ownLoadout() {
     const unlocked = (typeof SaveSys !== "undefined" &&
@@ -1117,26 +1127,35 @@ const MP = {
   },
 
   enterLobby() {
-    this.injectLobbyUI();
-    this.bindDynamicUI();
-    this.clearMatchTimers();
-    this.resetInput();
-    this.active = false;
-    this.finished = false;
-    this.phase = "lobby";
-    this.isHost = false;
-    this._resetSessionFlags();
+    // Unhide FIRST: a render/bind throw must never look like a dead
+    // MP button again (bulletid1 _skinColor regression). Errors
+    // surface as toast + console, lobby stays visible.
     document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
-    this.renderLobbyPlayers();
-    this.setStatus("—");
-    document.getElementById("mp-mode-select")?.classList.remove("hidden");
-    document.getElementById("mp-join-form")?.classList.add("hidden");
-    document.getElementById("mp-room-code-box")?.classList.add("hidden");
-    document.getElementById("mp-host-controls")?.classList.add("hidden");
-    const scroller = document.getElementById("mp-lobby-scroll");
-    if (scroller) scroller.scrollTop = 0;
-    this._syncLobbyCollapse();
-    this._syncLobbySummaries();
+    try {
+      this.injectLobbyUI();
+      this.bindDynamicUI();
+      this.clearMatchTimers();
+      this.resetInput();
+      this.active = false;
+      this.finished = false;
+      this.phase = "lobby";
+      this.isHost = false;
+      this._resetSessionFlags();
+      this.renderLobbyPlayers();
+      this.setStatus("—");
+      document.getElementById("mp-mode-select")?.classList.remove("hidden");
+      document.getElementById("mp-join-form")?.classList.add("hidden");
+      document.getElementById("mp-room-code-box")?.classList.add("hidden");
+      document.getElementById("mp-host-controls")?.classList.add("hidden");
+      const scroller = document.getElementById("mp-lobby-scroll");
+      if (scroller) scroller.scrollTop = 0;
+      this._syncLobbyCollapse();
+      this._syncLobbySummaries();
+      this._syncLobbyActions();
+    } catch (e) {
+      console.error("[MP] enterLobby failed", e);
+      this._toast(t("mp_error_generic") + ": " + (e && e.message ? e.message : e), "danger");
+    }
   },
 
   returnToLobby() {
@@ -2997,11 +3016,11 @@ const MP = {
         const pal = this._palette(owner?.skin || fx.skin || "vanguard");
         ctx.save();
         ctx.globalAlpha = (1 - k) * 0.95;
-        ctx.strokeStyle = pal.light; ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.arc(fx.x, fx.y, 4 + 16 * k, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = pal.primary; ctx.lineWidth = 1.4;
-        for (let sp = 0; sp < 6; sp++) {
-          const a = (sp / 6) * Math.PI * 2 + k * 1.5;
+        ctx.strokeStyle = pal.light; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(fx.x, fx.y, 4 + 22 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = pal.primary; ctx.lineWidth = 2;
+        for (let sp = 0; sp < 8; sp++) {
+          const a = (sp / 8) * Math.PI * 2 + k * 1.5;
           const r0 = 3 + 10 * k, r1 = r0 + 7 * (1 - k);
           ctx.beginPath();
           ctx.moveTo(fx.x + Math.cos(a) * r0, fx.y + Math.sin(a) * r0);
