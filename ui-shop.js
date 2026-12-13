@@ -12,7 +12,7 @@ function uiCollapsed(key) {
 function setUiCollapsed(key, collapsed) {
   if (!SaveSys.data.settings) SaveSys.data.settings = {};
   if (!SaveSys.data.settings.uiCollapsed || typeof SaveSys.data.settings.uiCollapsed !== "object") {
-    SaveSys.data.settings.uiCollapsed = { constellation: false, armory: false };
+    SaveSys.data.settings.uiCollapsed = { constellation: false, armory: false, mpPlane: true, mpAi: true, mpMatch: true };
   }
   SaveSys.data.settings.uiCollapsed[key] = !!collapsed;
   SaveSys.save();
