@@ -59,11 +59,6 @@ function closeTeleportGrid(resume = true) {
 }
 
 bindClick("start-btn", () => {
-  // Online DEPLOY gate: enter the live match, do NOT start an SP run.
-  if (typeof MP !== "undefined" && MP.active && MP._awaitingDeploy) {
-    MP.deployIntoMatch();
-    return;
-  }
   OrientationMgr.applyOnBattleStart();
   document.getElementById("menu-overlay")?.classList.add("hidden");
   state = "PLAY";
