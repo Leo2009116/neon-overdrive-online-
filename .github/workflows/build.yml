@@ -21,9 +21,9 @@ jobs:
           mkdir -p www
           cp index.html www/
           cp *.js www/
-          # 拆 file 之後嘅 loader 檔案必須齊全，缺任何一個就 fail deploy，
+          # loader 檔案必須齊全，缺任何一個就 fail deploy，
           # 唔好再靜靜哋 publish 一個撳唔到掣嘅 menu 出去
-          for f in audio.js god.js afk.js diy.js layout-editor.js engine-core.js engine-render.js ui-core.js ui-shop.js ui-build.js; do
+          for f in afk.js audio.js constellation.js data.js decor.js diy.js engine-core.js engine-render.js engine.js gacha.js god.js layout-editor.js main.js multiplayer.js net.js parry.js save.js sw.js systems.js ui-core.js ui-shop.js ui-teleport.js ui.js; do
             if [ ! -f "www/$f" ]; then
               echo "❌ 錯誤：www 入面找不到 $f，deploy 中止"
               exit 1
