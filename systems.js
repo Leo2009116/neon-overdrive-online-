@@ -144,6 +144,7 @@ const SettingsSys = {
 // current values visible). Keys persist via settings.uiCollapsed.
 const SETTINGS_SECTIONS = [
   ["setGeneral", "set-general-collapse-btn", "set-general-collapse-body", "set-general-summary"],
+  ["setAccount", "set-account-collapse-btn", "set-account-collapse-body", "set-account-summary"],
   ["setDisplay", "set-display-collapse-btn", "set-display-collapse-body", "set-display-summary"],
   ["setPromo", "set-promo-collapse-btn", "set-promo-collapse-body", "set-promo-summary"],
   ["setAdvanced", "set-advanced-collapse-btn", "set-advanced-collapse-body", "set-advanced-summary"]
@@ -159,7 +160,8 @@ function syncSettingsCollapse() {
   const promo = (typeof GodMode !== "undefined" && GodMode.isPromoActive && GodMode.isPromoActive())
     ? t("promo_status_ok") : t("promo_status_no");
   const summaries = {
-    setGeneral: `🔊 ${onOff(s.sfx)} · ✦ ${onOff(s.autoPickUpgrade)} · ${SaveSys.data.lang === "en" ? "EN" : "繁體中文"}`,
+    setGeneral: `🔊 ${onOff(s.sfx)} · ✦ ${onOff(s.autoPickUpgrade)}`,
+    setAccount: `${SaveSys.data.lang === "en" ? "EN" : "繁體中文"} · ${SaveSys.data.commanderName || t("btn_account")} · DIY`,
     setDisplay: `✨${onOff(s.neonGlow)} · 🗺️${onOff(s.showMinimap)} · ${t(qualityKey)} · ${t(orientKey)}`,
     setPromo: `${promo} · GOD ${onOff(s.showGodBtn)}`,
     setAdvanced: hotCustom ? t("set_hot_custom") : t("set_hot_local")

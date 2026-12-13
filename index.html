@@ -253,11 +253,11 @@
     box-shadow:inset 0 0 12px rgba(0,243,255,.12),0 0 10px rgba(0,243,255,.18)}
   .top-bar-actions .icon-btn::before{font-family:var(--font-cyber);color:var(--accent);
     text-shadow:0 0 9px currentColor}
-  #account-btn::before{content:"◉"} #open-diy-btn::before{content:"⬢"}
+  #set-account-btn::before{content:"◉"} #set-diy-btn::before{content:"⬢"}
   #open-afk-btn::before{content:"◐"} #open-gacha-btn::before{content:"✦";color:#ff7ac2}
   #open-mp-btn::before{content:"◎";color:#d8b4fe} #ach-btn::before{content:"♛";color:var(--warning)}
   #open-settings-btn::before{content:"⚙"} #help-btn::before{content:""}
-  #lang-switch-btn::before{content:"◎"}
+  #set-lang-btn::before{content:"◎"}
   #help-btn{color:#ff7ac2;text-shadow:0 0 10px rgba(255,0,127,.9)}
   /* Skin chips */
   .skin-chip{--skin-color:#00f3ff;padding:7px 13px;border-radius:0;
@@ -673,7 +673,7 @@
   @media (orientation:landscape) and (max-height:560px){
     .mp-lobby-panel{padding:10px 12px}
     .mp-lobby-head .sub,.mp-lobby-head .mp-rule{display:none}
-    #mp-loadout-select{grid-template-columns:repeat(5,minmax(0,1fr))}
+    #mp-loadout-select{grid-template-columns:repeat(4,minmax(0,1fr))}
   }
 
   /* ===== SETTINGS + PANEL SCROLL FIX (settingsfix1) =====
@@ -875,6 +875,26 @@
     .menu-tab{font-size:.66rem}
     .vital-track,.xp-track{width:132px}
   }
+
+  /* ===== UI-SETTINGS polish: hierarchy/spacing/states, no-glow feedback ===== */
+  :root{--space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;
+    --panel-bg:rgba(10,16,30,.96);--panel-border:rgba(0,243,255,.28)}
+  .top-bar-actions{gap:var(--space-2)}
+  .top-bar-actions .icon-btn{min-height:48px;padding:8px 14px}
+  #open-settings-btn{border-color:var(--accent);color:#fff;font-weight:900}
+  .menu-tab{min-height:60px;gap:var(--space-1)}
+  .menu-tabbar{gap:var(--space-2)}
+  button{transition:transform .12s ease,background-color .12s ease,border-color .12s ease,opacity .12s ease}
+  button:active:not(:disabled){transform:scale(.95)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .setting-row{min-height:52px;gap:var(--space-3)}
+  .setting-row .icon-btn{min-height:48px;min-width:96px;padding:8px 14px;font-weight:900}
+  .settings-section{margin-bottom:var(--space-2)}
+  .settings-section-btn{min-height:52px}
+  .settings-section-summary{font-variant-numeric:tabular-nums;color:#d9f6ff}
+  .quick-tile:active{transform:scale(.95)}
+  @media (prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){transform:none}}
 </style>
 </head>
 <body data-state="MENU" class="no-glow">
@@ -1007,11 +1027,9 @@
         <p class="sub" style="margin-bottom:0;" data-i18n="sub_title">2.5D 霓虹彈幕生存 × DIY 戰機 × 多人團隊對戰</p>
       </div>
       <div class="top-bar-actions">
-        <button type="button" class="icon-btn" id="account-btn"><span id="account-name-txt" data-i18n="btn_account">[存檔]</span></button>
         <button type="button" class="icon-btn" id="open-afk-btn" style="border-color:var(--success);color:var(--success);">AFK (<span id="afk-menu-badge">0</span>)</button>
         <button type="button" class="icon-btn" id="open-settings-btn"><span data-i18n="btn_settings">設置</span></button>
         <button type="button" class="icon-btn" id="help-btn">?</button>
-        <button type="button" class="icon-btn" id="lang-switch-btn">中/EN</button>
       </div>
     </div>
 
@@ -1041,7 +1059,6 @@
       <button type="button" class="menu-tab" id="open-gacha-btn"><span class="tab-ico">⬢</span><span data-i18n="btn_gacha">抽獎</span></button>
       <button type="button" class="menu-tab" id="tab-armory-btn"><span class="tab-ico">⚔</span><span data-i18n="tab_armory">強化</span></button>
       <button type="button" class="menu-tab" id="tab-cons-btn"><span class="tab-ico">✦</span><span data-i18n="tab_cons">命座</span></button>
-      <button type="button" class="menu-tab" id="open-diy-btn"><span class="tab-ico">⬡</span><span>DIY</span></button>
       <button type="button" class="menu-tab" id="ach-btn"><span class="tab-ico">♛</span><span data-i18n="btn_ach">成就</span></button>
     </nav>
 
@@ -1213,7 +1230,15 @@
     <div class="setting-row"><span data-i18n="set_sfx">🔊 遊戲音效</span><button type="button" class="icon-btn" id="set-sfx-btn">ON</button></div>
     <div class="setting-row"><span data-i18n="set_haptics">📳 震動回饋</span><button type="button" class="icon-btn" id="set-haptics-btn" aria-pressed="true">ON</button></div>
     <div class="setting-row"><span data-i18n="set_auto_pick">✦ 三選一自動選擇</span><button type="button" class="icon-btn" id="set-auto-pick-btn" aria-pressed="false">OFF</button></div>
+        </div></div>
+      </div>
+      <div class="settings-section">
+        <button type="button" class="section-collapse-btn settings-section-btn" id="set-account-collapse-btn" aria-expanded="false" aria-controls="set-account-collapse-body"><span class="settings-section-title" data-i18n="set_group_account">◎ 語言 / 帳戶 / DIY</span><span class="settings-section-summary" id="set-account-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
+        <div class="collapsible-body collapsed" id="set-account-collapse-body"><div class="settings-section-inner">
     <div class="setting-row"><span data-i18n="set_lang">🌐 介面語言</span><button type="button" class="icon-btn" id="set-lang-btn">繁體中文 / EN</button></div>
+    <div class="setting-row"><span data-i18n="set_account">◉ 帳戶 / 存檔</span><button type="button" class="icon-btn" id="set-account-btn"><span id="account-name-txt" data-i18n="btn_account">[存檔]</span></button></div>
+    <div class="setting-row"><span data-i18n="set_diy">⬡ DIY 按鍵佈局</span><button type="button" class="icon-btn" id="set-diy-btn" data-i18n="set_diy_open">開啟</button></div>
+    <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_diy_note">只限戰鬥前調整；戰鬥中鎖定</div>
         </div></div>
       </div>
       <div class="settings-section">
@@ -1419,7 +1444,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-mega1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261213-uisettings1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
