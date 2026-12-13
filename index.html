@@ -646,6 +646,10 @@
       <button type="button" class="icon-btn" id="mp-copy-code-btn" style="margin-top:6px;border-color:var(--warning);color:var(--warning);" data-i18n="mp_copy">📋 複製房間碼</button>
     </div>
 
+    <label style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;margin-top:12px;border:1.5px solid var(--accent);border-radius:10px;background:rgba(0,243,255,.07);font-family:var(--font-cyber);flex-wrap:wrap;">
+      <span data-i18n="mp_my_plane">🛩️ 我嘅戰機（帶入聯機）</span>
+      <select id="mp-loadout-select" style="background:#0f172a;color:#fff;border:1.5px solid var(--accent);padding:8px 10px;border-radius:8px;font-family:inherit;font-weight:900;min-height:40px;max-width:100%;"></select>
+    </label>
     <div style="font-size:.75rem;color:var(--text-muted);margin-top:12px;margin-bottom:4px;" data-i18n="mp_players">玩家列表：</div>
     <div id="mp-player-list" style="max-height:180px;overflow-y:auto;"></div>
 
@@ -937,7 +941,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-serverauth1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261213-serverauth60hz1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {

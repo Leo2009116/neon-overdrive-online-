@@ -141,20 +141,38 @@
   }
 
 
+  // Shield color follows each plane's own palette. Variants are
+  // distinct per plane where base hull colors repeat (phantom/void,
+  // vanguard/tempest, gold/starlight).
+  const SHIELD_COLORS = {
+    vanguard: "#00f3ff", phantom: "#b829ff", crimson: "#ff0055",
+    gold: "#ffee00", emerald: "#00ff9d", starlight: "#fff3b0",
+    void: "#7c3aed", tempest: "#38bdf8", nova: "#ff80bf"
+  };
+  function shieldColorFor(model) {
+    return SHIELD_COLORS[model] || SHIELD_COLORS.vanguard;
+  }
+
   // Shield follows the plane silhouette: a scaled hull outline plus a
   // miniature hull-shaped core. No circular bubble/ring for any plane.
-  function drawShieldOutline(ctx, model, r, color, alpha = 0.9, pulse = 0) {
+  // Inner outline = plane color; optional outer accent = team color
+  // (multiplayer readability without hiding the plane's identity).
+  function drawShieldOutline(ctx, model, r, color, alpha = 0.9, pulse = 0, teamColor = null) {
+    const planeColor = color || shieldColorFor(model);
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = color;
     ctx.lineJoin = "round"; ctx.lineCap = "round";
-    ctx.shadowColor = color; ctx.shadowBlur = 10;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = planeColor;
+    ctx.shadowColor = planeColor; ctx.shadowBlur = 10;
     ctx.lineWidth = 2;
-    drawShipModel(ctx, model, color, r * (1.28 + pulse));
+    drawShipModel(ctx, model, planeColor, r * (1.28 + pulse));
     ctx.stroke();
-    ctx.globalAlpha = alpha * 0.45;
+    const outer = teamColor || planeColor;
+    ctx.globalAlpha = alpha * (teamColor ? 0.38 : 0.45);
+    ctx.strokeStyle = outer;
+    ctx.shadowColor = outer; ctx.shadowBlur = 8;
     ctx.lineWidth = 1.2;
-    drawShipModel(ctx, model, color, r * (1.48 + pulse));
+    drawShipModel(ctx, model, outer, r * (1.48 + pulse));
     ctx.stroke();
     ctx.restore();
   }
@@ -168,7 +186,8 @@
   }
 
   window.NeonDecor = {
-    growthStage, GROWTH, drawShieldOutline, drawPlaneCore, drawShipModel,
+    growthStage, GROWTH, SHIELD_COLORS, shieldColorFor,
+    drawShieldOutline, drawPlaneCore, drawShipModel,
     maxDpr: 3,
     bgColor: "#04060c",
     buildingColors: { TURRET: "#ff0055", TESLA: "#00f3ff", HEAL: "#00ff9d", MINER: "#ffee00", WALL: "#38bdf8", VORTEX: "#b829ff" },
@@ -187,10 +206,12 @@
       drawShipModel(ctx, skin.model || "vanguard", accent, player.r || 16);
       ctx.fillStyle = "#060a14"; ctx.fill();
       drawGlowStroke(ctx, accent, 2.2, 6, lowGlow);
-      drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, "#fff");
+      const shieldCol = shieldColorFor(skin.model || skin.id || "vanguard");
+      drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, shieldCol);
       if (player.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
-        drawShieldOutline(ctx, skin.model || "vanguard", (player.r || 16) * (1 + stage * 0.05), "#00f3ff", 0.92, pulse);
+        drawShieldOutline(ctx, skin.model || "vanguard",
+          (player.r || 16) * (1 + stage * 0.05), shieldCol, 0.92, pulse);
       }
       ctx.restore();
     },
@@ -309,16 +330,21 @@
       ctx.scale(1, 0.86);
       ctx.lineJoin = "round";
       const teamCol = p.team === "red" ? "#ff0055" : "#00aaff";
+      // Plane identity first: hull/core/shield in the plane's own
+      // color; team stays readable via name/HP + shield outer accent.
+      const planeCol = p.skinColor || shieldColorFor(p.skin || "vanguard");
+      const shieldCol = shieldColorFor(p.skin || "vanguard");
       const stage = growthStage(p);
-      drawGrowth(ctx, p.skin || "vanguard", p.skinColor || teamCol, 16, stage, performance.now());
+      drawGrowth(ctx, p.skin || "vanguard", planeCol, 16, stage, performance.now());
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
-      drawShipModel(ctx, p.skin || "vanguard", teamCol, 16);
+      drawShipModel(ctx, p.skin || "vanguard", planeCol, 16);
       ctx.fillStyle = "#060a14"; ctx.fill();
-      drawGlowStroke(ctx, teamCol, 2.2, 6, lowGlow);
-      drawPlaneCore(ctx, p.skin || "vanguard", 16, "#fff");
+      drawGlowStroke(ctx, planeCol, 2.2, 6, lowGlow);
+      drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol);
       if (p.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
-        drawShieldOutline(ctx, p.skin || "vanguard", 16 * (1 + stage * 0.05), "#00f3ff", 0.92, pulse);
+        drawShieldOutline(ctx, p.skin || "vanguard",
+          16 * (1 + stage * 0.05), shieldCol, 0.92, pulse, teamCol);
       }
       ctx.restore();
       ctx.save();
