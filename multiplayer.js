@@ -1128,6 +1128,7 @@ const MP = {
     // MP button again (bulletid1 _skinColor regression). Errors
     // surface as toast + console, lobby stays visible.
     document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
+    document.getElementById("menu-overlay")?.classList.add("hidden");
     try {
       this.injectLobbyUI();
       this.bindDynamicUI();
@@ -2070,6 +2071,7 @@ const MP = {
     this._resetReadyAll();
     document.getElementById("mp-lobby-overlay")?.classList.add("hidden");
     document.getElementById("mp-result-overlay")?.classList.add("hidden");
+    document.getElementById("menu-overlay")?.classList.add("hidden");
     document.getElementById("mp-hud")?.classList.remove("hidden");
     document.getElementById("hud")?.classList.add("hidden");
     document.getElementById("active-skills-hud")?.classList.remove("hidden");
@@ -2706,6 +2708,7 @@ const MP = {
           row.className = "kd-row" + (mvp && pl.id === mvp.id ? " kd-mvp" : "");
           row.style.border = `1px solid ${pl.team === "red" ? "rgba(255,0,85,.55)" : "rgba(0,170,255,.55)"}`;
           const nameSpan = document.createElement("span");
+      nameSpan.style.cssText = "flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
           // Remote names: textContent only, never innerHTML.
           nameSpan.textContent = `${pl.team === "red" ? "🔴" : "🔵"} ${pl.name}${pl.id === this.myId ? " " + t("mp_you") : ""}${mvp && pl.id === mvp.id ? " 🏆" : ""}`;
           const kdSpan = document.createElement("span");
@@ -2819,7 +2822,7 @@ const MP = {
     box.innerHTML = "";
     Object.entries(this.players).forEach(([id, p]) => {
       const div = document.createElement("div");
-      div.style.cssText = `padding:8px;border-radius:8px;margin-bottom:6px;border:1.5px solid ${p.team === "red" ? "#ff0055" : "#00aaff"};background:rgba(12,18,34,.9);font-size:.82rem;display:flex;justify-content:space-between;`;
+      div.style.cssText = `padding:8px;border-radius:8px;margin-bottom:6px;border:1.5px solid ${p.team === "red" ? "#ff0055" : "#00aaff"};background:rgba(12,18,34,.9);font-size:.82rem;display:flex;justify-content:space-between;align-items:center;gap:8px;`;
       // 玩家名係遠端輸入，唔可以用 innerHTML，否則可以注入 HTML。
       if (p.connected === false) div.style.opacity = "0.55";
       const nameSpan = document.createElement("span");
@@ -2834,6 +2837,7 @@ const MP = {
       const teamSpan = document.createElement("span");
       teamSpan.style.color = p.team === "red" ? "#ff0055" : "#00aaff";
       teamSpan.style.fontWeight = "800";
+      teamSpan.style.flex = "0 0 auto";
       teamSpan.textContent = p.team === "red" ? "RED" : "BLUE";
       const readySpan = document.createElement("span");
       readySpan.className = "mp-ready-badge" + (p.ready ? " on" : "");

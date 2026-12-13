@@ -30,7 +30,7 @@ const AchievementSys = {
       Math.floor(Number(data.coins) || 0) + reward));
     data.achievementsClaimed.push(id);
     SaveSys.save();
-    this.showToast(ach);
+    if (!already) this.showToast(ach); // retro-pay silently, never re-pop
     if (typeof updateMenuText === "function") updateMenuText();
     return true;
   },

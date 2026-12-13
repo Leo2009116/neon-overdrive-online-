@@ -483,6 +483,10 @@ const InputSys = {
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code))
         e.preventDefault();
       if (!e.repeat && ["Space", "KeyJ", "KeyE"].includes(e.code)) this._skill(e.code);
+      if (!e.repeat && e.code === "Escape") {
+        if (this.inMp()) MP.exitLobby();
+        else if (state === "PLAY") document.getElementById("hud-exit-btn")?.click();
+      }
       this._changed();
     });
     window.addEventListener("keyup", e => {
