@@ -60,6 +60,8 @@ bindClick("pause-diy-btn", () => { DiySys.open(); });
 
 function openSettingsModal() {
   document.getElementById("settings-overlay")?.classList.remove("hidden");
+  const scroller = document.getElementById("settings-scroll");
+  if (scroller) scroller.scrollTop = 0;
   SettingsSys.syncUI();
   const passInput = document.getElementById("set-god-pass-input");
   const passMsg = document.getElementById("set-pass-msg");
@@ -137,6 +139,11 @@ bindClick("set-auto-pick-btn", () => {
   if (SaveSys.data.settings.autoPickUpgrade && typeof autoResolveLevelUp === "function") autoResolveLevelUp();
 });
 bindClick("armory-collapse-btn", () => { if (typeof toggleArmoryCollapse === "function") toggleArmoryCollapse(); });
+[["set-general-collapse-btn", "setGeneral"], ["set-display-collapse-btn", "setDisplay"],
+ ["set-promo-collapse-btn", "setPromo"], ["set-advanced-collapse-btn", "setAdvanced"]]
+ .forEach(([id, key]) => bindClick(id, () => {
+   if (typeof toggleSettingsSection === "function") toggleSettingsSection(key);
+ }));
 bindClick("set-god-vis-btn", () => {
   // Turning GOD visibility ON is promo-only; turning off always allowed.
   if (!SaveSys.data.settings.showGodBtn && !requirePromoCode()) return;
@@ -155,6 +162,7 @@ bindClick("set-god-off-btn", () => {
   GodMode.disableAll();
   const msg = document.getElementById("set-pass-msg");
   if (msg) { msg.textContent = t("msg_god_off"); msg.style.color = "var(--warning)"; }
+  SettingsSys.syncUI();
 });
 bindClick("set-reset-btn", async () => {
   if (await NeonUI.confirm(t("msg_reset_confirm"), { danger: true })) {
@@ -206,6 +214,7 @@ bindClick("hot-base-save-btn", async () => {
     msg.textContent = t("msg_save_fail") + e.message;
     msg.style.color = "var(--danger)";
   }
+  SettingsSys.syncUI();
 });
 
 bindClick("account-btn", () => {

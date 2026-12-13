@@ -124,7 +124,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     ach_paid: "已入帳", ach_locked: "未解鎖", ach_reward: "獎勵",
     neon_confirm: "確定", neon_cancel: "取消", neon_ok: "明白", neon_close: "關閉",
     cons_stats_spd: "速度", cons_stats_dmg: "傷害", cons_next: "下一命座", cons_unlock_hint: "抽獎解鎖呢部機體",
-    lvl_pending: "仲有升級次數", lvl_stack: "目前疊層", set_auto_pick: "✦ 三選一自動選擇", set_quality: "◈ 畫面清晰度", set_quality_hd: "清晰 HD", set_quality_auto: "平衡 Auto", set_quality_smooth: "流暢", set_quality_note: "平衡 Auto 預設；戰鬥中切換會喺暫停／下一局生效", lvl_auto_pick: "自動選擇", lvl_auto_picked: "系統自動選擇：", section_expand: "展開", section_collapse: "摺疊",
+    lvl_pending: "仲有升級次數", lvl_stack: "目前疊層", set_auto_pick: "✦ 三選一自動選擇", set_quality: "◈ 畫面清晰度", set_quality_hd: "清晰 HD", set_quality_auto: "平衡 Auto", set_quality_smooth: "流暢", set_quality_note: "平衡 Auto 預設；戰鬥中切換會喺暫停／下一局生效", lvl_auto_pick: "自動選擇", lvl_auto_picked: "系統自動選擇：", section_expand: "展開", section_collapse: "摺疊", set_group_general: "⚙ 一般", set_group_display: "◈ 畫面與方向", set_group_promo: "🎟 特權 / Promo", set_group_advanced: "📡 進階與存檔", set_hot_local: "只用本地", set_hot_custom: "自訂伺服器",
 
   },
   en: {
@@ -252,7 +252,7 @@ layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     ach_paid: "PAID", ach_locked: "LOCKED", ach_reward: "Reward",
     neon_confirm: "CONFIRM", neon_cancel: "CANCEL", neon_ok: "OK", neon_close: "CLOSE",
     cons_stats_spd: "SPD", cons_stats_dmg: "DMG", cons_next: "NEXT", cons_unlock_hint: "Unlock this hull in gacha",
-    lvl_pending: "Upgrades left", lvl_stack: "Current stack", set_auto_pick: "✦ Auto-pick level-up", set_quality: "◈ Display Clarity", set_quality_hd: "HD", set_quality_auto: "Balanced Auto", set_quality_smooth: "Smooth", set_quality_note: "Balanced Auto is default; mid-battle changes apply on pause / next run", lvl_auto_pick: "AUTO-PICK", lvl_auto_picked: "Auto-picked: ", section_expand: "Expand", section_collapse: "Collapse",
+    lvl_pending: "Upgrades left", lvl_stack: "Current stack", set_auto_pick: "✦ Auto-pick level-up", set_quality: "◈ Display Clarity", set_quality_hd: "HD", set_quality_auto: "Balanced Auto", set_quality_smooth: "Smooth", set_quality_note: "Balanced Auto is default; mid-battle changes apply on pause / next run", lvl_auto_pick: "AUTO-PICK", lvl_auto_picked: "Auto-picked: ", section_expand: "Expand", section_collapse: "Collapse", set_group_general: "⚙ General", set_group_display: "◈ Display & Orientation", set_group_promo: "🎟 Privileges / Promo", set_group_advanced: "📡 Advanced & Save", set_hot_local: "Local only", set_hot_custom: "Custom server",
 
   }
 };

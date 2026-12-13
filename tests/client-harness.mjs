@@ -23,8 +23,48 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261213-bulletid1') && read("sw.js").includes('20261213-bulletid1'),
+assert.ok(html.includes('20261213-settingsfix1') && read("sw.js").includes('20261213-settingsfix1'),
   "VERSION bumped in index + sw");
+// Settings collapse + scroll structure (settingsfix1)
+for (const needed of ["settings-scroll", "settings-actions", "set-general-collapse-btn",
+                      "set-display-collapse-btn", "set-promo-collapse-btn",
+                      "set-advanced-collapse-btn", "set-general-summary",
+                      "hot-base-input", "hot-base-save-btn", "set-reset-btn"]) {
+  assert.ok(html.includes(needed), `settings missing ${needed}`);
+}
+for (const g of ["general", "display", "promo", "advanced"]) {
+  assert.ok(html.includes(`aria-expanded="false" aria-controls="set-${g}-collapse-body"`),
+    `settings ${g} collapsed by default`);
+  assert.ok(html.includes(`class="collapsible-body collapsed" id="set-${g}-collapse-body"`),
+    `settings ${g} body collapsed`);
+}
+for (const css of [".settings-panel{", "100dvh", "safe-area-inset-bottom",
+                   ".settings-scroll{", "touch-action:pan-y",
+                   ".modal-overlay>.panel:not(.mp-lobby-panel)",
+                   "#teleport-overlay{overflow-y:auto"]) {
+  assert.ok(html.includes(css), `panel scroll css missing ${css}`);
+}
+// Orphan MP method guard: every this._x( call must be defined in
+// multiplayer.js (bulletid1 deleted _skinColor/_palette, dead MP btn).
+{
+  const mp = read("multiplayer.js");
+  const called = new Set([...mp.matchAll(/this\.(_\w+)\(/g)].map(m => m[1]));
+  for (const name of called) {
+    assert.ok(mp.includes("\n  " + name + "(") || mp.includes("\n  " + name + ":"),
+      `MP.${name} called but not defined`);
+  }
+  assert.ok(mp.includes("_skinColor(skin)") && mp.includes("_palette(skin)"),
+    "palette helpers restored");
+}
+// VFX heavy but capped/tiered
+{
+  const decor = read("decor.js"), core = read("engine-core.js"), eng = read("engine.js");
+  assert.ok(decor.includes("drawArmorLayers"), "armor layers");
+  assert.ok(core.includes("tier <= 1 && density <= 130"), "bullet trail tier/density gate");
+  assert.ok(core.includes("density <= 90"), "bullet glow density gate");
+  assert.ok(eng.includes("[8, 6, 3, 0]"), "muzzle cap by tier");
+  assert.ok(eng.includes("[180, 130, 80, 45]"), "particle cap by tier");
+}
 
 // ---- vm sandbox ----
 const elements = new Map();
@@ -147,7 +187,8 @@ const testCode = `
   // --- collapse defaults / migration / persist ---
   const fresh = SaveSys.sanitize({});
   assert.deepEqual(fresh.settings.uiCollapsed,
-    { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true });
+    { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true,
+      setGeneral: true, setDisplay: true, setPromo: true, setAdvanced: true });
   assert.equal(fresh.settings.uiCollapseVer, 1);
   assert.equal(fresh.diy, undefined, "no diy in save");
   const legacy = SaveSys.sanitize({
@@ -163,6 +204,14 @@ const testCode = `
   });
   assert.equal(migrated.settings.uiCollapsed.constellation, false, "toggle persists after migration");
   assert.equal(migrated.settings.uiCollapsed.mpPlane, false);
+  // Settings groups: old save (no keys) defaults collapsed, explicit
+  // expanded persists, old five keys not reset.
+  assert.equal(migrated.settings.uiCollapsed.setGeneral, true, "settings default collapsed");
+  const setMigrated = SaveSys.sanitize({ settings: { uiCollapseVer: 1,
+    uiCollapsed: { armory: false, setDisplay: false, setPromo: true } } });
+  assert.equal(setMigrated.settings.uiCollapsed.armory, false, "old key preserved");
+  assert.equal(setMigrated.settings.uiCollapsed.setDisplay, false, "settings toggle persists");
+  assert.equal(setMigrated.settings.uiCollapsed.setAdvanced, true);
 
   // --- DIY lock states ---
   MP.active = false; state = "MENU";
@@ -184,6 +233,16 @@ const testCode = `
   // --- loadout wire: only {skin, cons} ---
   const lo = MP.ownLoadout();
   assert.deepEqual(Object.keys(lo).sort(), ["cons", "skin"]);
+
+  // --- MP button path: enterLobby must unhide lobby, not throw ---
+  assert.equal(typeof MP._skinColor, "function");
+  assert.equal(typeof MP._palette, "function");
+  assert.equal(MP._skinColor("nova"), planePalette("nova").primary);
+  document.getElementById("mp-lobby-overlay").classList.add("hidden");
+  MP.enterLobby();
+  assert.equal(document.getElementById("mp-lobby-overlay").classList.contains("hidden"), false,
+    "enterLobby unhides lobby");
+  assert.equal(MP.phase, "lobby");
 
   // --- ready UI logic ---
   MP.myId = "me"; MP.ownerId = "me"; MP.isHost = true;

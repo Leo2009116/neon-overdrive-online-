@@ -17,7 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true } },
+    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setDisplay: true, setPromo: true, setAdvanced: true } },
     mpFirstWin: false,
     uiLayout: {}
   },
@@ -96,13 +96,19 @@ const SaveSys = {
       // section resets to collapsed once; later toggles persist.
       uiCollapseVer: Math.max(1, Math.floor(num(ps.uiCollapseVer, 0, 0, 99))),
       uiCollapsed: (Math.floor(num(ps.uiCollapseVer, 0, 0, 99)) < 1)
-        ? { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true }
+        ? { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setDisplay: true, setPromo: true, setAdvanced: true }
         : {
             constellation: rawCollapsed.constellation === undefined ? true : !!rawCollapsed.constellation,
             armory: rawCollapsed.armory === undefined ? true : !!rawCollapsed.armory,
             mpPlane: rawCollapsed.mpPlane === undefined ? true : !!rawCollapsed.mpPlane,
             mpAi: rawCollapsed.mpAi === undefined ? true : !!rawCollapsed.mpAi,
-            mpMatch: rawCollapsed.mpMatch === undefined ? true : !!rawCollapsed.mpMatch
+            mpMatch: rawCollapsed.mpMatch === undefined ? true : !!rawCollapsed.mpMatch,
+            // Settings groups: undefined (old save) = collapsed once,
+            // later toggles persist; old five keys untouched.
+            setGeneral: rawCollapsed.setGeneral === undefined ? true : !!rawCollapsed.setGeneral,
+            setDisplay: rawCollapsed.setDisplay === undefined ? true : !!rawCollapsed.setDisplay,
+            setPromo: rawCollapsed.setPromo === undefined ? true : !!rawCollapsed.setPromo,
+            setAdvanced: rawCollapsed.setAdvanced === undefined ? true : !!rawCollapsed.setAdvanced
           }
     };
     // Legacy diy bullet fields (shape/traj/scale/color) are ignored:

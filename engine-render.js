@@ -145,7 +145,7 @@ function drawMuzzleFlashes(glowOn) {
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   for (const m of muzzleFlashes) {
     const a = Math.max(0, Math.min(1, m.life));
-    const sc = (m.scale || 1) * (0.8 + (1 - a) * 0.55);
+    const sc = (m.scale || 1) * (1.05 + (1 - a) * 0.7);
     ctx.save();
     ctx.translate(m.x, m.y);
     ctx.rotate(m.angle || 0);
@@ -156,16 +156,16 @@ function drawMuzzleFlashes(glowOn) {
       if (glowOn) {
         ctx.globalAlpha = a * 0.22;
         ctx.strokeStyle = m.color || currentPlanePalette().primary;
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 7;
         ctx.beginPath();
-        ctx.moveTo(ox, -w); ctx.lineTo(ox + 7, 0); ctx.lineTo(ox, w);
+        ctx.moveTo(ox, -w); ctx.lineTo(ox + 9, 0); ctx.lineTo(ox, w);
         ctx.stroke();
       }
       ctx.globalAlpha = a;
       ctx.strokeStyle = k === 0 ? "#ffffff" : (m.color || currentPlanePalette().primary);
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(ox, -w); ctx.lineTo(ox + 7, 0); ctx.lineTo(ox, w);
+      ctx.moveTo(ox, -w); ctx.lineTo(ox + 9, 0); ctx.lineTo(ox, w);
       ctx.stroke();
     }
     ctx.restore();
@@ -419,7 +419,7 @@ function draw() {
     }
     ctx.strokeStyle = s.color;
     ctx.globalAlpha = Math.max(0, Math.min(1, s.alpha));
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.8;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
   });
