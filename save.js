@@ -35,7 +35,10 @@ const SaveSys = {
       return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
     };
     const lvl = v => Math.floor(num(v, 0, 0, 999));
-    const out = Object.assign({}, this.data, parsed);
+    // Whitelist construction: unknown/imported fields never persist
+    // (a 50KB junk field used to be stored verbatim and could fill
+    // the localStorage quota, silently breaking all future saves).
+    const out = {};
     out.commanderName = String(parsed.commanderName || "Commander").slice(0, 24) || "Commander";
     out.coins = Math.floor(num(parsed.coins, 300, 0, 999999999));
     out.dmgLvl = lvl(parsed.dmgLvl); out.hpLvl = lvl(parsed.hpLvl);
@@ -53,7 +56,7 @@ const SaveSys = {
     BASE_UNLOCKED_SKINS.forEach(id => {
       if (!out.unlockedSkins.includes(id)) out.unlockedSkins.push(id);
     });
-    if (!validIds.includes(out.selectedSkin)) out.selectedSkin = DEFAULT_SKIN;
+    out.selectedSkin = validIds.includes(parsed.selectedSkin) ? parsed.selectedSkin : DEFAULT_SKIN;
     // Constellations C0-C6 per plane. Migrate legacy duplicate counts
     // (skinDupes / duplicateSkins / skinCounts) if an old save has them:
     // copies beyond the first become constellation levels.
@@ -73,8 +76,9 @@ const SaveSys = {
         if (!out.unlockedSkins.includes(id)) out.unlockedSkins.push(id);
       }
     });
+    const knownAch = new Set((typeof ACHIEVEMENTS_LIST !== "undefined" ? ACHIEVEMENTS_LIST : []).map(a => a.id));
     out.achievements = Array.isArray(parsed.achievements)
-      ? parsed.achievements.filter(a => typeof a === "string").slice(0, 500) : [];
+      ? [...new Set(parsed.achievements.filter(a => knownAch.has(a)))] : [];
     const ps = (parsed.settings && typeof parsed.settings === "object") ? parsed.settings : {};
     out.settings = {
       sfx: ps.sfx !== false, neonGlow: ps.neonGlow !== false,
@@ -91,8 +95,22 @@ const SaveSys = {
       turretShape: ["HEX", "CIRCLE", "TRI", "DIAMOND", "OCTA", "STAR", "HEART", "HEX"].includes(pd.turretShape) ? pd.turretShape : "HEX",
       turretColor: color(pd.turretColor, "#00ff9d")
     };
-    out.uiLayout = (parsed.uiLayout && typeof parsed.uiLayout === "object" && !Array.isArray(parsed.uiLayout))
+    // uiLayout: known button ids only, every value clamped.
+    out.uiLayout = {};
+    const LAYOUT_IDS = ["parry-btn","nova-btn","dash-btn","afk-Quick-btn","build-fab-wrap",
+      "hud-exit-btn","hud-afk-btn","hud-diy-btn","hud-settings-btn","hud-fullscreen-btn","hud-god-btn"];
+    const rawLayout = (parsed.uiLayout && typeof parsed.uiLayout === "object" && !Array.isArray(parsed.uiLayout))
       ? parsed.uiLayout : {};
+    LAYOUT_IDS.forEach(id => {
+      const v = rawLayout[id];
+      if (!v || typeof v !== "object") return;
+      out.uiLayout[id] = {
+        scale: num(v.scale, 1, 0.7, 1.6), x: num(v.x, 0, -900, 900),
+        y: num(v.y, 0, -900, 900), opacity: num(v.opacity, 1, 0.25, 1)
+      };
+    });
+    // Selected plane must actually be unlocked (import exploit).
+    if (!out.unlockedSkins.includes(out.selectedSkin)) out.selectedSkin = DEFAULT_SKIN;
     return out;
   },
 
@@ -106,8 +124,8 @@ const SaveSys = {
   },
 
   save() {
-    try { localStorage.setItem(this.key, JSON.stringify(this.data)); }
-    catch (e) { console.warn("[SaveSys] save failed:", e); }
+    try { localStorage.setItem(this.key, JSON.stringify(this.data)); return true; }
+    catch (e) { console.warn("[SaveSys] save failed:", e); return false; }
   },
 
   exportCode() {
@@ -117,13 +135,16 @@ const SaveSys = {
 
   importCode(str) {
     try {
-      const json = decodeURIComponent(atob(String(str || "").trim()));
+      const code = String(str || "").trim();
+      if (!code || code.length > 131072) return false; // 128KB cap
+      const json = decodeURIComponent(atob(code));
       const parsed = JSON.parse(json);
       if (!parsed || typeof parsed.coins !== "number" || !Number.isFinite(parsed.coins)) return false;
       const clean = this.sanitize(parsed);
       if (!clean) return false;
+      const prev = this.data;
       this.data = clean;
-      this.save();
+      if (!this.save()) { this.data = prev; return false; } // quota: roll back
       return true;
     } catch (e) { console.warn("[SaveSys] import failed:", e); }
     return false;

@@ -21,6 +21,14 @@
 // ============================================================
 
 const MAX_PLAYERS = 6; // host + 5 clients
+// Abuse caps: protect the free daily quota + host CPU. Legit traffic
+// is host state 20Hz / client input 30Hz, so these have burst headroom.
+const MAX_MSG_BYTES = { host: 32768, client: 4096 };
+const RATE = { host: { perSec: 40, burst: 80 }, client: { perSec: 70, burst: 120 } };
+const ALLOWED_TYPES = {
+  host: new Set(["welcome", "lobby", "start", "state", "error"]),
+  client: new Set(["join", "input", "skill", "afk", "god", "leave"])
+};
 
 function randId(prefix) {
   return prefix + Math.random().toString(36).slice(2, 10) +
@@ -31,6 +39,19 @@ export class Room {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    this._buckets = new Map(); // ws -> {tokens, at}; resets on hibernation (fine)
+  }
+
+  _allowRate(ws, role) {
+    const cfg = RATE[role] || RATE.client;
+    const now = Date.now();
+    let b = this._buckets.get(ws);
+    if (!b) { b = { tokens: cfg.burst, at: now }; this._buckets.set(ws, b); }
+    b.tokens = Math.min(cfg.burst, b.tokens + ((now - b.at) / 1000) * cfg.perSec);
+    b.at = now;
+    if (b.tokens < 1) return false;
+    b.tokens -= 1;
+    return true;
   }
 
   sockets() {
@@ -93,7 +114,16 @@ export class Room {
 
   webSocketMessage(ws, message) {
     const me = this.meta(ws);
-    if (!me.id) return;
+    if (!me.id || me.closed) return;
+    const size = typeof message === "string" ? message.length : (message?.byteLength || 0);
+    if (size > (MAX_MSG_BYTES[me.role] || MAX_MSG_BYTES.client)) {
+      try { ws.close(4009, "message-too-large"); } catch (e) {}
+      return;
+    }
+    if (!this._allowRate(ws, me.role)) {
+      try { ws.close(4008, "rate-limit"); } catch (e) {}
+      return;
+    }
     let msg;
     try { msg = JSON.parse(message); } catch (e) { return; }
     if (!msg || typeof msg !== "object") return;
@@ -105,6 +135,8 @@ export class Room {
       return;
     }
     if (!("data" in msg)) return;
+    const dtype = msg.data && typeof msg.data === "object" ? msg.data.type : null;
+    if (!ALLOWED_TYPES[me.role]?.has(dtype)) return; // drop junk/amplification types
     if (me.role === "host") {
       const targets = msg.to
         ? this.clientSockets().filter(c => this.meta(c).id === msg.to)
@@ -118,6 +150,9 @@ export class Room {
 
   webSocketClose(ws) {
     const me = this.meta(ws);
+    this._buckets.delete(ws);
+    if (me.closed) return; // error+close must not double-notify
+    try { ws.serializeAttachment({ ...me, closed: true }); } catch (e) {}
     if (me.role === "host") {
       // Host left: match is over for everyone.
       this.clientSockets().forEach(c => {

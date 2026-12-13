@@ -33,6 +33,9 @@ const MP = {
   botsEnabled: true,
   mode: "classic", // classic=PvE+PvP, pvp=no mobs, kills only
   afkDisabled: false, // host: whole match no AFK
+  allowGod: false, // host: may clients use GOD? default NO (self-reported flags)
+  _lastStateAt: 0,
+  _welcomed: false,
   aiCount: "auto", // "auto" = fill to 3v3, or 0-5 chosen by host
   _fx: [],
   _fxRender: [],
@@ -44,6 +47,52 @@ const MP = {
     const skin = (typeof SaveSys !== "undefined" && SaveSys.data?.selectedSkin) || "vanguard";
     const cons = typeof ConstellationSys !== "undefined" ? ConstellationSys.levelOf(skin) : 0;
     return { skin, cons };
+  },
+
+  // ---- Client-side schema sanitisation (host data is untrusted:
+  // version skew or a malicious host must not NaN/crash/freeze us) ----
+  _safeId(id) {
+    return typeof id === "string" && id.length > 0 && id.length <= 64 &&
+      id !== "__proto__" && id !== "constructor" && id !== "prototype";
+  },
+  _num(v, d, lo, hi) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
+  },
+  _sanitizeScores(sc) {
+    return { red: Math.round(this._num(sc?.red, 0, 0, 9999)),
+             blue: Math.round(this._num(sc?.blue, 0, 0, 9999)) };
+  },
+  _sanitizePlayerEntry(p) {
+    if (!p || typeof p !== "object" || !this._safeId(p.id)) return null;
+    return {
+      id: p.id,
+      x: this._num(p.x, MAP_SIZE / 2, 0, MAP_SIZE),
+      y: this._num(p.y, MAP_SIZE / 2, 0, MAP_SIZE),
+      hp: this._num(p.hp, MP_CONFIG.PLAYER_HP, 0, 9999),
+      maxHp: this._num(p.maxHp, MP_CONFIG.PLAYER_HP, 1, 9999),
+      shield: this._num(p.shield, 0, 0, 9999),
+      angle: this._num(p.angle, 0, -Math.PI * 4, Math.PI * 4),
+      team: p.team === "red" ? "red" : "blue",
+      name: String(p.name || "Player").slice(0, 12),
+      skin: typeof p.skin === "string" ? p.skin.slice(0, 32) : "vanguard",
+      cons: Math.round(this._num(p.cons, 0, 0, 6)),
+      bot: !!p.bot, afk: !!p.afk, god: !!p.god, alive: p.alive !== false,
+      kills: Math.round(this._num(p.kills, 0, 0, 9999)),
+      deaths: Math.round(this._num(p.deaths, 0, 0, 9999)),
+      parry: !!p.parry,
+      slowMs: this._num(p.slowMs, 0, 0, 10000),
+      cd: (p.cd && typeof p.cd === "object") ? {
+        parry: this._num(p.cd.parry, 0, 0, 60000),
+        nova: this._num(p.cd.nova, 0, 0, 60000),
+        warp: this._num(p.cd.warp, 0, 0, 60000)
+      } : null
+    };
+  },
+  _sanitizePlayerList(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, MP_CONFIG.MAX_PLAYERS)
+      .map(p => this._sanitizePlayerEntry(p)).filter(Boolean);
   },
 
   // Host derives effects from skin+constellation only (clamped 0-6,
@@ -93,7 +142,7 @@ const MP = {
   },
 
   syncGod() {
-    if (!this.active) return;
+    if (!this.active && !Net.roomCode) return;
     const me = this.players[this.myId];
     if (this.isHost) { if (me) this._syncOwnGod(me); return; }
     const on = typeof GodMode !== "undefined" && GodMode.promoActive;
@@ -161,11 +210,29 @@ const MP = {
     return Math.min(this._normalizeAiCount(this.aiCount), room);
   },
 
+  _loadAllowGod(){ try{ this.allowGod = localStorage.getItem("neon_mp_allow_god")==="1"; }catch(e){} },
+  _setAllowGod(on, persist){
+    this.allowGod = !!on;
+    if (!this.allowGod && this.isHost) {
+      Object.entries(this.players).forEach(([id, p]) => {
+        if (id !== this.myId) { p.godInv = p.godOhk = p.godCd = p.god = false; }
+      });
+    }
+    if (persist) { try{ localStorage.setItem("neon_mp_allow_god", this.allowGod ? "1" : "0"); }catch(e){} }
+  },
+  _lobbySyncTimer: null,
+  _scheduleLobbySync(){ // coalesce afk/god spam: max ~5 lobby broadcasts/s
+    if (this._lobbySyncTimer) return;
+    this._lobbySyncTimer = setTimeout(() => {
+      this._lobbySyncTimer = null;
+      this.broadcastLobbyState(); this.renderLobbyPlayers();
+    }, 200);
+  },
   _normalizeMode(v){ return v==="pvp" ? "pvp" : "classic"; },
   _loadMatchOpts(){ try{ this.mode=this._normalizeMode(localStorage.getItem("neon_mp_mode")); this.afkDisabled=localStorage.getItem("neon_mp_afk_disabled")==="1"; }catch(e){} },
   _setMatchOpts(mode,afkDisabled,persist){ this.mode=this._normalizeMode(mode); this.afkDisabled=!!afkDisabled;
     if(this.afkDisabled){ Object.values(this.players).forEach(p=>p.afk=false);
-      if(typeof AfkSys!=="undefined"&&AfkSys.autoBattle) AfkSys.toggleAutoBattle(false); }
+      if(typeof AfkSys!=="undefined"&&AfkSys.autoBattle) AfkSys.setAutoBattle(false); }
     if(persist){ try{ localStorage.setItem("neon_mp_mode",this.mode); localStorage.setItem("neon_mp_afk_disabled",this.afkDisabled?"1":"0"); }catch(e){} }
     this.updateMPHud(); },
   setAfk(on) { if(this.afkDisabled) on=false;
@@ -246,7 +313,7 @@ const MP = {
         this.enemies.forEach(e => {
           if (Math.hypot(e.x - p.x, e.y - p.y) <= R * 1.2) {
             if (fx.novaSlow) e.slowUntil = now + 2500;
-            if (fx.novaBurn) { e.burnTick = 36; e.burnDmg = novaDmg * 0.02; }
+            if (fx.novaBurn) { e.burnTick = 36; e.burnDmg = novaDmg * 0.02; e._burnTeam = p.team; e._burnOwner = id; }
           }
         });
       }
@@ -268,13 +335,17 @@ const MP = {
         this._addFx("nova", p.x, p.y, p.team, id);
       }
       if (fx.novaChain) {
-        let chained = 0;
-        Object.entries(this.players).forEach(([oid, o]) => {
-          if (chained >= 4 || oid === id || !o.alive || o.team === p.team) return;
-          chained++;
-          this._addFx("perfect", o.x, o.y, p.team, id);
-          this.damagePlayer(oid, p.godOhk ? 100 : novaDmg * 0.35, id);
-        });
+        // Nearest 4 enemies within 420px only (was: whole map).
+        Object.entries(this.players)
+          .filter(([oid, o]) => oid !== id && o.alive && o.team !== p.team)
+          .map(([oid, o]) => ({ oid, o, d: Math.hypot(o.x - p.x, o.y - p.y) }))
+          .filter(e => e.d <= 420)
+          .sort((a, b) => a.d - b.d)
+          .slice(0, 4)
+          .forEach(({ oid, o }) => {
+            this._addFx("perfect", o.x, o.y, p.team, id);
+            this.damagePlayer(oid, p.godOhk ? 100 : novaDmg * 0.35, id);
+          });
       }
       if (fx.novaHeal > 0) p.hp = Math.min(p.maxHp, p.hp + fx.novaHeal);
       if (fx.novaShield > 0) p.shield = Math.min(p.maxShield, (p.shield || 0) + fx.novaShield);
@@ -325,7 +396,7 @@ const MP = {
   // Returns "parried" | "blocked" | "hit" | "dead" | "none".
   damagePlayer(id, dmg, attackerId) {
     const p = this.players[id];
-    if (!p || !p.alive || this.finished) return "none";
+    if (!p || !p.alive || this.finished || !Number.isFinite(dmg)) return "none";
     if (this.active && this.matchEnd && Date.now() >= this.matchEnd) return "none";
     const now = performance.now();
     if (now < (p.parryUntil || 0)) {
@@ -393,8 +464,8 @@ const MP = {
     for (const o of this.obstacles) {
       const d = Math.hypot(entity.x - o.x, entity.y - o.y);
       const minD = radius + o.r;
-      if (d < minD && d > 0.01) {
-        const a = Math.atan2(entity.y - o.y, entity.x - o.x);
+      if (d < minD) {
+        const a = d > 0.01 ? Math.atan2(entity.y - o.y, entity.x - o.x) : 0;
         entity.x = o.x + Math.cos(a) * minD;
         entity.y = o.y + Math.sin(a) * minD;
       }
@@ -444,7 +515,7 @@ const MP = {
     bind("mp-join-confirm-btn", () => {
       const codeEl = document.getElementById("mp-code-input");
       const code = (codeEl?.value || "").trim().toUpperCase();
-      if (code.length !== 6) { alert(t("mp_need_code")); return; }
+      if (!/^[A-Z0-9]{6}$/.test(code)) { alert(t("mp_need_code")); return; }
       document.getElementById("mp-join-form").classList.add("hidden");
       this.joinRoom(code);
     });
@@ -452,10 +523,11 @@ const MP = {
     bind("mp-copy-code-btn", () => {
       const el = document.getElementById("mp-room-code-display");
       if (el) {
-        navigator.clipboard?.writeText(el.textContent).then(() => {
-          AudioSys.playCoin();
-          alert(t("mp_code_copied") + el.textContent);
-        }).catch(() => alert(t("mp_copy_manual") + el.textContent));
+        const done = () => { AudioSys.playCoin(); alert(t("mp_code_copied") + el.textContent); };
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(el.textContent).then(done)
+            .catch(() => alert(t("mp_copy_manual") + el.textContent));
+        } else alert(t("mp_copy_manual") + el.textContent);
       }
     });
 
@@ -472,7 +544,10 @@ const MP = {
     bind("mp-result-return-btn", () => this.returnToLobby());
     bind("mp-result-rematch-btn", () => this.rematch());
     bind("mp-afk-btn", () => { if (typeof AfkSys !== "undefined") AfkSys.toggleAutoBattle(); });
-    bind("mp-god-btn", () => document.getElementById("god-panel")?.classList.toggle("hidden"));
+    bind("mp-god-btn", () => {
+      if (!(typeof GodMode !== "undefined" && GodMode.promoActive)) return;
+      document.getElementById("god-panel")?.classList.toggle("hidden");
+    });
     bind("mp-diy-btn", () => {
       document.getElementById("diy-overlay")?.classList.remove("hidden");
       if (typeof DiySys !== "undefined") DiySys.init();
@@ -497,6 +572,17 @@ const MP = {
       if(afkDis) afkDis.checked=this.afkDisabled;
       const apply=()=>{ if(!this.isHost) return; this._setMatchOpts(modeSel.value, afkDis&&afkDis.checked, true); this.broadcastLobbyState(); this.renderLobbyPlayers(); };
       modeSel.addEventListener("change",apply); if(afkDis) afkDis.addEventListener("change",apply); }
+    const godAllow = document.getElementById("mp-allow-god");
+    if (godAllow && !godAllow.dataset.bound) {
+      godAllow.dataset.bound = "1";
+      this._loadAllowGod();
+      godAllow.checked = this.allowGod;
+      godAllow.addEventListener("change", () => {
+        if (!this.isHost) return;
+        this._setAllowGod(godAllow.checked, true);
+        this.broadcastLobbyState(); this.renderLobbyPlayers();
+      });
+    }
     bind("mp-hud-collapse-btn", () => {
       const left = document.getElementById("mp-hud-left");
       const right = document.getElementById("mp-hud-right");
@@ -598,6 +684,9 @@ const MP = {
     const name = (SaveSys.data.commanderName || "Commander").slice(0, 12);
     this.myName = name;
     this.isHost = true;
+    this._joinRejected = false;
+    // Reload MY prefs (a previous host's synced settings must not leak).
+    this._loadAiCount(); this._loadMatchOpts(); this._loadAllowGod();
     this._sessionSeq++;
     this.myTeam = "red"; // 房主固定紅隊
     const session = this._sessionSeq;
@@ -626,7 +715,17 @@ const MP = {
           if (!this.active) this.setStatus(t("mp_player_left"));
         }
       },
-      onError: (e) => { if (!this.active) this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
+      onError: (e) => {
+        if (session !== this._sessionSeq) return;
+        if (this.active && !this.finished) {
+          // Host socket died mid-match: clients are gone. Settle
+          // visibly instead of simulating into a dead socket.
+          const result = this._buildResult();
+          this.finished = true;
+          this.endMatch(result.winner, result);
+          this.setStatus(t("mp_conn_fail") + (e?.message || e));
+        } else if (!this.active) this.setStatus(t("mp_conn_fail") + (e?.message || e));
+      }
     });
 
     try { await Net.host(); } catch (e) {
@@ -643,9 +742,25 @@ const MP = {
     const session = ++this._sessionSeq;
 
     this.setStatus(t("mp_connecting"));
+    this._welcomed = false;
     Net.disconnect();
     Net.init({
-      onOpen: () => { this.myId = Net.myPeerId; Net.send({ type: "join", name, ...this.ownLoadout() }); },
+      onOpen: () => {
+        this.myId = Net.myPeerId;
+        Net.send({ type: "join", name, ...this.ownLoadout() });
+        // Join ack watchdog: retry once, then fail visibly (was: wait forever).
+        setTimeout(() => {
+          if (session === this._sessionSeq && !this._welcomed && !this.active)
+            Net.send({ type: "join", name, ...this.ownLoadout() });
+        }, 3000);
+        setTimeout(() => {
+          if (session === this._sessionSeq && !this._welcomed && !this.active && !this._joinRejected) {
+            this.setStatus(t("mp_conn_fail") + t("net_join_timeout"));
+            document.getElementById("mp-mode-select")?.classList.remove("hidden");
+            Net.disconnect();
+          }
+        }, 8000);
+      },
       onStage: (stage) => {
         if (session !== this._sessionSeq) return;
         const key = { connecting: "mp_stage_connecting", finding: "mp_stage_finding", channel: "mp_stage_channel", retry: "mp_stage_retry" }[stage];
@@ -684,6 +799,21 @@ const MP = {
 
     if (data.type === "join") {
       const id = conn.peer;
+      if (this.players[id] && !this.players[id].bot) {
+        // Duplicate join (retry/ack watchdog): resend snapshot only.
+        // Never reset HP/K-D/team/position (was a full heal exploit).
+        const existing = this.players[id];
+        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: existing.team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
+        if (this.active) {
+          const teams = {}; const playerList = [];
+          Object.entries(this.players).forEach(([pid, pl]) => {
+            teams[pid] = pl.team;
+            playerList.push({ id: pid, x: pl.x, y: pl.y, hp: pl.hp, maxHp: pl.maxHp, shield: pl.shield, skin: pl.skin, cons: pl.cons, team: pl.team, name: pl.name, bot: !!pl.bot, afk: !!pl.afk, god: !!pl.god, kills: pl.kills || 0, deaths: pl.deaths || 0 });
+          });
+          Net.sendTo(conn, { type: "start", seq: this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: this.scores, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: Math.max(0, this.matchEnd - Date.now()), mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
+        } else this.broadcastLobbyState();
+        return;
+      }
       if (this.active) {
         // Join directly if there is room; replace an AI bot only when
         // the match is full (cap), keeping team sizes balanced.
@@ -715,7 +845,7 @@ const MP = {
           alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now()
         });
         this.players[id].hp = this.players[id].maxHp;
-        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled });
+        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
         const teams = {}; const playerList = [];
         Object.entries(this.players).forEach(([pid, p]) => {
           teams[pid] = p.team;
@@ -739,7 +869,7 @@ const MP = {
 
       this.players[id] = this._initCombat({ x: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, y: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, hp: MP_CONFIG.PLAYER_HP, team, angle: 0, skin: data.skin, cons: data.cons, alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now() });
       this.players[id].hp = this.players[id].maxHp;
-      Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled });
+      Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
       this.broadcastLobbyState(); this.renderLobbyPlayers();
     } else if (data.type === "skill") {
       if (this.active && ["parry", "nova", "warp"].includes(data.skill)) {
@@ -747,13 +877,22 @@ const MP = {
       }
     } else if (data.type === "afk") {
       const p = this.players[conn.peer];
-      if (p) { p.afk = this.afkDisabled ? false : !!data.on; this.broadcastLobbyState(); this.renderLobbyPlayers(); }
+      if (p) {
+        const next = this.afkDisabled ? false : !!data.on;
+        if (p.afk !== next) { p.afk = next; this._scheduleLobbySync(); }
+      }
     } else if (data.type === "god") {
       const p = this.players[conn.peer];
       if (p) {
-        p.godInv = !!data.inv; p.godOhk = !!data.ohk; p.godCd = !!data.cd;
-        p.god = p.godInv || p.godOhk || p.godCd;
-        this.broadcastLobbyState(); this.renderLobbyPlayers();
+        // Client GOD flags are self-reported: host opt-in only.
+        const inv = this.allowGod && !!data.inv;
+        const ohk = this.allowGod && !!data.ohk;
+        const cd = this.allowGod && !!data.cd;
+        if (p.godInv !== inv || p.godOhk !== ohk || p.godCd !== cd) {
+          p.godInv = inv; p.godOhk = ohk; p.godCd = cd;
+          p.god = inv || ohk || cd;
+          this._scheduleLobbySync();
+        }
       }
     } else if (data.type === "input") {
       const p = this.players[conn.peer];
@@ -761,12 +900,19 @@ const MP = {
         const x = Number(data.x), y = Number(data.y), angle = Number(data.angle);
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(angle)) return;
         const now = performance.now();
-        const elapsed = Math.min(0.5, Math.max(0.016, (now - (p.lastUpdate || now)) / 1000));
-        // 客機回報位置，但房主限制單次移動距離，防止 NaN / 瞬移令狀態損壞。
-        const maxStep = MP_CONFIG.PLAYER_SPEED * 60 * elapsed * 1.8 * (p.fx?.speedMult || 1) + 24;
+        const elapsed = Math.min(0.25, Math.max(0, (now - (p.lastUpdate || now)) / 1000));
+        // Movement budget: allowance accrues with REAL elapsed time
+        // (capped 0.25s), so packet flooding cannot buy extra speed
+        // and jitter bursts still reconcile. Slow debuff applies.
+        const speedPx = MP_CONFIG.PLAYER_SPEED * 60 * (p.fx?.speedMult || 1) *
+          (now < (p.slowUntil || 0) ? 0.55 : 1);
+        p._moveBudget = Math.min(speedPx * 0.25,
+          (p._moveBudget ?? speedPx * 0.1) + speedPx * elapsed * 1.15);
         const dx = x - p.x, dy = y - p.y;
         const dist = Math.hypot(dx, dy);
-        const scale = dist > maxStep && dist > 0 ? maxStep / dist : 1;
+        const allowed = Math.min(dist, p._moveBudget);
+        p._moveBudget -= allowed;
+        const scale = dist > 0 ? allowed / dist : 1;
         p.x = Math.max(0, Math.min(MAP_SIZE, p.x + dx * scale));
         p.y = Math.max(0, Math.min(MAP_SIZE, p.y + dy * scale));
         this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
@@ -786,117 +932,161 @@ const MP = {
 
   broadcastLobbyState() {
     const list = Object.entries(this.players).map(([id, p]) => ({ id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp, skin: p.skin, cons: p.cons, bot: !!p.bot, afk: !!p.afk, god: !!p.god }));
-    Net.broadcast({ type: "lobby", players: list, scores: this.scores, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled });
+    Net.broadcast({ type: "lobby", players: list, scores: this.scores, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
   },
 
   clientHandleMessage(data) {
-    if (!data || typeof data !== "object") return;
+    if (!data || typeof data !== "object" || Array.isArray(data)) return;
+    try {
     if (data.type === "welcome") {
       this._joinRejected = false;
-      this.myId = data.yourId; this.myTeam = data.yourTeam;
+      this._welcomed = true;
+      if (this._safeId(data.yourId)) this.myId = data.yourId;
+      this.myTeam = data.yourTeam === "red" ? "red" : "blue";
       if (data.aiCount !== undefined) this._setAiCount(data.aiCount, false);
-        if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
+      if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
       else if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
+      if (data.allowGod !== undefined) this._setAllowGod(!!data.allowGod, false);
       if (data.proto !== 2) this.setStatus(t("mp_update_needed"));
       else this.setStatus(t("mp_ready") + " · " + t(this.myTeam === "red" ? "mp_team_red" : "mp_team_blue"));
+      this.syncGod(); // lobby GOD badge sync (host gates by allowGod)
     } else if (data.type === "lobby") {
       if (this.active) return;
       const map = {};
-      (data.players || []).forEach(p => {
-        const old = this.players[p.id] || {};
-        map[p.id] = this._initCombat({ x: old.x ?? MAP_SIZE / 2, y: old.y ?? MAP_SIZE / 2, hp: p.hp, team: p.team, angle: old.angle || 0, skin: p.skin, cons: p.cons, alive: true, name: p.name, bot: !!p.bot, afk: !!p.afk, lastUpdate: performance.now() });
-        map[p.id].god = !!p.god;
+      this._sanitizePlayerList(data.players).forEach(sp => {
+        const old = this.players[sp.id] || {};
+        map[sp.id] = this._initCombat({ x: old.x ?? sp.x, y: old.y ?? sp.y, hp: sp.hp, team: sp.team, angle: old.angle || 0, skin: sp.skin, cons: sp.cons, alive: true, name: sp.name, bot: sp.bot, afk: sp.afk, lastUpdate: performance.now() });
+        map[sp.id].god = sp.god;
       });
-      this.players = map; if (data.scores) this.scores = data.scores;
+      this.players = map;
+      this.scores = this._sanitizeScores(data.scores);
       if (data.aiCount !== undefined) this._setAiCount(data.aiCount, false);
-        if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
+      if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
       else if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
+      if (data.allowGod !== undefined) this._setAllowGod(!!data.allowGod, false);
       this.renderLobbyPlayers();
     } else if (data.type === "start") {
       // Host resends start for reliability; ignore duplicates of the
       // match already running instead of resetting it mid-game.
       if (this.active && Number(data.matchStart) === this.matchStart) return;
       if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
-      this.obstacles = data.obstacles || [];
+      if (data.allowGod !== undefined) this._setAllowGod(!!data.allowGod, false);
+      this.obstacles = (Array.isArray(data.obstacles) ? data.obstacles.slice(0, 80) : [])
+        .filter(o => o && typeof o === "object")
+        .map(o => ({ x: this._num(o.x, 0, 0, MAP_SIZE), y: this._num(o.y, 0, 0, MAP_SIZE),
+                     r: this._num(o.r, 40, 5, 300) }));
       this.players = {};
-      (data.players || []).forEach(p => {
-        this.players[p.id] = this._initCombat({ x: p.x, y: p.y, hp: p.hp, team: p.team, angle: 0, skin: p.skin, cons: p.cons, alive: true, name: p.name, bot: !!p.bot, afk: !!p.afk, kills: p.kills || 0, deaths: p.deaths || 0, lastUpdate: performance.now() });
-        if (Number.isFinite(p.shield)) this.players[p.id].shield = p.shield;
-        this.players[p.id].god = !!p.god;
+      this._sanitizePlayerList(data.players).forEach(sp => {
+        this.players[sp.id] = this._initCombat({ x: sp.x, y: sp.y, hp: sp.hp, team: sp.team, angle: 0, skin: sp.skin, cons: sp.cons, alive: true, name: sp.name, bot: sp.bot, afk: sp.afk, kills: sp.kills, deaths: sp.deaths, lastUpdate: performance.now() });
+        this.players[sp.id].shield = sp.shield;
+        this.players[sp.id].god = sp.god;
       });
-      this.myTeam = data.teams?.[this.myId] || this.players[this.myId]?.team || "blue";
-      this.scores = data.scores && Number.isFinite(data.scores.red)
-        ? { red: data.scores.red, blue: data.scores.blue || 0 } : { red: 0, blue: 0 };
+      const teamFromMsg = data.teams && typeof data.teams === "object" ? data.teams[this.myId] : null;
+      this.myTeam = (teamFromMsg === "red" || teamFromMsg === "blue") ? teamFromMsg
+        : (this.players[this.myId]?.team || "blue");
+      this.scores = this._sanitizeScores(data.scores);
       this.finished = false;
       this.bullets = []; this.enemies = [];
-      this.matchStart = Number(data.matchStart) || Date.now();
+      this.matchStart = Number.isFinite(Number(data.matchStart)) ? Number(data.matchStart) : Date.now();
       // Host clock is authoritative: remainMs beats wall-clock skew.
       this.matchEnd = Number.isFinite(data.remainMs)
-        ? Date.now() + Math.max(0, data.remainMs)
+        ? Date.now() + Math.max(0, Math.min(MP_CONFIG.MATCH_DURATION, data.remainMs))
         : (Number(data.matchEnd) || (this.matchStart + MP_CONFIG.MATCH_DURATION));
       this.beginMatch();
     } else if (data.type === "state") {
       if (!this.active) return; // 忽略上一場遲到嘅 state packet
+      this._lastStateAt = performance.now();
       const seen = new Set();
-      (data.players || []).forEach(upd => {
+      this._sanitizePlayerList(data.players).forEach(upd => {
         seen.add(upd.id);
-        let p = this.players[upd.id];
-        if (!p) {
-          p = this._initCombat({ x: upd.x, y: upd.y, hp: upd.hp, team: upd.team || "blue", angle: upd.angle || 0, skin: upd.skin, cons: upd.cons, alive: upd.alive, name: upd.name || "Player", bot: !!upd.bot, afk: !!upd.afk, lastUpdate: performance.now() });
-          this.players[upd.id] = p;
+        let pl = this.players[upd.id];
+        if (!pl) {
+          pl = this._initCombat({ x: upd.x, y: upd.y, hp: upd.hp, team: upd.team, angle: upd.angle, skin: upd.skin, cons: upd.cons, alive: upd.alive, name: upd.name, bot: upd.bot, afk: upd.afk, lastUpdate: performance.now() });
+          pl.god = upd.god;
+          this.players[upd.id] = pl;
           return;
         }
-        const wasAlive = p.alive;
-        if (upd.team) p.team = upd.team;
-        if (upd.name) p.name = upd.name;
-        p.bot = !!upd.bot; p.afk = !!upd.afk; p.god = !!upd.god;
-        if (Number.isFinite(upd.kills)) p.kills = upd.kills;
-        if (Number.isFinite(upd.deaths)) p.deaths = upd.deaths;
-        if (upd.skin && (upd.skin !== p.skin || upd.cons !== p.cons)) this._applyLoadout(p, upd.skin, upd.cons);
-        if (Number.isFinite(upd.maxHp)) p.maxHp = upd.maxHp;
-        if (Number.isFinite(upd.shield)) p.shield = upd.shield;
-        p.parryUntil = upd.parry ? performance.now() + 220 : 0;
+        const wasAlive = pl.alive;
+        pl.team = upd.team;
+        pl.name = upd.name;
+        pl.bot = upd.bot; pl.afk = upd.afk; pl.god = upd.god;
+        pl.kills = upd.kills; pl.deaths = upd.deaths;
+        if (upd.skin !== pl.skin || upd.cons !== pl.cons) this._applyLoadout(pl, upd.skin, upd.cons);
+        pl.maxHp = upd.maxHp;
+        pl.shield = upd.shield;
+        pl.parryUntil = upd.parry ? performance.now() + 220 : 0;
         if (upd.cd) {
           const nowMs = performance.now();
-          p.parryCdUntil = nowMs + (upd.cd.parry || 0);
-          p.novaCdUntil = nowMs + (upd.cd.nova || 0);
-          p.warpCdUntil = nowMs + (upd.cd.warp || 0);
+          pl.parryCdUntil = nowMs + upd.cd.parry;
+          pl.novaCdUntil = nowMs + upd.cd.nova;
+          pl.warpCdUntil = nowMs + upd.cd.warp;
         }
         if (upd.id === this.myId) {
-          p.hp = upd.hp;
-          p.alive = upd.alive;
-          // 重生嗰下必須 snap 去房主位置，否則客機會用屍體位置覆蓋重生點。
-          if (!wasAlive && upd.alive) { p.x = upd.x; p.y = upd.y; }
-          else if (!p.alive || p.afk) { p.x = upd.x; p.y = upd.y; p.angle = upd.angle; }
-          else if (Math.hypot(p.x - upd.x, p.y - upd.y) > 300) { p.x = upd.x; p.y = upd.y; }
+          pl.hp = upd.hp;
+          pl.alive = upd.alive;
+          pl.slowUntil = performance.now() + upd.slowMs; // slow debuff sync
+          // Snap on respawn, death, AFK, or host displacement
+          // (warp/knockback/pull): threshold 80px so a 300px warp
+          // is never cancelled by our own stale input position.
+          if (!wasAlive && upd.alive) { pl.x = upd.x; pl.y = upd.y; }
+          else if (!pl.alive || pl.afk) { pl.x = upd.x; pl.y = upd.y; pl.angle = upd.angle; }
+          else if (Math.hypot(pl.x - upd.x, pl.y - upd.y) > 80) { pl.x = upd.x; pl.y = upd.y; }
         } else {
-          if (!wasAlive && upd.alive) { p.x = upd.x; p.y = upd.y; }
+          if (!wasAlive && upd.alive) { pl.x = upd.x; pl.y = upd.y; }
           else {
-            p.x += (upd.x - p.x) * 0.4;
-            p.y += (upd.y - p.y) * 0.4;
+            pl.x += (upd.x - pl.x) * 0.4;
+            pl.y += (upd.y - pl.y) * 0.4;
           }
-          p.hp = upd.hp; p.alive = upd.alive; p.angle = upd.angle;
+          pl.hp = upd.hp; pl.alive = upd.alive; pl.angle = upd.angle;
         }
-        p.lastUpdate = performance.now();
+        pl.lastUpdate = performance.now();
       });
       Object.keys(this.players).forEach(id => { if (!seen.has(id)) delete this.players[id]; });
-      this.bullets = data.bullets || [];
-      this.enemies = data.enemies || [];
-      (data.fx || []).forEach(fx => this._fxRender.push({ ...fx, at: performance.now() }));
-      if (data.scores) this.scores = data.scores;
+      this.bullets = (Array.isArray(data.bullets) ? data.bullets.slice(0, 300) : [])
+        .filter(b => b && typeof b === "object")
+        .map(b => ({ x: this._num(b.x, 0, -200, MAP_SIZE + 200), y: this._num(b.y, 0, -200, MAP_SIZE + 200),
+                     vx: this._num(b.vx, 0, -60, 60), vy: this._num(b.vy, 0, -60, 60),
+                     team: b.team === "red" ? "red" : "blue", r: this._num(b.r, 5, 1, 40) }));
+      this.enemies = (Array.isArray(data.enemies) ? data.enemies.slice(0, 64) : [])
+        .filter(e => e && typeof e === "object")
+        .map(e => ({ x: this._num(e.x, 0, 0, MAP_SIZE), y: this._num(e.y, 0, 0, MAP_SIZE),
+                     hp: this._num(e.hp, 50, 0, 99999), maxHp: this._num(e.maxHp, 50, 1, 99999),
+                     r: this._num(e.r, 18, 4, 80) }));
+      (Array.isArray(data.fx) ? data.fx.slice(0, 40) : []).forEach(fx => {
+        if (!fx || typeof fx !== "object") return;
+        this._fxRender.push({ k: String(fx.k || "").slice(0, 16),
+          x: this._num(fx.x, 0, 0, MAP_SIZE), y: this._num(fx.y, 0, 0, MAP_SIZE),
+          team: fx.team === "red" ? "red" : "blue", at: performance.now() });
+      });
+      if (this._fxRender.length > 40) this._fxRender.splice(0, this._fxRender.length - 40);
+      this.scores = this._sanitizeScores(data.scores);
       if (Number.isFinite(data.remainMs) && !data.finished) {
-        this.matchEnd = Date.now() + Math.max(0, data.remainMs);
+        this.matchEnd = Date.now() + Math.max(0, Math.min(MP_CONFIG.MATCH_DURATION, data.remainMs));
       }
-      if (data.finished && !this.finished) this.endMatch(data.winner, data.result);
+      if (data.finished && !this.finished) {
+        const result = (data.result && typeof data.result === "object" && Array.isArray(data.result.players))
+          ? { winner: ["red", "blue", "draw"].includes(data.result.winner) ? data.result.winner : "draw",
+              scores: this._sanitizeScores(data.result.scores),
+              mvpId: this._safeId(data.result.mvpId) ? data.result.mvpId : null,
+              players: data.result.players.slice(0, MP_CONFIG.MAX_PLAYERS)
+                .map(pl => this._sanitizePlayerEntry(pl)).filter(Boolean) }
+          : null;
+        this.endMatch(result?.winner, result);
+      }
       this.updateMPHud();
     } else if (data.type === "error") {
       this._joinRejected = true;
-      this.setStatus(data.msgKey ? t(data.msgKey) : (data.msg || t("mp_error_generic")));
+      const session = this._sessionSeq;
+      this.setStatus(typeof data.msgKey === "string" ? t(data.msgKey) : t("mp_error_generic"));
       document.getElementById("mp-mode-select")?.classList.remove("hidden");
       document.getElementById("mp-join-form")?.classList.add("hidden");
       // Rejected by host: leave the room for real (frees server slot).
-      setTimeout(() => { if (this._joinRejected && !this.active) Net.disconnect(); }, 300);
+      // Session-bound: a stale timer must not kill a newer session.
+      setTimeout(() => {
+        if (session === this._sessionSeq && this._joinRejected && !this.active) Net.disconnect();
+      }, 300);
     }
+    } catch (e) { console.warn("[MP] client message dropped:", e); }
   },
 
   spawnBulletFor(ownerId, p) {
@@ -1150,7 +1340,7 @@ const MP = {
     this.enemies = [];
     this._enemySpawnTimer = 0;
 
-    const startMsg = { type: "start", seq: ++this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: { red: 0, blue: 0 }, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: MP_CONFIG.MATCH_DURATION, mode: this.mode, afkDisabled: this.afkDisabled };
+    const startMsg = { type: "start", seq: ++this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: { red: 0, blue: 0 }, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: MP_CONFIG.MATCH_DURATION, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod };
     this._lastStartMatchStart = this.matchStart;
     Net.broadcast(startMsg);
     this.beginMatch();
@@ -1183,6 +1373,17 @@ const MP = {
     if (this.isHost) this._tickTimer = setInterval(() => this.hostTick(), 1000 / MP_CONFIG.TICK_RATE);
     if (!this.isHost) this._inputTimer = setInterval(() => this.clientSendInput(), 1000 / MP_CONFIG.INPUT_RATE);
 
+    if (!this._visBound) {
+      this._visBound = true;
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden || !this.active || this.finished) return;
+        // Phone locked/backgrounded mid-match: hand over to AFK
+        // instead of standing still as a free kill (unless disabled).
+        if (!this.afkDisabled && typeof AfkSys !== "undefined" && !AfkSys.autoBattle)
+          AfkSys.setAutoBattle(true);
+        this.resetInput();
+      });
+    }
     this.bindInput(); this.updateMPHud(); this.loopStart = performance.now();
     this._lastStepAt = performance.now();
     this._fireReadyAt = 0;
@@ -1196,7 +1397,14 @@ const MP = {
       this.finished = true;
       this.bullets = [];
       const result = this._buildResult();
+      const matchStart = this.matchStart;
       this.broadcastState(result.winner, result);
+      // Resend finished state: one lost packet must not strand a
+      // client at 0:00 forever (clients dedupe via finished flag).
+      [700, 2000].forEach(delay => setTimeout(() => {
+        if (this.isHost && this.finished && this.matchStart === matchStart)
+          this.broadcastState(result.winner, result);
+      }, delay));
       this.endMatch(result.winner, result);
       return;
     }
@@ -1296,7 +1504,7 @@ const MP = {
           b.vy = Math.sin(na) * MP_CONFIG.BULLET_SPEED;
         }
       }
-      b.x += b.vx; b.y += b.vy;
+      b.x += b.vx * 60 * dt; b.y += b.vy * 60 * dt; // per-second velocity
       if (!Array.isArray(b._hitIds)) b._hitIds = [];
 
       let hit = false;
@@ -1342,7 +1550,10 @@ const MP = {
           if (!p.alive || p.team === b.team || b._hitIds.includes(id)) continue;
           if (Math.hypot(b.x - p.x, b.y - p.y) < MP_CONFIG.PLAYER_RADIUS + b.r + 35) {
             b._hitIds.push(id);
-            const dmg = this._mpBulletHitFx(b, p, true);
+            const nowMs2 = performance.now();
+            const defended = nowMs2 < (p.parryUntil || 0) || nowMs2 < (p.dashUntil || 0) || p.godInv;
+            // Defended hits skip on-hit fx (slow/lifesteal/chain/split).
+            const dmg = defended ? (b.dmg || MP_CONFIG.BULLET_DMG) : this._mpBulletHitFx(b, p, true);
             const res = this.damagePlayer(id, dmg, b.ownerId);
             if (res === "parried") {
               const a = Math.atan2(b.y - p.y, b.x - p.x);
@@ -1403,7 +1614,10 @@ const MP = {
 
       if (e.burnTick > 0) {
         e.burnTick--; e.hp -= e.burnDmg || 0.3;
-        if (e.hp <= 0) { this.enemies.splice(j, 1); continue; }
+        if (e.hp <= 0) {
+          if (e._burnTeam) this._creditKill(e._burnTeam, e._burnOwner);
+          this.enemies.splice(j, 1); continue;
+        }
       }
       if (target) {
         let slowFactor = 1;
@@ -1415,8 +1629,8 @@ const MP = {
           }
         });
         const a = Math.atan2(target.y - e.y, target.x - e.x);
-        e.x += Math.cos(a) * e.speed * slowFactor;
-        e.y += Math.sin(a) * e.speed * slowFactor;
+        e.x += Math.cos(a) * e.speed * 60 * dt * slowFactor;
+        e.y += Math.sin(a) * e.speed * 60 * dt * slowFactor;
         this.resolveCollision(e, e.r);
 
         if (e._hitCooldown > 0) e._hitCooldown--;
@@ -1425,7 +1639,7 @@ const MP = {
           e._hitCooldown = MP_CONFIG.TICK_RATE;
           const res = this.damagePlayer(targetId, 20, null);
           e.hp -= res === "parried" ? 60 : 30;
-          if (e.hp <= 0) this.enemies.splice(j, 1);
+          if (e.hp <= 0) { this._creditKill(target.team, targetId); this.enemies.splice(j, 1); }
         }
       }
     }
@@ -1437,7 +1651,9 @@ const MP = {
   broadcastState(winner, result) {
     const nowMs = performance.now();
     const playersUpd = Object.entries(this.players).map(([id, p]) => ({
-      id, x: Math.round(p.x), y: Math.round(p.y), hp: p.hp, alive: p.alive, angle: p.angle,
+      id, x: Math.round(p.x), y: Math.round(p.y), hp: Math.round(p.hp), alive: p.alive,
+      angle: Math.round(p.angle * 1000) / 1000,
+      slowMs: Math.max(0, Math.round((p.slowUntil || 0) - nowMs)),
       team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god,
       skin: p.skin, cons: p.cons, maxHp: p.maxHp, shield: Math.round(p.shield || 0),
       kills: p.kills || 0, deaths: p.deaths || 0,
@@ -1448,8 +1664,8 @@ const MP = {
         warp: Math.max(0, Math.round((p.warpCdUntil || 0) - nowMs))
       }
     }));
-    const bulletsUpd = this.bullets.map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, team: b.team, r: b.r }));
-    const enemiesUpd = this.enemies.map(e => ({ x: e.x, y: e.y, hp: e.hp, maxHp: e.maxHp, r: e.r }));
+    const bulletsUpd = this.bullets.slice(0, 300).map(b => ({ x: Math.round(b.x), y: Math.round(b.y), vx: Math.round(b.vx * 10) / 10, vy: Math.round(b.vy * 10) / 10, team: b.team, r: b.r }));
+    const enemiesUpd = this.enemies.slice(0, 64).map(e => ({ x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), maxHp: e.maxHp, r: e.r }));
 
     const fx = this._fx; this._fx = [];
     Net.broadcast({ type: "state", players: playersUpd, bullets: bulletsUpd, enemies: enemiesUpd, scores: this.scores, finished: this.finished, winner, result: result || null, remainMs: this.matchEnd ? Math.max(0, this.matchEnd - Date.now()) : null, fx });
@@ -1555,6 +1771,13 @@ const MP = {
 
   stepLocal() {
     if (!this.active) return;
+    // Client settlement fallback if finished packet never arrives.
+    if (!this.isHost && !this.finished && this.matchEnd && Date.now() > this.matchEnd + 4000) {
+      const result = this._buildResult();
+      this.finished = true;
+      this.endMatch(result.winner, result);
+      return;
+    }
     const me = this.players[this.myId];
     if (!me || !me.alive) { this._lastStepAt = performance.now(); return; }
     if (me.afk) { this._lastStepAt = performance.now(); this.input.shoot = false; return; }
@@ -1678,6 +1901,14 @@ const MP = {
       setH("nova-cd-fill", Math.max(0, (me.novaCdUntil || 0) - nowMs) / this.SKILL.NOVA_CD * 100);
       setH("dash-cd-fill", Math.max(0, (me.warpCdUntil || 0) - nowMs) / this.SKILL.WARP_CD * 100);
     }
+    const diagEl = document.getElementById("mp-diag");
+    if (diagEl && performance.now() - (this._diagAt || 0) > 500) {
+      this._diagAt = performance.now();
+      const d = (typeof Net !== "undefined" && Net.diagnostics) ? Net.diagnostics() : {};
+      const age = this.isHost ? (d.lastMsgAgeMs ?? "—")
+        : (this._lastStateAt ? Math.round(performance.now() - this._lastStateAt) : "—");
+      diagEl.textContent = `${t("mp_diag")} ${String(d.transport || "?").toUpperCase()} · ${age}ms · ${window.__neonFps || "—"}FPS`;
+    }
     const timerEl = document.getElementById("mp-timer");
     if (timerEl) {
       if (!this.matchEnd) { timerEl.textContent = "5:00"; timerEl.classList.remove("mp-timer-warn", "mp-timer-final"); }
@@ -1724,6 +1955,8 @@ const MP = {
     const modeSel = document.getElementById("mp-game-mode"), afkDis = document.getElementById("mp-afk-disable");
     if (modeSel) { if (document.activeElement !== modeSel) modeSel.value = this.mode; modeSel.disabled = !this.isHost; modeSel.style.opacity = this.isHost ? "1" : "0.65"; }
     if (afkDis) { afkDis.checked = !!this.afkDisabled; afkDis.disabled = !this.isHost; }
+    const godAllowEl = document.getElementById("mp-allow-god");
+    if (godAllowEl) { godAllowEl.checked = !!this.allowGod; godAllowEl.disabled = !this.isHost; }
     if (!this.active) {
       const humans = Object.values(this.players).filter(p => !p.bot).length;
       const note = document.createElement("div");
@@ -1746,15 +1979,19 @@ const MP = {
 
     ctx.save(); ctx.translate(-camX, -camY);
 
+    const glowOn = !!(SaveSys.data?.settings?.neonGlow);
+    const view = { x0: camX - 90, y0: camY - 90, x1: camX + W + 90, y1: camY + H + 90 };
+    const inView = (x, y) => x >= view.x0 && x <= view.x1 && y >= view.y0 && y <= view.y1;
     ctx.strokeStyle = "rgba(0,243,255,.05)"; ctx.lineWidth = 1; ctx.beginPath();
-    for (let x = 0; x <= MAP_SIZE; x += 100) { ctx.moveTo(x, 0); ctx.lineTo(x, MAP_SIZE); }
-    for (let y = 0; y <= MAP_SIZE; y += 100) { ctx.moveTo(0, y); ctx.lineTo(MAP_SIZE, y); }
+    for (let x = Math.floor(view.x0 / 100) * 100; x <= view.x1; x += 100) { ctx.moveTo(x, view.y0); ctx.lineTo(x, view.y1); }
+    for (let y = Math.floor(view.y0 / 100) * 100; y <= view.y1; y += 100) { ctx.moveTo(view.x0, y); ctx.lineTo(view.x1, y); }
     ctx.stroke();
     ctx.strokeStyle = "#ff0055"; ctx.lineWidth = 4; ctx.strokeRect(0, 0, MAP_SIZE, MAP_SIZE);
 
-    this.obstacles.forEach(o => { if (window.NeonDecor?.renderObstacle) window.NeonDecor.renderObstacle(ctx, o, !SaveSys.data.settings.neonGlow); });
+    this.obstacles.forEach(o => { if (inView(o.x, o.y) && window.NeonDecor?.renderObstacle) window.NeonDecor.renderObstacle(ctx, o, !glowOn); });
 
     this.enemies.forEach(e => {
+      if (!inView(e.x, e.y)) return;
       ctx.save(); ctx.translate(e.x, e.y);
       ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2);
       ctx.fillStyle = "#1a0a2a"; ctx.fill();
@@ -1769,11 +2006,11 @@ const MP = {
     });
 
     Object.entries(this.players).forEach(([id, p]) => {
-      if (id === this.myId) return;
+      if (id === this.myId || !inView(p.x, p.y)) return;
       if (!p.alive) {
         ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.team === "red" ? "#ff0055" : "#00aaff"; ctx.font = "700 12px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8; ctx.textAlign = "center"; ctx.fillText("☠️ " + (p.name || "Player"), p.x, p.y); ctx.restore(); return;
       }
-      if (window.NeonDecor?.renderRemotePlayer) window.NeonDecor.renderRemotePlayer(ctx, p, !SaveSys.data.settings.neonGlow);
+      if (window.NeonDecor?.renderRemotePlayer) window.NeonDecor.renderRemotePlayer(ctx, p, !glowOn);
       const badges = `${p.god ? "⚡GOD " : ""}${p.afk ? "◈AFK" : ""}`.trim();
       if (badges) {
         ctx.save(); ctx.fillStyle = p.god ? "#ffee00" : "#00ff9d";
@@ -1789,16 +2026,9 @@ const MP = {
     });
 
     if (me.alive) {
+      // Own plane uses the same skin model as everyone else.
       if (window.NeonDecor?.renderRemotePlayer) {
-        ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(me.angle); ctx.scale(1, 0.86);
-        const teamCol = this.myTeam === "red" ? "#ff0055" : "#00aaff";
-        ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-12, -12); ctx.lineTo(-6, 0); ctx.lineTo(-12, 12); ctx.closePath();
-        ctx.fillStyle = "#060a14"; ctx.fill();
-        ctx.strokeStyle = teamCol; ctx.lineWidth = 2.5; ctx.shadowColor = teamCol; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
-        ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
-        ctx.fillStyle = teamCol; ctx.font = "700 11px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = teamCol; ctx.shadowBlur = 8; ctx.textAlign = "center"; ctx.fillText(this.myName + " " + t("mp_you"), me.x, me.y - 28); ctx.shadowBlur = 0;
-        const bw = 40; ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(me.x - bw / 2, me.y - 24, bw, 5);
-        ctx.fillStyle = teamCol; ctx.fillRect(me.x - bw / 2, me.y - 24, bw * (me.hp / MP_CONFIG.PLAYER_HP), 5);
+        window.NeonDecor.renderRemotePlayer(ctx, { ...me, name: this.myName + " " + t("mp_you") }, !glowOn);
       }
     } else {
       ctx.save(); ctx.fillStyle = "rgba(255,0,85,.7)"; ctx.font = "700 16px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = "#ff0055"; ctx.shadowBlur = 12; ctx.textAlign = "center"; ctx.fillText(t("mp_respawning"), me.x, me.y - 30); ctx.restore();
@@ -1812,7 +2042,7 @@ const MP = {
       const maxR = fx.k === "nova" ? this.SKILL.NOVA_R : fx.k === "perfect" ? 150 : 70;
       const col = fx.k === "nova" ? "#ff007f" : fx.k === "warp" ? "#b829ff" : fx.k === "godblock" ? "#ffee00" : "#00f3ff";
       ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 3;
-      ctx.shadowColor = col; ctx.shadowBlur = 16;
+      ctx.shadowColor = col; ctx.shadowBlur = glowOn ? 16 : 0;
       ctx.beginPath(); ctx.arc(fx.x, fx.y, 12 + maxR * k, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     });
     if (me.alive && performance.now() < (me.parryUntil || 0)) {
@@ -1822,8 +2052,9 @@ const MP = {
     }
 
     this.bullets.forEach(b => {
+      if (!inView(b.x, b.y)) return;
       const col = b.team === "red" ? "#ff3366" : "#33aaff";
-      ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 12; ctx.fillStyle = col;
+      ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = glowOn ? 12 : 0; ctx.fillStyle = col;
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     });

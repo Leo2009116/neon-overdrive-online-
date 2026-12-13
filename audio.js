@@ -6,16 +6,24 @@
 // ==================== 音效（WebAudio 合成） ====================
 const AudioSys = {
   ctx: null,
+  _voices: 0,
   init() {
-    if (this.ctx) return;
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) this.ctx = new AC();
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      // Browsers suspend AudioContext until a gesture / after app
+      // switch; without resume() the game stays silent forever.
+      if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
     } catch (e) {}
   },
   playTone(freq, dur, type = "sine", vol = 0.12) {
     if (!SaveSys?.data?.settings?.sfx || !this.ctx) return;
+    if (this._voices >= 24) return; // voice cap: no oscillator flood
     try {
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      this._voices++;
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       o.type = type;
@@ -23,8 +31,9 @@ const AudioSys = {
       g.gain.setValueAtTime(vol, this.ctx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
       o.connect(g); g.connect(this.ctx.destination);
+      o.onended = () => { this._voices = Math.max(0, this._voices - 1); };
       o.start(); o.stop(this.ctx.currentTime + dur);
-    } catch (e) {}
+    } catch (e) { this._voices = Math.max(0, this._voices - 1); }
   },
   playShoot() { this.playTone(880, 0.06, "square", 0.05); },
   playHit() { this.playTone(180, 0.15, "sawtooth", 0.1); },

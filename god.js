@@ -40,6 +40,8 @@ const GodMode = {
   clearPromo() {
     this.promoActive = false;
     this.enabled = false;
+    this.disableAll(); // cheats must not survive promo removal
+    document.getElementById("god-panel")?.classList.add("hidden");
     try { localStorage.removeItem("neon_promo"); } catch (e) {}
     this.syncUI();
     if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
@@ -124,7 +126,9 @@ const GodMode = {
       passStatus.style.color = this.promoActive ? "var(--success)" : "var(--text-muted)";
     }
     const hudGodBtn = document.getElementById("hud-god-btn");
-    if (hudGodBtn) hudGodBtn.classList.toggle("hidden", !SaveSys?.data?.settings?.showGodBtn);
+    // Promo-only: visibility setting alone never reveals GOD.
+    if (hudGodBtn) hudGodBtn.classList.toggle("hidden",
+      !(this.promoActive && SaveSys?.data?.settings?.showGodBtn));
     if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
     this.updateBanner();
   },

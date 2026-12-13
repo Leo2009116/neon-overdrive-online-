@@ -56,9 +56,9 @@ const AfkSys = {
   RATE_PER_MIN: 10,
   MAX_HOURS: 12,
 
-  toggleAutoBattle() {
-    if (typeof MP !== "undefined" && MP.active && MP.afkDisabled && !this.autoBattle) return;
-    this.autoBattle = !this.autoBattle;
+  setAutoBattle(on) {
+    if (on && typeof MP !== "undefined" && MP.active && MP.afkDisabled) on = false;
+    this.autoBattle = !!on;
     const btn = document.getElementById("hud-afk-btn");
     if (btn) { btn.textContent = this.autoBattle ? "◈ AFK: ON" : "◈ AFK: OFF"; btn.classList.toggle("afk-active-pill", this.autoBattle); }
     const quick = document.getElementById("afk-Quick-btn");
@@ -69,9 +69,11 @@ const AfkSys = {
     if (this.autoBattle) AfkSys.updateUI();
   },
 
+  toggleAutoBattle() { this.setAutoBattle(!this.autoBattle); },
+
   getElapsedMs() {
     const last = SaveSys.data.lastAfkClaimTime || Date.now();
-    return Math.min(this.MAX_HOURS * 3600 * 1000, Date.now() - last);
+    return Math.max(0, Math.min(this.MAX_HOURS * 3600 * 1000, Date.now() - last)); // clock skew guard
   },
 
   getRatePerMin() {

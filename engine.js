@@ -23,6 +23,7 @@ const touchJoy = { active: false, id: null, startX: 0, startY: 0, curX: 0, curY:
 // Manual firing: mouse hold / second touch (twin-stick) / F-K keys. AFK is the only auto-fire.
 const manualFire = { mouse: false, touchId: null, startX: 0, startY: 0, dx: 0, dy: 0 };
 const mouseWorldPos = { x: MAP_SIZE / 2, y: MAP_SIZE / 2, active: false };
+const mouseScreenPos = { x: 0, y: 0, active: false }; // aim recomputed per step (no stale world point)
 const keys = {};
 
 function resetJoystick() {
@@ -106,6 +107,7 @@ canvas.addEventListener("mousemove", e => {
   mouseWorldPos.x = clampToMap(wPos.x, 24);
   mouseWorldPos.y = clampToMap(wPos.y, 24);
   mouseWorldPos.active = true;
+  mouseScreenPos.x = e.clientX; mouseScreenPos.y = e.clientY; mouseScreenPos.active = true;
 });
 canvas.addEventListener("mousedown", e => {
   if (typeof MP !== "undefined" && MP.active) return;
@@ -131,6 +133,7 @@ window.addEventListener("mousemove", e => {
   mouseWorldPos.x = clampToMap(wPos.x, 24);
   mouseWorldPos.y = clampToMap(wPos.y, 24);
   mouseWorldPos.active = true;
+  mouseScreenPos.x = e.clientX; mouseScreenPos.y = e.clientY; mouseScreenPos.active = true;
 });
 window.addEventListener("mouseup", e => { if (e.button === 0) manualFire.mouse = false; });
 
@@ -206,7 +209,11 @@ function selectBuildSlot(type) {
 function tryBuildAt(worldX, worldY) {
   if (!isBuildUnlocked()) { selectedBuildingType = null; syncBuildModeVisibility(); return false; }
   if (!selectedBuildingType || !player) return false;
-  const cost = (GodMode.zeroCooldown || GodMode.enabled) ? 0 : (BUILD_COSTS[selectedBuildingType] || 25);
+  if (buildings.length >= 80) { AudioSys.playHit(); return false; } // entity cap
+  if (buildings.some(b => Math.hypot(b.x - worldX, b.y - worldY) < 36)) {
+    AudioSys.playHit(); return false; // no stacking on one spot
+  }
+  const cost = GodMode.infiniteBuildCoins ? 0 : (BUILD_COSTS[selectedBuildingType] || 25);
   if (buildCoins < cost && !GodMode.infiniteBuildCoins) {
     AudioSys.playHit();
     addFloatText(player.x, player.y - 25, (typeof t === "function" ? t("msg_build_coins") : "⚠️ Not enough build coins!"), "#ff0055");
@@ -236,7 +243,7 @@ function teleportTo(i, j) {
   if (!player || state !== "PLAY" || player.hp <= 0) return false;
   if (player.dashCd > 0 && !GodMode.zeroCooldown) {
     AudioSys.playHit();
-    addFloatText(player.x, player.y - 26, "WARP COOLDOWN", "#ff0055");
+    addFloatText(player.x, player.y - 26, t("warp_cooldown"), "#ff0055");
     return false;
   }
   const cell = MAP_SIZE / GRID_DIV;
@@ -263,7 +270,9 @@ function teleportTo(i, j) {
 }
 
 function getSelectedSkinObj() {
-  return HULL_SKINS.find(s => s.id === SaveSys.data.selectedSkin) || HULL_SKINS[0];
+  const unlocked = SaveSys.data.unlockedSkins || [];
+  return HULL_SKINS.find(s => s.id === SaveSys.data.selectedSkin && unlocked.includes(s.id))
+    || HULL_SKINS[0];
 }
 
 function initRun() {
@@ -315,6 +324,7 @@ function initRun() {
   selectedBuildingType = null;
   resetJoystick();
   resetManualFire();
+  if (typeof AfkSys !== "undefined" && AfkSys.autoBattle) AfkSys.setAutoBattle(false); // AFK never carries into a new run
 
   document.getElementById("hud")?.classList.remove("hidden");
   syncBuildModeVisibility();
@@ -401,10 +411,21 @@ function constAoe(x, y, radius, dmg, color, opts = {}) {
 }
 
 function spawnEnemy(forceBoss = false) {
-  const ang = Math.random() * Math.PI * 2;
-  const dist = 650 + Math.random() * 300;
-  const x = clampToMap(player.x + Math.cos(ang) * dist, 36);
-  const y = clampToMap(player.y + Math.sin(ang) * dist, 36);
+  if (enemies.length >= 140) return; // entity cap
+  // Rejection sampling: clamping a spawn near a wall used to drop
+  // enemies ~28px from the player for instant contact damage.
+  let x = player.x, y = player.y;
+  for (let tries = 0; tries < 12; tries++) {
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 650 + Math.random() * 300;
+    x = clampToMap(player.x + Math.cos(ang) * dist, 36);
+    y = clampToMap(player.y + Math.sin(ang) * dist, 36);
+    if (Math.hypot(x - player.x, y - player.y) >= 450) break;
+    if (tries === 11) { // fallback: opposite side of the map
+      x = clampToMap(MAP_SIZE - player.x, 36);
+      y = clampToMap(MAP_SIZE - player.y, 36);
+    }
+  }
 
   if (forceBoss) {
     const hp = 700 + wave * 300;
@@ -456,12 +477,13 @@ function rollUpgradeChoices() {
   const box = document.getElementById("upgrade-choices");
   box.innerHTML = "";
   const isEn = SaveSys.data.lang === "en";
-  currentChoices = [...RUN_UPGRADES].sort(() => Math.random() - 0.5).slice(0, 3);
+  currentChoices = RUN_UPGRADES.filter(u => u.id !== "turret_boost" || isBuildUnlocked())
+    .sort(() => Math.random() - 0.5).slice(0, 3);
   currentChoices.forEach(u => {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "card armory-card upgrade-card";
-    card.innerHTML = `<div><h3 class="shop-title">${(isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim()}</h3><p class="shop-desc" style="margin-left:0;">${isEn ? u.descEn : u.descZh}</p></div><div class="price" style="margin-left:0;color:var(--accent);">SELECT ➔</div>`;
+    card.innerHTML = `<div><h3 class="shop-title">${(isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim()}</h3><p class="shop-desc" style="margin-left:0;">${isEn ? u.descEn : u.descZh}</p></div><div class="price" style="margin-left:0;color:var(--accent);">${t("upgrade_select")}</div>`;
     card.onclick = () => { u.apply(player); finishLevelUpStep(); };
     box.appendChild(card);
   });
@@ -535,12 +557,14 @@ function pointInObstacle(x, y) {
   return false;
 }
 
+// Returns "parried" | "blocked" | "hit" | "dead" | "none".
 function damagePlayer(amount) {
-  if (!player || GodMode.invincible) return;
-  // Perfect parry check BEFORE dash i-frames, so parry during warp can trigger.
-  if (ParrySys.tryParry()) return;
-  if (player.dashActive > 0) return;
-  if (player.hurtCd > 0) return;
+  if (!player || !Number.isFinite(amount) || amount <= 0) return "none";
+  // Perfect parry first: it must trigger even while invincible/dashing.
+  if (ParrySys.tryParry()) return "parried";
+  if (GodMode.invincible) return "blocked";
+  if (player.dashActive > 0) return "blocked";
+  if (player.hurtCd > 0) return "blocked";
   player.hurtCd = 24;
 
   player.shieldRegenTick = 0;
@@ -563,7 +587,8 @@ function damagePlayer(amount) {
     AudioSys.playPowerup();
   }
   updateHUD();
-  if (player.hp <= 0) { player.hp = 0; triggerGameOver(); }
+  if (player.hp <= 0) { player.hp = 0; triggerGameOver(); return "dead"; }
+  return "hit";
 }
 
 function triggerGameOver() {
@@ -630,6 +655,11 @@ function handleEnemyDeath(e, index) {
 function stepSimulation() {
   if (!player) return;
   if (typeof MP !== "undefined" && MP.active) return;
+  // Entity caps (oldest recycled): late waves must not O(n^2) the frame.
+  if (bullets.length > 400) bullets.splice(0, bullets.length - 400);
+  if (enemyBullets.length > 300) enemyBullets.splice(0, enemyBullets.length - 300);
+  if (gems.length > 300) gems.splice(0, gems.length - 300);
+  if (enemies.length > 140) enemies.splice(0, enemies.length - 140);
 
   if (GodMode.infiniteBuildCoins) {
     buildCoins = Math.max(buildCoins, 9999);
@@ -666,7 +696,7 @@ function stepSimulation() {
   if (len > 0) {
     const normX = mx / (len > 1 ? len : 1);
     const normY = my / (len > 1 ? len : 1);
-    const spd = player.speed * (GodMode.speedMult || 1) * (player.dashActive > 0 ? 2.6 : 1);
+    const spd = player.speed * (player.dashActive > 0 ? 2.6 : 1); // god speed = sim rate (main.js), not player-only
     player.x = clampToMap(player.x + normX * spd, player.r);
     player.y = clampToMap(player.y + normY * spd, player.r);
     player.lastDirX = normX; player.lastDirY = normY;
@@ -730,8 +760,9 @@ function stepSimulation() {
   } else if (keys["KeyF"] || keys["KeyK"]) {
     player.angle = Math.atan2(player.lastDirY, player.lastDirX);
     firing = true;
-  } else if (mouseWorldPos.active) {
-    player.angle = Math.atan2(mouseWorldPos.y - player.y, mouseWorldPos.x - player.x);
+  } else if (mouseScreenPos.active) {
+    const wp = screenToWorld(mouseScreenPos.x, mouseScreenPos.y);
+    player.angle = Math.atan2(wp.y - player.y, wp.x - player.x);
     firing = manualFire.mouse;
   } else if (len > 0) {
     player.angle = Math.atan2(player.lastDirY, player.lastDirX);
@@ -777,23 +808,28 @@ function stepSimulation() {
 
   if (player.droneLvl > 0) {
     player.droneAngle += 0.05;
-    const dx = player.x + Math.cos(player.droneAngle) * 45;
-    const dy = player.y + Math.sin(player.droneAngle) * 45;
     player.droneTick++;
     if (player.droneTick > 25 && target && (AfkSys.autoBattle || firing)) {
       player.droneTick = 0;
-      const ang = Math.atan2(target.y - dy, target.x - dx);
-      bullets.push({
-        x: dx, y: dy, vx: Math.cos(ang) * 12, vy: Math.sin(ang) * 12,
-        baseAngle: ang, speed: 12, r: 4, dmg: effDmg * 0.4,
-        pierce: 1, ricochet: 0, color: "#ffee00", shape: "CIRCLE", traj: "STRAIGHT", tick: 0
-      });
+      const droneCount = Math.min(4, player.droneLvl); // C4 = really 2 drones
+      for (let dn = 0; dn < droneCount; dn++) {
+        const da = player.droneAngle + (dn * Math.PI * 2) / droneCount;
+        const dx = player.x + Math.cos(da) * 45;
+        const dy = player.y + Math.sin(da) * 45;
+        const ang = Math.atan2(target.y - dy, target.x - dx);
+        bullets.push({
+          x: dx, y: dy, vx: Math.cos(ang) * 12, vy: Math.sin(ang) * 12,
+          baseAngle: ang, speed: 12, r: 4, dmg: effDmg * 0.4,
+          pierce: 1, ricochet: 0, color: "#ffee00", shape: "CIRCLE", traj: "STRAIGHT", tick: 0
+        });
+      }
     }
   }
 
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
     b.tick++;
+    if (b.tick > 360) { bullets.splice(i, 1); continue; } // spiral bullets used to live forever
     if (b.homing > 0) {
       const tgt = findNearestEnemy(b.x, b.y, 620);
       if (tgt) {
@@ -889,31 +925,44 @@ function stepSimulation() {
       slowFactor *= (1 - player.fx.slowAura);
     }
     const a = Math.atan2(player.y - e.y, player.x - e.x);
+    e.angle = a;
     e.x = clampToMap(e.x + Math.cos(a) * e.speed * ts * slowFactor, e.r);
     e.y = clampToMap(e.y + Math.sin(a) * e.speed * ts * slowFactor, e.r);
     collideObstacles(e, e.r);
 
-    if (e.shootTick !== undefined && e.type !== "BOSS" && e.type !== "MINI") {
+    // Only ranged archetypes shoot; boss gets a 3-way spread.
+    if (e.shootTick !== undefined && (e.type === "SNIPER" || e.type === "BOSS")) {
       e.shootTick += ts;
-      if (e.shootTick > 110 && Math.hypot(player.x - e.x, player.y - e.y) < 500) {
+      const period = e.type === "BOSS" ? 140 : 110;
+      if (e.shootTick > period && Math.hypot(player.x - e.x, player.y - e.y) < 560) {
         e.shootTick = 0;
         const sa = Math.atan2(player.y - e.y, player.x - e.x);
-        enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(sa) * 4.5, vy: Math.sin(sa) * 4.5, r: 5, color: "#ff0055" });
+        const shots = e.type === "BOSS" ? [-0.28, 0, 0.28] : [0];
+        shots.forEach(off => enemyBullets.push({
+          x: e.x, y: e.y, vx: Math.cos(sa + off) * 4.5, vy: Math.sin(sa + off) * 4.5,
+          r: 5, color: "#ff0055", tick: 0
+        }));
       }
     }
 
     if (e.contactCd > 0) e.contactCd--;
     if (Math.hypot(player.x - e.x, player.y - e.y) < e.r + player.r && !(e.contactCd > 0)) {
       e.contactCd = 45;
-      damagePlayer(e.type === "BOSS" ? 40 : 10);
+      const outcome = damagePlayer(e.type === "BOSS" ? 40 : 10);
       if (enemies.indexOf(e) < 0) continue;
-      e.hp -= 50;
-      if (e.hp <= 0) handleEnemyDeath(e, i);
+      // Contact trade only when the hit actually landed.
+      if (outcome === "hit" || outcome === "dead") {
+        e.hp -= 50;
+        if (e.hp <= 0) handleEnemyDeath(e, i);
+      }
     }
   }
 
+  if (state !== "PLAY") { updateHUD(); return; } // died mid-step: stop simulating
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
     const b = enemyBullets[i];
+    b.tick = (b.tick || 0) + 1;
+    if (b.tick > 420) { enemyBullets.splice(i, 1); continue; }
     b.x += b.vx * ts; b.y += b.vy * ts;
     if (pointInObstacle(b.x, b.y)) { enemyBullets.splice(i, 1); continue; }
     if (Math.hypot(player.x - b.x, player.y - b.y) < player.r + b.r) {
@@ -1013,8 +1062,8 @@ function stepSimulation() {
       const e = enemies[j];
       if (!e || e.hp <= 0) continue;
       if (Math.hypot(b.x - e.x, b.y - e.y) < b.r + e.r) {
-        b.hp -= 5; b.hitFlash = 5;
-        e.hp -= (b.type === "WALL" ? 2 : 10);
+        if (b.tick % 20 === 0) { b.hp -= 25; e.hp -= (b.type === "WALL" ? 10 : 50); } // DPS, not per-frame
+        b.hitFlash = 5;
         const pushAng = Math.atan2(e.y - b.y, e.x - b.x);
         e.x = clampToMap(e.x + Math.cos(pushAng) * 10, e.r);
         e.y = clampToMap(e.y + Math.sin(pushAng) * 10, e.r);

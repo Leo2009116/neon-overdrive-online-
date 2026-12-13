@@ -328,12 +328,14 @@
       ctx.textAlign = "center";
       ctx.fillText(p.name || "???", p.x, p.y - MP_CONFIG.PLAYER_RADIUS - 10);
       ctx.shadowBlur = 0;
-      if (p.hp < MP_CONFIG.PLAYER_HP) {
+      const maxHp = p.maxHp || MP_CONFIG.PLAYER_HP;
+      if (p.hp < maxHp) {
         const bw = 34, bh = 4;
         ctx.fillStyle = "rgba(0,0,0,.7)";
         ctx.fillRect(p.x - bw / 2, p.y - MP_CONFIG.PLAYER_RADIUS - 7, bw, bh);
         ctx.fillStyle = teamCol;
-        ctx.fillRect(p.x - bw / 2, p.y - MP_CONFIG.PLAYER_RADIUS - 7, bw * (p.hp / MP_CONFIG.PLAYER_HP), bh);
+        ctx.fillRect(p.x - bw / 2, p.y - MP_CONFIG.PLAYER_RADIUS - 7,
+          bw * Math.max(0, Math.min(1, p.hp / maxHp)), bh);
       }
       ctx.restore();
     },

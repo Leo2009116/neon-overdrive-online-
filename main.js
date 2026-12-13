@@ -24,14 +24,21 @@ document.addEventListener("neon-ready", () => {
     if (input) input.value = base;
   } catch (e) {}
 
-  setInterval(() => {
+  // Infinite coins is a spend-bypass only; it must never rewrite
+  // the real balance (turning it off used to leave max coins saved).
+  document.addEventListener("visibilitychange", () => {
     try {
-      if (GodMode.infiniteCoins) {
-        SaveSys.data.coins = 999999999;
-        updateMenuText();
-      }
+      if (document.hidden) {
+        if (typeof AudioSys !== "undefined") AudioSys.init();
+        // Auto-pause single-player; MP handles its own AFK switch.
+        if (state === "PLAY" && !(typeof MP !== "undefined" && MP.active)) {
+          state = "PAUSE"; syncBodyStateAttr();
+          document.getElementById("pause-overlay")?.classList.remove("hidden");
+          resetJoystick(); resetManualFire();
+        }
+      } else if (typeof AudioSys !== "undefined") AudioSys.init(); // resume ctx
     } catch (e) {}
-  }, 600);
+  });
 
   document.addEventListener("click", (e) => {
     if (!radialOpen) return;
@@ -45,21 +52,49 @@ document.addEventListener("neon-ready", () => {
 
 let _mpPrevState = null;
 
+// Fixed-timestep simulation (60Hz) decoupled from display refresh:
+// 120Hz phones used to run the game at 2x speed, 30fps at half.
+const _SIM_STEP_MS = 1000 / 60;
+let _simAcc = 0, _simLastAt = 0;
+let _frameEmaMs = 16.7, _govFrames = 0, _govSlow = 0, _govFast = 0;
+window.__neonFps = 60;
+
+function _qualityGovernor(frameMs) {
+  _frameEmaMs = _frameEmaMs * 0.92 + frameMs * 0.08;
+  window.__neonFps = Math.round(1000 / Math.max(1, _frameEmaMs));
+  if (++_govFrames % 30 === 0) {
+    const fpsEl = document.getElementById("fps-txt");
+    if (fpsEl) fpsEl.textContent = window.__neonFps;
+  }
+  if (typeof setDprCap !== "function") return;
+  if (_frameEmaMs > 22) { _govSlow++; _govFast = 0; }
+  else if (_frameEmaMs < 12.5) { _govFast++; _govSlow = 0; }
+  else { _govSlow = 0; _govFast = 0; }
+  // Sustained slow -> step DPR down (fill-rate is the usual culprit);
+  // sustained fast -> step back up. Hysteresis avoids oscillation.
+  if (_govSlow > 90 && dprCap > 1) { setDprCap(dprCap >= 2 ? 1.5 : dprCap >= 1.5 ? 1.25 : 1); _govSlow = 0; }
+  else if (_govFast > 600 && dprCap < 2) { setDprCap(dprCap < 1.25 ? 1.25 : dprCap < 1.5 ? 1.5 : 2); _govFast = 0; }
+}
+
 function gameLoop(time) {
   // Schedule next frame FIRST: an exception in step/draw must never
   // kill the rAF chain and freeze the screen permanently.
   requestAnimationFrame(gameLoop);
   try {
+    const nowMs = performance.now();
+    const frameMs = _simLastAt ? Math.min(250, nowMs - _simLastAt) : 16.7;
+    _qualityGovernor(frameMs);
     // Slowmo watchdog runs in EVERY branch incl. multiplayer.
     if (slowmoTick > 0) {
-      slowmoTick--;
-      if (slowmoUntil && performance.now() > slowmoUntil) slowmoTick = 0;
+      slowmoTick -= frameMs / _SIM_STEP_MS;
+      if (slowmoUntil && nowMs > slowmoUntil) slowmoTick = 0;
       if (state !== "PLAY") slowmoTick = 0;
     }
     timeScale = slowmoTick > 0 ? 0.4 : 1;
     if (slowmoTick <= 0) slowmoUntil = 0;
 
     if (typeof MP !== "undefined" && MP.active) {
+      _simLastAt = nowMs; _simAcc = 0;
       MP.stepLocal();
       MP.draw();
       if (!MP.isHost) MP.updateMPHud();
@@ -67,19 +102,28 @@ function gameLoop(time) {
     }
 
     if (state === "PLAY") {
-      ParrySys.update();
-      if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
-
-      const loops = Math.min(3, Math.max(1, GodMode.speedMult || 1));
-      for (let i = 0; i < loops; i++) {
-        if (state !== "PLAY") break;
+      // God speed scales simulation rate (whole world), not just
+      // the player (which used to compound to 4x/9x).
+      const rate = Math.min(3, Math.max(1, GodMode.speedMult || 1));
+      _simAcc += Math.min(250, frameMs) * rate;
+      let steps = 0;
+      while (_simAcc >= _SIM_STEP_MS && steps < 10) {
+        _simAcc -= _SIM_STEP_MS;
+        steps++;
+        ParrySys.update();
         stepSimulation();
+        if (state !== "PLAY") { _simAcc = 0; break; }
       }
-    } else if (ParrySys.flashTick > 0) {
-      ParrySys.flashTick--;
+      if (steps >= 10) _simAcc = 0; // drop backlog: no spiral of death
+      if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
+    } else {
+      _simAcc = 0;
+      if (ParrySys.flashTick > 0) ParrySys.flashTick--;
     }
+    _simLastAt = nowMs;
     draw();
   } catch (err) {
+    _simLastAt = performance.now(); _simAcc = 0;
     // Never freeze on a frame error: reset slowmo + canvas transform
     // (a throw between ctx.save/translate and restore otherwise
     // accumulates translate every frame = scene slides off-screen).

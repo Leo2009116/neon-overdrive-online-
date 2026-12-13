@@ -85,13 +85,13 @@ const GachaSys = {
         reward.outcome = "cons"; reward.consLevel = cur + 1;
         reward.nodeName = ConstellationSys.nodeName(reward.skinId, cur + 1, d.lang);
       } else {
-        const conv = reward.rarity === "UR" ? 1500 : reward.rarity === "SSR" ? 800 : 300;
+        // Conversion EV must stay below pull cost (was +325/pull profit at all-C6).
+        const conv = reward.rarity === "UR" ? 500 : reward.rarity === "SSR" ? 250 : 80;
         reward.outcome = "maxed"; reward.consLevel = ConstellationSys.MAX;
         reward.convertCoins = conv;
         if (!GodMode.infiniteCoins) d.coins += conv;
       }
       if (reward.rarity === "UR") AchievementSys.unlock("gacha_ur");
-      if (reward.outcome === "cons" && reward.consLevel >= 6) AchievementSys.unlock("gacha_ur");
     } else if (reward.type === "COINS") {
       if (!GodMode.infiniteCoins) SaveSys.data.coins += reward.amount;
     }
@@ -123,11 +123,13 @@ const GachaSys = {
       this.applyReward(reward);
     }
     if (!hasSRPlus) {
-      // Pity replaces slot 10: display total actually granted
-      // (original R coins were already applied above).
-      const extra = 200;
-      results[9] = { type: "COINS", amount: (results[9].amount || 0) + extra, rarity: "SR" };
-      if (!GodMode.infiniteCoins) SaveSys.data.coins += extra;
+      // Ten-pull pity: slot 10 becomes a guaranteed SR (base plane
+      // copy -> constellation). Original R coins stay granted.
+      const pool = HULL_SKINS.filter(s => s.rarity === "BASE");
+      const pity = this.makeSkinReward(pool[Math.floor(Math.random() * pool.length)]);
+      pity.rarity = "SR";
+      this.applyReward(pity);
+      results[9] = pity;
     }
     SaveSys.save();
     return results;
