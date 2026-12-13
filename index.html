@@ -326,6 +326,9 @@
     font-size:clamp(.8rem,3.7vw,1rem);font-weight:900;letter-spacing:.06em}
   .deploy-btn{color:#02141c;text-shadow:0 0 8px rgba(255,255,255,.75)}
   .deploy-btn::before{content:"▶";font-size:.85em}
+  @keyframes deployPulse{0%,100%{box-shadow:0 0 14px rgba(0,243,255,.5);transform:scale(1)}50%{box-shadow:0 0 34px rgba(0,255,157,.95);transform:scale(1.05)}}
+  .deploy-btn.deploy-pulse{animation:deployPulse .8s ease-in-out infinite;border-color:var(--success)}
+  #deploy-hint{flex:1 1 100%;text-align:center;color:var(--success);font-family:var(--font-cyber);font-weight:900;font-size:.9rem;letter-spacing:.08em;text-shadow:0 0 12px rgba(0,255,157,.8);animation:deployPulse .8s ease-in-out infinite}
   .mp-btn{color:#fff;text-shadow:0 0 10px rgba(255,255,255,.85),0 0 22px rgba(255,0,127,.7)}
   .mp-btn::before{content:"◎"}
   /* Other menu headings: gradient neon, not plain */
@@ -443,7 +446,7 @@
   .neon-segmented{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
   .neon-chip{--chip-accent:var(--accent);flex:1 1 auto;min-width:0;min-height:40px;padding:8px 10px;background:linear-gradient(145deg,rgba(0,243,255,.08),rgba(6,10,20,.95));border:1.5px solid rgba(0,243,255,.35);color:var(--text-muted);font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;font-size:.78rem;letter-spacing:.05em;line-height:1.3;cursor:pointer;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);overflow-wrap:anywhere}
   .neon-chip:hover{border-color:var(--chip-accent);color:#fff}
-  .neon-chip.selected{border-color:var(--chip-accent);color:#fff;background:linear-gradient(145deg,rgba(0,243,255,.28),rgba(6,10,20,.96) 70%);box-shadow:0 0 16px var(--chip-accent),inset 0 0 0 1px var(--chip-accent);text-shadow:0 0 8px var(--chip-accent)}
+  .neon-chip.selected{border-color:var(--chip-accent);color:#02141c;background:linear-gradient(92deg,var(--chip-accent),#ffffff);box-shadow:0 0 16px var(--chip-accent);text-shadow:none}
   .neon-chip:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
   .neon-disabled{opacity:.45}
   .neon-toggle{position:relative;flex:0 0 auto;width:56px;height:30px;cursor:pointer;background:rgba(15,23,42,.95);border:1.5px solid rgba(0,243,255,.45);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:.18s}
@@ -663,7 +666,7 @@
      values: old .65 box opacity x .38 disabled chip = invisible. */
   .mp-lobby-panel .neon-chip{min-height:44px;color:#d9f6ff}
   .mp-lobby-panel .neon-chip:disabled{opacity:.88;color:#a8c8dc;cursor:default}
-  .mp-lobby-panel .neon-chip.selected:disabled{opacity:1;color:#fff}
+  .mp-lobby-panel .neon-chip.selected:disabled{opacity:1;color:#02141c}
   .mp-lobby-panel .neon-disabled{opacity:1}
   #mp-lobby-overlay .icon-btn,#mp-lobby-overlay .action-btn,#mp-lobby-overlay .neon-chip{touch-action:pan-y}
   #mp-player-list{max-height:150px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -870,6 +873,7 @@
 
     <div class="btn-row">
       <button type="button" class="action-btn deploy-btn" id="start-btn" data-i18n="btn_deploy">投放作戰單元</button>
+      <div id="deploy-hint" class="hidden" data-i18n="deploy_hint">▶ 對戰已開始 — 按 DEPLOY 出擊！</div>
       <!-- 已經刪除 onclick 屬性，防止衝突 -->
       <button type="button" class="action-btn btn-pink mp-btn" id="open-mp-btn-2" data-i18n="btn_mp">聯機</button>
     </div>
@@ -1232,7 +1236,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-control3"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261213-control4"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
