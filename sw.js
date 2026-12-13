@@ -1,17 +1,25 @@
-const VERSION = "20261213-servermsg1"; // keep in sync with index.html VERSION
+const VERSION = "20261213-audit1"; // keep in sync with index.html VERSION
 const CACHE = "neon-ovd-online-v6-" + VERSION;
 const FILES = [
   "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"
-].map(f => "./" + f + "?v=" + VERSION).concat(["./manifest.json"]);
+].map(f => "./" + f + "?v=" + VERSION).concat(["./manifest.json", "./", "./index.html"]);
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).catch(() => {})));
-  self.skipWaiting();
+  // Cache files individually: one missing file must not nuke the
+  // whole precache, and only skipWaiting once core files are in.
+  e.waitUntil(caches.open(CACHE).then(async c => {
+    const results = await Promise.allSettled(FILES.map(f => c.add(f)));
+    const okCount = results.filter(r => r.status === "fulfilled").length;
+    if (okCount >= FILES.length - 2) await self.skipWaiting();
+  }));
 });
 
 self.addEventListener("activate", e => {
+  // Cache Storage is origin-scoped: only delete OUR old caches,
+  // never other projects' caches on the same github.io origin.
   e.waitUntil(caches.keys().then(keys =>
-    Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+    Promise.all(keys.filter(k => k.startsWith("neon-ovd-online-") && k !== CACHE)
+      .map(k => caches.delete(k)))
   ));
   self.clients.claim();
 });

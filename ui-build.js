@@ -68,7 +68,7 @@ function buildTeleportGrid() {
       btn.setAttribute("data-i", i);
       btn.setAttribute("data-j", j);
       btn.innerHTML = `X${i}<small>Z${j}</small>`;
-      btn.onclick = () => { if (teleportTo(i, j)) closeTeleportGrid(); };
+      btn.onclick = () => { closeTeleportGrid(true); if (!teleportTo(i, j)) { /* stayed in PLAY */ } };
       grid.appendChild(btn);
     }
   }
@@ -84,21 +84,31 @@ function highlightSelfCell() {
   });
 }
 
+let _teleportPaused = false;
 function openTeleportGrid() {
   if (state !== "PLAY" || !player) return;
   const tpOverlay = document.getElementById("teleport-overlay");
   if (tpOverlay && !tpOverlay.classList.contains("hidden")) { closeTeleportGrid(); return; }
   if (player.dashCd > 0 && !GodMode.zeroCooldown) {
     AudioSys.playHit();
-    addFloatText(player.x, player.y - 26, "WARP COOLDOWN", "#ff0055");
+    addFloatText(player.x, player.y - 26, t("warp_cooldown"), "#ff0055");
     return;
   }
   highlightSelfCell();
   tpOverlay?.classList.remove("hidden");
+  // Pause the simulation while choosing: enemies must not keep
+  // hitting you behind the grid. teleportTo() needs state PLAY,
+  // so the cell handler resumes first, then teleports.
+  _teleportPaused = true;
+  state = "PAUSE"; syncBodyStateAttr();
 }
 
-function closeTeleportGrid() {
+function closeTeleportGrid(resume = true) {
   document.getElementById("teleport-overlay")?.classList.add("hidden");
+  if (_teleportPaused && resume && state === "PAUSE") {
+    state = "PLAY"; syncBodyStateAttr();
+  }
+  _teleportPaused = false;
 }
 
 bindClick("start-btn", () => {

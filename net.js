@@ -33,6 +33,11 @@ const Net = {
   _gen: 0,
   _peerId: "",
   _pendingPeerConn: null,
+  _lastMsgAt: 0,
+  diagnostics() {
+    return { transport: this._transport || "none", roomCode: this.roomCode,
+      lastMsgAgeMs: this._lastMsgAt ? Math.round(performance.now() - this._lastMsgAt) : null };
+  },
 
   _alive(gen) { return gen === this._gen && !this._closed; },
   _serverConfigured() { return !!this.SERVER_URL && !this.SERVER_URL.includes("<account>"); },
@@ -100,6 +105,8 @@ const Net = {
   _connectServer(code, role, gen, timeoutMs) {
     return new Promise((resolve, reject) => {
       let settled = false;
+      let welcomed = false; // per-socket: a failed socket must never
+      let closeNotified = false; // poison the fallback session (C1)
       const url = this.SERVER_URL.replace(/\/$/, "") + "/room/" + code + "?role=" + role;
       let ws;
       try { ws = new WebSocket(url); } catch (e) { reject(e); return; }
@@ -122,6 +129,8 @@ const Net = {
         if (!settled) {
           if (msg.type === "__welcome") {
             settled = true;
+            welcomed = true;
+            this._lastMsgAt = performance.now();
             clearTimeout(timeout);
             this.myPeerId = msg.yourId;
             resolve(msg);
@@ -140,17 +149,19 @@ const Net = {
           }
           return;
         }
+        this._lastMsgAt = performance.now();
         this._onServerMessage(msg);
       };
       ws.onerror = () => {
         if (!settled) fail(this._serverUnavailableError());
       };
       ws.onclose = () => {
-        if (!settled) {
-          fail(this._serverUnavailableError());
-          return;
+        if (!welcomed) { // connect-phase failure: fail() already
+          if (!settled) fail(this._serverUnavailableError());
+          return; // rejected; NEVER notify as established drop
         }
-        if (!this._alive(gen) || this._closeNotified) return;
+        if (!this._alive(gen) || closeNotified || this._ws !== ws) return;
+        closeNotified = true;
         this._closeNotified = true;
         // Established socket dropped. Host has no hostConn, so
         // notify via onError or the lobby UI never learns.
@@ -188,7 +199,7 @@ const Net = {
       }
     } else {
       if (msg.type === "__host_left") {
-        if (!this._closeNotified) {
+        if (this._transport === "server" && !this._closeNotified) {
           this._closeNotified = true;
           if (this.handlers.onClose) this.handlers.onClose(this.hostConn);
         }
@@ -231,12 +242,14 @@ const Net = {
       if (this._alive(gen) && this.handlers.onPeerConnected) this.handlers.onPeerConnected(conn);
     });
     conn.on("data", data => {
+      this._lastMsgAt = performance.now();
       if (this._alive(gen) && this.handlers.onMessage) this.handlers.onMessage(data, conn);
     });
     conn.on("close", () => {
       conn._closed = true;
       const i = this.conns.indexOf(conn);
-      if (i >= 0) this.conns.splice(i, 1);
+      if (i < 0) return; // stale conn from a previous session
+      this.conns.splice(i, 1);
       if (!this._alive(gen) || conn._silent) return;
       if (this.handlers.onClose) this.handlers.onClose(conn);
     });
@@ -347,11 +360,13 @@ const Net = {
           resolve(conn);
         });
         conn.on("data", data => {
+          this._lastMsgAt = performance.now();
           if (!this._alive(gen) || this._transport !== "peerjs") return;
           if (this.handlers.onMessage) this.handlers.onMessage(data, this.hostConn);
         });
         conn.on("close", () => {
           conn._closed = true;
+          if (this._pendingPeerConn !== conn) return; // stale retry conn
           if (!this._alive(gen) || conn._silent) return;
           if (this._transport === "peerjs" && this.handlers.onClose) this.handlers.onClose(this.hostConn);
         });

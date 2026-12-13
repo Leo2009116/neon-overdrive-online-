@@ -13,13 +13,14 @@ const ParrySys = {
   slowTick: 0,
 
   canStart() {
-    return this.active <= 0 && this.cd <= 0 && state === "PLAY" && !!player;
+    const zeroCd = typeof GodMode !== "undefined" && GodMode.zeroCooldown;
+    return this.active <= 0 && (this.cd <= 0 || zeroCd) && state === "PLAY" && !!player;
   },
 
   start() {
     if (!this.canStart()) { AudioSys.playHit(); return false; }
     this.active = Math.round(this.WINDOW * (player.fx?.parryWindowMult || 1));
-    this.cd = this.CD;
+    this.cd = (typeof GodMode !== "undefined" && GodMode.zeroCooldown) ? 0 : this.CD;
     if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
     AudioSys.playParry();
     addFloatText(player.x, player.y - 26, "PARRY READY", "#ffee00");

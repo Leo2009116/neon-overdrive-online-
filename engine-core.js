@@ -11,11 +11,18 @@ function syncBodyStateAttr() { document.body.setAttribute("data-state", state); 
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true }) || canvas.getContext("2d");
-let dpr = Math.min(window.devicePixelRatio || 1, 2);
+let dprCap = 2; // adaptive quality governor lowers this on slow devices
+let dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+function setDprCap(cap) {
+  cap = Math.max(1, Math.min(2, cap));
+  if (Math.abs(cap - dprCap) < 0.01) return;
+  dprCap = cap;
+  resizeCanvas();
+}
 let W = window.innerWidth, H = window.innerHeight;
 
 function resizeCanvas() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  dpr = Math.min(window.devicePixelRatio || 1, dprCap);
   const vv = window.visualViewport;
   W = Math.round(vv ? vv.width : window.innerWidth);
   H = Math.round(vv ? vv.height : window.innerHeight);
