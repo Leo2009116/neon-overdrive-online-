@@ -17,7 +17,7 @@ position/HP fields are ignored.
   id/team/HP/K-D. During grace the AFK brain drives the slot
   (unless AFK is disabled for the match, then it idles).
 - No new joins mid-match except resume (`mp_in_match`).
-- Validation: 4KB message cap, input 80/s (legit 60Hz) + other 10/s rate
+- Validation: 4KB message cap, input 90/s burst 240 (legit 60Hz + jitter) + other 10/s rate
   buckets (flood closes 4008), type allowlist, name/skin/cons
   sanitized, input magnitude clamped, stale seq dropped.
 

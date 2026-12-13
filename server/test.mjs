@@ -384,7 +384,7 @@ test("room: duplicate join idempotent; malformed dropped; flood closes 4008", ()
   const guest = connect(room, "client"); joinAs(room, guest, "Guesty");
   room.webSocketMessage(host, JSON.stringify({ type: "settings", aiCount: 0, mode: "pvp" }));
   room.webSocketMessage(host, JSON.stringify({ type: "start" }));
-  for (let i = 0; i < 200 && !guest.closedWith; i++) {
+  for (let i = 0; i < 400 && !guest.closedWith; i++) {
     room.webSocketMessage(guest, JSON.stringify(
       { type: "input", seq: i, mx: 1, my: 0, angle: 0, shoot: true }));
   }

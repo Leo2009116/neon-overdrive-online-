@@ -53,7 +53,7 @@ const JOIN_TIMEOUT_MS = 15000;
 const GRACE_MS = 60000;               // reconnect grace
 const TICK_MS = 1000 / CONFIG.TICK_RATE;
 const RATE = {
-  input: { perSec: 80, burst: 120 },  // legit client sends 60Hz
+  input: { perSec: 90, burst: 240 },  // legit 60Hz + network batching jitter
   other: { perSec: 10, burst: 20 }
 };
 const CLIENT_TYPES = new Set([
