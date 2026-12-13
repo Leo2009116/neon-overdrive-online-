@@ -1,7 +1,7 @@
 // ============================================================
 // NEON OVERDRIVE ONLINE // multiplayer.js
 // PVE + PVP 混合大亂鬥版 (終極完美修復)
-// Server-authoritative (auth:2): DO simulates movement/bullets/
+// Server-authoritative (auth:2, 60Hz): DO simulates movement/bullets/
 // HP/skills/AI/score/timer; every client (owner included) sends
 // input intent only and renders interpolated snapshots + own
 // prediction. PeerJS fallback keeps host simulation (_simulates).
@@ -37,6 +37,10 @@ const MP = {
 
   _tickTimer: null,
   _inputTimer: null,
+  _inputDeadline: 0,
+  _lastInputSentAt: 0,
+  _lastReconcileAt: 0,
+  _hostTick: 0,
   _respawnTimers: {},
   _lastStepAt: 0,
   _fireReadyAt: 0,
@@ -60,9 +64,58 @@ const MP = {
   BOT_NAMES: ["VEX","JUNO","ORION","NOVA-7","KAIRO","LYRA","ZEPHYR","ONYX","RUNE","SABLE","ECHO","VOLT"],
 
   ownLoadout() {
-    const skin = (typeof SaveSys !== "undefined" && SaveSys.data?.selectedSkin) || "vanguard";
+    const unlocked = (typeof SaveSys !== "undefined" &&
+      Array.isArray(SaveSys.data?.unlockedSkins))
+      ? SaveSys.data.unlockedSkins : ["vanguard"];
+    let skin = (typeof SaveSys !== "undefined" && SaveSys.data?.selectedSkin) || "vanguard";
+    if (!unlocked.includes(skin) ||
+        (typeof HULL_SKINS !== "undefined" && !HULL_SKINS.some(h => h.id === skin))) {
+      skin = unlocked.find(id => typeof HULL_SKINS === "undefined" ||
+        HULL_SKINS.some(h => h.id === id)) || "vanguard";
+    }
     const cons = typeof ConstellationSys !== "undefined" ? ConstellationSys.levelOf(skin) : 0;
     return { skin, cons };
+  },
+
+  renderLoadoutSelector() {
+    const sel = document.getElementById("mp-loadout-select");
+    if (!sel || typeof HULL_SKINS === "undefined") return;
+    const unlocked = SaveSys.data.unlockedSkins || [];
+    const isEn = SaveSys.data.lang === "en";
+    const current = this.ownLoadout().skin;
+    sel.innerHTML = "";
+    HULL_SKINS.filter(h => unlocked.includes(h.id)).forEach(h => {
+      const opt = document.createElement("option");
+      const cons = typeof ConstellationSys !== "undefined"
+        ? ConstellationSys.levelOf(h.id) : 0;
+      opt.value = h.id;
+      opt.textContent = `${isEn ? h.nameEn : h.nameZh} · C${cons}`;
+      opt.selected = h.id === current;
+      sel.appendChild(opt);
+    });
+    sel.disabled = !!this.active;
+    sel.style.borderColor =
+      (HULL_SKINS.find(h => h.id === current) || {}).color || "";
+  },
+  _onLoadoutChange() {
+    const sel = document.getElementById("mp-loadout-select");
+    if (!sel || this.active) { this.renderLoadoutSelector(); return; }
+    const unlocked = SaveSys.data.unlockedSkins || [];
+    if (!unlocked.includes(sel.value)) { this.renderLoadoutSelector(); return; }
+    SaveSys.data.selectedSkin = sel.value;
+    SaveSys.save();
+    if (typeof renderSkins === "function") renderSkins();
+    const loadout = this.ownLoadout();
+    if (this._simulates()) {
+      const me = this.players[this.myId];
+      if (me) { this._applyLoadout(me, loadout.skin, loadout.cons);
+        me.hp = me.maxHp; me.shield = me.maxShield; }
+      this.broadcastLobbyState();
+    } else if (Net.roomCode) {
+      Net.send({ type: "loadout", ...loadout });
+    }
+    this.renderLoadoutSelector();
+    this.renderLobbyPlayers();
   },
 
   // Local host simulation runs ONLY on the PeerJS fallback (or a
@@ -163,6 +216,81 @@ const MP = {
     return list.slice(0, MP_CONFIG.MAX_PLAYERS)
       .map(p => this._sanitizePlayerEntry(p)).filter(Boolean);
   },
+  // 60Hz compact state arrays (see server/sim.js stateMessage).
+  // Static roster fields come from the existing player record
+  // (populated by lobby/start); legacy object entries still work.
+  _decodeStatePlayers(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, MP_CONFIG.MAX_PLAYERS).map(entry => {
+      if (!Array.isArray(entry)) return this._sanitizePlayerEntry(entry);
+      const [id, x, y, hp, shield, angle, flags, kills, deaths,
+        slowMs, parryCd, novaCd, warpCd, skinIdx, cons, teamFlag, maxHp] = entry;
+      if (!this._safeId(id)) return null;
+      const old = this.players[id] || {};
+      const f = Math.round(this._num(flags, 0, 0, 127));
+      return {
+        id,
+        x: this._num(x, MAP_SIZE / 2, 0, MAP_SIZE),
+        y: this._num(y, MAP_SIZE / 2, 0, MAP_SIZE),
+        hp: this._num(hp, MP_CONFIG.PLAYER_HP, 0, 9999),
+        maxHp: this._num(maxHp, old.maxHp || MP_CONFIG.PLAYER_HP, 1, 9999),
+        shield: this._num(shield, 0, 0, 9999),
+        angle: this._num(angle, 0, -Math.PI * 4, Math.PI * 4),
+        team: teamFlag === 0 ? "red" : teamFlag === 1 ? "blue"
+          : (old.team === "red" ? "red" : "blue"),
+        name: old.name || "Player",
+        skin: (typeof HULL_SKINS !== "undefined" &&
+          HULL_SKINS[Math.round(this._num(skinIdx, -1, -1, 99))]?.id) ||
+          old.skin || "vanguard",
+        cons: Math.round(this._num(cons, old.cons || 0, 0, 6)),
+        bot: !!(f & 64) || !!old.bot,
+        afk: !!(f & 1), god: !!(f & 2), alive: !!(f & 4),
+        owner: !!(f & 8), connected: !!(f & 16),
+        kills: Math.round(this._num(kills, 0, 0, 9999)),
+        deaths: Math.round(this._num(deaths, 0, 0, 9999)),
+        parry: !!(f & 32), slowMs: this._num(slowMs, 0, 0, 10000),
+        cd: { parry: this._num(parryCd, 0, 0, 60000),
+              nova: this._num(novaCd, 0, 0, 60000),
+              warp: this._num(warpCd, 0, 0, 60000) }
+      };
+    }).filter(Boolean);
+  },
+  _decodeStateBullets(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 300).map(b => {
+      if (Array.isArray(b)) {
+        return { x: this._num(b[0], 0, -200, MAP_SIZE + 200),
+          y: this._num(b[1], 0, -200, MAP_SIZE + 200),
+          vx: this._num(b[2], 0, -60, 60), vy: this._num(b[3], 0, -60, 60),
+          team: b[4] === 0 ? "red" : "blue", r: this._num(b[5], 5, 1, 40) };
+      }
+      if (!b || typeof b !== "object") return null;
+      return { x: this._num(b.x, 0, -200, MAP_SIZE + 200),
+        y: this._num(b.y, 0, -200, MAP_SIZE + 200),
+        vx: this._num(b.vx, 0, -60, 60), vy: this._num(b.vy, 0, -60, 60),
+        team: b.team === "red" ? "red" : "blue", r: this._num(b.r, 5, 1, 40) };
+    }).filter(Boolean);
+  },
+  _decodeStateEnemies(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 64).map(e => {
+      if (Array.isArray(e)) {
+        return { x: this._num(e[0], 0, 0, MAP_SIZE),
+          y: this._num(e[1], 0, 0, MAP_SIZE),
+          hp: this._num(e[2], 50, 0, 99999),
+          maxHp: this._num(e[3], 50, 1, 99999),
+          r: this._num(e[4], 18, 4, 80),
+          angle: this._num(e[5], 0, -Math.PI * 4, Math.PI * 4) };
+      }
+      if (!e || typeof e !== "object") return null;
+      return { x: this._num(e.x, 0, 0, MAP_SIZE),
+        y: this._num(e.y, 0, 0, MAP_SIZE),
+        hp: this._num(e.hp, 50, 0, 99999),
+        maxHp: this._num(e.maxHp, 50, 1, 99999),
+        r: this._num(e.r, 18, 4, 80),
+        angle: this._num(e.angle, 0, -Math.PI * 4, Math.PI * 4) };
+    }).filter(Boolean);
+  },
 
   // Host derives effects from skin+constellation only (clamped 0-6,
   // unknown skin -> vanguard). Client-reported stats are never trusted.
@@ -172,6 +300,12 @@ const MP = {
     p.cons = typeof ConstellationSys !== "undefined" ? ConstellationSys.clampLevel(cons) : 0;
     p.fx = typeof ConstellationSys !== "undefined"
       ? ConstellationSys.effects(p.skin, p.cons) : {};
+    const hull = typeof HULL_SKINS !== "undefined"
+      ? HULL_SKINS.find(h => h.id === p.skin) : null;
+    if (hull) {
+      p.fx.speedMult = (p.fx.speedMult || 1) * (1 + (hull.spdBonus || 0));
+      p.fx.dmgMult = (p.fx.dmgMult || 1) * (1 + (hull.dmgBonus || 0));
+    }
     const skinObj = typeof HULL_SKINS !== "undefined" ? HULL_SKINS.find(h => h.id === p.skin) : null;
     p.skinColor = skinObj ? skinObj.color : "#00f3ff";
     p.maxHp = MP_CONFIG.PLAYER_HP + (p.fx.hpBonus || 0);
@@ -405,7 +539,7 @@ const MP = {
         this.enemies.forEach(e => {
           if (Math.hypot(e.x - p.x, e.y - p.y) <= R * 1.2) {
             if (fx.novaSlow) e.slowUntil = now + 2500;
-            if (fx.novaBurn) { e.burnTick = 36; e.burnDmg = novaDmg * 0.02; e._burnTeam = p.team; e._burnOwner = id; }
+            if (fx.novaBurn) { e.burnTick = Math.round(1.8 * MP_CONFIG.TICK_RATE); e.burnDmg = novaDmg * 0.02 * 20 / MP_CONFIG.TICK_RATE; e._burnTeam = p.team; e._burnOwner = id; }
           }
         });
       }
@@ -538,8 +672,8 @@ const MP = {
   },
 
   clearMatchTimers() {
-    if (this._tickTimer) { clearInterval(this._tickTimer); this._tickTimer = null; }
-    if (this._inputTimer) { clearInterval(this._inputTimer); this._inputTimer = null; }
+    if (this._tickTimer) { clearTimeout(this._tickTimer); this._tickTimer = null; }
+    if (this._inputTimer) { clearTimeout(this._inputTimer); this._inputTimer = null; }
     Object.values(this._respawnTimers || {}).forEach(t => clearTimeout(t));
     this._respawnTimers = {};
   },
@@ -633,6 +767,12 @@ const MP = {
       if (typeof bindPress === "function") bindPress("mp-start-btn", () => this.requestStart());
       else startBtn.onclick = () => this.requestStart();
     }
+    const loadoutSel = document.getElementById("mp-loadout-select");
+    if (loadoutSel && !loadoutSel._bound) {
+      loadoutSel._bound = true;
+      loadoutSel.addEventListener("change", () => this._onLoadoutChange());
+    }
+    this.renderLoadoutSelector();
     bind("mp-result-return-btn", () => this.returnToLobby());
     bind("mp-result-rematch-btn", () => this.rematch());
     bind("mp-afk-btn", () => { if (typeof AfkSys !== "undefined") AfkSys.toggleAutoBattle(); });
@@ -1051,6 +1191,13 @@ const MP = {
       this.players[id].hp = this.players[id].maxHp;
       Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
       this.broadcastLobbyState(); this.renderLobbyPlayers();
+    } else if (data.type === "loadout") {
+      const p = this.players[conn.peer];
+      if (p && !p.bot && !this.active) {
+        this._applyLoadout(p, data.skin, data.cons);
+        p.hp = p.maxHp; p.shield = p.maxShield;
+        this.broadcastLobbyState(); this.renderLobbyPlayers();
+      }
     } else if (data.type === "skill") {
       if (this.active && ["parry", "nova", "warp"].includes(data.skill)) {
         this.hostApplySkill(conn.peer, data.skill, Number(data.angle));
@@ -1211,7 +1358,7 @@ const MP = {
       if (data.ownerId && data.ownerId !== this.ownerId) this._applyOwner(data.ownerId);
       this._lastStateAt = performance.now();
       const seen = new Set();
-      const sanitizedPlayers = this._sanitizePlayerList(data.players);
+      const sanitizedPlayers = this._decodeStatePlayers(data.players);
       sanitizedPlayers.forEach(upd => {
         seen.add(upd.id);
         let pl = this.players[upd.id];
@@ -1249,35 +1396,37 @@ const MP = {
             pl.x = upd.x; pl.y = upd.y;
             if (!pl.alive || pl.afk) pl.angle = upd.angle;
           } else {
-            pl.x += (upd.x - pl.x) * 0.18;
-            pl.y += (upd.y - pl.y) * 0.18;
+            // Time-constant reconciliation (~250ms), independent of
+            // snapshot rate: alpha was 0.18/frame at 20Hz.
+            const nowMs = performance.now();
+            const dtMs = Math.min(100, Math.max(0, nowMs - (this._lastReconcileAt || nowMs)));
+            this._lastReconcileAt = nowMs;
+            const alpha = 1 - Math.exp(-dtMs / 250);
+            pl.x += (upd.x - pl.x) * alpha;
+            pl.y += (upd.y - pl.y) * alpha;
           }
         } else {
           // Remote position/angle come from the interpolation
-          // buffer (_applyInterpolation, ~100ms behind) in stepLocal.
+          // buffer (_applyInterpolation, ~60ms behind) in stepLocal.
           if (!wasAlive && upd.alive) { pl.x = upd.x; pl.y = upd.y; }
           pl.hp = upd.hp; pl.alive = upd.alive; pl.angle = upd.angle;
         }
         pl.lastUpdate = performance.now();
       });
       Object.keys(this.players).forEach(id => { if (!seen.has(id)) delete this.players[id]; });
-      const snapBullets = (Array.isArray(data.bullets) ? data.bullets.slice(0, 300) : [])
-        .filter(b => b && typeof b === "object")
-        .map(b => ({ x: this._num(b.x, 0, -200, MAP_SIZE + 200), y: this._num(b.y, 0, -200, MAP_SIZE + 200),
-                     vx: this._num(b.vx, 0, -60, 60), vy: this._num(b.vy, 0, -60, 60),
-                     team: b.team === "red" ? "red" : "blue", r: this._num(b.r, 5, 1, 40) }));
-      const snapEnemies = (Array.isArray(data.enemies) ? data.enemies.slice(0, 64) : [])
-        .filter(e => e && typeof e === "object")
-        .map(e => ({ x: this._num(e.x, 0, 0, MAP_SIZE), y: this._num(e.y, 0, 0, MAP_SIZE),
-                     hp: this._num(e.hp, 50, 0, 99999), maxHp: this._num(e.maxHp, 50, 1, 99999),
-                     r: this._num(e.r, 18, 4, 80) }));
+      const snapBullets = this._decodeStateBullets(data.bullets);
+      const snapEnemies = this._decodeStateEnemies(data.enemies);
       this._pushSnapshot(sanitizedPlayers, snapBullets, snapEnemies, this._serverTick);
-      this._applyInterpolation();
+      // Interpolation runs in stepLocal (render loop), not per
+      // snapshot: at 60Hz that would double the array churn.
       (Array.isArray(data.fx) ? data.fx.slice(0, 40) : []).forEach(fx => {
-        if (!fx || typeof fx !== "object") return;
-        this._fxRender.push({ k: String(fx.k || "").slice(0, 16),
-          x: this._num(fx.x, 0, 0, MAP_SIZE), y: this._num(fx.y, 0, 0, MAP_SIZE),
-          team: fx.team === "red" ? "red" : "blue", at: performance.now() });
+        const f = Array.isArray(fx)
+          ? { k: fx[0], x: fx[1], y: fx[2], team: fx[3] }
+          : fx;
+        if (!f || typeof f !== "object") return;
+        this._fxRender.push({ k: String(f.k || "").slice(0, 16),
+          x: this._num(f.x, 0, 0, MAP_SIZE), y: this._num(f.y, 0, 0, MAP_SIZE),
+          team: f.team === "red" ? "red" : "blue", at: performance.now() });
       });
       if (this._fxRender.length > 40) this._fxRender.splice(0, this._fxRender.length - 40);
       this.scores = this._sanitizeScores(data.scores);
@@ -1604,8 +1753,9 @@ const MP = {
     this._serverTick = null;
     // Server-auth: EVERYONE (owner included) sends input intent;
     // only the PeerJS fallback host runs the simulation tick.
-    if (this._simulates()) this._tickTimer = setInterval(() => this.hostTick(), 1000 / MP_CONFIG.TICK_RATE);
-    else this._inputTimer = setInterval(() => this.clientSendInput(), 1000 / MP_CONFIG.INPUT_RATE);
+    this._hostTick = 0;
+    if (this._simulates()) this._startHostTickLoop();
+    else this._startInputLoop();
 
     if (!this._visBound) {
       this._visBound = true;
@@ -1621,6 +1771,55 @@ const MP = {
     this.bindInput(); this.updateMPHud(); this.loopStart = performance.now();
     this._lastStepAt = performance.now();
     this._fireReadyAt = 0;
+  },
+
+  // Deadline schedulers: setInterval(16.67) drifts/coalesces on
+  // phones; anchoring to an absolute deadline keeps 60Hz honest.
+  _startHostTickLoop() {
+    const stepMs = 1000 / MP_CONFIG.TICK_RATE;
+    let deadline = performance.now() + stepMs;
+    const loop = () => {
+      if (!this.active || !this._simulates()) { this._tickTimer = null; return; }
+      this.hostTick();
+      deadline += stepMs;
+      const now = performance.now();
+      if (deadline < now - 100) deadline = now + stepMs;
+      this._tickTimer = setTimeout(loop, Math.max(0, deadline - now));
+    };
+    this._tickTimer = setTimeout(loop, stepMs);
+  },
+  _startInputLoop() {
+    const stepMs = 1000 / MP_CONFIG.INPUT_RATE;
+    this._inputDeadline = performance.now() + stepMs;
+    const loop = () => {
+      if (!this.active || this._simulates()) { this._inputTimer = null; return; }
+      this.clientSendInput();
+      this._inputDeadline += stepMs;
+      const now = performance.now();
+      if (this._inputDeadline < now - 100) this._inputDeadline = now + stepMs;
+      this._inputTimer = setTimeout(loop, Math.max(0, this._inputDeadline - now));
+    };
+    this._inputTimer = setTimeout(loop, stepMs);
+  },
+  // Immediate-on-change within the 60Hz budget: an input edge goes
+  // out now instead of waiting for the next slot; deadline re-anchors.
+  _inputChanged() {
+    if (!this.active || this._simulates() || !this._inputTimer) return;
+    const now = performance.now();
+    if (now - (this._lastInputSentAt || 0) < 1000 / MP_CONFIG.INPUT_RATE - 0.5) return;
+    clearTimeout(this._inputTimer);
+    this.clientSendInput();
+    const stepMs = 1000 / MP_CONFIG.INPUT_RATE;
+    this._inputDeadline = performance.now() + stepMs;
+    const loop = () => {
+      if (!this.active || this._simulates()) { this._inputTimer = null; return; }
+      this.clientSendInput();
+      this._inputDeadline += stepMs;
+      const t = performance.now();
+      if (this._inputDeadline < t - 100) this._inputDeadline = t + stepMs;
+      this._inputTimer = setTimeout(loop, Math.max(0, this._inputDeadline - t));
+    };
+    this._inputTimer = setTimeout(loop, stepMs);
   },
 
   hostTick() {
@@ -1661,7 +1860,7 @@ const MP = {
       }
       if (fx.periodic) {
         p.constTick = (p.constTick || 0) + 1;
-        const period = fx.periodic === "gold" ? 100 : 120; // host ticks (20Hz)
+        const period = (fx.periodic === "gold" ? 5 : 6) * MP_CONFIG.TICK_RATE; // seconds
         if (p.constTick >= period) {
           p.constTick = 0;
           if (fx.periodic === "gold") {
@@ -1733,7 +1932,8 @@ const MP = {
           let diff = Math.atan2(tgt.y - b.y, tgt.x - b.x) - cur;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          const na = cur + Math.max(-b.homing, Math.min(b.homing, diff));
+          const maxTurn = b.homing * 20 * dt; // homing tuned rad/20Hz-tick
+          const na = cur + Math.max(-maxTurn, Math.min(maxTurn, diff));
           b.vx = Math.cos(na) * MP_CONFIG.BULLET_SPEED;
           b.vy = Math.sin(na) * MP_CONFIG.BULLET_SPEED;
         }
@@ -1823,7 +2023,7 @@ const MP = {
 
     if (this.mode === "pvp") this.enemies = [];
     this._enemySpawnTimer++;
-    if (this.mode !== "pvp" && this._enemySpawnTimer > 40) {
+    if (this.mode !== "pvp" && this._enemySpawnTimer >= 123) { // 2.05s at 60Hz
       this._enemySpawnTimer = 0;
       if (this.enemies.length < 30) {
         const ang = Math.random() * Math.PI * 2;
@@ -1884,30 +2084,42 @@ const MP = {
 
   broadcastState(winner, result) {
     if (!this._simulates()) return; // DO broadcasts state in server mode
+    // Same compact positional format as server/sim.js stateMessage.
     const nowMs = performance.now();
-    const playersUpd = Object.entries(this.players).map(([id, p]) => ({
-      id, x: Math.round(p.x), y: Math.round(p.y), hp: Math.round(p.hp), alive: p.alive,
-      angle: Math.round(p.angle * 1000) / 1000,
-      slowMs: Math.max(0, Math.round((p.slowUntil || 0) - nowMs)),
-      team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god,
-      skin: p.skin, cons: p.cons, maxHp: p.maxHp, shield: Math.round(p.shield || 0),
-      kills: p.kills || 0, deaths: p.deaths || 0,
-      parry: nowMs < (p.parryUntil || 0),
-      cd: {
-        parry: Math.max(0, Math.round((p.parryCdUntil || 0) - nowMs)),
-        nova: Math.max(0, Math.round((p.novaCdUntil || 0) - nowMs)),
-        warp: Math.max(0, Math.round((p.warpCdUntil || 0) - nowMs))
-      }
-    }));
-    const bulletsUpd = this.bullets.slice(0, 300).map(b => ({ x: Math.round(b.x), y: Math.round(b.y), vx: Math.round(b.vx * 10) / 10, vy: Math.round(b.vy * 10) / 10, team: b.team, r: b.r }));
-    const enemiesUpd = this.enemies.slice(0, 64).map(e => ({ x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), maxHp: e.maxHp, r: e.r }));
-
+    const cdMs = until => Math.max(0, Math.round(((until || 0) - nowMs) / 10) * 10);
+    const playersUpd = Object.entries(this.players).map(([id, p]) => [
+      id, Math.round(p.x), Math.round(p.y), Math.round(p.hp),
+      Math.round(p.shield || 0), Math.round((p.angle || 0) * 1000) / 1000,
+      (p.afk ? 1 : 0) | (p.god ? 2 : 0) | (p.alive ? 4 : 0) |
+        (id === this.myId ? 8 : 0) | 16 |
+        (nowMs < (p.parryUntil || 0) ? 32 : 0) | (p.bot ? 64 : 0),
+      p.kills || 0, p.deaths || 0,
+      Math.max(0, Math.round(((p.slowUntil || 0) - nowMs) / 10) * 10),
+      cdMs(p.parryCdUntil), cdMs(p.novaCdUntil), cdMs(p.warpCdUntil),
+      typeof HULL_SKINS !== "undefined"
+        ? Math.max(0, HULL_SKINS.findIndex(h => h.id === p.skin)) : 0,
+      p.cons || 0, p.team === "red" ? 0 : 1,
+      Math.round(p.maxHp || MP_CONFIG.PLAYER_HP)
+    ]);
+    const bulletsUpd = this.bullets.slice(0, 300).map(b => [
+      Math.round(b.x), Math.round(b.y),
+      Math.round(b.vx * 10) / 10, Math.round(b.vy * 10) / 10,
+      b.team === "red" ? 0 : 1, b.r]);
+    const enemiesUpd = this.enemies.slice(0, 64).map(e => [
+      Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, e.r,
+      Math.round((e.angle || 0) * 1000) / 1000]);
     const fx = this._fx; this._fx = [];
-    Net.broadcast({ type: "state", players: playersUpd, bullets: bulletsUpd, enemies: enemiesUpd, scores: this.scores, finished: this.finished, winner, result: result || null, remainMs: this.matchEnd ? Math.max(0, this.matchEnd - Date.now()) : null, fx });
+    this._hostTick = (this._hostTick || 0) + 1;
+    Net.broadcast({ type: "state", hz: MP_CONFIG.TICK_RATE, compact: 1,
+      tick: this._hostTick, players: playersUpd, bullets: bulletsUpd,
+      enemies: enemiesUpd, scores: this.scores, finished: this.finished,
+      ...(this.finished ? { winner, result: result || null } : {}),
+      remainMs: this.matchEnd ? Math.max(0, this.matchEnd - Date.now()) : null,
+      fx: fx.slice(0, 40).map(f => [f.k, f.x, f.y, f.team, f.id]) });
     this.updateMPHud();
   },
 
-  // ---- Snapshot interpolation (render ~100ms behind) ----
+  // ---- Snapshot interpolation (render ~60ms behind at 60Hz) ----
   _pushSnapshot(players, bullets, enemies, tick) {
     const snap = {
       at: performance.now(), tick: tick ?? null,
@@ -1916,9 +2128,9 @@ const MP = {
       enemies: enemies.map(e => ({ ...e }))
     };
     this._snapshots.push(snap);
-    const cutoff = snap.at - 600;
+    const cutoff = snap.at - 350;
     while (this._snapshots.length > 2 && this._snapshots[0].at < cutoff) this._snapshots.shift();
-    if (this._snapshots.length > 16) this._snapshots.splice(0, this._snapshots.length - 16);
+    if (this._snapshots.length > 24) this._snapshots.splice(0, this._snapshots.length - 24);
   },
   _interpPair(renderAt) {
     const s = this._snapshots;
@@ -1944,7 +2156,7 @@ const MP = {
   // excluded: prediction + reconciliation own that position.
   _applyInterpolation(nowMs) {
     if (this._simulates() || !this._snapshots.length) return;
-    const renderAt = (nowMs || performance.now()) - 100;
+    const renderAt = (nowMs || performance.now()) - 60;
     const pair = this._interpPair(renderAt);
     if (!pair) return;
     const { a, b, alpha } = pair;
@@ -1964,7 +2176,7 @@ const MP = {
     // Bullets have no ids: extrapolate the latest snapshot by
     // velocity to render time (vx/vy are px per 60fps frame).
     const latest = this._snapshots[this._snapshots.length - 1];
-    const dtSec = Math.max(-0.15, Math.min(0.05, (renderAt - latest.at) / 1000));
+    const dtSec = Math.max(-0.1, Math.min(0.05, (renderAt - latest.at) / 1000));
     this.bullets = latest.bullets.map(bl => ({
       ...bl, x: bl.x + bl.vx * 60 * dtSec, y: bl.y + bl.vy * 60 * dtSec
     }));
@@ -1994,10 +2206,11 @@ const MP = {
     return { mx, my };
   },
 
-  // Input intent only (<=30Hz via INPUT_RATE timer): movement
-  // vector + aim + shoot + seq. NEVER x/y/hp — server simulates.
+  // Input intent only (60Hz deadline loop + immediate-on-change):
+  // movement vector + aim + shoot + seq. NEVER x/y/hp.
   clientSendInput() {
     if (!this.active || this._simulates()) return;
+    this._lastInputSentAt = performance.now();
     const me = this.players[this.myId];
     if (!me) return;
     const v = (me.alive && !me.afk) ? this._moveVector() : { mx: 0, my: 0 };
@@ -2027,13 +2240,15 @@ const MP = {
       else if (e.code === "KeyE") this.useSkill("nova");
       else if (e.code === "Space") { e.preventDefault(); this.useSkill("warp"); }
       else if (e.code === "KeyF") this.input.shoot = true;
+      this._inputChanged();
     });
     window.addEventListener("keyup", e => {
       this._keys[e.code] = false;
       if (e.code === "KeyF") this.input.shoot = false;
+      this._inputChanged();
     });
     window.addEventListener("blur", () => this.resetInput());
-    window.addEventListener("mouseup", () => { this.input.shoot = false; });
+    window.addEventListener("mouseup", () => { this.input.shoot = false; this._inputChanged(); });
 
     const cvs = document.getElementById("gameCanvas");
     if (!cvs) return;
@@ -2059,6 +2274,7 @@ const MP = {
           this.input.shoot = true;
         }
       }
+      this._inputChanged();
     }, { passive: true });
 
     cvs.addEventListener("touchmove", e => {
@@ -2073,6 +2289,7 @@ const MP = {
           aimFromPoint(t.clientX, t.clientY);
         }
       }
+      this._inputChanged();
     }, { passive: true });
 
     const endT = e => {
@@ -2086,6 +2303,7 @@ const MP = {
           this.input.shoot = false;
         }
       }
+      this._inputChanged();
     };
     cvs.addEventListener("touchend", endT);
     cvs.addEventListener("touchcancel", endT);
@@ -2094,10 +2312,12 @@ const MP = {
       if (!this.active) return;
       this.input.shoot = true;
       aimFromPoint(e.clientX, e.clientY);
+      this._inputChanged();
     });
     cvs.addEventListener("mousemove", e => {
       if (!this.active) return;
       aimFromPoint(e.clientX, e.clientY);
+      this._inputChanged();
     });
   },
 
@@ -2204,6 +2424,10 @@ const MP = {
   },
 
   updateMPHud() {
+    // Snapshots arrive at 60Hz; DOM writes throttle to 10Hz.
+    const hudNow = performance.now();
+    if (this.active && hudNow - (this._hudAt || 0) < 100) return;
+    this._hudAt = hudNow;
     const redScore = document.getElementById("mp-red-score"); if (redScore) redScore.textContent = this.scores.red;
     const blueScore = document.getElementById("mp-blue-score"); if (blueScore) blueScore.textContent = this.scores.blue;
     const myHp = document.getElementById("mp-my-hp"); const me = this.players[this.myId];
@@ -2239,7 +2463,7 @@ const MP = {
       const age = this._simulates() ? (d.lastMsgAgeMs ?? "—")
         : (this._lastStateAt ? Math.round(performance.now() - this._lastStateAt) : "—");
       const label = this.serverAuth
-        ? `SERVER-AUTH · tick ${this._serverTick ?? "—"}`
+        ? `SERVER-AUTH 60Hz · tick ${this._serverTick ?? "—"}`
         : d.transport === "peerjs" ? "PEERJS-HOST"
         : String(d.transport || "?").toUpperCase();
       diagEl.textContent = `${t("mp_diag")} ${label} · ${age}ms · ${window.__neonFps || "—"}FPS${this._reconnecting ? " · 📡…" : ""}`;
@@ -2272,6 +2496,7 @@ const MP = {
       const n = Object.keys(this.players).length;
       startBtn.textContent = n <= 1 ? t("mp_start_solo") : t("mp_start");
     }
+    this.renderLoadoutSelector();
     const box = document.getElementById("mp-player-list");
     if (!box) return;
     box.innerHTML = "";
@@ -2283,7 +2508,12 @@ const MP = {
       const nameSpan = document.createElement("span");
       const crown = (p.owner || id === this.ownerId) ? "👑 " : "";
       const offline = p.connected === false ? " 📴 " + t("mp_disconnected") : "";
-      nameSpan.textContent = `${crown}${p.team === "red" ? "🔴" : "🔵"} ${p.name || "Player"}${id === this.myId ? " " + t("mp_you") : ""} ⬢C${p.cons || 0}${p.god ? " ⚡GOD" : ""}${p.afk ? " ◈AFK" : ""}${offline}`;
+      const skinObj = typeof HULL_SKINS !== "undefined"
+        ? HULL_SKINS.find(h => h.id === p.skin) : null;
+      const planeName = skinObj
+        ? (SaveSys.data.lang === "en" ? skinObj.nameEn : skinObj.nameZh) : (p.skin || "vanguard");
+      nameSpan.textContent = `${crown}${p.team === "red" ? "🔴" : "🔵"} ${p.name || "Player"}${id === this.myId ? " " + t("mp_you") : ""} · ${planeName} ⬢C${p.cons || 0}${p.god ? " ⚡GOD" : ""}${p.afk ? " ◈AFK" : ""}${offline}`;
+      if (skinObj) div.style.borderColor = skinObj.color;
       const teamSpan = document.createElement("span");
       teamSpan.style.color = p.team === "red" ? "#ff0055" : "#00aaff";
       teamSpan.style.fontWeight = "800";
@@ -2364,10 +2594,12 @@ const MP = {
         ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
         ctx.fillText(badges, p.x, p.y - 42); ctx.restore();
       }
-      if (performance.now() < (p.parryUntil || 0)) {
-        ctx.save(); ctx.strokeStyle = "#ffee00"; ctx.lineWidth = 3;
-        ctx.shadowColor = "#ffee00"; ctx.shadowBlur = 14;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 30, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      if (performance.now() < (p.parryUntil || 0) && window.NeonDecor?.drawShieldOutline) {
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle || 0); ctx.scale(1, 0.86);
+        window.NeonDecor.drawShieldOutline(ctx, p.skin || "vanguard", 16,
+          window.NeonDecor.shieldColorFor(p.skin || "vanguard"), 0.95, 0.18,
+          p.team === "red" ? "#ff0055" : "#00aaff");
+        ctx.restore();
       }
     });
 
@@ -2391,10 +2623,12 @@ const MP = {
       ctx.shadowColor = col; ctx.shadowBlur = glowOn ? 16 : 0;
       ctx.beginPath(); ctx.arc(fx.x, fx.y, 12 + maxR * k, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     });
-    if (me.alive && performance.now() < (me.parryUntil || 0)) {
-      ctx.save(); ctx.strokeStyle = "#ffee00"; ctx.lineWidth = 3;
-      ctx.shadowColor = "#ffee00"; ctx.shadowBlur = 14;
-      ctx.beginPath(); ctx.arc(me.x, me.y, 30, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    if (me.alive && performance.now() < (me.parryUntil || 0) && window.NeonDecor?.drawShieldOutline) {
+      ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(me.angle || 0); ctx.scale(1, 0.86);
+      window.NeonDecor.drawShieldOutline(ctx, me.skin || "vanguard", 16,
+        window.NeonDecor.shieldColorFor(me.skin || "vanguard"), 0.95, 0.18,
+        me.team === "red" ? "#ff0055" : "#00aaff");
+      ctx.restore();
     }
 
     this.bullets.forEach(b => {

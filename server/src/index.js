@@ -2,7 +2,7 @@
 // NEON OVERDRIVE ONLINE // room server (SERVER-AUTHORITATIVE)
 // Cloudflare Worker + Durable Object (one DO per room code).
 // The DO runs the whole match simulation (server/sim.js) at
-// 20Hz; clients only send input intent. Host leaving no longer
+// 60Hz; clients only send input intent. Host leaving no longer
 // ends the match — ownership transfers to the earliest connected
 // human. Disconnects get a 60s reconnect grace (resume token).
 //
@@ -34,7 +34,7 @@
 //     {type:"state", tick, serverNow, players, bullets, enemies,
 //      scores, finished, winner, result, remainMs, fx, auth:2, ...}
 //     {type:"error", msgKey, msg, code}  (join rejected etc.)
-//   Root / -> "Neon Overdrive room server OK auth2"
+//   Root / -> "Neon Overdrive room server OK auth2-60hz"
 //
 // Hibernation: no timers run while the room is idle in lobby, so
 // the DO hibernates. Roster/settings/scores are persisted to DO
@@ -53,11 +53,11 @@ const JOIN_TIMEOUT_MS = 15000;
 const GRACE_MS = 60000;               // reconnect grace
 const TICK_MS = 1000 / CONFIG.TICK_RATE;
 const RATE = {
-  input: { perSec: 40, burst: 60 },   // legit client sends 30Hz
+  input: { perSec: 80, burst: 120 },  // legit client sends 60Hz
   other: { perSec: 10, burst: 20 }
 };
 const CLIENT_TYPES = new Set([
-  "join", "settings", "start", "rematch", "input", "skill", "afk", "god", "leave"
+  "join", "settings", "start", "rematch", "input", "skill", "afk", "god", "leave", "loadout"
 ]);
 
 const unref = t => { try { t?.unref?.(); } catch (e) {} return t; };
@@ -71,6 +71,8 @@ export class Room {
     this._graceTimers = new Map(); // playerId -> timeout
     this._joinTimers = new Map();  // ws -> timeout
     this._tickTimer = null;
+    this._tickDeadline = 0;
+    this._lastPersistAt = 0;
     this._finalResend = null;
     this._everCreated = false;     // a host has claimed this room
     this.graceMs = GRACE_MS;       // injectable for tests
@@ -282,6 +284,13 @@ export class Room {
         }
         break;
       }
+      case "loadout":
+        if (me.joined && this.sim.setLoadout(me.id, msg.skin, msg.cons)) {
+          const p = this.sim.players.get(me.id);
+          if (p) this._bindSocket(ws, me, p);
+          this.broadcastLobby(); this._persist();
+        }
+        break;
       case "input":
         if (me.joined) this.sim.applyInput(me.id, msg, now);
         break;
@@ -389,7 +398,7 @@ export class Room {
   _sendWelcome(ws, p) {
     this.send(ws, {
       type: "welcome", yourId: p.id, yourTeam: p.team,
-      proto: 3, auth: 2, ownerId: this.sim.ownerId,
+      proto: 3, auth: 2, hz: CONFIG.TICK_RATE, ownerId: this.sim.ownerId,
       resumeToken: p.resumeToken,
       mode: this.sim.mode, aiCount: this.sim.aiCount,
       botsEnabled: this.sim.aiCount !== 0,
@@ -495,19 +504,58 @@ export class Room {
     this._persistClear();
   }
 
+  // Deadline scheduler with bounded catch-up: setInterval(16.67)
+  // in a DO drifts/coalesces and sim time would silently slow
+  // while wall-clock timers keep real time. Anchor to an absolute
+  // deadline; on a stall run up to 4 catch-up steps (one snapshot),
+  // then resync instead of spiralling.
   _startTickLoop() {
     if (this._tickTimer) return;
-    this._tickTimer = unref(setInterval(() => this._tickOnce(Date.now()), TICK_MS));
+    this._tickDeadline = Date.now() + TICK_MS;
+    const loop = () => {
+      this._tickTimer = null;
+      if (this.sim.phase !== "active") return;
+      const now = Date.now();
+      let steps = 0;
+      while (this._tickDeadline <= now && steps < 4 &&
+             this.sim.phase === "active") {
+        this.sim.tick(this._tickDeadline);
+        this._tickDeadline += TICK_MS;
+        steps++;
+      }
+      if (steps === 0) { // timer fired early; just reschedule
+        this._tickTimer = unref(setTimeout(loop,
+          Math.max(0, this._tickDeadline - Date.now())));
+        return;
+      }
+      if (this._tickDeadline <= now) {
+        // Still behind after catch-up cap: drop the debt.
+        this._tickDeadline = now + TICK_MS;
+      }
+      this._afterTick(now);
+      if (this.sim.phase === "active") {
+        this._tickTimer = unref(setTimeout(loop,
+          Math.max(0, this._tickDeadline - Date.now())));
+      }
+    };
+    this._tickTimer = unref(setTimeout(loop, TICK_MS));
   }
   _stopTickLoop() {
-    if (this._tickTimer) { clearInterval(this._tickTimer); this._tickTimer = null; }
+    if (this._tickTimer) { clearTimeout(this._tickTimer); this._tickTimer = null; }
   }
 
   _tickOnce(now) {
     if (this.sim.phase !== "active") { this._stopTickLoop(); return; }
     this.sim.tick(now);
+    this._afterTick(now);
+  }
+
+  _afterTick(now) {
     this.broadcast(this.sim.stateMessage(now));
-    if (this.sim.tickCount % 100 === 0) this._persist(); // ~5s
+    if (now - this._lastPersistAt >= 5000) {
+      this._lastPersistAt = now;
+      this._persist(); // wall-clock 5s, drift-proof at 60Hz
+    }
     if (this.sim.phase === "finished") {
       this._stopTickLoop();
       this._persist();
@@ -539,7 +587,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/" || url.pathname === "/health") {
-      return new Response("Neon Overdrive room server OK auth2", { status: 200 });
+      return new Response("Neon Overdrive room server OK auth2-60hz", { status: 200 });
     }
     const match = url.pathname.match(/^\/room\/([A-Za-z0-9]{4,10})$/);
     if (!match) return new Response("not found", { status: 404 });

@@ -8,12 +8,11 @@
 // ConstellationSys.effects() in constellation.js. The server
 // derives ALL stats from skin id + constellation level (clamped
 // 0-6); client-reported position/HP/damage are never read.
-// Note: like the old MP host, hull spdBonus/dmgBonus are NOT
-// applied in multiplayer (single-player only) — only the
-// constellation effects table below shapes MP stats.
+// Hull spdBonus/dmgBonus ARE applied too (own-plane identity),
+// on top of the constellation effects table below.
 //
 // Time model: every entry point takes `now` (wall-clock ms).
-// tick(now) advances exactly one fixed 1/20s step. This makes
+// tick(now) advances exactly one fixed 1/60s step. This makes
 // the sim deterministic under test with a fake clock + seeded rng.
 // ============================================================
 
@@ -21,7 +20,7 @@ export const CONFIG = {
   MAP_SIZE: 3600,
   MAX_PLAYERS: 6,
   TEAM_MAX: 3,
-  TICK_RATE: 20,
+  TICK_RATE: 60,
   PLAYER_HP: 100,
   PLAYER_RADIUS: 16,
   PLAYER_SPEED: 4.3,          // px per 60fps frame -> 258 px/s
@@ -33,7 +32,7 @@ export const CONFIG = {
   RESPAWN_MS: 3000,
   OBSTACLE_COUNT: 60,         // hostStartMatch generated 60
   ENEMY_CAP: 30,
-  ENEMY_SPAWN_TICKS: 41,      // host: spawn when timer > 40 ticks
+  ENEMY_SPAWN_TICKS: 123,     // 2.05s at 60Hz (was 41 ticks at 20Hz)
   INPUT_EXPIRE_MS: 600        // held input older than this = released
 };
 
@@ -57,6 +56,14 @@ export function clampCons(v) {
   return Number.isFinite(n) ? Math.max(0, Math.min(6, n)) : 0;
 }
 
+// Hull identity bonuses (mirror HULL_SKINS in data.js): bringing
+// your own plane into MP includes its speed/damage character.
+export const HULL_BONUS = {
+  vanguard: [0, 0], phantom: [0.15, 0], crimson: [0, 0.20],
+  gold: [0.12, 0.15], emerald: [0.22, 0.10], starlight: [0.18, 0.22],
+  void: [0.25, 0.18], tempest: [0.20, 0.15], nova: [0.15, 0.25]
+};
+
 export function constellationEffects(skinId, level) {
   const L = clampCons(level);
   const e = {
@@ -71,6 +78,9 @@ export function constellationEffects(skinId, level) {
     chainChance: 0, critBoom: 0, execute: false, critEvery5: false, aegis: false,
     shieldDmg: 1, slowOnHit: false, periodic: null
   };
+  const [spdBonus, dmgBonus] = HULL_BONUS[skinId] || [0, 0];
+  e.speedMult *= 1 + spdBonus;
+  e.dmgMult *= 1 + dmgBonus;
   if (L <= 0) return e;
   const at = n => L >= n;
   switch (skinId) {
@@ -147,8 +157,8 @@ export function constellationEffects(skinId, level) {
       if (at(6)) { e.novaDmgMult *= 1.3; e.novaRadiusMult *= 1.25; e.novaBurn = true; }
       break;
   }
-  e.dmgMult = Math.min(e.dmgMult, 1.35);
-  e.speedMult = Math.min(e.speedMult, 1.25);
+  e.dmgMult = Math.min(e.dmgMult, 1.65);
+  e.speedMult = Math.min(e.speedMult, 1.45);
   e.critAdd = Math.min(e.critAdd, 0.25);
   e.novaDmgMult = Math.min(e.novaDmgMult, 1.9);
   e.novaRadiusMult = Math.min(e.novaRadiusMult, 1.6);
@@ -318,6 +328,16 @@ export class Sim {
       this.allowGod = !!s.allowGod;
       if (!this.allowGod) this._regateGod();
     }
+    return true;
+  }
+
+  setLoadout(id, skin, cons) {
+    const p = this.players.get(id);
+    if (!p || p.bot || this.phase === "active") return false;
+    p.skin = sanitizeSkin(skin);
+    p.cons = clampCons(cons);
+    this._applyLoadout(p);
+    p.hp = p.maxHp; p.shield = p.maxShield;
     return true;
   }
 
@@ -570,7 +590,7 @@ export class Sim {
         for (const e of this.enemies) {
           if (Math.hypot(e.x - p.x, e.y - p.y) <= R * 1.2) {
             if (fx.novaSlow) e.slowUntil = now + 2500;
-            if (fx.novaBurn) { e.burnTick = 36; e.burnDmg = novaDmg * 0.02; e._burnTeam = p.team; e._burnOwner = id; }
+            if (fx.novaBurn) { e.burnTick = Math.round(1.8 * CONFIG.TICK_RATE); e.burnDmg = novaDmg * 0.02 * 20 / CONFIG.TICK_RATE; e._burnTeam = p.team; e._burnOwner = id; }
           }
         }
       }
@@ -809,7 +829,9 @@ export class Sim {
           let diff = Math.atan2(tgt.y - b.y, tgt.x - b.x) - cur;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          const na = cur + Math.max(-b.homing, Math.min(b.homing, diff));
+          // homing was tuned as rad/20Hz-tick; scale to rad/sec.
+          const maxTurn = b.homing * 20 * dt;
+          const na = cur + Math.max(-maxTurn, Math.min(maxTurn, diff));
           b.vx = Math.cos(na) * CONFIG.BULLET_SPEED;
           b.vy = Math.sin(na) * CONFIG.BULLET_SPEED;
         }
@@ -817,13 +839,15 @@ export class Sim {
       b.x += b.vx * 60 * dt; b.y += b.vy * 60 * dt;
       let hit = false;
       for (const o of this.obstacles) {
-        if (Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r) { hit = true; break; }
+        const dx = b.x - o.x, dy = b.y - o.y, rr = o.r + b.r;
+        if (dx * dx + dy * dy < rr * rr) { hit = true; break; }
       }
       if (!hit) {
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const e = this.enemies[j];
           if (b._hitIds.includes(e)) continue;
-          if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r + 10) {
+          const edx = b.x - e.x, edy = b.y - e.y, err2 = e.r + b.r + 10;
+          if (edx * edx + edy * edy < err2 * err2) {
             b._hitIds.push(e);
             e.hp -= this._bulletHitFx(b, e, false);
             if (e.hp <= 0) {
@@ -855,7 +879,9 @@ export class Sim {
       if (!hit) {
         for (const [id, p] of this.players) {
           if (!p.alive || p.team === b.team || b._hitIds.includes(id)) continue;
-          if (Math.hypot(b.x - p.x, b.y - p.y) < CONFIG.PLAYER_RADIUS + b.r + 35) {
+          const pdx = b.x - p.x, pdy = b.y - p.y;
+          const prr = CONFIG.PLAYER_RADIUS + b.r + 35;
+          if (pdx * pdx + pdy * pdy < prr * prr) {
             b._hitIds.push(id);
             const defended = this.now < p.parryUntil || this.now < p.dashUntil || p.godInv;
             const dmg = defended ? (b.dmg || CONFIG.BULLET_DMG) : this._bulletHitFx(b, p, true);
@@ -941,13 +967,30 @@ export class Sim {
         this._spawnBullet(id, p);
         p.fireReadyAt = now + fireCd;
       }
-      const incoming = this.bullets.some(b => b.team !== p.team &&
-        Math.hypot(b.x - p.x, b.y - p.y) < 150 &&
-        (b.vx * (p.x - b.x) + b.vy * (p.y - b.y)) > 0);
-      if (incoming && (!p.bot || this.rng() < 0.6)) this.applySkill(id, "parry", p.angle, now);
-      const foesNear = [...this.players.values()]
-        .filter(o => o.alive && o.team !== p.team && Math.hypot(o.x - p.x, o.y - p.y) < 300).length
-        + this.enemies.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < 300).length;
+      // Parry decision gated to 50ms: at 60Hz an every-tick RNG
+      // roll would make bots parry-perfect (was 20Hz rolls).
+      if (now >= (p.nextParryRollAt || 0)) {
+        p.nextParryRollAt = now + 50;
+        let incoming = false;
+        for (const b of this.bullets) {
+          if (b.team === p.team) continue;
+          const dx = b.x - p.x, dy = b.y - p.y;
+          if (dx * dx + dy * dy < 22500 && (b.vx * -dx + b.vy * -dy) > 0) {
+            incoming = true; break;
+          }
+        }
+        if (incoming && (!p.bot || this.rng() < 0.6)) this.applySkill(id, "parry", p.angle, now);
+      }
+      let foesNear = 0;
+      for (const o of this.players.values()) {
+        if (!o.alive || o.team === p.team) continue;
+        const dx = o.x - p.x, dy = o.y - p.y;
+        if (dx * dx + dy * dy < 90000) foesNear++;
+      }
+      for (const e of this.enemies) {
+        const dx = e.x - p.x, dy = e.y - p.y;
+        if (dx * dx + dy * dy < 90000) foesNear++;
+      }
       if (foesNear >= 2) this.applySkill(id, "nova", p.angle, now);
       if (p.hp <= 30 && targetIsPlayer && dist < 380) {
         this.applySkill(id, "warp", Math.atan2(p.y - ty, p.x - tx), now);
@@ -979,7 +1022,7 @@ export class Sim {
     const fx = p.fx || {};
     if (!fx.periodic) return;
     p.constTick++;
-    const period = fx.periodic === "gold" ? 100 : 120; // 20Hz ticks
+    const period = (fx.periodic === "gold" ? 5 : 6) * CONFIG.TICK_RATE; // seconds
     if (p.constTick < period) return;
     p.constTick = 0;
     if (fx.periodic === "gold") {
@@ -1064,10 +1107,10 @@ export class Sim {
     this._stepBullets(dt);
 
     if (this.mode === "pvp") {
-      this.enemies = [];
+      if (this.enemies.length) this.enemies = [];
     } else {
       this._enemySpawnTimer++;
-      if (this._enemySpawnTimer > 40) {
+      if (this._enemySpawnTimer >= CONFIG.ENEMY_SPAWN_TICKS) {
         this._enemySpawnTimer = 0;
         if (this.enemies.length < CONFIG.ENEMY_CAP) {
           const ang = this.rng() * Math.PI * 2;
@@ -1091,7 +1134,7 @@ export class Sim {
         if (d < minD) { minD = d; target = p; targetId = id; }
       }
       if (e.burnTick > 0) {
-        e.burnTick--; e.hp -= e.burnDmg || 0.3;
+        e.burnTick--; e.hp -= e.burnDmg || 0.1; // fallback scaled to 60Hz
         if (e.hp <= 0) {
           if (e._burnTeam) this._creditKill(e._burnTeam, e._burnOwner);
           this.enemies.splice(j, 1); continue;
@@ -1178,29 +1221,47 @@ export class Sim {
     };
   }
 
+  // Compact 60Hz snapshot. Static roster fields (name/team/skin/
+  // cons/maxHp/bot identity) are sent in lobby/start; state carries
+  // only dynamic fields as positional arrays:
+  // player [id,x,y,hp,shield,angle,flags,kills,deaths,slowMs,
+  //         parryCdMs,novaCdMs,warpCdMs]
+  // flags: afk=1 god=2 alive=4 owner=8 connected=16 parry=32 bot=64
+  // bullet [x,y,vx,vy,teamFlag,r]  enemy [x,y,hp,maxHp,r,angle]
+  // fx [kind,x,y,team,id]
   stateMessage(now = this.now) {
     const fx = this.fx; this.fx = [];
+    const cdMs = until => Math.max(0, Math.round((until - now) / 10) * 10);
     return {
-      type: "state", auth: 2, tick: this.tickCount, serverNow: now,
-      phase: this.phase, ownerId: this.ownerId,
-      players: [...this.players.values()].map(p => this._playerEntry(p, now)),
-      bullets: this.bullets.slice(0, 300).map(b => ({
-        x: Math.round(b.x), y: Math.round(b.y),
-        vx: Math.round(b.vx * 10) / 10, vy: Math.round(b.vy * 10) / 10,
-        team: b.team, r: b.r
-      })),
-      enemies: this.enemies.slice(0, 64).map(e => ({
-        x: Math.round(e.x), y: Math.round(e.y),
-        hp: Math.round(e.hp), maxHp: e.maxHp, r: e.r,
-        type: "chaser", angle: Math.round((e.angle || 0) * 1000) / 1000
-      })),
+      type: "state", auth: 2, hz: CONFIG.TICK_RATE, compact: 1,
+      tick: this.tickCount, serverNow: now, ownerId: this.ownerId,
+      players: [...this.players.values()].map(p => [
+        p.id, Math.round(p.x), Math.round(p.y), Math.round(p.hp),
+        Math.round(p.shield || 0), Math.round((p.angle || 0) * 1000) / 1000,
+        (p.afk ? 1 : 0) | (p.god ? 2 : 0) | (p.alive ? 4 : 0) |
+          (p.id === this.ownerId ? 8 : 0) |
+          ((p.bot || p.connected) ? 16 : 0) |
+          (now < p.parryUntil ? 32 : 0) | (p.bot ? 64 : 0),
+        p.kills || 0, p.deaths || 0,
+        Math.max(0, Math.round(((p.slowUntil || 0) - now) / 10) * 10),
+        cdMs(p.parryCdUntil), cdMs(p.novaCdUntil), cdMs(p.warpCdUntil),
+        Math.max(0, SKINS.indexOf(p.skin)), p.cons || 0,
+        p.team === "red" ? 0 : 1, Math.round(p.maxHp)
+      ]),
+      bullets: this.bullets.slice(0, 300).map(b => [
+        Math.round(b.x), Math.round(b.y),
+        Math.round(b.vx * 10) / 10, Math.round(b.vy * 10) / 10,
+        b.team === "red" ? 0 : 1, b.r
+      ]),
+      enemies: this.enemies.slice(0, 64).map(e => [
+        Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, e.r,
+        Math.round((e.angle || 0) * 1000) / 1000
+      ]),
       scores: { ...this.scores },
-      finished: this.finished, winner: this.winner,
-      result: this.result || null,
+      finished: this.finished,
+      ...(this.finished ? { winner: this.winner, result: this.result || null } : {}),
       remainMs: this.matchEnd ? Math.max(0, this.matchEnd - now) : null,
-      mode: this.mode, aiCount: this.aiCount,
-      afkDisabled: this.afkDisabled, allowGod: this.allowGod,
-      fx: fx.slice(0, 40)
+      fx: fx.slice(0, 40).map(f => [f.k, f.x, f.y, f.team, f.id])
     };
   }
 

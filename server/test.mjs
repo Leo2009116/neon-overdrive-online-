@@ -25,7 +25,7 @@ function duel(opts = {}) {
   assert.ok(sim.startMatch("a", now), "match starts");
   return { sim, a, b, now };
 }
-function ticks(sim, now, n, stepMs = 50) {
+function ticks(sim, now, n, stepMs = 1000 / CONFIG.TICK_RATE) {
   for (let i = 0; i < n; i++) { now += stepMs; sim.tick(now); }
   return now;
 }
@@ -37,7 +37,7 @@ test("movement clamp: input magnitude and speed capped", () => {
   place(a, 1800, 1800);
   // Forged magnitude 10,10 must clamp to unit speed 258px/s.
   sim.applyInput("a", { seq: 1, mx: 10, my: 10, angle: 0, shoot: false, x: 0, y: 0, hp: 9999 }, now);
-  sim.tick(now + 50);
+  sim.tick(now + 1000 / CONFIG.TICK_RATE);
   const moved = Math.hypot(a.x - 1800, a.y - 1800);
   const maxStep = CONFIG.PLAYER_SPEED * 60 / CONFIG.TICK_RATE + 0.01;
   assert.ok(moved <= maxStep, `moved ${moved} <= ${maxStep}`);
@@ -59,14 +59,14 @@ test("fire / collision / damage / kill / score / respawn", () => {
   b.hp = 10; // one 15-dmg bullet kills
   let now = 1000;
   sim.applyInput("a", { seq: 1, mx: 0, my: 0, angle: 0, shoot: true }, now);
-  now = ticks(sim, now, 10);
+  now = ticks(sim, now, 30);
   assert.equal(b.alive, false, "bullet killed target");
   assert.equal(a.kills, 1);
   assert.equal(b.deaths, 1);
   assert.equal(sim.scores.red, 1);
   assert.equal(sim.scores.blue, 0);
   // Respawn after 3s at full hp.
-  now = ticks(sim, now, 70);
+  now = ticks(sim, now, 210);
   assert.equal(b.alive, true, "respawned");
   assert.equal(b.hp, b.maxHp);
   // Obstacle blocks bullets.
@@ -74,7 +74,7 @@ test("fire / collision / damage / kill / score / respawn", () => {
   b.hp = b.maxHp;
   sim.obstacles = [{ x: 1200, y: 1800, r: 60 }];
   sim.applyInput("a", { seq: 2, mx: 0, my: 0, angle: 0, shoot: true }, now);
-  ticks(sim, now, 12);
+  ticks(sim, now, 36);
   assert.equal(b.hp, b.maxHp, "obstacle absorbed the bullet");
 });
 
@@ -131,17 +131,17 @@ test("bots fill and team balance", () => {
 test("classic spawns enemies, pure pvp does not; enemy contact hurts", () => {
   const classic = duel({ mode: "classic" });
   classic.sim.obstacles = [];
-  let now = ticks(classic.sim, classic.now, 45);
+  let now = ticks(classic.sim, classic.now, 135);
   assert.ok(classic.sim.enemies.length >= 1, "classic enemy spawned");
   // Contact: park an enemy on player a.
   const e = classic.sim.enemies[0];
   place(classic.a, 1800, 1800); e.x = 1800; e.y = 1800;
   const hp0 = classic.a.hp;
-  ticks(classic.sim, now, 2);
+  ticks(classic.sim, now, 6);
   assert.ok(classic.a.hp < hp0, "contact damage applied");
 
   const pvp = duel({ mode: "pvp" });
-  ticks(pvp.sim, pvp.now, 120);
+  ticks(pvp.sim, pvp.now, 360);
   assert.equal(pvp.sim.enemies.length, 0, "pvp has no mobs");
 });
 
@@ -152,7 +152,7 @@ test("afk brain drives player; afkDisabled blocks it", () => {
   sim.setAfk("a", true);
   assert.equal(a.afk, true);
   const x0 = a.x;
-  ticks(sim, now, 20);
+  ticks(sim, now, 60);
   assert.ok(Math.abs(a.x - x0) > 5 || sim.bullets.length > 0, "afk brain moved/fired");
 
   const dis = duel({ afkDisabled: true });
@@ -187,14 +187,14 @@ test("god gate: owner always, non-owner only with allowGod", () => {
   place(ohk.a, 1000, 1800, 0); place(ohk.b, 1250, 1800, Math.PI);
   ohk.sim.setGod("a", { ohk: true });
   ohk.sim.applyInput("a", { seq: 1, mx: 0, my: 0, angle: 0, shoot: true }, ohk.now);
-  ticks(ohk.sim, ohk.now, 10);
+  ticks(ohk.sim, ohk.now, 30);
   assert.equal(ohk.b.alive, false, "ohk one-shot");
 });
 
 test("timer finish, result/MVP, rematch reset", () => {
   const { sim, a, b } = duel({ durationMs: 2000 });
   sim.scores.red = 3; sim.scores.blue = 1; a.kills = 3; b.kills = 1; b.deaths = 3;
-  let now = ticks(sim, 1000, 45); // past matchEnd=3000
+  let now = ticks(sim, 1000, 135); // past matchEnd=3000
   assert.equal(sim.phase, "finished");
   assert.equal(sim.winner, "red");
   assert.equal(sim.result.mvpId, "a");
@@ -504,11 +504,112 @@ test("room: finish -> rematch by new owner; join finished replaces bot", async (
   room.dispose();
 });
 
-test("worker root health carries auth2 marker", async () => {
+test("worker root health carries auth2-60hz marker", async () => {
   const worker = (await import("./src/index.js")).default;
   const res = await worker.fetch(new Request("https://x.example/"), {});
   assert.equal(res.status, 200);
-  assert.ok((await res.text()).includes("auth2"));
+  assert.ok((await res.text()).includes("auth2-60hz"));
   const nf = await worker.fetch(new Request("https://x.example/nope"), {});
   assert.equal(nf.status, 404);
+});
+
+test("60Hz: rates, speed equivalence, spawn/periodic/burn scaling", () => {
+  assert.equal(CONFIG.TICK_RATE, 60);
+  assert.equal(CONFIG.ENEMY_SPAWN_TICKS, 123);
+  const { sim, a, now } = duel();
+  sim.obstacles = []; place(a, 1000, 1800);
+  sim.applyInput("a", { seq: 1, mx: 1, my: 0, angle: 0, shoot: false }, now);
+  let t = now;
+  for (let i = 0; i < 60; i++) {
+    t += 1000 / 60;
+    if (i % 20 === 0) sim.applyInput("a",
+      { seq: 2 + i, mx: 1, my: 0, angle: 0, shoot: false }, t);
+    sim.tick(t);
+  }
+  assert.ok(Math.abs(a.x - 1258) < 2, `1s moved to ${a.x}`);
+  const state = sim.stateMessage(t);
+  assert.equal(state.hz, 60);
+  assert.equal(state.compact, 1);
+  const entry = state.players.find(e => e[0] === "a");
+  assert.equal(entry.length, 17);
+  assert.equal(entry[13], 0, "vanguard skin index");
+  assert.equal(entry[15], 0, "red team flag");
+  assert.ok(JSON.stringify(state).length < 1200, "compact snapshot small");
+  const classic = duel({ mode: "classic" });
+  ticks(classic.sim, classic.now, 122);
+  assert.equal(classic.sim.enemies.length, 0, "no spawn before 2.05s");
+  ticks(classic.sim, classic.now + 122 * 1000 / 60, 2);
+  assert.ok(classic.sim.enemies.length >= 1, "spawn at ~2.05s");
+  const gold = duel({ skinA: "gold", consA: 6 });
+  gold.sim.obstacles = []; place(gold.a, 1000, 1800); place(gold.b, 1200, 1800);
+  gold.b.hp = gold.b.maxHp = 100000;
+  ticks(gold.sim, gold.now, 299);
+  assert.equal(gold.b.hp, 100000, "no gold proc before 5s");
+  ticks(gold.sim, gold.now + 299 * 1000 / 60, 40); // proc + bullet travel
+  assert.ok(gold.b.hp < 100000, "gold proc at 5s");
+  const burn = duel({ skinA: "nova", consA: 6 });
+  burn.sim.obstacles = []; place(burn.a, 1000, 1800); place(burn.b, 3000, 1800);
+  const e = { x: 1500, y: 1800, hp: 100000, maxHp: 100000, r: 18,
+    speed: 0, angle: 0, burnTick: 0, burnDmg: 0, slowUntil: 0,
+    hitCooldown: 0 };
+  burn.sim.enemies = [e];
+  burn.sim.now = burn.now;
+  assert.equal(burn.sim.applySkill("a", "nova", 0, burn.now), true);
+  assert.ok(e.burnTick >= 107 && e.burnTick <= 109, `burnTick ${e.burnTick}`);
+  assert.ok(Math.abs(e.burnDmg * e.burnTick - SKILL.NOVA_DMG * 1.755 * 1.25 * 0.72) < 0.5,
+    "burn total preserved");
+});
+
+test("loadout: lobby change validated, mid-match rejected, rematch preserves", () => {
+  const sim = makeSim();
+  const a = sim.addHuman({ id: "a", name: "A", skin: "phantom", cons: 3 });
+  const b = sim.addHuman({ id: "b", name: "B", skin: "nova", cons: 5 });
+  assert.equal(a.skin, "phantom"); assert.equal(b.cons, 5);
+  assert.equal(sim.setLoadout("a", "crimson", 99), true);
+  assert.equal(a.skin, "crimson"); assert.equal(a.cons, 6, "cons clamped");
+  assert.equal(sim.setLoadout("a", "hacked-plane", -2), true);
+  assert.equal(a.skin, "vanguard", "invalid plane -> vanguard");
+  assert.equal(a.cons, 0);
+  sim.setLoadout("a", "emerald", 2);
+  sim.setSettings("a", { aiCount: 0, mode: "pvp" });
+  sim.startMatch("a", 1000);
+  assert.equal(sim.setLoadout("a", "void", 6), false, "no mid-match swap");
+  assert.equal(a.skin, "emerald");
+  const start = sim.startMessage(1000);
+  assert.equal(start.players.find(p => p.id === "a").skin, "emerald");
+  assert.equal(start.players.find(p => p.id === "b").skin, "nova");
+  sim.durationMs = 1000; sim.matchEnd = 2000;
+  ticks(sim, 1000, 70);
+  assert.equal(sim.phase, "finished");
+  sim.startMatch("a", 5000);
+  assert.equal(a.skin, "emerald"); assert.equal(a.cons, 2);
+  assert.equal(b.skin, "nova"); assert.equal(b.cons, 5);
+});
+
+test("room: loadout message + legit 60Hz input accepted", async () => {
+  const { room } = makeRoom();
+  const host = connect(room, "host");
+  const hw = joinAs(room, host, "Hosty", { skin: "phantom", cons: 4 });
+  const guest = connect(room, "client");
+  joinAs(room, guest, "Guesty", { skin: "nova", cons: 5 });
+  let lobby = guest.last("lobby");
+  assert.equal(lobby.players.find(p => p.id === hw.yourId).skin, "phantom");
+  room.webSocketMessage(host, JSON.stringify(
+    { type: "loadout", skin: "crimson", cons: 2 }));
+  lobby = guest.last("lobby");
+  const hp = lobby.players.find(p => p.id === hw.yourId);
+  assert.equal(hp.skin, "crimson"); assert.equal(hp.cons, 2);
+  room.webSocketMessage(host, JSON.stringify(
+    { type: "settings", aiCount: 0, mode: "pvp" }));
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  assert.equal(room.sim.phase, "active");
+  for (let i = 0; i < 120; i++) {
+    room.webSocketMessage(guest, JSON.stringify(
+      { type: "input", seq: i, mx: 1, my: 0, angle: 0, shoot: false }));
+    await new Promise(r => setTimeout(r, 16));
+  }
+  assert.equal(guest.closedWith, null, "legit 60Hz input survives");
+  const state = guest.last("state");
+  assert.equal(state.hz, 60);
+  room.dispose();
 });

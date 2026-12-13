@@ -1,7 +1,7 @@
 # Neon Overdrive Room Server (server-authoritative)
 
 Cloudflare Worker + Durable Objects. One DO per room code runs the
-whole match simulation (`sim.js`, 20Hz): movement, bullets,
+whole match simulation (`sim.js`, 60Hz): movement, bullets,
 collisions, HP, PARRY/NOVA/WARP, AI bots, classic-mode mobs,
 AFK brain, GOD gates, constellation effects (derived server-side
 from skin id + level clamped 0-6), scoring, 5-minute timer,
@@ -17,7 +17,7 @@ position/HP fields are ignored.
   id/team/HP/K-D. During grace the AFK brain drives the slot
   (unless AFK is disabled for the match, then it idles).
 - No new joins mid-match except resume (`mp_in_match`).
-- Validation: 4KB message cap, input 40/s + other 10/s rate
+- Validation: 4KB message cap, input 80/s (legit 60Hz) + other 10/s rate
   buckets (flood closes 4008), type allowlist, name/skin/cons
   sanitized, input magnitude clamped, stale seq dropped.
 
@@ -27,7 +27,7 @@ position/HP fields are ignored.
   sockets, rate limits, grace timers, persistence).
 - `sim.js` — pure simulation, no Cloudflare globals; deterministic
   under a fake clock + seeded rng.
-- `test.mjs` — `node server/test.mjs` (18 tests: sim + Room).
+- `test.mjs` — `node server/test.mjs` (21 tests: sim + Room).
 
 ## Protocol (raw JSON, no envelope)
 
@@ -40,15 +40,18 @@ Client → server: `join{name,skin,cons,team?,resume?}`,
 `settings{mode,aiCount,afkDisabled,allowGod}` (owner, lobby),
 `start` (owner), `rematch` (owner, after finish),
 `input{seq,mx,my,angle,shoot,afk?,god?}`, `skill{skill,angle}`,
-`afk{on}`, `god{inv,ohk,cd}`, `leave`.
+`afk{on}`, `god{inv,ohk,cd}`, `loadout{skin,cons}` (lobby only),
+`leave`.
 
 Server → client: `welcome{yourId,yourTeam,proto:3,auth:2,ownerId,
 resumeToken,...}`, `lobby{players,scores,...,phase}`,
 `start{seq,obstacles,players,teams,scores,matchStart,matchEnd,
 remainMs,...}`, `state{tick,serverNow,players,bullets,enemies,
-scores,finished,winner,result,remainMs,fx,auth:2}` at 20Hz,
+scores,finished,winner,result,remainMs,fx,auth:2,hz:60,compact:1}`
+at 60Hz (compact positional arrays; player entries carry
+skin-index/cons/team/maxHp every snapshot),
 `error{msgKey,msg,code}` for rejected joins.
-Root `/` returns `Neon Overdrive room server OK auth2`.
+Root `/` returns `Neon Overdrive room server OK auth2-60hz`.
 
 ## Hibernation / eviction
 
@@ -68,6 +71,9 @@ npm install
 npx wrangler deploy
 ```
 
-Free-plan note: a 5-minute 6-player match is roughly 54k inbound
-input frames + 36k outbound state frames (~2.9KB each) and 300s
-of DO wall time. Watch the Cloudflare dashboard for daily caps.
+Free-plan note: a 5-minute 6-player match at 60Hz is roughly
+108k inbound input frames (billed 20:1 as DO requests, so ~5.4k
+billable requests plus overhead, ~18 full matches/day on the
+100k/day free plan) + 180k outbound compact state frames
+(~0.9KB typical, ~52KB/s per client) and 300s of DO wall time.
+Watch the Cloudflare dashboard for daily caps.
