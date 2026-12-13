@@ -132,6 +132,18 @@ bindClick("levelup-skip-x", () => {
 bindClick("set-sfx-btn", () => { SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx; SaveSys.save(); SettingsSys.syncUI(); });
 bindClick("set-glow-btn", () => { SaveSys.data.settings.neonGlow = !SaveSys.data.settings.neonGlow; SaveSys.save(); SettingsSys.syncUI(); });
 bindClick("set-map-btn", () => { SaveSys.data.settings.showMinimap = !SaveSys.data.settings.showMinimap; SaveSys.save(); SettingsSys.syncUI(); });
+bindClick("levelup-auto-toggle", () => {
+  SaveSys.data.settings.autoPickUpgrade = !SaveSys.data.settings.autoPickUpgrade;
+  SaveSys.save();
+  SettingsSys.syncUI();
+  if (SaveSys.data.settings.autoPickUpgrade && typeof autoResolveLevelUp === "function") autoResolveLevelUp();
+});
+bindClick("set-auto-pick-btn", () => {
+  SaveSys.data.settings.autoPickUpgrade = !SaveSys.data.settings.autoPickUpgrade;
+  SaveSys.save(); SettingsSys.syncUI();
+  if (SaveSys.data.settings.autoPickUpgrade && typeof autoResolveLevelUp === "function") autoResolveLevelUp();
+});
+bindClick("armory-collapse-btn", () => { if (typeof toggleArmoryCollapse === "function") toggleArmoryCollapse(); });
 bindClick("set-god-vis-btn", () => {
   // Turning GOD visibility ON is promo-only; turning off always allowed.
   if (!SaveSys.data.settings.showGodBtn && !requirePromoCode()) return;

@@ -17,9 +17,9 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto" },
+    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, uiCollapsed: { constellation: false, armory: false } },
     diy: {
-      bulletShape: "CIRCLE", bulletColor: "#00f3ff", bulletTraj: "STRAIGHT",
+      bulletShape: "CIRCLE", bulletTraj: "STRAIGHT",
       bulletScale: 1.0
     },
     mpFirstWin: false,
@@ -88,16 +88,23 @@ const SaveSys = {
       ? [...new Set(parsed.achievementsClaimed.filter(a => knownAch.has(a) && out.achievements.includes(a)))]
       : [...out.achievements];
     const ps = (parsed.settings && typeof parsed.settings === "object") ? parsed.settings : {};
+    const rawCollapsed = (ps.uiCollapsed && typeof ps.uiCollapsed === "object" && !Array.isArray(ps.uiCollapsed))
+      ? ps.uiCollapsed : {};
     out.settings = {
       sfx: ps.sfx !== false, neonGlow: ps.neonGlow !== false,
       showMinimap: ps.showMinimap !== false, showGodBtn: !!ps.showGodBtn,
-      orientation: ["auto", "landscape", "portrait"].includes(ps.orientation) ? ps.orientation : "auto"
+      orientation: ["auto", "landscape", "portrait"].includes(ps.orientation) ? ps.orientation : "auto",
+      autoPickUpgrade: !!ps.autoPickUpgrade,
+      uiCollapsed: {
+        constellation: !!rawCollapsed.constellation,
+        armory: !!rawCollapsed.armory
+      }
     };
     const pd = (parsed.diy && typeof parsed.diy === "object") ? parsed.diy : {};
-    const color = (v, d) => /^#[0-9a-fA-F]{6}$/.test(v || "") ? v : d;
+    // Bullet color is derived from the selected hull; any legacy
+    // diy.bulletColor in an old save/import is intentionally dropped.
     out.diy = {
       bulletShape: ["CIRCLE", "STAR", "HEART", "DIAMOND", "LASER"].includes(pd.bulletShape) ? pd.bulletShape : "CIRCLE",
-      bulletColor: color(pd.bulletColor, "#00f3ff"),
       bulletTraj: ["STRAIGHT", "WAVE", "SPIRAL"].includes(pd.bulletTraj) ? pd.bulletTraj : "STRAIGHT",
       bulletScale: num(pd.bulletScale, 1.0, 0.6, 2.2)
     };

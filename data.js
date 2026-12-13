@@ -43,10 +43,10 @@ const I18N = {
     help_5: "✦ <strong>NOVA：</strong>撳 E 或 NOVA 放超新星震波，清走周圍敵彈兼大傷敵機。冷卻好先再用。",
     help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；揀自己戰機入局，房主揀 AI 數量同模式再開始。斷線會保留席位 60 秒俾你重連。",
     help_growth: "⬢ <strong>成長：</strong>主選單揀機體；永久強化有上限，可以 ×1 或 ×10 一次買多級；抽獎抽到重複機體升命座 C1–C6，每級解鎖新技能。",
-    help_pick3: "✦ <strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加：多重射擊、穿透、彈射、環繞刃、無人機、閃電、飛彈、吸血等，戰鬥效果即刻睇到。",
+    help_pick3: "✦ <strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加：多重射擊、穿透、彈射、環繞刃、無人機、閃電、飛彈、吸血等，戰鬥效果即刻睇到。開「自動選擇」就唔彈介面、系統幫你揀；AFK 時亦會自動揀。",
     help_afk: "◐ <strong>AFK 託管：</strong>撳 AUTO 俾戰機自動移動、瞄準、開火同用技能；離線收益最多累積 12 小時，返主選單領取。房主可以整局禁用 AFK。",
     help_ach: "♛ <strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領；成就頁會顯示獎勵同已入帳狀態。",
-    help_diy: "⬢ <strong>DIY：</strong>改彈幕形狀、顏色、軌跡同大小，聯機其他玩家都睇到你嘅彈幕外觀（判定不變）；按鍵佈局可以拖拉位置、調大小同透明度。",
+    help_diy: "⬢ <strong>DIY：</strong>改彈幕形狀、軌跡同大小；彈幕顏色自動跟隨機體，聯機其他玩家都睇到你嘅彈幕外觀（判定不變）；按鍵佈局可以拖拉位置、調大小同透明度。",
     btn_got_it: "明白！",
     go_title: "系統離線 // 戰敗", go_loot: "本局獲得星幣",
     btn_revive: "滿血復活繼續打", btn_double: "雙倍結算星幣", btn_return: "返回基地",
@@ -89,7 +89,7 @@ god_gacha_ctrl: "🎰 抽獎控制",
     mp_reconnect_fail: "❌ 重連失敗，已離開房間", mp_disconnected: "斷線·保留席位",
     mp_not_owner: "只有房主可以咁做",
     diy_tab_buttons: "⬢ 按鍵佈局", diy_sub2: "自訂彈幕外觀與戰鬥按鍵，聯機同步顯示",
-    diy_bullet_shape: "彈幕形狀", diy_bullet_color: "彈幕顏色", diy_bullet_traj: "彈道軌跡", diy_bullet_size: "彈體大小",
+    diy_bullet_shape: "彈幕形狀", diy_bullet_color: "彈幕顏色（跟隨機體）", diy_bullet_color_follow: "跟隨機體顏色", diy_bullet_traj: "彈道軌跡", diy_bullet_size: "彈體大小",
     diy_preview: "彈幕即時預覽", diy_mp_note: "聯機同步外觀 · 判定統一", diy_color_custom: "自訂 HEX",
     diy_save: "💾 儲存並套用 DIY",
     opt_energy_ball: "能量球", opt_shuriken: "手裏劍", opt_heart: "霓虹心", opt_crystal: "晶體刃", opt_laser: "激光束",
@@ -125,7 +125,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     ach_paid: "已入帳", ach_locked: "未解鎖", ach_reward: "獎勵",
     neon_confirm: "確定", neon_cancel: "取消", neon_ok: "明白", neon_close: "關閉",
     cons_stats_spd: "速度", cons_stats_dmg: "傷害", cons_next: "下一命座", cons_unlock_hint: "抽獎解鎖呢部機體",
-    lvl_pending: "仲有升級次數", lvl_stack: "目前疊層",
+    lvl_pending: "仲有升級次數", lvl_stack: "目前疊層", set_auto_pick: "✦ 三選一自動選擇", lvl_auto_pick: "自動選擇", lvl_auto_picked: "系統自動選擇：", section_expand: "展開", section_collapse: "摺疊",
 
   },
   en: {
@@ -172,10 +172,10 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     help_5: "✦ <strong>NOVA:</strong> Press E or NOVA for a shockwave that clears enemy bullets and heavily damages nearby enemies.",
     help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; bring your own hull, host picks AI count and mode, then start. Disconnects hold your seat 60s for reconnect.",
     help_growth: "⬢ <strong>Growth:</strong> Pick a hull in the menu. Permanent armory upgrades have caps and can be bought ×1 or ×10 at once. Duplicate gacha hulls raise constellation C1–C6, unlocking new skills.",
-    help_pick3: "✦ <strong>Pick 1 of 3:</strong> On level-up choose a skill card. They stack: multishot, pierce, ricochet, orbitals, drones, tesla, missiles, leech and more — effects show in battle at once.",
+    help_pick3: "✦ <strong>Pick 1 of 3:</strong> On level-up choose a skill card. They stack: multishot, pierce, ricochet, orbitals, drones, tesla, missiles, leech and more — effects show in battle at once. Turn on AUTO-PICK to skip the screen; AFK also auto-picks.",
     help_afk: "◐ <strong>AFK:</strong> Tap AUTO and your hull moves, aims, fires and uses skills by itself. Offline rewards cap at 12 hours; claim in the menu. Hosts can disable AFK for a whole match.",
     help_ach: "♛ <strong>Achievements:</strong> Coin rewards are paid automatically on unlock — no manual claim. The achievements page shows reward and paid status.",
-    help_diy: "⬢ <strong>DIY:</strong> Change bullet shape, color, trajectory and size; other online players see your bullet style (hitbox unchanged). Drag combat buttons and adjust size/opacity.",
+    help_diy: "⬢ <strong>DIY:</strong> Change bullet shape, trajectory and size; bullet color automatically follows your hull. Other online players see your bullet style (hitbox unchanged). Drag combat buttons and adjust size/opacity.",
     btn_got_it: "Got It!",
     go_title: "SYSTEM OFFLINE", go_loot: "Coins Harvested",
     btn_revive: "Revive Full HP", btn_double: "Double Coins (2x)", btn_return: "Return to Base",
@@ -218,7 +218,7 @@ god_gacha_ctrl: "🎰 Gacha Control",
     mp_reconnect_fail: "❌ Reconnect failed — left the room", mp_disconnected: "offline · seat held",
     mp_not_owner: "Only the room owner can do that",
     diy_tab_buttons: "⬢ Buttons", diy_sub2: "Customize bullet visuals & combat buttons, synced online",
-    diy_bullet_shape: "Bullet Shape", diy_bullet_color: "Bullet Color", diy_bullet_traj: "Trajectory", diy_bullet_size: "Bullet Size",
+    diy_bullet_shape: "Bullet Shape", diy_bullet_color: "Bullet Color (Hull)", diy_bullet_color_follow: "Follows hull color", diy_bullet_traj: "Trajectory", diy_bullet_size: "Bullet Size",
     diy_preview: "LIVE BULLET PREVIEW", diy_mp_note: "Synced online · unified hitbox", diy_color_custom: "Custom HEX",
     diy_save: "💾 Save & Apply DIY",
     opt_energy_ball: "Energy Orb", opt_shuriken: "Shuriken", opt_heart: "Neon Heart", opt_crystal: "Crystal Blade", opt_laser: "Laser",
@@ -254,7 +254,7 @@ layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     ach_paid: "PAID", ach_locked: "LOCKED", ach_reward: "Reward",
     neon_confirm: "CONFIRM", neon_cancel: "CANCEL", neon_ok: "OK", neon_close: "CLOSE",
     cons_stats_spd: "SPD", cons_stats_dmg: "DMG", cons_next: "NEXT", cons_unlock_hint: "Unlock this hull in gacha",
-    lvl_pending: "Upgrades left", lvl_stack: "Current stack",
+    lvl_pending: "Upgrades left", lvl_stack: "Current stack", set_auto_pick: "✦ Auto-pick level-up", lvl_auto_pick: "AUTO-PICK", lvl_auto_picked: "Auto-picked: ", section_expand: "Expand", section_collapse: "Collapse",
 
   }
 };
@@ -272,6 +272,10 @@ const HULL_SKINS = [
 ];
 
 const DEFAULT_SKIN = "vanguard";
+function planeBulletColor(skinId) {
+  const skin = HULL_SKINS.find(s => s.id === skinId);
+  return (skin && skin.color) || "#00f3ff";
+}
 const BASE_UNLOCKED_SKINS = ["vanguard", "phantom", "crimson", "gold", "emerald"];
 
 const ACHIEVEMENTS_LIST = [

@@ -6,6 +6,32 @@
 
 let _armoryBuying = false;
 
+function uiCollapsed(key) {
+  return !!(SaveSys?.data?.settings?.uiCollapsed?.[key]);
+}
+function setUiCollapsed(key, collapsed) {
+  if (!SaveSys.data.settings) SaveSys.data.settings = {};
+  if (!SaveSys.data.settings.uiCollapsed || typeof SaveSys.data.settings.uiCollapsed !== "object") {
+    SaveSys.data.settings.uiCollapsed = { constellation: false, armory: false };
+  }
+  SaveSys.data.settings.uiCollapsed[key] = !!collapsed;
+  SaveSys.save();
+}
+function syncArmoryCollapse() {
+  const collapsed = uiCollapsed("armory");
+  const btn = document.getElementById("armory-collapse-btn");
+  const body = document.getElementById("armory-collapse-body");
+  if (btn) {
+    btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    btn.title = t(collapsed ? "section_expand" : "section_collapse");
+  }
+  if (body) body.classList.toggle("collapsed", collapsed);
+}
+function toggleArmoryCollapse() {
+  setUiCollapsed("armory", !uiCollapsed("armory"));
+  syncArmoryCollapse();
+}
+
 function renderShop() {
   const box = document.getElementById("shop-container");
   if (!box || !SaveSys?.data) return;
@@ -101,6 +127,7 @@ function renderShop() {
     });
     box.appendChild(card);
   });
+  syncArmoryCollapse();
   updateMenuText();
 }
 
@@ -137,15 +164,27 @@ function renderConstellationPanel(skinId) {
     </div>`;
   }).join("");
   panel.style.setProperty("--skin-color", skin.color);
+  const collapsed = uiCollapsed("constellation");
   panel.innerHTML = `
-    <div class="cons-head">
+    <button type="button" class="cons-head cons-head-toggle" id="cons-collapse-btn"
+      aria-expanded="${collapsed ? "false" : "true"}" aria-controls="cons-collapse-body"
+      title="${t(collapsed ? "section_expand" : "section_collapse")}">
       <span class="cons-title">${t("cons_title")}</span>
       <span class="cons-plane">${cleanName}</span>
       <span class="cons-level">${unlocked ? "C" + lvl + "/6" + (lvl >= 6 ? " " + t("cons_max") : "") : t("cons_locked")}</span>
       <span class="cons-pips">${pips}</span>
-    </div>
-    ${stats}${hint}
-    <div class="cons-nodes">${nodes}</div>`;
+      <span class="collapse-chevron" aria-hidden="true">▾</span>
+    </button>
+    ${stats}
+    <div class="collapsible-body${collapsed ? " collapsed" : ""}" id="cons-collapse-body"><div>
+      ${hint}
+      <div class="cons-nodes">${nodes}</div>
+    </div></div>`;
+  const consBtn = document.getElementById("cons-collapse-btn");
+  if (consBtn) consBtn.onclick = () => {
+    setUiCollapsed("constellation", !uiCollapsed("constellation"));
+    renderConstellationPanel(skin.id);
+  };
 }
 
 function renderSkins() {
@@ -180,4 +219,5 @@ function renderSkins() {
     bar.appendChild(chip);
   });
   renderConstellationPanel(_consViewSkinId || SaveSys.data.selectedSkin);
+  if (typeof DiySys !== "undefined" && DiySys.syncBulletColorFollow) DiySys.syncBulletColorFollow();
 }

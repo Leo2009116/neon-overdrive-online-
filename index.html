@@ -557,6 +557,60 @@
     .neon-step{flex-basis:30px;width:30px}
     .btn-row .action-btn{min-width:0}
   }
+
+  /* ===== SCREENSHOT FIX: compact pick-3, readable titles, collapse ===== */
+  .section-collapse-btn{-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:#a5fbff;color:#a5fbff;filter:none;text-shadow:0 0 10px rgba(0,243,255,.75)}
+  .section-collapse-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:7px 10px;text-align:left;background:linear-gradient(92deg,rgba(0,243,255,.10),rgba(184,41,255,.07),rgba(6,10,20,.92));border:1px solid rgba(0,243,255,.35);cursor:pointer}
+  .section-collapse-btn .collapse-chevron{flex:0 0 auto;color:var(--warning);-webkit-text-fill-color:var(--warning);font-family:var(--font-mono);font-size:1rem;transition:transform .25s ease;text-shadow:0 0 10px rgba(255,238,0,.8)}
+  .section-collapse-btn[aria-expanded="false"] .collapse-chevron{transform:rotate(-90deg)}
+  .collapsible-body{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .28s ease,opacity .22s ease}
+  .collapsible-body>*{min-height:0;overflow:hidden}
+  .collapsible-body.collapsed{grid-template-rows:0fr;opacity:0;pointer-events:none}
+  /* Armory title was squeezed by icon+Lv tag into a vertical sliver.
+     Put the tag on its own row so zh/en titles always have full width. */
+  .armory-card .shop-head{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;column-gap:8px;row-gap:5px;padding-right:0;min-width:0}
+  .armory-card .shop-icon{grid-column:1;grid-row:1}
+  .armory-card .shop-title{grid-column:2;grid-row:1;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+  .armory-card .tag{grid-column:2;grid-row:2;justify-self:start;margin-left:0}
+  .section-label,.mode-title,.skin-name,h2,.help-item strong{overflow-wrap:anywhere}
+  .cons-head-toggle{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;width:100%;min-height:44px;padding:4px 2px;background:none;border:0;color:inherit;text-align:left;cursor:pointer}
+  .cons-head-toggle .collapse-chevron{margin-left:auto;color:var(--warning);font-family:var(--font-mono);font-size:1rem;transition:transform .25s ease;text-shadow:0 0 10px rgba(255,238,0,.8)}
+  .cons-head-toggle[aria-expanded="false"] .collapse-chevron{transform:rotate(-90deg)}
+  .diy-color-follow{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 11px;background:rgba(4,6,12,.92);border:1.5px solid var(--hull-color,var(--accent));box-shadow:inset 0 0 16px rgba(255,255,255,.05),0 0 12px var(--hull-color,var(--accent));font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;letter-spacing:.05em;color:#fff}
+  .diy-color-dot{width:24px;height:24px;flex:0 0 auto;background:radial-gradient(circle at 38% 32%,#fff 0 12%,var(--hull-color,var(--accent)) 45%,rgba(4,6,12,.9));border:2px solid var(--hull-color,var(--accent));clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);filter:drop-shadow(0 0 8px var(--hull-color,var(--accent)))}
+  .diy-color-follow small{color:var(--text-muted);font-family:var(--font-mono);letter-spacing:.03em}
+  /* Pick-3: never one giant card per screen. Panel is a flex column
+     capped to the dynamic viewport; the 3 cards share what's left. */
+  #levelup-overlay{padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));overflow:hidden}
+  .levelup-panel{display:flex;flex-direction:column;width:min(680px,100%);max-width:680px;max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:14px 14px 12px;overflow:hidden}
+  .levelup-panel h2{font-size:clamp(1rem,4.5vw,1.35rem);line-height:1.25;padding:0 48px}
+  .levelup-panel .sub{margin:2px 0 8px;font-size:.76rem;line-height:1.35}
+  .levelup-auto-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:6px 10px;margin-bottom:8px;background:rgba(255,238,0,.06);border:1px solid rgba(255,238,0,.45);font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;font-size:.8rem;letter-spacing:.06em;color:#fff3a3}
+  .upgrade-pending-count{margin:0 0 7px;text-align:center;font-family:var(--font-mono);font-weight:900;font-size:.74rem;letter-spacing:.08em;color:var(--warning);text-shadow:0 0 10px rgba(255,238,0,.75)}
+  #upgrade-choices{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0}
+  .upgrade-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:7px;min-height:0;height:100%;padding:12px 11px 10px;overflow:hidden}
+  .upgrade-icon{width:clamp(34px,8vh,52px);height:clamp(34px,8vh,52px);flex:0 0 auto;filter:drop-shadow(0 0 8px var(--card-accent))}
+  .upgrade-copy{min-width:0}
+  .upgrade-card .shop-title{font-size:clamp(.88rem,3.8vw,1.08rem);line-height:1.25;overflow-wrap:anywhere}
+  .upgrade-card .shop-desc{margin:3px 0 0!important;font-size:clamp(.72rem,3.2vw,.84rem);line-height:1.4;overflow-wrap:anywhere}
+  .upgrade-card .price{margin:auto 0 0!important;font-size:.84rem;line-height:1.3}
+  .upgrade-card .tag{top:8px;right:8px;color:#02141c!important;background:linear-gradient(92deg,var(--card-accent),#ffffff);border:1px solid #fff;box-shadow:0 0 12px var(--card-accent);text-shadow:none;font-size:.68rem}
+  @media (orientation:portrait){
+    #upgrade-choices{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));gap:8px}
+    .upgrade-card{display:grid;grid-template-columns:clamp(40px,13vw,54px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;align-items:center;column-gap:11px;row-gap:3px;padding:10px 12px}
+    .upgrade-icon{grid-column:1;grid-row:1/3;width:clamp(38px,12vw,52px);height:clamp(38px,12vw,52px);justify-self:center}
+    .upgrade-copy{grid-column:2;grid-row:1;padding-right:76px}
+    .upgrade-card .price{grid-column:2;grid-row:2;margin:0!important}
+  }
+  @media (orientation:landscape) and (max-height:560px){
+    .levelup-panel{padding:10px 12px}
+    .levelup-panel h2{font-size:1rem}
+    .levelup-panel .sub{display:none}
+    .levelup-auto-row{min-height:38px;margin-bottom:6px;padding:3px 9px}
+    .upgrade-card{padding:9px 10px;gap:4px}
+    .upgrade-icon{width:34px;height:34px}
+    .upgrade-card .shop-desc{font-size:.72rem;line-height:1.3}
+  }
 </style>
 </head>
 <body data-state="MENU">
@@ -711,8 +765,8 @@
       <div class="mode-desc" data-i18n="mode_classic_d">每 5 波必出首領，考驗你嘅防線同走位</div>
     </div>
 
-    <div class="section-label" data-i18n="lbl_armory">永久強化 (ARMORY):</div>
-    <div class="grid" id="shop-container"></div>
+    <button type="button" class="section-label section-collapse-btn" id="armory-collapse-btn" aria-expanded="true" aria-controls="armory-collapse-body"><span data-i18n="lbl_armory">永久強化 (ARMORY):</span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
+    <div class="collapsible-body" id="armory-collapse-body"><div class="grid" id="shop-container"></div></div>
 
     <div class="btn-row">
       <button type="button" class="action-btn deploy-btn" id="start-btn" data-i18n="btn_deploy">投放作戰單元</button>
@@ -816,8 +870,8 @@
     <div id="diy-panel-weapon">
       <div class="setting-row diy-control-row"><span data-i18n="diy_bullet_shape">彈幕形狀</span>
         <div id="diy-bullet-shape" class="neon-segmented" data-value="CIRCLE" role="group" aria-label="Bullet shape"></div></div>
-      <div class="setting-row diy-control-row"><span data-i18n="diy_bullet_color">彈幕顏色</span>
-        <div id="diy-bullet-color" class="neon-swatches" data-value="#00f3ff" role="group" aria-label="Bullet color"></div></div>
+      <div class="setting-row diy-control-row"><span data-i18n="diy_bullet_color">彈幕顏色（跟隨機體）</span>
+        <div id="diy-bullet-color-follow" class="diy-color-follow" role="status" aria-label="Bullet color follows hull"><span class="diy-color-dot" aria-hidden="true"></span><span data-i18n="diy_bullet_color_follow">跟隨機體顏色</span><small id="diy-bullet-color-name"></small></div></div>
       <div class="setting-row diy-control-row"><span data-i18n="diy_bullet_traj">彈道軌跡</span>
         <div id="diy-bullet-traj" class="neon-segmented" data-value="STRAIGHT" role="group" aria-label="Bullet trajectory"></div></div>
       <div class="setting-row diy-control-row"><span><span data-i18n="diy_bullet_size">彈體大小</span> (<span id="diy-bsize-val">1.0x</span>)</span>
@@ -865,6 +919,7 @@
     <div class="setting-row"><span data-i18n="set_sfx">🔊 遊戲音效</span><button type="button" class="icon-btn" id="set-sfx-btn">ON</button></div>
     <div class="setting-row"><span data-i18n="set_glow">✨ 雙層霓虹光暈</span><button type="button" class="icon-btn" id="set-glow-btn">ON</button></div>
     <div class="setting-row"><span data-i18n="set_map">🗺️ 顯示雷達小地圖</span><button type="button" class="icon-btn" id="set-map-btn">ON</button></div>
+    <div class="setting-row"><span data-i18n="set_auto_pick">✦ 三選一自動選擇</span><button type="button" class="icon-btn" id="set-auto-pick-btn" aria-pressed="false">OFF</button></div>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
       <span data-i18n="set_orientation">📱 螢幕方向（戰鬥中可自由旋轉）</span>
       <div class="orient-group" role="group" aria-label="Screen orientation">
@@ -919,10 +974,11 @@
 </div>
 
 <div id="levelup-overlay" class="overlay modal-overlay hidden">
-  <div class="panel" style="max-width:600px;">
+  <div class="panel levelup-panel">
     <button type="button" class="close-x-btn levelup-auto-pick" id="levelup-skip-x" title="Auto-pick first upgrade / 自動揀第一個" aria-label="Auto-pick first upgrade / 自動揀第一個" data-auto-pick="1">⬢</button>
     <h2 style="color:var(--purple);text-align:center;" data-i18n="lvl_title">⚡ 系統升級</h2>
     <p class="sub" style="text-align:center;" data-i18n="lvl_sub">三選一戰術模組強化</p>
+    <div class="levelup-auto-row"><span data-i18n="lvl_auto_pick">自動選擇</span><div id="levelup-auto-toggle" class="neon-toggle" data-checked="" role="switch" aria-checked="false" aria-label="Auto-pick level-up"></div></div>
     <div class="grid" id="upgrade-choices"></div>
   </div>
 </div>
@@ -1036,7 +1092,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-bigupdate1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261213-screenshotfix1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {

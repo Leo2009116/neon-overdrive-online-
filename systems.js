@@ -92,6 +92,10 @@ const SettingsSys = {
     setBtn("set-glow-btn", SaveSys.data.settings.neonGlow);
     setBtn("set-map-btn", SaveSys.data.settings.showMinimap);
     setBtn("set-god-vis-btn", SaveSys.data.settings.showGodBtn);
+    setBtn("set-auto-pick-btn", !!SaveSys.data.settings.autoPickUpgrade);
+    const autoBtn = document.getElementById("set-auto-pick-btn");
+    if (autoBtn) autoBtn.setAttribute("aria-pressed", SaveSys.data.settings.autoPickUpgrade ? "true" : "false");
+    if (typeof syncLevelUpAutoToggle === "function") syncLevelUpAutoToggle();
     const orient = OrientationMgr.mode();
     document.querySelectorAll("[data-orient]").forEach(btn => {
       const on = btn.getAttribute("data-orient") === orient;
