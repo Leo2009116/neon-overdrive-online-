@@ -68,6 +68,14 @@ function updateMenuText() {
 
 function handleSubModalClose(modalId) {
   document.getElementById(modalId)?.classList.add("hidden");
+  if (modalId === "account-overlay") {
+    // Account is only reached from Settings; closing it returns
+    // there so battle pause/resume flags are still honoured by
+    // the settings close path instead of softlocking in PAUSE.
+    if (typeof openSettingsModal === "function") openSettingsModal();
+    else document.getElementById("settings-overlay")?.classList.remove("hidden");
+    return;
+  }
   if (modalId === "diy-overlay" || modalId === "settings-overlay") {
     if (returnToPause) {
       returnToPause = false;

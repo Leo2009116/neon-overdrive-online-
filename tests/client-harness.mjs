@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261213-uisettings1') && read("sw.js").includes('20261213-uisettings1'),
+assert.ok(html.includes('20261213-debugfix1') && read("sw.js").includes('20261213-debugfix1'),
   "VERSION bumped in index + sw");
 // Mega update markers: maps, fake RT, events, UI overhaul.
 for (const [f, marks] of Object.entries({
@@ -76,6 +76,12 @@ for (const needed of ["set-account-collapse-btn", "set-account-summary",
   assert.ok(html.includes(needed), `settings missing ${needed}`);
 }
 assert.ok(html.includes("repeat(4,minmax(0,1fr))"), "tab bar 4 tabs after DIY moved");
+// Battle softlock guards: DIY from battle-settings must reopen
+// settings when locked; account close must return to settings.
+assert.ok(read("ui.js").includes("if (!DiySys.open()) openSettingsModal()"),
+  "locked DIY from settings reopens settings");
+assert.ok(read("ui-core.js").includes('modalId === "account-overlay"'),
+  "account close returns to settings");
 // Orphan MP method guard: every this._x( call must be defined in
 // multiplayer.js (bulletid1 deleted _skinColor/_palette, dead MP btn).
 {

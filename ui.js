@@ -52,9 +52,11 @@ document.querySelectorAll("[data-close]").forEach(btn => {
 // DIY = pre-battle button layout only. Menu entry opens it; HUD /
 // pause entries are battle-locked (toast, no state change).
 bindClick("set-diy-btn", () => {
-  returnToPause = false; resumePlayOnClose = false;
+  // Keep returnToPause/resumePlayOnClose: settings may have been
+  // opened mid-battle. DIY is battle-locked then, so a failed open
+  // must return to settings instead of stranding state=PAUSE.
   document.getElementById("settings-overlay")?.classList.add("hidden");
-  DiySys.open();
+  if (!DiySys.open()) openSettingsModal();
 });
 bindClick("hud-diy-btn", () => { DiySys.open(); });
 bindClick("pause-diy-btn", () => { DiySys.open(); });
