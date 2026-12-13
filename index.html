@@ -23,7 +23,7 @@
   }
   *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
   body,html{width:100%;height:100%;overflow:hidden;background:var(--bg-main);font-family:var(--font-ui);color:var(--text-main);touch-action:none;-webkit-font-smoothing:antialiased}
-  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #gameCanvas{position:fixed;inset:0;z-index:0;display:block;touch-action:none}
   .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;background:rgba(4,6,12,.92);z-index:20;padding:16px;overflow-y:auto}
   .modal-overlay{justify-content:center;background:rgba(3,5,10,.88);z-index:45}
   .hidden{display:none!important}
@@ -128,7 +128,7 @@
   .afk-active-pill{border-color:var(--success)!important;color:var(--success)!important}
   .spinner{width:40px;height:40px;border:3.5px solid rgba(0,243,255,.2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
   @keyframes spin{to{transform:rotate(360deg)}}
-  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:4;background:repeating-linear-gradient(to bottom,rgba(0,243,255,.035) 0 1px,transparent 1px 3px);mix-blend-mode:screen}
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:4;background:repeating-linear-gradient(to bottom,rgba(0,243,255,.035) 0 1px,transparent 1px 3px)}
   #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.7) 100%)}
 
   /* 多人模式 HUD 樣式 */
@@ -1092,7 +1092,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-screenshotfix1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261213-renderfix1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {

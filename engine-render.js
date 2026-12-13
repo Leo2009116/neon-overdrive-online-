@@ -190,7 +190,7 @@ function drawOrbitals(glowOn) {
     const ang = player.orbitalAngle + (i * Math.PI * 2) / player.orbitals;
     const ox = player.x + Math.cos(ang) * R;
     const oy = player.y + Math.sin(ang) * R;
-    const blade = Math.max(12, 12 + player.orbitals); // visual min 12
+    const blade = Math.min(24, Math.max(12, 12 + player.orbitals)); // capped visual size
     ctx.save();
     ctx.translate(ox, oy);
     ctx.rotate(ang + Math.PI / 2); // crescent sweeps tangentially
@@ -273,8 +273,7 @@ function drawDrones(glowOn) {
 }
 
 function draw() {
-  ctx.fillStyle = "#04060c";
-  ctx.fillRect(0, 0, W, H);
+  clearCanvasFrame(); // reset leaked state + full opaque clear
   if (state === "MENU" || !player) return;
 
   if (typeof MP !== "undefined" && MP.active) {
@@ -306,8 +305,8 @@ function draw() {
   ctx.strokeStyle = "rgba(0,243,255,.05)";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  for (let x = 0; x <= MAP_SIZE; x += 100) { ctx.moveTo(x, 0); ctx.lineTo(x, MAP_SIZE); }
-  for (let y = 0; y <= MAP_SIZE; y += 100) { ctx.moveTo(0, y); ctx.lineTo(MAP_SIZE, y); }
+  for (let x = Math.max(0, Math.floor((camX - 90) / 100) * 100); x <= Math.min(MAP_SIZE, camX + W + 90); x += 100) { ctx.moveTo(x, Math.max(0, camY - 90)); ctx.lineTo(x, Math.min(MAP_SIZE, camY + H + 90)); }
+  for (let y = Math.max(0, Math.floor((camY - 90) / 100) * 100); y <= Math.min(MAP_SIZE, camY + H + 90); y += 100) { ctx.moveTo(Math.max(0, camX - 90), y); ctx.lineTo(Math.min(MAP_SIZE, camX + W + 90), y); }
   ctx.stroke();
   ctx.strokeStyle = "#ff0055";
   ctx.lineWidth = 4;
