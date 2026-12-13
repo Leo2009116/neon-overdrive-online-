@@ -123,8 +123,13 @@ const MP = {
       NeonUI.segmented(box, owned.map(h => {
         const cons = typeof ConstellationSys !== "undefined"
           ? ConstellationSys.levelOf(h.id) : 0;
+        const short = String(isEn ? h.nameEn : h.nameZh)
+          .replace(/^[^\u4e00-\u9fffA-Za-z]+/, "").replace(/\s*\(.*$/, "");
         return { value: h.id, color: h.color,
-                 label: `${isEn ? h.nameEn : h.nameZh} · C${cons}` };
+                 label: `${short} ${h.rarity || ""} C${cons}`,
+                 html: `<span class="mp-plane-dot" aria-hidden="true"></span>` +
+                       `<span class="mp-plane-name">${short}</span>` +
+                       `<small>${h.rarity || ""} · C${cons}</small>` };
       }), current, () => this._onLoadoutChange());
     } else if (NeonUI.setSegmented) {
       NeonUI.setSegmented(box, current);
@@ -133,6 +138,7 @@ const MP = {
     }
     if (NeonUI.setSegmentedDisabled) NeonUI.setSegmentedDisabled(box, !!this.active);
     box.style.borderColor = this._skinColor(current);
+    this._syncLobbySummaries();
   },
   _onLoadoutChange() {
     const box = document.getElementById("mp-loadout-select");
@@ -144,6 +150,90 @@ const MP = {
     SaveSys.save();
     if (typeof renderSkins === "function") renderSkins();
     if (!this.syncLoadout()) { this.renderLoadoutSelector(); this.renderLobbyPlayers(); }
+  },
+
+
+  // Lobby sections (plane / AI / match) collapse like armory +
+  // constellation: persisted in settings.uiCollapsed, header keeps
+  // a live summary so collapsed never hides the current choice.
+  _lobbySections: [["mpPlane", "mp-plane-collapse-btn", "mp-plane-collapse-body"],
+                   ["mpAi", "mp-ai-collapse-btn", "mp-ai-collapse-body"],
+                   ["mpMatch", "mp-match-collapse-btn", "mp-match-collapse-body"]],
+  _syncLobbyCollapse() {
+    this._lobbySections.forEach(([key, btnId, bodyId]) => {
+      const collapsed = typeof uiCollapsed === "function"
+        ? uiCollapsed(key)
+        : !!(typeof SaveSys !== "undefined" &&
+             SaveSys.data?.settings?.uiCollapsed?.[key]);
+      const btn = document.getElementById(btnId);
+      const body = document.getElementById(bodyId);
+      if (btn) {
+        btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        btn.title = typeof t === "function"
+          ? t(collapsed ? "section_expand" : "section_collapse") : "";
+      }
+      if (body) body.classList.toggle("collapsed", collapsed);
+    });
+  },
+  _toggleLobbySection(key) {
+    const cur = typeof uiCollapsed === "function" ? uiCollapsed(key)
+      : !!(typeof SaveSys !== "undefined" &&
+           SaveSys.data?.settings?.uiCollapsed?.[key]);
+    if (typeof setUiCollapsed === "function") setUiCollapsed(key, !cur);
+    else if (typeof SaveSys !== "undefined") {
+      if (!SaveSys.data.settings.uiCollapsed)
+        SaveSys.data.settings.uiCollapsed = {};
+      SaveSys.data.settings.uiCollapsed[key] = !cur;
+      SaveSys.save();
+    }
+    this._syncLobbyCollapse();
+  },
+  _syncLobbySummaries() {
+    if (typeof document === "undefined") return;
+    const planeEl = document.getElementById("mp-plane-summary");
+    if (planeEl && typeof HULL_SKINS !== "undefined") {
+      const loadout = this.ownLoadout();
+      const h = HULL_SKINS.find(x => x.id === loadout.skin);
+      if (h) {
+        const isEn = typeof SaveSys !== "undefined" && SaveSys.data?.lang === "en";
+        const short = String(isEn ? h.nameEn : h.nameZh)
+          .replace(/^[^\u4e00-\u9fffA-Za-z]+/, "").replace(/\s*\(.*$/, "");
+        planeEl.textContent = `${short} ${h.rarity || ""} · C${loadout.cons}`;
+        planeEl.style.color = this._skinColor(loadout.skin);
+      }
+    }
+    const aiEl = document.getElementById("mp-ai-summary");
+    if (aiEl) aiEl.textContent = this.aiCount === "auto"
+      ? (typeof t === "function" ? t("mp_ai_auto_short") : "AUTO") + " 3v3"
+      : this.aiCount + " AI";
+    const matchEl = document.getElementById("mp-match-summary");
+    if (matchEl && typeof t === "function") {
+      const mode = t(this.mode === "pvp" ? "mp_mode_pvp" : "mp_mode_classic")
+        .split(/[（(]/)[0].trim();
+      matchEl.textContent = mode +
+        (this.afkDisabled ? " · " + t("mp_afk_disable").replace(/^\S+\s*/, "") : "") +
+        (this.allowGod ? " · GOD" : "");
+    }
+  },
+  // Sticky bottom actions: create/join before a room exists; room
+  // code + copy + start (host) / leave (everyone) once in a room.
+  _syncLobbyActions() {
+    if (typeof document === "undefined") return;
+    const inRoom = typeof Net !== "undefined" && !!Net.roomCode;
+    const codeBox = document.getElementById("mp-room-code-box");
+    if (codeBox) {
+      codeBox.classList.toggle("hidden", !inRoom);
+      const codeEl = document.getElementById("mp-room-code-display");
+      if (codeEl && inRoom) codeEl.textContent = Net.roomCode;
+    }
+    const hc = document.getElementById("mp-host-controls");
+    if (hc) hc.classList.toggle("hidden", !inRoom);
+    const startBtn = document.getElementById("mp-start-btn");
+    if (startBtn) startBtn.classList.toggle("hidden", !this.isHost);
+    if (inRoom) {
+      document.getElementById("mp-mode-select")?.classList.add("hidden");
+      document.getElementById("mp-join-form")?.classList.add("hidden");
+    }
   },
 
   // Public: DiySys (or plane picker) calls this after a DIY save so
@@ -213,8 +303,7 @@ const MP = {
     if (!this.serverAuth) return;
     this.isOwner = !!this.ownerId && this.ownerId === this.myId;
     this.isHost = this.isOwner;
-    const hc = document.getElementById("mp-host-controls");
-    if (hc && Net.roomCode) hc.classList.toggle("hidden", !this.isOwner);
+    this._syncLobbyActions();
     const rb = document.getElementById("mp-result-rematch-btn");
     if (rb) rb.classList.toggle("hidden", !this.isOwner);
     this.renderLobbyPlayers();
@@ -561,7 +650,7 @@ const MP = {
       } else if (NeonUI.setSegmented) NeonUI.setSegmented(box, value);
       else box.dataset.value = String(value);
       if (NeonUI.setSegmentedDisabled) NeonUI.setSegmentedDisabled(box, hostOnly);
-      box.style.opacity = hostOnly ? "0.65" : "1";
+      box.style.opacity = "1"; // disabled chips stay readable via CSS
     };
     const tog = (box, checked, onChange) => {
       if (!box) return;
@@ -573,10 +662,10 @@ const MP = {
       box.dataset.value = checked ? "1" : "0";
       box.classList.toggle("neon-disabled", hostOnly);
       box.setAttribute("aria-disabled", hostOnly ? "true" : "false");
-      box.style.opacity = hostOnly ? "0.65" : "1";
+      box.style.opacity = hostOnly ? "0.85" : "1";
     };
     seg(aiBox,
-      [{ value: "auto", label: typeof t === "function" ? t("mp_ai_auto") : "AUTO" },
+      [{ value: "auto", label: typeof t === "function" ? t("mp_ai_auto_short") : "AUTO" },
        ...[0, 1, 2, 3, 4, 5].map(n => ({ value: String(n), label: String(n) }))],
       String(this.aiCount), v => {
         if (!this.isHost) { this._syncHostControls(); return; }
@@ -605,6 +694,7 @@ const MP = {
       this.broadcastLobbyState(); this._sendSettings();
       this.renderLobbyPlayers();
     });
+    this._syncLobbySummaries();
   },
   setAfk(on) { if(this.afkDisabled) on=false;
     const me = this.players[this.myId];
@@ -871,6 +961,9 @@ const MP = {
   bindDynamicUI() {
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     bind("mp-leave-btn", () => this.exitLobby());
+    this._lobbySections.forEach(([key, btnId]) =>
+      bind(btnId, () => this._toggleLobbySection(key)));
+    this._syncLobbyCollapse();
     bind("mp-leave-btn-2", () => this.exitLobby());
 
     bind("mp-create-btn", () => {
@@ -991,6 +1084,10 @@ const MP = {
     document.getElementById("mp-join-form")?.classList.add("hidden");
     document.getElementById("mp-room-code-box")?.classList.add("hidden");
     document.getElementById("mp-host-controls")?.classList.add("hidden");
+    const scroller = document.getElementById("mp-lobby-scroll");
+    if (scroller) scroller.scrollTop = 0;
+    this._syncLobbyCollapse();
+    this._syncLobbySummaries();
   },
 
   returnToLobby() {
@@ -1011,13 +1108,12 @@ const MP = {
     document.getElementById("mp-join-form")?.classList.add("hidden");
     if (Net.roomCode) this.showRoomCode(Net.roomCode);
     if (this.isHost) {
-      document.getElementById("mp-host-controls")?.classList.remove("hidden");
       this.broadcastLobbyState(); // no-op in server mode (DO syncs)
       this.setStatus(t("mp_waiting"));
     } else {
-      document.getElementById("mp-host-controls")?.classList.add("hidden");
       this.setStatus(t("mp_wait_next"));
     }
+    this._syncLobbyActions();
     this.renderLobbyPlayers();
     state = "MENU"; syncBodyStateAttr();
   },
@@ -1225,8 +1321,7 @@ const MP = {
   showRoomCode(code) {
     const el = document.getElementById("mp-room-code-display"); if (el) el.textContent = code;
     const box = document.getElementById("mp-room-code-box"); if (box) box.classList.remove("hidden");
-    const hostBtns = document.getElementById("mp-host-controls");
-    if (hostBtns) hostBtns.classList.toggle("hidden", !this.isHost); // owner only
+    this._syncLobbyActions(); // start = host only, leave = everyone
   },
 
   setStatus(msg) { const el = document.getElementById("mp-status"); if (el) el.textContent = msg; },
@@ -2625,14 +2720,7 @@ const MP = {
   },
 
   renderLobbyPlayers() {
-    if (Net.roomCode) {
-      const hc = document.getElementById("mp-host-controls");
-      if (hc) hc.classList.toggle("hidden", !this.isHost);
-      const codeBox = document.getElementById("mp-room-code-box");
-      if (codeBox) codeBox.classList.remove("hidden");
-      const codeEl = document.getElementById("mp-room-code-display");
-      if (codeEl) codeEl.textContent = Net.roomCode;
-    }
+    this._syncLobbyActions();
     // Owner start button: always enabled in lobby, even solo.
     const startBtn = document.getElementById("mp-start-btn");
     if (startBtn && this.isHost && !this.active) {

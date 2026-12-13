@@ -17,7 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", uiCollapsed: { constellation: false, armory: false } },
+    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", uiCollapsed: { constellation: false, armory: false, mpPlane: true, mpAi: true, mpMatch: true } },
     diy: {
       bulletShape: "CIRCLE", bulletTraj: "STRAIGHT",
       bulletScale: 1.0
@@ -98,7 +98,12 @@ const SaveSys = {
       qualityMode: ["hd", "auto", "smooth"].includes(ps.qualityMode) ? ps.qualityMode : "auto",
       uiCollapsed: {
         constellation: !!rawCollapsed.constellation,
-        armory: !!rawCollapsed.armory
+        armory: !!rawCollapsed.armory,
+        // Lobby sections default collapsed (mobile: actions first);
+        // an explicit saved choice always wins over the default.
+        mpPlane: rawCollapsed.mpPlane === undefined ? true : !!rawCollapsed.mpPlane,
+        mpAi: rawCollapsed.mpAi === undefined ? true : !!rawCollapsed.mpAi,
+        mpMatch: rawCollapsed.mpMatch === undefined ? true : !!rawCollapsed.mpMatch
       }
     };
     const pd = (parsed.diy && typeof parsed.diy === "object") ? parsed.diy : {};
