@@ -125,7 +125,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     ach_paid: "已入帳", ach_locked: "未解鎖", ach_reward: "獎勵",
     neon_confirm: "確定", neon_cancel: "取消", neon_ok: "明白", neon_close: "關閉",
     cons_stats_spd: "速度", cons_stats_dmg: "傷害", cons_next: "下一命座", cons_unlock_hint: "抽獎解鎖呢部機體",
-    lvl_pending: "仲有升級次數", lvl_stack: "目前疊層", set_auto_pick: "✦ 三選一自動選擇", lvl_auto_pick: "自動選擇", lvl_auto_picked: "系統自動選擇：", section_expand: "展開", section_collapse: "摺疊",
+    lvl_pending: "仲有升級次數", lvl_stack: "目前疊層", set_auto_pick: "✦ 三選一自動選擇", set_quality: "◈ 畫面清晰度", set_quality_hd: "清晰 HD", set_quality_auto: "平衡 Auto", set_quality_smooth: "流暢", set_quality_note: "平衡 Auto 預設；戰鬥中切換會喺暫停／下一局生效", lvl_auto_pick: "自動選擇", lvl_auto_picked: "系統自動選擇：", section_expand: "展開", section_collapse: "摺疊",
 
   },
   en: {
@@ -254,7 +254,7 @@ layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     ach_paid: "PAID", ach_locked: "LOCKED", ach_reward: "Reward",
     neon_confirm: "CONFIRM", neon_cancel: "CANCEL", neon_ok: "OK", neon_close: "CLOSE",
     cons_stats_spd: "SPD", cons_stats_dmg: "DMG", cons_next: "NEXT", cons_unlock_hint: "Unlock this hull in gacha",
-    lvl_pending: "Upgrades left", lvl_stack: "Current stack", set_auto_pick: "✦ Auto-pick level-up", lvl_auto_pick: "AUTO-PICK", lvl_auto_picked: "Auto-picked: ", section_expand: "Expand", section_collapse: "Collapse",
+    lvl_pending: "Upgrades left", lvl_stack: "Current stack", set_auto_pick: "✦ Auto-pick level-up", set_quality: "◈ Display Clarity", set_quality_hd: "HD", set_quality_auto: "Balanced Auto", set_quality_smooth: "Smooth", set_quality_note: "Balanced Auto is default; mid-battle changes apply on pause / next run", lvl_auto_pick: "AUTO-PICK", lvl_auto_picked: "Auto-picked: ", section_expand: "Expand", section_collapse: "Collapse",
 
   }
 };
@@ -273,8 +273,20 @@ const HULL_SKINS = [
 
 const DEFAULT_SKIN = "vanguard";
 function planeBulletColor(skinId) {
+  // Distinct shield-seed palette primary (decor.js loads after data.js,
+  // but this is only called at runtime once both are ready).
+  if (typeof window !== "undefined" && window.NeonDecor?.paletteFor) {
+    return window.NeonDecor.paletteFor(skinId || DEFAULT_SKIN).primary;
+  }
   const skin = HULL_SKINS.find(s => s.id === skinId);
   return (skin && skin.color) || "#00f3ff";
+}
+function planePalette(skinId) {
+  if (typeof window !== "undefined" && window.NeonDecor?.paletteFor) {
+    return window.NeonDecor.paletteFor(skinId || DEFAULT_SKIN);
+  }
+  const primary = planeBulletColor(skinId);
+  return { primary, light: "#ffffff", deep: "#02040a", glow: primary, faint: primary, core: "#ffffff" };
 }
 const BASE_UNLOCKED_SKINS = ["vanguard", "phantom", "crimson", "gold", "emerald"];
 
@@ -365,7 +377,7 @@ function ensureAuxSkillsLoop() {
             e.hp -= tDmg;
             hitCount++;
             if (typeof shockwaves !== "undefined") {
-              shockwaves.push({ x: e.x, y: e.y, r: 4, maxR: 38, color: "#00f3ff", alpha: 0.85 });
+              shockwaves.push({ x: e.x, y: e.y, r: 4, maxR: 38, color: planePalette(player.skinId).primary, alpha: 0.8 });
             }
             if (typeof lightningBolts !== "undefined" && typeof player !== "undefined" && player) {
               if (lightningBolts.length > 16) lightningBolts.splice(0, lightningBolts.length - 16);
@@ -376,10 +388,10 @@ function ensureAuxSkillsLoop() {
                 const jy = (sIdx === 0 || sIdx === 7) ? 0 : (Math.random() - 0.5) * 34;
                 pts.push({ x: player.x + (e.x - player.x) * f + jx, y: player.y + (e.y - player.y) * f + jy });
               }
-              lightningBolts.push({ pts, life: 9, color: "#00f3ff" });
-              if (typeof addParticles === "function") addParticles(e.x, e.y, "#00f3ff", 3);
+              lightningBolts.push({ pts, life: 8, color: planePalette(player.skinId).primary });
+              if (typeof addParticles === "function") addParticles(e.x, e.y, planePalette(player.skinId).light, 2);
             }
-            if (typeof addFloatText === "function") addFloatText(e.x, e.y - 14, `⚡${Math.round(tDmg)}`, "#00f3ff");
+            if (typeof addFloatText === "function") addFloatText(e.x, e.y - 14, `⚡${Math.round(tDmg)}`, planePalette(player.skinId).light);
             if (e.hp <= 0 && typeof handleEnemyDeath === "function") handleEnemyDeath(e, i);
           }
         }
@@ -399,7 +411,7 @@ function ensureAuxSkillsLoop() {
               x: player.x, y: player.y,
               vx: Math.cos(ang) * 13, vy: Math.sin(ang) * 13,
               baseAngle: ang, speed: 13, r: 7, dmg: effDmg * 1.45,
-              pierce: 1, ricochet: 1, color: "#ff6a00", homing: 0.12, kind: "missile",
+              pierce: 1, ricochet: 1, color: planePalette(player.skinId).primary, homing: 0.12, kind: "missile",
               shape: "DIAMOND", traj: "STRAIGHT", tick: 0
             });
           }

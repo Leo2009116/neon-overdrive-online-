@@ -82,10 +82,9 @@ const MP = {
     };
   },
   _skinColor(skin) {
-    const h = typeof HULL_SKINS !== "undefined"
-      ? HULL_SKINS.find(x => x.id === skin) : null;
-    return (h && h.color) || "#00f3ff";
+    return planePalette(skin || "vanguard").primary;
   },
+  _palette(skin) { return planePalette(skin || "vanguard"); },
   _defaultDiyForSkin(skin) { return this._sanitizeDiy(null, this._skinColor(skin)); },
   _toast(msg, tone) {
     if (typeof NeonUI !== "undefined" && NeonUI.toast) NeonUI.toast(msg, tone || "cyan");
@@ -380,7 +379,7 @@ const MP = {
       p.fx.dmgMult = (p.fx.dmgMult || 1) * (1 + (hull.dmgBonus || 0));
     }
     const skinObj = typeof HULL_SKINS !== "undefined" ? HULL_SKINS.find(h => h.id === p.skin) : null;
-    p.skinColor = skinObj ? skinObj.color : "#00f3ff";
+    p.skinColor = this._skinColor(p.skin);
     p.maxHp = MP_CONFIG.PLAYER_HP + (p.fx.hpBonus || 0);
     p.maxShield = p.fx.shieldBonus || 0;
     if (p.shield === undefined || p.shield > p.maxShield) p.shield = p.maxShield;
@@ -1542,12 +1541,14 @@ const MP = {
       // snapshot: at 60Hz that would double the array churn.
       (Array.isArray(data.fx) ? data.fx.slice(0, 40) : []).forEach(fx => {
         const f = Array.isArray(fx)
-          ? { k: fx[0], x: fx[1], y: fx[2], team: fx[3] }
+          ? { k: fx[0], x: fx[1], y: fx[2], team: fx[3], id: fx[4] }
           : fx;
         if (!f || typeof f !== "object") return;
+        const fxOwnerId = this._safeId(f.id) ? f.id : "";
         this._fxRender.push({ k: String(f.k || "").slice(0, 16),
           x: this._num(f.x, 0, 0, MAP_SIZE), y: this._num(f.y, 0, 0, MAP_SIZE),
-          team: f.team === "red" ? "red" : "blue", at: performance.now() });
+          team: f.team === "red" ? "red" : "blue", id: fxOwnerId,
+          skin: this.players[fxOwnerId]?.skin || "", at: performance.now() });
       });
       if (this._fxRender.length > 40) this._fxRender.splice(0, this._fxRender.length - 40);
       this.scores = this._sanitizeScores(data.scores);
@@ -2688,7 +2689,8 @@ const MP = {
 
     ctx.save(); ctx.translate(-camX, -camY);
 
-    const glowOn = !!(SaveSys.data?.settings?.neonGlow) && window.__neonQuality !== "low";
+    const vfxTier = window.__neonVfxTier || 0;
+    const glowOn = !!(SaveSys.data?.settings?.neonGlow) && vfxTier === 0;
     const view = { x0: camX - 90, y0: camY - 90, x1: camX + W + 90, y1: camY + H + 90 };
     const inView = (x, y) => x >= view.x0 && x <= view.x1 && y >= view.y0 && y <= view.y1;
     ctx.strokeStyle = "rgba(0,243,255,.05)"; ctx.lineWidth = 1; ctx.beginPath();
@@ -2748,13 +2750,22 @@ const MP = {
     // Skill FX rings (nova/parry/perfect/warp/godblock), synced via state.
     const fxNow = performance.now();
     this._fxRender = this._fxRender.filter(fx => fxNow - fx.at < 550);
-    this._fxRender.forEach(fx => {
+    this._fxRender.slice(-[24,18,12,8][vfxTier]).forEach(fx => {
       const k = (fxNow - fx.at) / 550;
       const maxR = fx.k === "nova" ? this.SKILL.NOVA_R : fx.k === "perfect" ? 150 : 70;
-      const col = fx.k === "nova" ? "#ff007f" : fx.k === "warp" ? "#b829ff" : fx.k === "godblock" ? "#ffee00" : "#00f3ff";
-      ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = col; ctx.lineWidth = 3;
-      ctx.shadowColor = col; ctx.shadowBlur = glowOn ? 16 : 0;
-      ctx.beginPath(); ctx.arc(fx.x, fx.y, 12 + maxR * k, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      const owner = fx.id ? this.players[fx.id] : null;
+      const pal = this._palette(owner?.skin || fx.skin || "vanguard");
+      const col = fx.k === "godblock" || fx.k === "perfect" ? pal.light : pal.primary;
+      const radius = 12 + maxR * k;
+      ctx.save();
+      ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = col;
+      ctx.lineWidth = fx.k === "nova" ? 3 : 2.2;
+      ctx.beginPath(); ctx.arc(fx.x, fx.y, radius, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = (1 - k) * 0.32;
+      ctx.strokeStyle = fx.team === "red" ? "#ff0055" : "#00aaff";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(fx.x, fx.y, radius + 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
     });
     if (me.alive && performance.now() < (me.parryUntil || 0) && window.NeonDecor?.drawShieldOutline) {
       ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(me.angle || 0); ctx.scale(1, 0.86);
@@ -2770,8 +2781,7 @@ const MP = {
     // readable; mobs are magenta
     // bodies with contact damage only (no mob bullets in MP), so
     // nothing here can be mistaken for an enemy projectile.
-    const bulletGlow = glowOn && this.bullets.length <= 60 &&
-      !(window.__neonFps && window.__neonFps < 45);
+    const bulletGlow = glowOn && this.bullets.length <= 70;
     const drawNow = performance.now();
     this.bullets.forEach(b => {
       if (!inView(b.x, b.y)) return;
@@ -2781,12 +2791,13 @@ const MP = {
               : (b.team === "red" ? "#ff3366" : "#33aaff"));
       const kind = ["main", "drone", "periodic", "split"].includes(b.kind)
         ? b.kind : "main";
+      const pal = this._palette(owner?.skin || "vanguard");
       let shape = diy.bulletShape;
-      let color = owner ? this._skinColor(owner.skin) : diy.bulletColor;
+      let color = owner ? pal.primary : diy.bulletColor;
       let vr = 5 * diy.bulletScale;
-      if (kind === "drone") { shape = "DIAMOND"; color = "#ffee00"; vr = 3.8 * diy.bulletScale; }
-      else if (kind === "periodic") { shape = "DIAMOND"; color = "#ffcc00"; vr = 6 * diy.bulletScale; }
-      else if (kind === "split") { shape = "DIAMOND"; vr = 4.2 * diy.bulletScale; }
+      if (kind === "drone") { shape = "DIAMOND"; vr = 3.8 * diy.bulletScale; }
+      else if (kind === "periodic") { shape = "DIAMOND"; color = pal.light; vr = 6 * diy.bulletScale; }
+      else if (kind === "split") { shape = "DIAMOND"; color = pal.light; vr = 4.2 * diy.bulletScale; }
       let vx = b.vx || 0, vy = b.vy || 0;
       const spd = Math.hypot(vx, vy) || 1;
       let dx = b.x, dy = b.y;
@@ -2800,9 +2811,9 @@ const MP = {
       }
       const teamCol = b.team === "red" ? "#ff0055" : "#00aaff";
       ctx.save();
-      if (bulletGlow) { ctx.shadowColor = color; ctx.shadowBlur = 8; }
       if (typeof renderBulletShape === "function") {
-        renderBulletShape(ctx, { x: dx, y: dy, vx, vy, r: vr, shape, color });
+        renderBulletShape(ctx, { x: dx, y: dy, vx, vy, r: vr, shape, color },
+          { lowGlow: !bulletGlow, tier: vfxTier, density: this.bullets.length });
       } else {
         ctx.fillStyle = color;
         ctx.beginPath(); ctx.arc(dx, dy, vr, 0, Math.PI * 2); ctx.fill();
@@ -2810,7 +2821,7 @@ const MP = {
         ctx.beginPath(); ctx.arc(dx, dy, vr * 0.45, 0, Math.PI * 2); ctx.fill();
       }
       ctx.shadowBlur = 0;
-      ctx.strokeStyle = teamCol; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = teamCol; ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
       ctx.beginPath(); ctx.arc(dx, dy, vr + 2.5, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     });

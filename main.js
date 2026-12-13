@@ -59,30 +59,45 @@ window.__neonQuality = "high";
 function _qualityGovernor(frameMs) {
   _frameEmaMs = _frameEmaMs * 0.92 + frameMs * 0.08;
   window.__neonFps = Math.round(1000 / Math.max(1, _frameEmaMs));
+  if (typeof applyPendingQualityMode === "function") applyPendingQualityMode();
   if (++_govFrames % 30 === 0) {
     const fpsEl = document.getElementById("fps-txt");
-    if (fpsEl) fpsEl.textContent = window.__neonFps;
+    if (fpsEl) {
+      const tier = window.__neonVfxTier || 0;
+      const d = typeof dpr !== "undefined" ? dpr : 1;
+      fpsEl.textContent = `${window.__neonFps} FPS · ${d.toFixed(2)}x · V${tier}`;
+    }
   }
-  if (typeof dprCap !== "undefined") {
-    window.__neonQuality = dprCap >= 1.75 ? "high" : dprCap >= 1.25 ? "med" : "low";
-  }
-  if (typeof setDprCap !== "function") return;
+  if (typeof setDprCap !== "function" || typeof setVfxTier !== "function") return;
+  const mode = (typeof QUALITY_MODES !== "undefined" && QUALITY_MODES[qualityMode])
+    ? QUALITY_MODES[qualityMode] : { cap: 2, floor: 1.5 };
+  const inPlay = (typeof state !== "undefined" && state === "PLAY") ||
+    (typeof MP !== "undefined" && MP.active && state !== "PAUSE");
   if (_frameEmaMs > 22) { _govSlow++; _govFast = 0; }
-  else if (_frameEmaMs < 12.5) { _govFast++; _govSlow = 0; }
+  else if (_frameEmaMs <= 17.5) { _govFast++; _govSlow = 0; }
   else { _govSlow = 0; _govFast = 0; }
-  // Sustained slow -> step DPR down (fill-rate is the usual culprit);
-  // sustained fast -> step back up. Hysteresis avoids oscillation.
-  if (_govSlow > 90 && dprCap > 1) { setDprCap(dprCap >= 2 ? 1.5 : dprCap >= 1.5 ? 1.25 : 1); _govSlow = 0; }
-  else if (_govFast > 600 && dprCap < 2) {
-    // Never realloc the backing store to step DPR *up* mid-match:
-    // that present-time realloc is a corruption trigger on some
-    // Android GPUs. Step up only outside play; keep counting so it
-    // applies promptly on return to menu.
-    const inPlay = (typeof state !== "undefined" && state === "PLAY") ||
-      (typeof MP !== "undefined" && MP.active);
-    if (!inPlay) { setDprCap(dprCap < 1.25 ? 1.25 : dprCap < 1.5 ? 1.5 : 2); _govFast = 0; }
+
+  // Shed VFX first (trails/glow/particles/CRIT/scanlines), DPR last.
+  // Clarity is the thing the user actually sees; effects are not.
+  if (_govSlow > 45) {
+    const tier = window.__neonVfxTier || 0;
+    if (tier < 3) { setVfxTier(tier + 1); _govSlow = 0; }
+    else if (_govSlow > 90 && dprCap > mode.floor) {
+      setDprCap(Math.max(mode.floor, dprCap - 0.25));
+      _govSlow = 0;
+    }
+  } else if (_govFast > 240) {
+    // 60Hz-reachable recovery (EMA <=17.5ms). Restore DPR only
+    // outside play to avoid backing-store realloc corruption;
+    // VFX tier can recover gradually in play.
+    if (dprCap < mode.cap && !inPlay) {
+      setDprCap(Math.min(mode.cap, dprCap + 0.25));
+      _govFast = 0;
+    } else if ((window.__neonVfxTier || 0) > 0) {
+      setVfxTier((window.__neonVfxTier || 0) - 1);
+      _govFast = 0;
+    }
   }
-  window.__neonQuality = dprCap >= 1.75 ? "high" : dprCap >= 1.25 ? "med" : "low";
 }
 
 function gameLoop(time) {

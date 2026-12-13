@@ -17,7 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, uiCollapsed: { constellation: false, armory: false } },
+    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", uiCollapsed: { constellation: false, armory: false } },
     diy: {
       bulletShape: "CIRCLE", bulletTraj: "STRAIGHT",
       bulletScale: 1.0
@@ -95,6 +95,7 @@ const SaveSys = {
       showMinimap: ps.showMinimap !== false, showGodBtn: !!ps.showGodBtn,
       orientation: ["auto", "landscape", "portrait"].includes(ps.orientation) ? ps.orientation : "auto",
       autoPickUpgrade: !!ps.autoPickUpgrade,
+      qualityMode: ["hd", "auto", "smooth"].includes(ps.qualityMode) ? ps.qualityMode : "auto",
       uiCollapsed: {
         constellation: !!rawCollapsed.constellation,
         armory: !!rawCollapsed.armory

@@ -152,6 +152,12 @@ bindClick("set-god-vis-btn", () => {
 document.querySelectorAll("[data-orient]").forEach(btn => {
   btn.onclick = () => OrientationMgr.setMode(btn.getAttribute("data-orient"));
 });
+document.querySelectorAll("[data-quality]").forEach(btn => {
+  btn.onclick = () => {
+    if (typeof setQualityMode === "function") setQualityMode(btn.getAttribute("data-quality"));
+    SettingsSys.syncUI();
+  };
+});
 bindClick("set-god-off-btn", () => {
   GodMode.disableAll();
   const msg = document.getElementById("set-pass-msg");
