@@ -25,7 +25,7 @@ function syncArmorySummary() {
 function setUiCollapsed(key, collapsed) {
   if (!SaveSys.data.settings) SaveSys.data.settings = {};
   if (!SaveSys.data.settings.uiCollapsed || typeof SaveSys.data.settings.uiCollapsed !== "object") {
-    SaveSys.data.settings.uiCollapsed = { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setDisplay: true, setPromo: true, setAdvanced: true };
+    SaveSys.data.settings.uiCollapsed = { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true };
   }
   SaveSys.data.settings.uiCollapseVer = 1;
   SaveSys.data.settings.uiCollapsed[key] = !!collapsed;

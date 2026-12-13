@@ -17,7 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: false, glowDefaultVer: 1, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", mapId: "neon-city", haptics: true, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setDisplay: true, setPromo: true, setAdvanced: true } },
+    settings: { sfx: true, neonGlow: false, glowDefaultVer: 1, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", mapId: "neon-city", haptics: true, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
     mpFirstWin: false,
     uiLayout: {}
   },
@@ -103,7 +103,7 @@ const SaveSys = {
       // section resets to collapsed once; later toggles persist.
       uiCollapseVer: Math.max(1, Math.floor(num(ps.uiCollapseVer, 0, 0, 99))),
       uiCollapsed: (Math.floor(num(ps.uiCollapseVer, 0, 0, 99)) < 1)
-        ? { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setDisplay: true, setPromo: true, setAdvanced: true }
+        ? { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true }
         : {
             constellation: rawCollapsed.constellation === undefined ? true : !!rawCollapsed.constellation,
             armory: rawCollapsed.armory === undefined ? true : !!rawCollapsed.armory,
@@ -113,6 +113,7 @@ const SaveSys = {
             // Settings groups: undefined (old save) = collapsed once,
             // later toggles persist; old five keys untouched.
             setGeneral: rawCollapsed.setGeneral === undefined ? true : !!rawCollapsed.setGeneral,
+            setAccount: rawCollapsed.setAccount === undefined ? true : !!rawCollapsed.setAccount,
             setDisplay: rawCollapsed.setDisplay === undefined ? true : !!rawCollapsed.setDisplay,
             setPromo: rawCollapsed.setPromo === undefined ? true : !!rawCollapsed.setPromo,
             setAdvanced: rawCollapsed.setAdvanced === undefined ? true : !!rawCollapsed.setAdvanced

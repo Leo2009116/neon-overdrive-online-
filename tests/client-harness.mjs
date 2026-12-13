@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261213-mega1') && read("sw.js").includes('20261213-mega1'),
+assert.ok(html.includes('20261213-uisettings1') && read("sw.js").includes('20261213-uisettings1'),
   "VERSION bumped in index + sw");
 // Mega update markers: maps, fake RT, events, UI overhaul.
 for (const [f, marks] of Object.entries({
@@ -53,7 +53,7 @@ for (const needed of ["settings-scroll", "settings-actions", "set-general-collap
                       "hot-base-input", "hot-base-save-btn", "set-reset-btn"]) {
   assert.ok(html.includes(needed), `settings missing ${needed}`);
 }
-for (const g of ["general", "display", "promo", "advanced"]) {
+for (const g of ["general", "account", "display", "promo", "advanced"]) {
   assert.ok(html.includes(`aria-expanded="false" aria-controls="set-${g}-collapse-body"`),
     `settings ${g} collapsed by default`);
   assert.ok(html.includes(`class="collapsible-body collapsed" id="set-${g}-collapse-body"`),
@@ -65,6 +65,17 @@ for (const css of [".settings-panel{", "100dvh", "safe-area-inset-bottom",
                    "#teleport-overlay{overflow-y:auto"]) {
   assert.ok(html.includes(css), `panel scroll css missing ${css}`);
 }
+// Language/account/DIY live in Settings only (uisettings1):
+// menu top-bar + tab bar must not expose them; settings group does.
+for (const banned of ['id="account-btn"', 'id="lang-switch-btn"', 'id="open-diy-btn"']) {
+  assert.ok(!html.includes(banned), `menu must not expose ${banned}`);
+}
+for (const needed of ["set-account-collapse-btn", "set-account-summary",
+                      "set-lang-btn", "set-account-btn", "set-diy-btn",
+                      "account-name-txt"]) {
+  assert.ok(html.includes(needed), `settings missing ${needed}`);
+}
+assert.ok(html.includes("repeat(4,minmax(0,1fr))"), "tab bar 4 tabs after DIY moved");
 // Orphan MP method guard: every this._x( call must be defined in
 // multiplayer.js (bulletid1 deleted _skinColor/_palette, dead MP btn).
 {
@@ -209,7 +220,7 @@ const testCode = `
   const fresh = SaveSys.sanitize({});
   assert.deepEqual(fresh.settings.uiCollapsed,
     { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true,
-      setGeneral: true, setDisplay: true, setPromo: true, setAdvanced: true });
+      setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true });
   assert.equal(fresh.settings.uiCollapseVer, 1);
   // Glow: fresh OFF, legacy ON forced OFF once, migrated choice persists.
   assert.equal(fresh.settings.neonGlow, false, "fresh glow OFF");

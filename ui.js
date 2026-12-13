@@ -51,9 +51,9 @@ document.querySelectorAll("[data-close]").forEach(btn => {
 
 // DIY = pre-battle button layout only. Menu entry opens it; HUD /
 // pause entries are battle-locked (toast, no state change).
-bindClick("open-diy-btn", () => {
-  if (typeof _menuTabFlash === "function") _menuTabFlash("open-diy-btn");
+bindClick("set-diy-btn", () => {
   returnToPause = false; resumePlayOnClose = false;
+  document.getElementById("settings-overlay")?.classList.add("hidden");
   DiySys.open();
 });
 bindClick("hud-diy-btn", () => { DiySys.open(); });
@@ -142,7 +142,7 @@ bindClick("set-auto-pick-btn", () => {
   if (SaveSys.data.settings.autoPickUpgrade && typeof autoResolveLevelUp === "function") autoResolveLevelUp();
 });
 bindClick("armory-collapse-btn", () => { if (typeof toggleArmoryCollapse === "function") toggleArmoryCollapse(); });
-[["set-general-collapse-btn", "setGeneral"], ["set-display-collapse-btn", "setDisplay"],
+[["set-general-collapse-btn", "setGeneral"], ["set-account-collapse-btn", "setAccount"], ["set-display-collapse-btn", "setDisplay"],
  ["set-promo-collapse-btn", "setPromo"], ["set-advanced-collapse-btn", "setAdvanced"]]
  .forEach(([id, key]) => bindClick(id, () => {
    if (typeof toggleSettingsSection === "function") toggleSettingsSection(key);
@@ -195,7 +195,6 @@ function toggleLang() {
   }
   if (typeof MP !== "undefined") { MP.renderLobbyPlayers(); if (MP.active) MP.updateMPHud(); }
 }
-bindClick("lang-switch-btn", toggleLang);
 bindClick("set-lang-btn", toggleLang);
 
 bindClick("hot-base-save-btn", async () => {
@@ -220,7 +219,8 @@ bindClick("hot-base-save-btn", async () => {
   SettingsSys.syncUI();
 });
 
-bindClick("account-btn", () => {
+bindClick("set-account-btn", () => {
+  document.getElementById("settings-overlay")?.classList.add("hidden");
   document.getElementById("account-overlay")?.classList.remove("hidden");
   const cmdInput = document.getElementById("commander-input"); if (cmdInput) cmdInput.value = SaveSys.data.commanderName || "";
   const codeBox = document.getElementById("save-code-box"); if (codeBox) codeBox.value = "";
