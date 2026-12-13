@@ -328,10 +328,21 @@
       } else if (e.type === "SNIPER") {
         drawPoly(ctx, 4, e.r * 1.1, 0);
       } else {
-        ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+        // Default grunt: dart hull with swept wings (was a plain
+        // circle that read as a spawn marker, not a ship).
+        ctx.moveTo(e.r * 1.25, 0);
+        ctx.lineTo(-e.r * 0.35, -e.r * 0.55);
+        ctx.lineTo(-e.r * 1.05, -e.r * 1.05);
+        ctx.lineTo(-e.r * 0.7, 0);
+        ctx.lineTo(-e.r * 1.05, e.r * 1.05);
+        ctx.lineTo(-e.r * 0.35, e.r * 0.55);
+        ctx.closePath();
       }
       ctx.fillStyle = "#060a14"; ctx.fill();
       drawGlowStroke(ctx, eCol, 2, 5, lowGlow);
+      // Cockpit core so heading reads at a glance.
+      ctx.beginPath(); ctx.arc(e.r * 0.25, 0, Math.max(2, e.r * 0.22), 0, Math.PI * 2);
+      ctx.fillStyle = eCol; ctx.fill();
       ctx.restore();
     },
 
