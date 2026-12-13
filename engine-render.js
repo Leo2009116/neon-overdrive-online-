@@ -367,7 +367,7 @@ function draw() {
 
   const currentSkin = getSelectedSkinObj();
   if (window.NeonDecor && window.NeonDecor.renderPlayerShip) {
-    window.NeonDecor.renderPlayerShip(ctx, player, currentSkin, SaveSys.data.diy, !glowOn, player.dashActive > 0);
+    window.NeonDecor.renderPlayerShip(ctx, player, currentSkin, null, !glowOn, player.dashActive > 0);
   } else {
     ctx.save();
     ctx.translate(player.x, player.y); ctx.rotate(player.angle);
@@ -394,7 +394,11 @@ function draw() {
     tier: vfxTier, density: bullets.length };
   bullets.forEach(b => {
     if (!inView(b.x, b.y)) return;
-    renderBulletShape(ctx, b, bulletOpts);
+    const frac = b.power0 ? Math.max(0, Math.min(1, (b.cancelHp ?? b.power0) / b.power0)) : 1;
+    ctx.save();
+    ctx.globalAlpha = 0.45 + 0.55 * frac;
+    renderBulletShape(ctx, { ...b, r: (b.visualR || b.r) * (0.55 + 0.45 * frac) }, bulletOpts);
+    ctx.restore();
   });
 
   // --- VFX layer, all before enemy bullets ---
@@ -430,19 +434,24 @@ function draw() {
   // they stay readable over every VFX layer.
   enemyBullets.forEach(b => {
     if (!inView(b.x, b.y)) return;
+    const efrac = b.power0 ? Math.max(0, Math.min(1, (b.cancelHp ?? b.power0) / b.power0)) : 1;
+    ctx.save();
+    ctx.globalAlpha = 0.45 + 0.55 * efrac;
+    const er = b.r * (0.55 + 0.45 * efrac);
     if (vfxTier === 0) {
       ctx.globalAlpha = 0.22;
       ctx.fillStyle = b.color || "#ff0055";
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.65, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, er * 1.65, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
     }
     ctx.fillStyle = b.color || "#ff0055";
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x, b.y, er, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "rgba(4,6,12,.85)";
     ctx.lineWidth = 1.4;
     ctx.stroke();
     ctx.fillStyle = "#fff";
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.42, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(b.x, b.y, er * 0.42, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   });
 
   floatTexts.forEach(f => {

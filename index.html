@@ -626,6 +626,12 @@
   .mp-lobby-actions{flex:0 0 auto;border-top:1.5px solid rgba(0,243,255,.35);padding-top:10px;background:linear-gradient(180deg,rgba(6,10,20,.4),rgba(6,10,20,.97))}
   .mp-lobby-actions .btn-row{margin-top:0}
   .mp-lobby-actions .action-btn{min-height:48px}
+  .diy-locked{opacity:.45;filter:grayscale(.7)}
+  #mp-ready-btn.mp-ready-on{border-color:var(--success);color:var(--success);box-shadow:0 0 14px rgba(0,255,157,.45)}
+  .mp-ready-badge{font-size:.72rem;font-weight:800;color:var(--text-muted);white-space:nowrap}
+  .mp-ready-badge.on{color:var(--success)}
+  .mp-plane-bullet{display:block;font-size:.62rem;color:var(--text-muted);white-space:normal;line-height:1.25}
+  .armory-summary{font-family:var(--font-mono);font-size:.72rem;color:var(--warning);margin-left:8px}
   #mp-room-code-box{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;padding:8px 12px;background:rgba(0,243,255,.08);border:1.5px solid var(--accent);border-radius:10px}
   #mp-room-code-box.hidden{display:none!important}
   #mp-room-code-display{font-size:1.55rem!important;letter-spacing:5px!important;line-height:1.1}
@@ -812,8 +818,8 @@
       <div class="mode-desc" data-i18n="mode_classic_d">每 5 波必出首領，考驗你嘅防線同走位</div>
     </div>
 
-    <button type="button" class="section-label section-collapse-btn" id="armory-collapse-btn" aria-expanded="true" aria-controls="armory-collapse-body"><span data-i18n="lbl_armory">永久強化 (ARMORY):</span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
-    <div class="collapsible-body" id="armory-collapse-body"><div class="grid" id="shop-container"></div></div>
+    <button type="button" class="section-label section-collapse-btn" id="armory-collapse-btn" aria-expanded="false" aria-controls="armory-collapse-body"><span data-i18n="lbl_armory">永久強化 (ARMORY):</span><span class="armory-summary" id="armory-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
+    <div class="collapsible-body collapsed" id="armory-collapse-body"><div class="grid" id="shop-container"></div></div>
 
     <div class="btn-row">
       <button type="button" class="action-btn deploy-btn" id="start-btn" data-i18n="btn_deploy">投放作戰單元</button>
@@ -902,7 +908,9 @@
         <button type="button" class="icon-btn" id="mp-copy-code-btn" style="border-color:var(--warning);color:var(--warning);" data-i18n="mp_copy">📋 複製房間碼</button>
       </div>
       <div id="mp-host-controls" class="hidden btn-row">
+        <button type="button" class="action-btn btn-purple" id="mp-ready-btn" data-i18n="mp_ready_btn">✅ Ready 準備</button>
         <button type="button" class="action-btn btn-success" id="mp-start-btn" data-i18n="mp_start">▶️ 開始對戰</button>
+        <button type="button" class="action-btn btn-secondary" id="mp-lobby-diy-btn">⬢ DIY</button>
         <button type="button" class="action-btn btn-secondary" id="mp-leave-btn-2" data-i18n="mp_leave">🚪 離開房間</button>
       </div>
     </div>
@@ -928,26 +936,8 @@
   <div class="panel" style="max-width:520px;">
     <button type="button" class="close-x-btn" data-close="diy-overlay">✕</button>
     <h2 style="color:var(--accent);margin-bottom:4px;" data-i18n="diy_title">🎨 賽博 DIY 工坊</h2>
-    <p class="sub" data-i18n="diy_sub2">自訂彈幕外觀與戰鬥按鍵</p>
-    <div class="diy-tabs">
-      <div class="diy-tab active" data-diytab="weapon" data-i18n="diy_tab_wpn">⬢ 彈幕設定</div>
-      <div class="diy-tab" data-diytab="buttons" data-i18n="diy_tab_buttons">⬢ 按鍵佈局</div>
-    </div>
-    <div id="diy-panel-weapon">
-      <div class="setting-row diy-control-row"><span data-i18n="diy_bullet_shape">彈幕形狀</span>
-        <div id="diy-bullet-shape" class="neon-segmented" data-value="CIRCLE" role="group" aria-label="Bullet shape"></div></div>
-      <div class="setting-row diy-control-row"><span data-i18n="diy_bullet_color">彈幕顏色（跟隨機體）</span>
-        <div id="diy-bullet-color-follow" class="diy-color-follow" role="status" aria-label="Bullet color follows hull"><span class="diy-color-dot" aria-hidden="true"></span><span data-i18n="diy_bullet_color_follow">跟隨機體顏色</span><small id="diy-bullet-color-name"></small></div></div>
-      <div class="setting-row diy-control-row"><span data-i18n="diy_bullet_traj">彈道軌跡</span>
-        <div id="diy-bullet-traj" class="neon-segmented" data-value="STRAIGHT" role="group" aria-label="Bullet trajectory"></div></div>
-      <div class="setting-row diy-control-row"><span><span data-i18n="diy_bullet_size">彈體大小</span> (<span id="diy-bsize-val">1.0x</span>)</span>
-        <div id="diy-bsize-slider" class="neon-slider" data-value="1" role="group" aria-label="Bullet size"></div></div>
-      <div class="diy-preview-wrap">
-        <div class="diy-preview-head"><span data-i18n="diy_preview">彈幕即時預覽</span><span class="diy-mp-note" data-i18n="diy_mp_note">聯機同步外觀 · 判定統一</span></div>
-        <canvas id="diy-preview-canvas" width="440" height="120" aria-label="DIY bullet preview"></canvas>
-      </div>
-    </div>
-    <div id="diy-panel-buttons" class="hidden">
+    <p class="sub" data-i18n="diy_sub2">只限戰前調整按鍵佈局 · 彈幕固定跟隨機體</p>
+    <div id="diy-panel-buttons">
       <div class="section-label" data-i18n="layout_title">戰鬥按鍵自定義</div>
       <p class="sub" data-i18n="layout_sub">揀按鍵，調大小同位置，即時生效並自動儲存</p>
       <button type="button" class="action-btn btn-pink" id="layout-editor-btn" data-i18n="layout_editor" style="width:100%;margin-bottom:10px;">⬢ 進入佈局編輯（拖拉）</button>
@@ -971,7 +961,7 @@
       </div>
     </div>
     <div class="btn-row" style="margin-top:12px;">
-      <button type="button" class="action-btn btn-success" id="diy-save-btn" data-i18n="diy_save">💾 儲存並套用 DIY</button>
+      <button type="button" class="action-btn btn-success" id="diy-save-btn" data-i18n="diy_save">💾 儲存按鍵佈局</button>
       <button type="button" class="action-btn btn-secondary" data-close="diy-overlay" data-i18n="btn_close">關閉</button>
     </div>
   </div>
@@ -1138,11 +1128,13 @@
       <div class="help-item" data-i18n="help_4">⛨ <strong>完美格擋 (PARRY)：</strong>J / PARRY，窗口內受擊＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY/WARP 冷卻。</div>
       <div class="help-item" data-i18n="help_5">✦ <strong>NOVA：</strong>E 鍵釋放超新星震波清彈幕。</div>
       <div class="help-item" data-i18n="help_6">◎ <strong>多人對戰：</strong>主選單 → 聯機 → 創建/加入房間 → 選陣營 → 主機開始，5 分鐘擊殺最多贏。</div>
+      <div class="help-item" data-i18n="help_bullet">⬢ <strong>固定彈幕身份：</strong>每架機彈幕形狀、顏色、軌跡、大小固定跟機，唔可以自選。</div>
+      <div class="help-item" data-i18n="help_cancel">◎ <strong>彈幕相殺：</strong>敵我子彈相撞互相抵消，強者穿過但傷害減弱。</div>
       <div class="help-item" data-i18n="help_growth">⬢ <strong>成長：</strong>主選單揀機體；永久強化有上限，可以 ×1 或 ×10 一次買多級；抽獎重複機體升命座 C1–C6。</div>
       <div class="help-item" data-i18n="help_pick3">✦ <strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加，戰鬥效果即刻睇到。</div>
       <div class="help-item" data-i18n="help_afk">◐ <strong>AFK 託管：</strong>撳 AUTO 自動移動、瞄準、開火同用技能；離線收益最多 12 小時。</div>
       <div class="help-item" data-i18n="help_ach">♛ <strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領。</div>
-      <div class="help-item" data-i18n="help_diy">⬢ <strong>DIY：</strong>改彈幕形狀、顏色、軌跡同大小，聯機同步外觀（判定不變）；按鍵可拖拉調大小透明度。</div>
+      <div class="help-item" data-i18n="help_diy">⬢ <strong>DIY：</strong>只限戰前調整按鍵佈局，戰鬥中鎖定；彈幕固定跟隨機體。</div>
     </div>
     <div class="btn-row"><button type="button" class="action-btn" data-close="help-overlay" data-i18n="btn_got_it">明白！</button></div>
   </div>
@@ -1167,7 +1159,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-lobbyfix1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261213-bulletid1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {

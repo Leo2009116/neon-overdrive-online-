@@ -84,6 +84,13 @@ Object.assign(DiySys, {
   },
 
   openLayoutEditor() {
+    if (typeof this.isBattleLocked === "function" && this.isBattleLocked()) {
+      this.syncLockButtons();
+      if (typeof NeonUI !== "undefined" && NeonUI.toast &&
+          typeof t === "function") NeonUI.toast(t("msg_diy_battle_locked"), "gold");
+      if (typeof AudioSys !== "undefined") AudioSys.playHit();
+      return false;
+    }
     this.closeLayoutEditor();
     this._editorDraft = {};
     this.LAYOUT_BUTTONS.forEach(b => { this._editorDraft[b.id] = this.getLayout(b.id); });

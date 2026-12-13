@@ -17,11 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", uiCollapsed: { constellation: false, armory: false, mpPlane: true, mpAi: true, mpMatch: true } },
-    diy: {
-      bulletShape: "CIRCLE", bulletTraj: "STRAIGHT",
-      bulletScale: 1.0
-    },
+    settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true } },
     mpFirstWin: false,
     uiLayout: {}
   },
@@ -96,24 +92,21 @@ const SaveSys = {
       orientation: ["auto", "landscape", "portrait"].includes(ps.orientation) ? ps.orientation : "auto",
       autoPickUpgrade: !!ps.autoPickUpgrade,
       qualityMode: ["hd", "auto", "smooth"].includes(ps.qualityMode) ? ps.qualityMode : "auto",
-      uiCollapsed: {
-        constellation: !!rawCollapsed.constellation,
-        armory: !!rawCollapsed.armory,
-        // Lobby sections default collapsed (mobile: actions first);
-        // an explicit saved choice always wins over the default.
-        mpPlane: rawCollapsed.mpPlane === undefined ? true : !!rawCollapsed.mpPlane,
-        mpAi: rawCollapsed.mpAi === undefined ? true : !!rawCollapsed.mpAi,
-        mpMatch: rawCollapsed.mpMatch === undefined ? true : !!rawCollapsed.mpMatch
-      }
+      // One-time migration (uiCollapseVer < 1): every collapsible
+      // section resets to collapsed once; later toggles persist.
+      uiCollapseVer: Math.max(1, Math.floor(num(ps.uiCollapseVer, 0, 0, 99))),
+      uiCollapsed: (Math.floor(num(ps.uiCollapseVer, 0, 0, 99)) < 1)
+        ? { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true }
+        : {
+            constellation: rawCollapsed.constellation === undefined ? true : !!rawCollapsed.constellation,
+            armory: rawCollapsed.armory === undefined ? true : !!rawCollapsed.armory,
+            mpPlane: rawCollapsed.mpPlane === undefined ? true : !!rawCollapsed.mpPlane,
+            mpAi: rawCollapsed.mpAi === undefined ? true : !!rawCollapsed.mpAi,
+            mpMatch: rawCollapsed.mpMatch === undefined ? true : !!rawCollapsed.mpMatch
+          }
     };
-    const pd = (parsed.diy && typeof parsed.diy === "object") ? parsed.diy : {};
-    // Bullet color is derived from the selected hull; any legacy
-    // diy.bulletColor in an old save/import is intentionally dropped.
-    out.diy = {
-      bulletShape: ["CIRCLE", "STAR", "HEART", "DIAMOND", "LASER"].includes(pd.bulletShape) ? pd.bulletShape : "CIRCLE",
-      bulletTraj: ["STRAIGHT", "WAVE", "SPIRAL"].includes(pd.bulletTraj) ? pd.bulletTraj : "STRAIGHT",
-      bulletScale: num(pd.bulletScale, 1.0, 0.6, 2.2)
-    };
+    // Legacy diy bullet fields (shape/traj/scale/color) are ignored:
+    // bullet identity is fixed per hull, DIY is button layout only.
     // uiLayout: known button ids only, every value clamped.
     out.uiLayout = {};
     const LAYOUT_IDS = ["parry-btn","nova-btn","dash-btn","afk-Quick-btn",

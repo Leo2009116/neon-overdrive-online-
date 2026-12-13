@@ -183,8 +183,8 @@ function drawPolygonPath(c, sides, radius, rotation = 0) {
 // Bullet renderer shared by single-player and MP.
 // opts (all optional): { lowGlow, quality: "low"|"high", trail, glow }
 // Bullet fields read: x, y, vx, vy (or angle/baseAngle), r, color,
-// shape (DIY), kind ("main"|"drone"|"missile"), pierce0, ricochet0,
-// heat. Unknown/absent fields fall back to the plain DIY look.
+// shape (fixed hull identity), kind, pierce0, ricochet0,
+// heat. Unknown/absent fields fall back to a plain orb.
 function renderBulletShape(c, b, opts = {}) {
   if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
   const tier = Number.isFinite(opts.tier) ? opts.tier
@@ -238,9 +238,9 @@ function renderBulletShape(c, b, opts = {}) {
       c.rect(-r * 2.2, -r * 0.45, r * 4.4, r * 0.9);
     } else if (b.shape === "STAR") {
       drawPolygonPath(c, 4, r * 1.4, 0);
-    } else if (b.shape === "DIAMOND" || spear) {
-      const len = spear ? r * 2.3 : r * 1.5;
-      const wid = spear ? r * 0.62 : r * 0.85;
+    } else if (b.shape === "DIAMOND") {
+      const len = r * 1.5;
+      const wid = r * 0.85;
       c.moveTo(len, 0); c.lineTo(0, wid);
       c.lineTo(-len, 0); c.lineTo(0, -wid);
       c.closePath();
@@ -256,7 +256,9 @@ function renderBulletShape(c, b, opts = {}) {
 
   c.save();
   c.translate(b.x, b.y);
-  c.rotate(angle);
+  // HEART path is drawn tip-down; rotate so the tip points forward.
+  c.rotate(angle + ((b.shape === "HEART" && b.kind !== "missile" && b.kind !== "drone")
+    ? -Math.PI / 2 : 0));
   c.lineJoin = "round"; c.lineCap = "round";
 
   if (b.kind === "missile") {
@@ -294,7 +296,7 @@ function renderBulletShape(c, b, opts = {}) {
   }
 
   if (heat > 0.15 && heat <= 0.65) {
-    // Amber heat tint over the DIY color.
+    // Amber heat tint over the hull color.
     buildPath();
     c.globalAlpha = heat * 0.55;
     c.fillStyle = pal.light;
@@ -310,6 +312,21 @@ function renderBulletShape(c, b, opts = {}) {
     c.moveTo(r * 1.9, 0); c.lineTo(0, r * 1.15);
     c.lineTo(-r * 1.9, 0); c.lineTo(0, -r * 1.15);
     c.closePath(); c.stroke();
+  }
+
+  if (spear) {
+    // Pierce spear overlay: elongated outline + shaft over the
+    // identity shape (never replaces it).
+    c.save();
+    c.globalAlpha = 0.85;
+    c.strokeStyle = pal.light;
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(r * 2.3, 0); c.lineTo(0, r * 0.62);
+    c.lineTo(-r * 2.3, 0); c.lineTo(0, -r * 0.62);
+    c.closePath(); c.stroke();
+    c.beginPath(); c.moveTo(-r * 2.3, 0); c.lineTo(r * 2.3, 0); c.stroke();
+    c.restore();
   }
 
   // White-hot core (LASER keeps its long core bar).

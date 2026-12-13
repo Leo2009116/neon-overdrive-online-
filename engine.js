@@ -195,6 +195,7 @@ function getSelectedSkinObj() {
 }
 
 function initRun() {
+  if (typeof DiySys !== "undefined") DiySys.closeForBattle();
   const d = SaveSys.data;
   const skin = getSelectedSkinObj();
 
@@ -840,9 +841,13 @@ function stepSimulation() {
       const tgt = findNearestEnemy(player.x, player.y, 900);
       if (tgt) for (let m = 0; m < 3; m++) {
         const a = Math.atan2(tgt.y - player.y, tgt.x - player.x) + (m - 1) * 0.3;
-        bullets.push({ x: player.x, y: player.y, vx: Math.cos(a) * 12, vy: Math.sin(a) * 12,
-          baseAngle: a, speed: 12, r: 6, dmg: getEffectivePlayerDmg() * 1.2,
-          pierce: 1, ricochet: 0, color: currentPlanePalette().primary, shape: "DIAMOND", traj: "STRAIGHT", tick: 0, homing: 0.09, kind: "periodic" });
+        const pidn = planeBulletIdentity(player.skinId);
+        bullets.push(BulletSys.init({ x: player.x, y: player.y, vx: Math.cos(a) * 12, vy: Math.sin(a) * 12,
+          baseAngle: a, speed: 12, r: 5, visualR: bulletVisualR(pidn, "periodic"),
+          dmg: getEffectivePlayerDmg() * 1.2, dmgMult: pidn.dmg * (player.dmg / 22),
+          pierce: 1, ricochet: 0, color: currentPlanePalette().light, homing: 0.09, kind: "periodic",
+          team: "player", ownerId: "player", skinId: player.skinId },
+          { identity: pidn, straight: true }));
       }
     }
     if (cfx.periodic === "void" && player.constTick >= 360) {
@@ -888,7 +893,7 @@ function stepSimulation() {
   if (firing && player.fireTick >= effDelay) {
     player.fireTick = 0;
     AudioSys.playShoot();
-    const diy = SaveSys.data.diy;
+    const idn = planeBulletIdentity(player.skinId);
     const count = player.multishot;
     const spread = 0.14;
     const baseAng = player.angle - ((count - 1) * spread) / 2;
@@ -901,17 +906,20 @@ function stepSimulation() {
     for (let i = 0; i < count; i++) {
       const a = baseAng + i * spread;
       const mxp = player.x + Math.cos(a) * 16, myp = player.y + Math.sin(a) * 16;
-      bullets.push({
+      player._bulletSeq = (player._bulletSeq || 0) + 1;
+      bullets.push(BulletSys.init({
         x: mxp, y: myp,
-        vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, baseAngle: a, speed: 11,
-        r: 5 * (diy.bulletScale || 1), dmg: getEffectivePlayerDmg(),
+        vx: Math.cos(a) * 11 * idn.speed, vy: Math.sin(a) * 11 * idn.speed,
+        baseAngle: a, speed: 11 * idn.speed,
+        r: 5, visualR: bulletVisualR(idn, "main"),
+        dmg: getEffectivePlayerDmg() * idn.dmg, dmgMult: idn.dmg * (player.dmg / 22),
         pierce: player.pierce, ricochet: player.ricochet,
         pierce0: player.pierce, ricochet0: player.ricochet,
         kind: "main", heat: player._heat || 0,
-        color: player.skinColor || "#00f3ff", shape: diy.bulletShape || "CIRCLE",
-        traj: diy.bulletTraj || "STRAIGHT", tick: 0,
+        color: player.skinColor || "#00f3ff",
+        team: "player", ownerId: "player", skinId: player.skinId,
         homing: player.fx?.homing || 0, forceCrit
-      });
+      }, { identity: idn, seq: player._bulletSeq }));
       if (count > 1) pushMuzzleFlash(mxp, myp, a, player.skinColor || "#00f3ff", 1);
     }
   }
@@ -947,22 +955,24 @@ function stepSimulation() {
         const dx = player.x + Math.cos(da) * 45;
         const dy = player.y + Math.sin(da) * 45;
         const ang = Math.atan2(target.y - dy, target.x - dx);
-        bullets.push({
+        const didn = planeBulletIdentity(player.skinId);
+        bullets.push(BulletSys.init({
           x: dx, y: dy, vx: Math.cos(ang) * 12, vy: Math.sin(ang) * 12,
-          baseAngle: ang, speed: 12, r: 4, dmg: effDmg * 0.4,
+          baseAngle: ang, speed: 12, r: 5, visualR: bulletVisualR(didn, "drone"),
+          dmg: effDmg * 0.4, dmgMult: didn.dmg * (player.dmg / 22),
           pierce: 1, ricochet: 0, pierce0: 1, ricochet0: 0,
-          kind: "drone", heat: 0,
-          color: currentPlanePalette().primary, shape: "DIAMOND", traj: "STRAIGHT", tick: 0
-        });
+          kind: "drone", heat: 0, ttl: 100,
+          color: currentPlanePalette().primary,
+          team: "player", ownerId: "player", skinId: player.skinId
+        }, { identity: didn, straight: true }));
         pushMuzzleFlash(dx, dy, ang, currentPlanePalette().light, 0.6);
       }
     }
   }
 
+  // Bullet phase order: move -> obstacle -> cancel -> hit.
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
-    b.tick++;
-    if (b.tick > 360) { bullets.splice(i, 1); continue; } // spiral bullets used to live forever
     if (b.homing > 0) {
       const tgt = findNearestEnemy(b.x, b.y, 620);
       if (tgt) {
@@ -970,24 +980,12 @@ function stepSimulation() {
         let diff = want - b.baseAngle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        b.baseAngle += Math.max(-b.homing, Math.min(b.homing, diff));
-        b.vx = Math.cos(b.baseAngle) * b.speed;
-        b.vy = Math.sin(b.baseAngle) * b.speed;
-        if (b.traj === "SPIRAL") b.traj = "STRAIGHT";
+        // Homing re-aims the anchor, keeps forward speed + traj age.
+        BulletSys.reanchor(b,
+          b.baseAngle + Math.max(-b.homing, Math.min(b.homing, diff)), false);
       }
     }
-    if (b.traj === "WAVE") {
-      const waveOffset = Math.sin(b.tick * 0.3) * 3;
-      b.x += b.vx - Math.sin(b.baseAngle) * waveOffset;
-      b.y += b.vy + Math.cos(b.baseAngle) * waveOffset;
-    } else if (b.traj === "SPIRAL") {
-      b.baseAngle += 0.1;
-      b.x += Math.cos(b.baseAngle) * b.speed;
-      b.y += Math.sin(b.baseAngle) * b.speed;
-    } else {
-      b.x += b.vx; b.y += b.vy;
-    }
-
+    BulletSys.step(b);
     if (b.kind === "missile" && b.tick % 4 === 0 && (window.__neonVfxTier || 0) < 2 && particles.length < 120) {
       particles.push({
         x: b.x - b.vx * 0.6, y: b.y - b.vy * 0.6,
@@ -996,9 +994,35 @@ function stepSimulation() {
         life: 0.65, decay: 0.06, color: currentPlanePalette().faint, size: 3 + Math.random() * 2
       });
     }
+    if (b.age > (b.ttl || 360) || pointInObstacle(b.x, b.y) ||
+        b.x < 0 || b.x > MAP_SIZE || b.y < 0 || b.y > MAP_SIZE) {
+      bullets.splice(i, 1);
+    }
+  }
+  for (let i = enemyBullets.length - 1; i >= 0; i--) {
+    const b = enemyBullets[i];
+    BulletSys.step(b, ts);
+    if (b.age > (b.ttl || 420) || pointInObstacle(b.x, b.y) ||
+        b.x < 0 || b.x > MAP_SIZE || b.y < 0 || b.y > MAP_SIZE) {
+      enemyBullets.splice(i, 1);
+    }
+  }
+  {
+    let clashFx = 0;
+    BulletSys.cancel(bullets, enemyBullets, (x, y) => {
+      if (++clashFx > 8) return;
+      shockwaves.push({ x, y, r: 3, maxR: 30, color: currentPlanePalette().light, alpha: 0.9 });
+      addParticles(x, y, currentPlanePalette().primary, 3);
+      addParticles(x, y, "#ff0055", 2);
+    });
+    if (clashFx) {
+      bullets = bullets.filter(b => !b._cancelDead);
+      enemyBullets = enemyBullets.filter(b => !b._cancelDead);
+    }
+  }
 
-    if (pointInObstacle(b.x, b.y)) { bullets.splice(i, 1); continue; }
-
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
     let hit = false;
     for (let j = enemies.length - 1; j >= 0; j--) {
       const e = enemies[j];
@@ -1034,10 +1058,13 @@ function stepSimulation() {
         if (player.fx?.splitChance > 0 && !b._splitGen && Math.random() < player.fx.splitChance) {
           [-0.45, 0.45].forEach(off => {
             const sa = b.baseAngle + off;
-            bullets.push({ x: b.x, y: b.y, vx: Math.cos(sa) * b.speed, vy: Math.sin(sa) * b.speed,
-              baseAngle: sa, speed: b.speed, r: b.r * 0.85, dmg: b.dmg * 0.55,
-              pierce: 1, ricochet: 0, color: currentPlanePalette().light, shape: "DIAMOND", kind: "split", traj: "STRAIGHT",
-              tick: 0, homing: b.homing || 0, _splitGen: 1 });
+            const sidn = planeBulletIdentity(player.skinId);
+            bullets.push(BulletSys.init({ x: b.x, y: b.y, vx: Math.cos(sa) * b.speed, vy: Math.sin(sa) * b.speed,
+              baseAngle: sa, speed: b.speed, r: 5, visualR: bulletVisualR(sidn, "split"),
+              dmg: b.dmg * 0.55, dmgMult: b.dmgMult,
+              pierce: 1, ricochet: 0, color: currentPlanePalette().light, kind: "split",
+              team: "player", ownerId: "player", skinId: player.skinId,
+              homing: b.homing || 0, _splitGen: 1 }, { identity: sidn, straight: true }));
           });
         }
 
@@ -1058,7 +1085,7 @@ function stepSimulation() {
             pushTrailSeg(b.x, b.y, b.x + Math.cos(a) * 30, b.y + Math.sin(a) * 30, currentPlanePalette().light, 2.4);
             shockwaves.push({ x: b.x, y: b.y, r: 3, maxR: 26, color: currentPlanePalette().light, alpha: 0.9 });
             addParticles(b.x, b.y, currentPlanePalette().light, 3);
-            b.vx = Math.cos(a) * b.speed; b.vy = Math.sin(a) * b.speed; b.baseAngle = a;
+            BulletSys.reanchor(b, a, true); // ricochet resets traj age/phase
           }
         } else b.pierce--;
         break;
@@ -1092,10 +1119,12 @@ function stepSimulation() {
         e.shootTick = 0;
         const sa = Math.atan2(player.y - e.y, player.x - e.x);
         const shots = e.type === "BOSS" ? [-0.28, 0, 0.28] : [0];
-        shots.forEach(off => enemyBullets.push({
+        shots.forEach(off => enemyBullets.push(BulletSys.init({
           x: e.x, y: e.y, vx: Math.cos(sa + off) * 4.5, vy: Math.sin(sa + off) * 4.5,
-          r: 5, color: "#ff0055", tick: 0
-        }));
+          baseAngle: sa + off, speed: 4.5, r: 5, visualR: 5, dmg: 8,
+          kind: e.type === "BOSS" ? "boss" : "enemy",
+          team: "enemy", ownerId: e, color: "#ff0055", ttl: 420, pierce: 1
+        }, { straight: true, shape: "CIRCLE" })));
       }
     }
 
@@ -1115,12 +1144,8 @@ function stepSimulation() {
   if (state !== "PLAY") { updateHUD(); return; } // died mid-step: stop simulating
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
     const b = enemyBullets[i];
-    b.tick = (b.tick || 0) + 1;
-    if (b.tick > 420) { enemyBullets.splice(i, 1); continue; }
-    b.x += b.vx * ts; b.y += b.vy * ts;
-    if (pointInObstacle(b.x, b.y)) { enemyBullets.splice(i, 1); continue; }
     if (Math.hypot(player.x - b.x, player.y - b.y) < player.r + b.r) {
-      damagePlayer(8);
+      damagePlayer(Number.isFinite(b.dmg) ? b.dmg : 8);
       if (enemyBullets[i] === b) enemyBullets.splice(i, 1);
       continue;
     }

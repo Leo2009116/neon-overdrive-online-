@@ -33,6 +33,7 @@ const MP = {
   matchStart: 0,
   matchEnd: 0,
   finished: false,
+  phase: "lobby", // lobby | active | finished (mirrors server)
   input: { mx: 0, my: 0, angle: 0, shoot: false },
 
   _tickTimer: null,
@@ -63,29 +64,8 @@ const MP = {
   SKILL: { PARRY_CD: 1600, PARRY_WINDOW: 480, NOVA_CD: 7000, NOVA_R: 330, NOVA_DMG: 45, WARP_CD: 5000, WARP_DIST: 300 },
   BOT_NAMES: ["VEX","JUNO","ORION","NOVA-7","KAIRO","LYRA","ZEPHYR","ONYX","RUNE","SABLE","ECHO","VOLT"],
 
-  // DIY bullet identity (visual only; hitbox/damage never read it).
-  // Mirrors save.js / server sanitizeDiy allowlists + clamps.
-  _sanitizeDiy(diy, fallbackColor) {
-    const d = (diy && typeof diy === "object" && !Array.isArray(diy)) ? diy : {};
-    const fb = /^#[0-9a-fA-F]{6}$/.test(fallbackColor || "") ? fallbackColor : "#00f3ff";
-    const scale = Number(d.bulletScale);
-    return {
-      bulletShape: ["CIRCLE", "STAR", "HEART", "DIAMOND", "LASER"].includes(d.bulletShape)
-        ? d.bulletShape : "CIRCLE",
-      // Bullet main color always follows the owner's hull; a
-      // client-sent bulletColor is ignored (legacy/forged alike).
-      bulletColor: fb,
-      bulletTraj: ["STRAIGHT", "WAVE", "SPIRAL"].includes(d.bulletTraj)
-        ? d.bulletTraj : "STRAIGHT",
-      bulletScale: Number.isFinite(scale)
-        ? Math.round(Math.max(0.6, Math.min(2.2, scale)) * 100) / 100 : 1
-    };
-  },
-  _skinColor(skin) {
-    return planePalette(skin || "vanguard").primary;
-  },
-  _palette(skin) { return planePalette(skin || "vanguard"); },
-  _defaultDiyForSkin(skin) { return this._sanitizeDiy(null, this._skinColor(skin)); },
+  // Bullet identity is fixed per hull (planeBulletIdentity);
+  // legacy diy payload fields are ignored, never synced.
   _toast(msg, tone) {
     if (typeof NeonUI !== "undefined" && NeonUI.toast) NeonUI.toast(msg, tone || "cyan");
     else this.setStatus(msg);
@@ -102,9 +82,7 @@ const MP = {
         HULL_SKINS.some(h => h.id === id)) || "vanguard";
     }
     const cons = typeof ConstellationSys !== "undefined" ? ConstellationSys.levelOf(skin) : 0;
-    const diy = this._sanitizeDiy(
-      typeof SaveSys !== "undefined" ? SaveSys.data?.diy : null, this._skinColor(skin));
-    return { skin, cons, diy };
+    return { skin, cons };
   },
 
   renderLoadoutSelector() {
@@ -125,11 +103,14 @@ const MP = {
           ? ConstellationSys.levelOf(h.id) : 0;
         const short = String(isEn ? h.nameEn : h.nameZh)
           .replace(/^[^\u4e00-\u9fffA-Za-z]+/, "").replace(/\s*\(.*$/, "");
+        const bulletLabel = typeof bulletIdentityLabel === "function"
+          ? bulletIdentityLabel(h.id, isEn ? "en" : "zh") : "";
         return { value: h.id, color: h.color,
-                 label: `${short} ${h.rarity || ""} C${cons}`,
+                 label: `${short} ${h.rarity || ""} C${cons} ${bulletLabel}`,
                  html: `<span class="mp-plane-dot" aria-hidden="true"></span>` +
                        `<span class="mp-plane-name">${short}</span>` +
-                       `<small>${h.rarity || ""} · C${cons}</small>` };
+                       `<small>${h.rarity || ""} · C${cons}</small>` +
+                       `<small class="mp-plane-bullet">${bulletLabel}</small>` };
       }), current, () => this._onLoadoutChange());
     } else if (NeonUI.setSegmented) {
       NeonUI.setSegmented(box, current);
@@ -198,7 +179,9 @@ const MP = {
         const isEn = typeof SaveSys !== "undefined" && SaveSys.data?.lang === "en";
         const short = String(isEn ? h.nameEn : h.nameZh)
           .replace(/^[^\u4e00-\u9fffA-Za-z]+/, "").replace(/\s*\(.*$/, "");
-        planeEl.textContent = `${short} ${h.rarity || ""} · C${loadout.cons}`;
+        planeEl.textContent = `${short} ${h.rarity || ""} · C${loadout.cons}` +
+          (typeof bulletIdentityLabel === "function"
+            ? " · " + bulletIdentityLabel(loadout.skin, isEn ? "en" : "zh") : "");
         planeEl.style.color = this._skinColor(loadout.skin);
       }
     }
@@ -230,15 +213,19 @@ const MP = {
     if (hc) hc.classList.toggle("hidden", !inRoom);
     const startBtn = document.getElementById("mp-start-btn");
     if (startBtn) startBtn.classList.toggle("hidden", !this.isHost);
+    const readyBtn = document.getElementById("mp-ready-btn");
+    if (readyBtn) readyBtn.classList.toggle("hidden", !inRoom);
+    const lobbyDiyBtn = document.getElementById("mp-lobby-diy-btn");
+    if (lobbyDiyBtn) lobbyDiyBtn.classList.toggle("hidden", !inRoom);
     if (inRoom) {
       document.getElementById("mp-mode-select")?.classList.add("hidden");
       document.getElementById("mp-join-form")?.classList.add("hidden");
     }
   },
 
-  // Public: DiySys (or plane picker) calls this after a DIY save so
-  // the lobby roster + everyone's bullet visuals update. Mid-match
-  // changes are rejected (server setLoadout is lobby/finished only).
+  // Plane picker calls this after a loadout change. Wire is
+  // {skin, cons} only; an effective change resets my ready.
+  // Button-layout edits never call this (no ready reset).
   syncLoadout() {
     if (this.active) return false;
     const inRoom = !!(typeof Net !== "undefined" && Net.roomCode) ||
@@ -247,7 +234,8 @@ const MP = {
     const loadout = this.ownLoadout();
     const me = this.myId ? this.players[this.myId] : null;
     if (me) {
-      this._applyLoadout(me, loadout.skin, loadout.cons, loadout.diy);
+      if (me.skin !== loadout.skin || (me.cons || 0) !== loadout.cons) me.ready = false;
+      this._applyLoadout(me, loadout.skin, loadout.cons);
       me.hp = me.maxHp; me.shield = me.maxShield;
     }
     if (this._simulates()) this.broadcastLobbyState();
@@ -337,7 +325,7 @@ const MP = {
       name: String(p.name || "Player").slice(0, 12),
       skin: typeof p.skin === "string" ? p.skin.slice(0, 32) : "vanguard",
       cons: Math.round(this._num(p.cons, 0, 0, 6)),
-      diy: this._sanitizeDiy(p.diy, this._skinColor(p.skin)),
+      ready: p.bot ? true : !!p.ready,
       bot: !!p.bot, afk: !!p.afk, god: !!p.god, alive: p.alive !== false,
       owner: !!p.owner, connected: p.connected !== false,
       kills: Math.round(this._num(p.kills, 0, 0, 9999)),
@@ -384,9 +372,7 @@ const MP = {
         name: old.name || "Player",
         skin: skinId,
         cons: Math.round(this._num(cons, old.cons || 0, 0, 6)),
-        // DIY rides lobby/start roster only; keep it across snapshots.
-        diy: old.diy ? this._sanitizeDiy(old.diy, this._skinColor(skinId))
-                     : this._defaultDiyForSkin(skinId),
+        ready: old.bot ? true : !!old.ready, // ready rides lobby roster, preserve
         bot: !!(f & 64) || !!old.bot,
         afk: !!(f & 1), god: !!(f & 2), alive: !!(f & 4),
         owner: !!(f & 8), connected: !!(f & 16),
@@ -403,19 +389,20 @@ const MP = {
   // b[6] ownerIdx resolves to ownerId. Old hosts omit b[6]/b[7].
   _decodeStateBullets(list, roster) {
     if (!Array.isArray(list)) return [];
-    const kinds = ["main", "drone", "periodic", "split"];
+    const kinds = ["main", "drone", "periodic", "split", "reflect", "missile"];
     const ids = Array.isArray(roster) ? roster.map(p => p && p.id)
       : Object.keys(this.players);
     return list.slice(0, 300).map(b => {
       if (Array.isArray(b)) {
         const ownerIdx = Math.round(this._num(b[6], -1, -1, 99));
-        const kindCode = Math.round(this._num(b[7], 0, 0, 3));
+        const kindCode = Math.round(this._num(b[7], 0, 0, 5));
         return { x: this._num(b[0], 0, -200, MAP_SIZE + 200),
           y: this._num(b[1], 0, -200, MAP_SIZE + 200),
           vx: this._num(b[2], 0, -60, 60), vy: this._num(b[3], 0, -60, 60),
           team: b[4] === 0 ? "red" : "blue", r: this._num(b[5], 5, 1, 40),
           ownerIdx, kindCode,
           ownerId: (ownerIdx >= 0 && this._safeId(ids[ownerIdx])) ? ids[ownerIdx] : "",
+          powerFrac: b[8] === undefined ? 1 : this._num(b[8], 100, 0, 100) / 100,
           kind: kinds[kindCode] || "main" };
       }
       if (!b || typeof b !== "object") return null;
@@ -426,6 +413,7 @@ const MP = {
         team: b.team === "red" ? "red" : "blue", r: this._num(b.r, 5, 1, 40),
         ownerIdx: Math.round(this._num(b.ownerIdx, -1, -1, 99)),
         kindCode: kinds.indexOf(kind),
+        powerFrac: this._num(b.powerFrac, 1, 0, 1),
         ownerId: this._safeId(b.ownerId) ? b.ownerId : "", kind };
     }).filter(Boolean);
   },
@@ -452,13 +440,10 @@ const MP = {
 
   // Host derives effects from skin+constellation only (clamped 0-6,
   // unknown skin -> vanguard). Client-reported stats are never trusted.
-  _applyLoadout(p, skin, cons, diy) {
+  _applyLoadout(p, skin, cons) {
     const valid = typeof HULL_SKINS !== "undefined" && HULL_SKINS.some(h => h.id === skin);
     p.skin = valid ? skin : "vanguard";
     p.cons = typeof ConstellationSys !== "undefined" ? ConstellationSys.clampLevel(cons) : 0;
-    if (diy !== undefined) p.diy = this._sanitizeDiy(diy, this._skinColor(p.skin));
-    else if (p.diy) p.diy = this._sanitizeDiy(p.diy, this._skinColor(p.skin)); // re-derive hull color
-    else p.diy = this._defaultDiyForSkin(p.skin);
     p.fx = typeof ConstellationSys !== "undefined"
       ? ConstellationSys.effects(p.skin, p.cons) : {};
     const hull = typeof HULL_SKINS !== "undefined"
@@ -477,6 +462,7 @@ const MP = {
 
   _initCombat(p) {
     p.afk = !!p.afk; p.bot = !!p.bot;
+    p.ready = p.bot ? true : !!p.ready;
     p.god = false; p.godInv = false; p.godOhk = false; p.godCd = false;
     p.parryUntil = 0; p.parryCdUntil = 0; p.novaCdUntil = 0; p.warpCdUntil = 0;
     p.stunUntil = 0; p.dashUntil = 0; p._fireReadyAt = p._fireReadyAt || 0;
@@ -484,7 +470,7 @@ const MP = {
     p.aegisUsed = false; p.afterWarpUntil = 0; p.slowUntil = 0; p.constTick = 0; p.shotCount = 0;
     p.kills = Number.isFinite(p.kills) ? p.kills : 0;
     p.deaths = Number.isFinite(p.deaths) ? p.deaths : 0;
-    this._applyLoadout(p, p.skin, p.cons, p.diy);
+    this._applyLoadout(p, p.skin, p.cons);
     if (!Number.isFinite(p.hp) || p.hp > p.maxHp) p.hp = p.maxHp;
     p.shield = p.maxShield;
     return p;
@@ -531,19 +517,53 @@ const MP = {
       : this.scores.blue > this.scores.red ? "blue" : "draw";
     const players = Object.entries(this.players).map(([id, pl]) => ({
       id, name: pl.name || "Player", team: pl.team, bot: !!pl.bot,
-      skin: pl.skin, cons: pl.cons || 0,
-      diy: this._sanitizeDiy(pl.diy, this._skinColor(pl.skin)),
+      skin: pl.skin, cons: pl.cons || 0, ready: !!pl.ready,
       kills: pl.kills || 0, deaths: pl.deaths || 0
     })).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     return { winner, scores: { ...this.scores }, players,
              mvpId: players.length ? players[0].id : null };
   },
 
+  // ---------- ready gate ----------
+  _readySummary() {
+    const humans = Object.values(this.players).filter(p => !p.bot);
+    const ready = humans.filter(p => p.connected !== false && p.ready).length;
+    return { ready, total: humans.length,
+             allReady: humans.length > 0 &&
+               humans.every(p => p.connected !== false && p.ready) };
+  },
+  _resetReadyAll() {
+    Object.values(this.players).forEach(p => { p.ready = !!p.bot; });
+  },
+  toggleReady() {
+    if (this.active || this.phase !== "lobby") {
+      this._toast(t("mp_rematch_first"), "gold");
+      return false;
+    }
+    const me = this.players[this.myId];
+    if (!me) return false;
+    me.ready = !me.ready; // optimistic; lobby broadcast confirms
+    if (this._simulates()) {
+      this.broadcastLobbyState();
+    } else if (typeof Net !== "undefined" && Net.roomCode) {
+      Net.send({ type: "ready", on: !!me.ready });
+    }
+    this.renderLobbyPlayers();
+    return true;
+  },
+
   // Start button: owner sends intent to DO; PeerJS host simulates.
+  // Finished phase: the button reopens the lobby instead.
   requestStart() {
     if (this.active) return;
+    if (this.phase === "finished") { this.rematch(); return; }
+    if (!this.isHost) { this.setStatus(t("mp_not_owner")); return; }
+    if (!this._readySummary().allReady) {
+      this._toast(t("mp_not_ready_error"), "gold");
+      this.renderLobbyPlayers();
+      return;
+    }
     if (this.serverAuth) {
-      if (!this.isOwner) { this.setStatus(t("mp_not_owner")); return; }
       this.setStatus(t("mp_starting"));
       const b = document.getElementById("mp-start-btn");
       if (b) { b.disabled = true; b.textContent = t("mp_starting"); }
@@ -553,18 +573,41 @@ const MP = {
     this.hostStartMatch();
   },
 
+  // Two-stage rematch: finished -> lobby, clear bots/scores/ready,
+  // everyone readies up again before start.
   rematch() {
     if (!this.isHost || this.active) return;
     document.getElementById("mp-result-overlay")?.classList.add("hidden");
-    this.finished = false;
+    document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
     if (this.serverAuth) {
-      // DO resets scores/K-D/timer/bots and broadcasts start.
-      document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
-      this.setStatus(t("mp_starting"));
-      Net.send({ type: "rematch" });
+      this.setStatus(t("mp_press_ready"));
+      Net.send({ type: "rematch" }); // DO reopens + broadcasts lobby
       return;
     }
-    this.hostStartMatch(); // resets scores/K-D/timer, refills bots
+    this._reopenLobbyLocal();
+  },
+  _reopenLobbyLocal() {
+    this._removeBots();
+    this.phase = "lobby";
+    this.finished = false;
+    this.active = false;
+    this.bullets = []; this.enemies = [];
+    this.scores = { red: 0, blue: 0 };
+    this.matchStart = 0; this.matchEnd = 0;
+    Object.values(this.players).forEach(p => {
+      p.kills = 0; p.deaths = 0; p.alive = true;
+      p.hp = p.maxHp; p.shield = p.maxShield;
+    });
+    this._resetReadyAll();
+    document.body.classList.remove("mp-active");
+    document.getElementById("mp-hud")?.classList.add("hidden");
+    document.getElementById("mp-result-overlay")?.classList.add("hidden");
+    document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
+    if (typeof DiySys !== "undefined") DiySys.closeForBattle();
+    this.broadcastLobbyState();
+    this.setStatus(t("mp_press_ready"));
+    this.renderLobbyPlayers();
+    state = "MENU"; syncBodyStateAttr();
   },
 
   _normalizeAiCount(v) {
@@ -584,7 +627,9 @@ const MP = {
   },
 
   _setAiCount(v, persist) {
-    this.aiCount = this._normalizeAiCount(v);
+    const nextAi = this._normalizeAiCount(v);
+    if (persist && nextAi !== this.aiCount && this._simulates()) this._resetReadyAll();
+    this.aiCount = nextAi;
     this.botsEnabled = this.aiCount !== 0;
     if (persist) {
       try { localStorage.setItem("neon_mp_ai_count", String(this.aiCount)); } catch (e) {}
@@ -601,6 +646,7 @@ const MP = {
 
   _loadAllowGod(){ try{ this.allowGod = localStorage.getItem("neon_mp_allow_god")==="1"; }catch(e){} },
   _setAllowGod(on, persist){
+    if (persist && !!on !== this.allowGod && this._simulates()) this._resetReadyAll();
     this.allowGod = !!on;
     if (!this.allowGod && this.isHost) {
       Object.entries(this.players).forEach(([id, p]) => {
@@ -620,7 +666,10 @@ const MP = {
   },
   _normalizeMode(v){ return v==="pvp" ? "pvp" : "classic"; },
   _loadMatchOpts(){ try{ this.mode=this._normalizeMode(localStorage.getItem("neon_mp_mode")); this.afkDisabled=localStorage.getItem("neon_mp_afk_disabled")==="1"; }catch(e){} },
-  _setMatchOpts(mode,afkDisabled,persist){ this.mode=this._normalizeMode(mode); this.afkDisabled=!!afkDisabled;
+  _setMatchOpts(mode,afkDisabled,persist){
+    const nextMode=this._normalizeMode(mode), nextAfk=!!afkDisabled;
+    if(persist && (nextMode!==this.mode || nextAfk!==this.afkDisabled) && this._simulates()) this._resetReadyAll();
+    this.mode=nextMode; this.afkDisabled=nextAfk;
     if(this.afkDisabled){ Object.values(this.players).forEach(p=>p.afk=false);
       if(typeof AfkSys!=="undefined"&&AfkSys.autoBattle) AfkSys.setAutoBattle(false); }
     if(persist){ try{ localStorage.setItem("neon_mp_mode",this.mode); localStorage.setItem("neon_mp_afk_disabled",this.afkDisabled?"1":"0"); }catch(e){} }
@@ -1014,10 +1063,9 @@ const MP = {
       if (!(typeof GodMode !== "undefined" && GodMode.promoActive)) return;
       document.getElementById("god-panel")?.classList.toggle("hidden");
     });
-    bind("mp-diy-btn", () => {
-      document.getElementById("diy-overlay")?.classList.remove("hidden");
-      if (typeof DiySys !== "undefined") DiySys.init();
-    });
+    bind("mp-diy-btn", () => { if (typeof DiySys !== "undefined") DiySys.open(); });
+    bind("mp-lobby-diy-btn", () => { if (typeof DiySys !== "undefined") DiySys.open(); });
+    bind("mp-ready-btn", () => this.toggleReady());
     bind("mp-settings-btn", () => { if (typeof openSettingsModal === "function") openSettingsModal(); });
     bind("mp-leave-match-btn", () => this.exitLobby());
     if (!this._hostPrefsLoaded) {
@@ -1075,6 +1123,7 @@ const MP = {
     this.resetInput();
     this.active = false;
     this.finished = false;
+    this.phase = "lobby";
     this.isHost = false;
     this._resetSessionFlags();
     document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
@@ -1091,6 +1140,11 @@ const MP = {
   },
 
   returnToLobby() {
+    if (typeof DiySys !== "undefined") DiySys.closeForBattle();
+    if (this._simulates() && this.phase === "finished") {
+      this._reopenLobbyLocal(); // PeerJS: return = reopen + ready again
+      return;
+    }
     if (this._simulates()) this._removeBots(); // server bots are DO-owned
     document.body.classList.remove("mp-active");
     document.getElementById("active-skills-hud")?.classList.add("hidden");
@@ -1119,6 +1173,7 @@ const MP = {
   },
 
   exitLobby() {
+    if (typeof DiySys !== "undefined") DiySys.closeForBattle();
     document.body.classList.remove("mp-active");
     document.getElementById("active-skills-hud")?.classList.add("hidden");
     this._sessionSeq++;
@@ -1135,6 +1190,7 @@ const MP = {
     this.players = {}; this.bullets = []; this.obstacles = []; this.enemies = [];
     this.active = false;
     this.finished = false;
+    this.phase = "lobby";
     this.scores = { red: 0, blue: 0 };
     this.matchStart = 0; this.matchEnd = 0;
     this.myId = "";
@@ -1340,7 +1396,7 @@ const MP = {
           const teams = {}; const playerList = [];
           Object.entries(this.players).forEach(([pid, pl]) => {
             teams[pid] = pl.team;
-            playerList.push({ id: pid, x: pl.x, y: pl.y, hp: pl.hp, maxHp: pl.maxHp, shield: pl.shield, skin: pl.skin, cons: pl.cons, diy: this._sanitizeDiy(pl.diy, this._skinColor(pl.skin)), team: pl.team, name: pl.name, bot: !!pl.bot, afk: !!pl.afk, god: !!pl.god, kills: pl.kills || 0, deaths: pl.deaths || 0 });
+            playerList.push({ id: pid, x: pl.x, y: pl.y, hp: pl.hp, maxHp: pl.maxHp, shield: pl.shield, skin: pl.skin, cons: pl.cons, ready: !!pl.ready, team: pl.team, name: pl.name, bot: !!pl.bot, afk: !!pl.afk, god: !!pl.god, kills: pl.kills || 0, deaths: pl.deaths || 0 });
           });
           Net.sendTo(conn, { type: "start", seq: this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: this.scores, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: Math.max(0, this.matchEnd - Date.now()), mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
         } else this.broadcastLobbyState();
@@ -1373,7 +1429,7 @@ const MP = {
         }
         this.players[id] = this._initCombat({
           x: spawnX, y: spawnY, hp: MP_CONFIG.PLAYER_HP, team, angle: spawnAngle,
-          skin: data.skin, cons: data.cons, diy: data.diy, kills: 0, deaths: 0,
+          skin: data.skin, cons: data.cons, ready: false, kills: 0, deaths: 0,
           alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now()
         });
         this.players[id].hp = this.players[id].maxHp;
@@ -1381,7 +1437,7 @@ const MP = {
         const teams = {}; const playerList = [];
         Object.entries(this.players).forEach(([pid, p]) => {
           teams[pid] = p.team;
-          playerList.push({ id: pid, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp, shield: p.shield, skin: p.skin, cons: p.cons, diy: this._sanitizeDiy(p.diy, this._skinColor(p.skin)), team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god, kills: p.kills || 0, deaths: p.deaths || 0 });
+          playerList.push({ id: pid, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp, shield: p.shield, skin: p.skin, cons: p.cons, ready: !!p.ready, team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god, kills: p.kills || 0, deaths: p.deaths || 0 });
         });
         Net.sendTo(conn, { type: "start", seq: this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: this.scores, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: Math.max(0, this.matchEnd - Date.now()) });
         this.renderLobbyPlayers();
@@ -1399,15 +1455,26 @@ const MP = {
       if (team === "red" && redCount >= MP_CONFIG.TEAM_MAX) team = "blue";
       if (team === "blue" && blueCount >= MP_CONFIG.TEAM_MAX) team = "red";
 
-      this.players[id] = this._initCombat({ x: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, y: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, hp: MP_CONFIG.PLAYER_HP, team, angle: 0, skin: data.skin, cons: data.cons, diy: data.diy, alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now() });
+      this.players[id] = this._initCombat({ x: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, y: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, hp: MP_CONFIG.PLAYER_HP, team, angle: 0, skin: data.skin, cons: data.cons, ready: false, alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now() });
       this.players[id].hp = this.players[id].maxHp;
       Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
       this.broadcastLobbyState(); this.renderLobbyPlayers();
     } else if (data.type === "loadout") {
       const p = this.players[conn.peer];
       if (p && !p.bot && !this.active) {
-        this._applyLoadout(p, data.skin, data.cons, data.diy);
+        const nextSkin = typeof HULL_SKINS !== "undefined" &&
+          HULL_SKINS.some(h => h.id === data.skin) ? data.skin : "vanguard";
+        const nextCons = typeof ConstellationSys !== "undefined"
+          ? ConstellationSys.clampLevel(data.cons) : 0;
+        if (nextSkin !== p.skin || nextCons !== (p.cons || 0)) p.ready = false;
+        this._applyLoadout(p, data.skin, data.cons);
         p.hp = p.maxHp; p.shield = p.maxShield;
+        this.broadcastLobbyState(); this.renderLobbyPlayers();
+      }
+    } else if (data.type === "ready") {
+      const p = this.players[conn.peer];
+      if (p && !p.bot && !this.active && this.phase === "lobby") {
+        p.ready = !!data.on;
         this.broadcastLobbyState(); this.renderLobbyPlayers();
       }
     } else if (data.type === "skill") {
@@ -1484,8 +1551,11 @@ const MP = {
 
   broadcastLobbyState() {
     if (this.serverAuth) return; // DO broadcasts lobby; owner never does
-    const list = Object.entries(this.players).map(([id, p]) => ({ id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp, skin: p.skin, cons: p.cons, diy: this._sanitizeDiy(p.diy, this._skinColor(p.skin)), bot: !!p.bot, afk: !!p.afk, god: !!p.god }));
-    Net.broadcast({ type: "lobby", players: list, scores: this.scores, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
+    const list = Object.entries(this.players).map(([id, p]) => ({ id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp, skin: p.skin, cons: p.cons, ready: !!p.ready, bot: !!p.bot, afk: !!p.afk, god: !!p.god }));
+    const rs = this._readySummary();
+    Net.broadcast({ type: "lobby", phase: this.phase, players: list, scores: this.scores,
+      readyCount: rs.ready, readyTotal: rs.total, allReady: rs.allReady,
+      botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
   },
 
   clientHandleMessage(data) {
@@ -1498,6 +1568,7 @@ const MP = {
       if (this._safeId(data.yourId)) this.myId = data.yourId;
       this.myTeam = data.yourTeam === "red" ? "red" : "blue";
       this._applySettings(data);
+      if (["lobby", "active", "finished"].includes(data.phase)) this.phase = data.phase;
       if (typeof data.resumeToken === "string" && data.resumeToken)
         this._storeResume(Net.roomCode, data.resumeToken);
       if (data.ownerId) this._applyOwner(data.ownerId);
@@ -1509,6 +1580,10 @@ const MP = {
     } else if (data.type === "lobby") {
       if (data.auth === 2) this.serverAuth = true;
       this._applySettings(data);
+      if (["lobby", "active", "finished"].includes(data.phase)) {
+        this.phase = data.phase;
+        if (this.phase === "lobby") this.finished = false;
+      } else if (!this.active) this.phase = "lobby";
       if (data.ownerId) this._applyOwner(data.ownerId);
       if (this.active) {
         // Mid-match lobby (owner transfer / disconnect grace):
@@ -1516,15 +1591,16 @@ const MP = {
         (Array.isArray(data.players) ? data.players : []).forEach(sp => {
           const p = sp && this.players[sp.id];
           if (p) { p.connected = sp.connected !== false; p.owner = !!sp.owner || sp.id === this.ownerId;
-            if (sp.diy) p.diy = this._sanitizeDiy(sp.diy, this._skinColor(sp.skin || p.skin)); }
+            if (sp.ready !== undefined) p.ready = sp.bot ? true : !!sp.ready; }
         });
         return;
       }
       const map = {};
       this._sanitizePlayerList(data.players).forEach(sp => {
         const old = this.players[sp.id] || {};
-        map[sp.id] = this._initCombat({ x: old.x ?? sp.x, y: old.y ?? sp.y, hp: sp.hp, team: sp.team, angle: old.angle || 0, skin: sp.skin, cons: sp.cons, diy: sp.diy, alive: true, name: sp.name, bot: sp.bot, afk: sp.afk, lastUpdate: performance.now() });
+        map[sp.id] = this._initCombat({ x: old.x ?? sp.x, y: old.y ?? sp.y, hp: sp.hp, team: sp.team, angle: old.angle || 0, skin: sp.skin, cons: sp.cons, ready: sp.ready, alive: true, name: sp.name, bot: sp.bot, afk: sp.afk, lastUpdate: performance.now() });
         map[sp.id].god = sp.god;
+        map[sp.id].ready = sp.ready;
         map[sp.id].owner = sp.owner || sp.id === this.ownerId;
         map[sp.id].connected = sp.connected;
       });
@@ -1545,9 +1621,10 @@ const MP = {
                      r: this._num(o.r, 40, 5, 300) }));
       this.players = {};
       this._sanitizePlayerList(data.players).forEach(sp => {
-        this.players[sp.id] = this._initCombat({ x: sp.x, y: sp.y, hp: sp.hp, team: sp.team, angle: 0, skin: sp.skin, cons: sp.cons, diy: sp.diy, alive: true, name: sp.name, bot: sp.bot, afk: sp.afk, kills: sp.kills, deaths: sp.deaths, lastUpdate: performance.now() });
+        this.players[sp.id] = this._initCombat({ x: sp.x, y: sp.y, hp: sp.hp, team: sp.team, angle: 0, skin: sp.skin, cons: sp.cons, ready: sp.ready, alive: true, name: sp.name, bot: sp.bot, afk: sp.afk, kills: sp.kills, deaths: sp.deaths, lastUpdate: performance.now() });
         this.players[sp.id].shield = sp.shield;
         this.players[sp.id].god = sp.god;
+        this.players[sp.id].ready = sp.ready;
         this.players[sp.id].owner = sp.owner || sp.id === this.ownerId;
         this.players[sp.id].connected = sp.connected;
       });
@@ -1576,7 +1653,7 @@ const MP = {
         seen.add(upd.id);
         let pl = this.players[upd.id];
         if (!pl) {
-          pl = this._initCombat({ x: upd.x, y: upd.y, hp: upd.hp, team: upd.team, angle: upd.angle, skin: upd.skin, cons: upd.cons, diy: upd.diy, alive: upd.alive, name: upd.name, bot: upd.bot, afk: upd.afk, lastUpdate: performance.now() });
+          pl = this._initCombat({ x: upd.x, y: upd.y, hp: upd.hp, team: upd.team, angle: upd.angle, skin: upd.skin, cons: upd.cons, ready: upd.ready, alive: upd.alive, name: upd.name, bot: upd.bot, afk: upd.afk, lastUpdate: performance.now() });
           pl.god = upd.god; pl.owner = upd.owner; pl.connected = upd.connected;
           this.players[upd.id] = pl;
           return;
@@ -1587,9 +1664,9 @@ const MP = {
         pl.bot = upd.bot; pl.afk = upd.afk; pl.god = upd.god;
         pl.owner = upd.owner || upd.id === this.ownerId; pl.connected = upd.connected;
         pl.kills = upd.kills; pl.deaths = upd.deaths;
-        if (upd.skin !== pl.skin || upd.cons !== pl.cons ||
-            JSON.stringify(upd.diy) !== JSON.stringify(pl.diy))
-          this._applyLoadout(pl, upd.skin, upd.cons, upd.diy);
+        pl.ready = upd.ready;
+        if (upd.skin !== pl.skin || upd.cons !== pl.cons)
+          this._applyLoadout(pl, upd.skin, upd.cons);
         pl.maxHp = upd.maxHp;
         pl.shield = upd.shield;
         pl.parryUntil = upd.parry ? performance.now() + 220 : 0;
@@ -1664,6 +1741,7 @@ const MP = {
     } else if (data.type === "error") {
       const codeKey = { "room-full": "mp_room_full", "in-match": "mp_in_match",
         "room-not-found": "net_room_not_found", "not-owner": "mp_not_owner",
+        "not-ready": "mp_not_ready_error", "wrong-phase": "mp_rematch_first",
         "server-unavailable": "net_server_unavailable" }[data.code];
       this.setStatus(typeof data.msgKey === "string" ? t(data.msgKey)
         : codeKey ? t(codeKey) : t("mp_error_generic"));
@@ -1692,17 +1770,22 @@ const MP = {
     let dmgMult = fx.dmgMult || 1;
     if (fx.shieldDmg > 1 && p.shield > 0) dmgMult *= fx.shieldDmg;
     if (fx.afterWarpDmg > 1 && performance.now() < (p.afterWarpUntil || 0)) dmgMult *= fx.afterWarpDmg;
-    this.bullets.push({
+    const idn = planeBulletIdentity(p.skin);
+    p.bulletSeq = (p.bulletSeq || 0) + 1;
+    this.bullets.push(BulletSys.init({
       x: p.x + Math.cos(ang) * 20,
       y: p.y + Math.sin(ang) * 20,
-      vx: Math.cos(ang) * MP_CONFIG.BULLET_SPEED,
-      vy: Math.sin(ang) * MP_CONFIG.BULLET_SPEED,
+      vx: Math.cos(ang) * MP_CONFIG.BULLET_SPEED * idn.speed,
+      vy: Math.sin(ang) * MP_CONFIG.BULLET_SPEED * idn.speed,
+      baseAngle: ang, speed: MP_CONFIG.BULLET_SPEED * idn.speed, skinId: p.skin,
       ownerId, kind: "main",
       team: p.team,
-      r: MP_CONFIG.BULLET_RADIUS + 3, // hitbox only; visual r from DIY
+      r: MP_CONFIG.BULLET_RADIUS + 3, // unified MP hitbox r8; visual from identity
       alive: true,
-      dmg: MP_CONFIG.BULLET_DMG * Math.min(1.6, dmgMult),
-      pierce: 1 + (fx.pierceAdd || 0), ricochet: fx.ricochetAdd || 0,
+      dmg: MP_CONFIG.BULLET_DMG * Math.min(1.6, dmgMult) * idn.dmg,
+      dmgMult: dmgMult * idn.dmg,
+      pierce: 1 + (fx.pierceAdd || 0), pierce0: 1 + (fx.pierceAdd || 0),
+      ricochet: fx.ricochetAdd || 0,
       homing: fx.homing || 0, splitChance: fx.splitChance || 0,
       chainChance: fx.chainChance || 0, critAdd: fx.critAdd || 0,
       critMult: 2.2 + (fx.critMultAdd || 0), critBoom: fx.critBoom || 0,
@@ -1710,20 +1793,22 @@ const MP = {
       slowOnHit: !!fx.slowOnHit,
       forceCrit: !!(fx.critEvery5 && p.shotCount % 5 === 0),
       _hitIds: []
-    });
+    }, { identity: idn, seq: p.bulletSeq }));
     // Gold C2/C4 drone wingmen: extra synced shots from orbit points.
     if ((fx.droneAdd || 0) > 0 && p.shotCount % 3 === 0) {
       for (let d = 0; d < fx.droneAdd; d++) {
         const da = performance.now() / 500 + d * Math.PI;
-        this.bullets.push({
+        this.bullets.push(BulletSys.init({
           x: p.x + Math.cos(da) * 45, y: p.y + Math.sin(da) * 45,
           vx: Math.cos(ang) * MP_CONFIG.BULLET_SPEED, vy: Math.sin(ang) * MP_CONFIG.BULLET_SPEED,
-          ownerId, kind: "drone", team: p.team, r: MP_CONFIG.BULLET_RADIUS + 1, alive: true,
+          baseAngle: ang, speed: MP_CONFIG.BULLET_SPEED, skinId: p.skin, ttl: 100,
+          ownerId, kind: "drone", team: p.team, r: MP_CONFIG.BULLET_RADIUS + 3, alive: true,
           dmg: MP_CONFIG.BULLET_DMG * 0.4 * Math.min(1.6, dmgMult),
+          dmgMult: dmgMult * idn.dmg,
           pierce: 1, ricochet: 0, homing: 0, splitChance: 0, chainChance: 0,
           critAdd: 0, critMult: 2, critBoom: 0, execute: false, lifestealHit: 0,
           slowOnHit: false, forceCrit: false, _hitIds: []
-        });
+        }, { identity: idn, straight: true }));
       }
     }
   },
@@ -1772,10 +1857,14 @@ const MP = {
       const base = Math.atan2(b.vy, b.vx);
       [-0.45, 0.45].forEach(off => {
         const a = base + off;
-        this.bullets.push({ ...b, kind: "split", x: target.x, y: target.y,
+        const ownerSkin = this.players[b.ownerId]?.skin || b.skinId;
+        const sidn = planeBulletIdentity(ownerSkin);
+        this.bullets.push(BulletSys.init({ ...b, kind: "split", x: target.x, y: target.y,
           vx: Math.cos(a) * MP_CONFIG.BULLET_SPEED, vy: Math.sin(a) * MP_CONFIG.BULLET_SPEED,
-          dmg: (b.dmg || MP_CONFIG.BULLET_DMG) * 0.55, pierce: 1, ricochet: 0,
-          splitChance: 0, _splitGen: 1, _hitIds: [] });
+          baseAngle: a, speed: MP_CONFIG.BULLET_SPEED, skinId: ownerSkin,
+          dmg: (b.dmg || MP_CONFIG.BULLET_DMG) * 0.55, pierce: 1, pierce0: 1, ricochet: 0,
+          splitChance: 0, _splitGen: 1, _hitIds: [], _cancelDead: false },
+          { identity: sidn, straight: true }));
       });
     }
     return dmg;
@@ -1814,7 +1903,7 @@ const MP = {
       this.players[id] = this._initCombat({
         x: MAP_SIZE / 2, y: MAP_SIZE / 2, hp: MP_CONFIG.PLAYER_HP, team,
         skin: botSkin, cons: Math.floor(Math.random() * 3),
-        diy: this._defaultDiyForSkin(botSkin),
+        ready: true,
         angle: team === "red" ? 0 : Math.PI, alive: true, name: label, bot: true,
         lastUpdate: performance.now()
       });
@@ -1893,8 +1982,13 @@ const MP = {
 
   hostStartMatch() {
     if (!this._simulates() || this.active) return; // server owner: requestStart()
-    // Solo start allowed (host alone = 1 player) for testing.
+    if (this.phase !== "lobby") { this._toast(t("mp_rematch_first"), "gold"); return; }
     if (Object.keys(this.players).length < 1) { this._toast(t("mp_need_player"), "red"); return; }
+    if (!this._readySummary().allReady) {
+      this._toast(t("mp_not_ready_error"), "gold");
+      this.renderLobbyPlayers();
+      return;
+    }
     this.setStatus(t("mp_starting"));
     const startBtn = document.getElementById("mp-start-btn");
     if (startBtn) { startBtn.disabled = true; startBtn.textContent = t("mp_starting"); }
@@ -1929,9 +2023,10 @@ const MP = {
       if (id === this.myId) { this._syncOwnGod(p); p.afk = !this.afkDisabled && typeof AfkSys !== "undefined" && !!AfkSys.autoBattle; }
       p.lastUpdate = performance.now();
       this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
-      teams[id] = p.team; playerList.push({ id, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp, shield: p.shield, skin: p.skin, cons: p.cons, diy: this._sanitizeDiy(p.diy, this._skinColor(p.skin)), team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god, kills: 0, deaths: 0 });
+      teams[id] = p.team; playerList.push({ id, x: p.x, y: p.y, hp: p.hp, maxHp: p.maxHp, shield: p.shield, skin: p.skin, cons: p.cons, ready: !!p.ready, team: p.team, name: p.name, bot: !!p.bot, afk: !!p.afk, god: !!p.god, kills: 0, deaths: 0 });
     });
 
+    this._resetReadyAll(); // humans false, bots true
     this.matchStart = Date.now(); this.matchEnd = this.matchStart + MP_CONFIG.MATCH_DURATION;
     this.scores = { red: 0, blue: 0 }; this.finished = false; this.bullets = [];
     this.enemies = [];
@@ -1950,10 +2045,13 @@ const MP = {
   },
 
   beginMatch() {
+    if (typeof DiySys !== "undefined") DiySys.closeForBattle();
     this.clearMatchTimers();
     this.resetInput();
     this.active = true;
     this.finished = false;
+    this.phase = "active";
+    this._resetReadyAll();
     document.getElementById("mp-lobby-overlay")?.classList.add("hidden");
     document.getElementById("mp-result-overlay")?.classList.add("hidden");
     document.getElementById("mp-hud")?.classList.remove("hidden");
@@ -2096,12 +2194,16 @@ const MP = {
               p.angle = Math.atan2(tgt.y - p.y, tgt.x - p.x);
               for (let m = 0; m < 3; m++) {
                 const a = p.angle + (m - 1) * 0.3;
-                this.bullets.push({ x: p.x, y: p.y,
+                const pidn = planeBulletIdentity(p.skin);
+                this.bullets.push(BulletSys.init({ x: p.x, y: p.y,
                   vx: Math.cos(a) * MP_CONFIG.BULLET_SPEED, vy: Math.sin(a) * MP_CONFIG.BULLET_SPEED,
-                  ownerId: id, kind: "periodic", team: p.team, r: 7, alive: true,
-                  dmg: MP_CONFIG.BULLET_DMG * 1.2, pierce: 1, ricochet: 0, homing: 0.09,
+                  baseAngle: a, speed: MP_CONFIG.BULLET_SPEED, skinId: p.skin,
+                  ownerId: id, kind: "periodic", team: p.team, r: MP_CONFIG.BULLET_RADIUS + 3, alive: true,
+                  dmg: MP_CONFIG.BULLET_DMG * 1.2, dmgMult: (p.fx?.dmgMult || 1) * pidn.dmg,
+                  pierce: 1, ricochet: 0, homing: 0.09,
                   splitChance: 0, chainChance: 0, critAdd: 0, critMult: 2, critBoom: 0,
-                  execute: false, lifestealHit: 0, slowOnHit: false, forceCrit: false, _hitIds: [] });
+                  execute: false, lifestealHit: 0, slowOnHit: false, forceCrit: false, _hitIds: [] },
+                  { identity: pidn, straight: true }));
               }
               p.angle = savedAngle;
             }
@@ -2131,8 +2233,10 @@ const MP = {
       }
     });
 
+    // Bullet phase order: move -> obstacle -> cancel -> hit.
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
+      if (!Array.isArray(b._hitIds)) b._hitIds = [];
       if (b.homing > 0) {
         let tgt = null, bestD = 620;
         Object.values(this.players).forEach(o => {
@@ -2145,57 +2249,65 @@ const MP = {
           if (d < bestD) { bestD = d; tgt = e; }
         });
         if (tgt) {
-          const cur = Math.atan2(b.vy, b.vx);
+          const cur = b.baseAngle ?? Math.atan2(b.vy, b.vx);
           let diff = Math.atan2(tgt.y - b.y, tgt.x - b.x) - cur;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          const maxTurn = b.homing * 20 * dt; // homing tuned rad/20Hz-tick
-          const na = cur + Math.max(-maxTurn, Math.min(maxTurn, diff));
-          b.vx = Math.cos(na) * MP_CONFIG.BULLET_SPEED;
-          b.vy = Math.sin(na) * MP_CONFIG.BULLET_SPEED;
+          const maxTurn = b.homing * 20 * dt;
+          BulletSys.reanchor(b, cur + Math.max(-maxTurn, Math.min(maxTurn, diff)), false);
         }
       }
-      b.x += b.vx * 60 * dt; b.y += b.vy * 60 * dt; // per-second velocity
-      if (!Array.isArray(b._hitIds)) b._hitIds = [];
-
+      BulletSys.step(b);
+      let dead = b.age > (b.ttl || 360) ||
+        b.x < 0 || b.x > MAP_SIZE || b.y < 0 || b.y > MAP_SIZE;
+      if (!dead) {
+        for (const o of this.obstacles) {
+          if (Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r) { dead = true; break; }
+        }
+      }
+      if (dead) this.bullets.splice(i, 1);
+    }
+    {
+      let clashFx = 0;
+      BulletSys.cancel(
+        this.bullets.filter(b => b.team === "red"),
+        this.bullets.filter(b => b.team === "blue"),
+        (x, y, a) => {
+          if (++clashFx > 8) return;
+          this._addFx("clash", x, y, a.team, a.ownerId);
+        });
+      if (clashFx) this.bullets = this.bullets.filter(b => !b._cancelDead);
+    }
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      const b = this.bullets[i];
       let hit = false;
-      for (const o of this.obstacles) {
-        if (Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r) { hit = true; break; }
-      }
-
-      if (!hit) {
-        for (let j = this.enemies.length - 1; j >= 0; j--) {
-          const e = this.enemies[j];
-          if (b._hitIds.includes(e)) continue;
-          if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r + 10) {
-            b._hitIds.push(e);
-            e.hp -= this._mpBulletHitFx(b, e, false);
-            if (e.hp <= 0) {
-              this._creditKill(b.team, b.ownerId); this.enemies.splice(j, 1);
-              const owner = this.players[b.ownerId];
-              if (owner?.fx?.lifestealKill > 0 && owner.alive) {
-                owner.hp = Math.min(owner.maxHp, owner.hp + owner.fx.lifestealKill);
-              }
+      for (let j = this.enemies.length - 1; j >= 0; j--) {
+        const e = this.enemies[j];
+        if (b._hitIds.includes(e)) continue;
+        if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r + 10) {
+          b._hitIds.push(e);
+          e.hp -= this._mpBulletHitFx(b, e, false);
+          if (e.hp <= 0) {
+            this._creditKill(b.team, b.ownerId); this.enemies.splice(j, 1);
+            const owner = this.players[b.ownerId];
+            if (owner?.fx?.lifestealKill > 0 && owner.alive) {
+              owner.hp = Math.min(owner.maxHp, owner.hp + owner.fx.lifestealKill);
             }
-            if (b.ricochet > 0) {
-              b.ricochet--;
-              let next = null, bestD = 360;
-              this.enemies.forEach(o2 => {
-                if (b._hitIds.includes(o2)) return;
-                const d = Math.hypot(o2.x - b.x, o2.y - b.y);
-                if (d < bestD) { bestD = d; next = o2; }
-              });
-              if (next) {
-                const a = Math.atan2(next.y - b.y, next.x - b.x);
-                b.vx = Math.cos(a) * MP_CONFIG.BULLET_SPEED;
-                b.vy = Math.sin(a) * MP_CONFIG.BULLET_SPEED;
-              } else hit = true;
-            } else if ((b.pierce = (b.pierce || 1) - 1) <= 0) hit = true;
-            break;
           }
+          if (b.ricochet > 0) {
+            b.ricochet--;
+            let next = null, bestD = 360;
+            this.enemies.forEach(o2 => {
+              if (b._hitIds.includes(o2)) return;
+              const d = Math.hypot(o2.x - b.x, o2.y - b.y);
+              if (d < bestD) { bestD = d; next = o2; }
+            });
+            if (next) BulletSys.reanchor(b, Math.atan2(next.y - b.y, next.x - b.x), true);
+            else hit = true;
+          } else if ((b.pierce = (b.pierce || 1) - 1) <= 0) hit = true;
+          break;
         }
       }
-
       if (!hit) {
         for (const [id, p] of Object.entries(this.players)) {
           if (!p.alive || p.team === b.team || b._hitIds.includes(id)) continue;
@@ -2203,17 +2315,26 @@ const MP = {
             b._hitIds.push(id);
             const nowMs2 = performance.now();
             const defended = nowMs2 < (p.parryUntil || 0) || nowMs2 < (p.dashUntil || 0) || p.godInv;
-            // Defended hits skip on-hit fx (slow/lifesteal/chain/split).
             const dmg = defended ? (b.dmg || MP_CONFIG.BULLET_DMG) : this._mpBulletHitFx(b, p, true);
             const res = this.damagePlayer(id, dmg, b.ownerId);
             if (res === "parried") {
               const a = Math.atan2(b.y - p.y, b.x - p.x);
+              const ridn = planeBulletIdentity(p.skin);
               b.x = p.x + Math.cos(a) * 24; b.y = p.y + Math.sin(a) * 24;
-              const reflectMult = p.fx?.parryReflectMult || 1;
-              b.vx = Math.cos(a) * MP_CONFIG.BULLET_SPEED * 1.25;
-              b.vy = Math.sin(a) * MP_CONFIG.BULLET_SPEED * 1.25;
-              b.dmg = (b.dmg || MP_CONFIG.BULLET_DMG) * reflectMult;
+              b.px = b.x; b.py = b.y;
+              b.kind = "reflect"; b.skinId = p.skin;
               b.team = p.team; b.ownerId = id; b._hitIds = [id];
+              b.dmg = (b.dmg || MP_CONFIG.BULLET_DMG) * (p.fx?.parryReflectMult || 1);
+              b.dmgMult = (p.fx?.dmgMult || 1) * ridn.dmg;
+              b.speed = MP_CONFIG.BULLET_SPEED * 1.25;
+              b.ttl = ridn.ttl; b.age = 0;
+              b.shape = ridn.shape; b.traj = "STRAIGHT"; b.amp = 0; b.period = 0;
+              b.phase = 0; b.phase0 = 0;
+              b.power0 = BulletSys.powerFor(b);
+              b.cancelHp = b.power0;
+              BulletSys.reanchor(b, a, true);
+              b.vx = Math.cos(a) * b.speed;
+              b.vy = Math.sin(a) * b.speed;
             } else if (b.ricochet > 0) {
               b.ricochet--;
               let next = null, bestD = 360;
@@ -2222,20 +2343,14 @@ const MP = {
                 const d = Math.hypot(o.x - b.x, o.y - b.y);
                 if (d < bestD) { bestD = d; next = o; }
               });
-              if (next) {
-                const a = Math.atan2(next.y - b.y, next.x - b.x);
-                b.vx = Math.cos(a) * MP_CONFIG.BULLET_SPEED;
-                b.vy = Math.sin(a) * MP_CONFIG.BULLET_SPEED;
-              } else hit = true;
+              if (next) BulletSys.reanchor(b, Math.atan2(next.y - b.y, next.x - b.x), true);
+              else hit = true;
             } else if ((b.pierce = (b.pierce || 1) - 1) <= 0) hit = true;
             break;
           }
         }
       }
-
-      if (hit || b.x < 0 || b.x > MAP_SIZE || b.y < 0 || b.y > MAP_SIZE) {
-        this.bullets.splice(i, 1);
-      }
+      if (hit) this.bullets.splice(i, 1);
     }
 
     if (this.mode === "pvp") this.enemies = [];
@@ -2319,13 +2434,15 @@ const MP = {
       Math.round(p.maxHp || MP_CONFIG.PLAYER_HP)
     ]);
     const ownerIdx = new Map(playersUpd.map((e, i) => [e[0], i]));
-    const kindCodes = { main: 0, drone: 1, periodic: 2, split: 3 };
+    const kindCodes = { main: 0, drone: 1, periodic: 2, split: 3, reflect: 4, missile: 5 };
     const bulletsUpd = this.bullets.slice(0, 300).map(b => [
       Math.round(b.x), Math.round(b.y),
       Math.round(b.vx * 10) / 10, Math.round(b.vy * 10) / 10,
       b.team === "red" ? 0 : 1, b.r,
       ownerIdx.has(b.ownerId) ? ownerIdx.get(b.ownerId) : -1,
-      kindCodes[b.kind] ?? 0]);
+      kindCodes[b.kind] ?? 0,
+      Math.round(Math.max(0, Math.min(1,
+        b.power0 ? (b.cancelHp ?? b.power0) / b.power0 : 1)) * 100)]);
     const enemiesUpd = this.enemies.slice(0, 64).map(e => [
       Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, e.r,
       Math.round((e.angle || 0) * 1000) / 1000]);
@@ -2590,9 +2707,12 @@ const MP = {
   },
 
   endMatch(winner, result) {
+    if (typeof DiySys !== "undefined") DiySys.closeForBattle();
     this.clearMatchTimers();
     this.resetInput();
     this.finished = true;
+    this.phase = "finished";
+    this._resetReadyAll();
     this.bullets = [];
     const rawRes = result && Array.isArray(result.players) ? result : this._buildResult();
     const res = { ...rawRes,
@@ -2721,12 +2841,31 @@ const MP = {
 
   renderLobbyPlayers() {
     this._syncLobbyActions();
-    // Owner start button: always enabled in lobby, even solo.
+    const rs = this._readySummary();
+    const me = this.players[this.myId];
+    const readyBtn = document.getElementById("mp-ready-btn");
+    if (readyBtn) {
+      const inRoom = typeof Net !== "undefined" && !!Net.roomCode;
+      readyBtn.classList.toggle("hidden", !inRoom);
+      readyBtn.disabled = !inRoom || this.active || this.phase !== "lobby" || !me;
+      readyBtn.textContent = me?.ready ? t("mp_unready_btn") : t("mp_ready_btn");
+      readyBtn.classList.toggle("mp-ready-on", !!me?.ready);
+    }
+    // Owner start: disabled until everyone ready; finished phase
+    // turns it into the rematch-reopen button.
     const startBtn = document.getElementById("mp-start-btn");
     if (startBtn && this.isHost && !this.active) {
-      startBtn.disabled = false;
-      const n = Object.keys(this.players).length;
-      startBtn.textContent = n <= 1 ? t("mp_start_solo") : t("mp_start");
+      if (this.phase === "finished") {
+        startBtn.disabled = false;
+        startBtn.textContent = t("mp_rematch_first");
+      } else if (rs.allReady) {
+        startBtn.disabled = false;
+        const n = Object.keys(this.players).length;
+        startBtn.textContent = n <= 1 ? t("mp_start_solo") : t("mp_start");
+      } else {
+        startBtn.disabled = true;
+        startBtn.textContent = `${t("mp_wait_ready")} ${rs.ready}/${rs.total}`;
+      }
     }
     this.renderLoadoutSelector();
     const box = document.getElementById("mp-player-list");
@@ -2750,7 +2889,12 @@ const MP = {
       teamSpan.style.color = p.team === "red" ? "#ff0055" : "#00aaff";
       teamSpan.style.fontWeight = "800";
       teamSpan.textContent = p.team === "red" ? "RED" : "BLUE";
+      const readySpan = document.createElement("span");
+      readySpan.className = "mp-ready-badge" + (p.ready ? " on" : "");
+      readySpan.textContent = p.bot ? "🤖 " + t("mp_ready")
+        : p.ready ? "✅ " + t("mp_ready") : "○ " + t("mp_not_ready");
       div.appendChild(nameSpan);
+      div.appendChild(readySpan);
       div.appendChild(teamSpan);
       box.appendChild(div);
     });
@@ -2763,6 +2907,14 @@ const MP = {
         ? t("mp_bots_note")
         : t("mp_ai_note") + this._aiTargetCount(humans) + " AI";
       box.appendChild(note);
+      const readyNote = document.createElement("div");
+      readyNote.className = "mp-ready-count";
+      readyNote.style.cssText = "padding:6px 8px;font-size:.78rem;font-weight:800;color:var(--warning);text-align:center;";
+      const rs2 = this._readySummary();
+      readyNote.textContent = rs2.allReady
+        ? `✅ ${t("mp_all_ready")} ${rs2.ready}/${rs2.total}`
+        : `${t("mp_wait_ready")} ${rs2.ready}/${rs2.total} · ${t("mp_press_ready")}`;
+      box.appendChild(readyNote);
     }
   },
 
@@ -2840,6 +2992,25 @@ const MP = {
     this._fxRender = this._fxRender.filter(fx => fxNow - fx.at < 550);
     this._fxRender.slice(-[24,18,12,8][vfxTier]).forEach(fx => {
       const k = (fxNow - fx.at) / 550;
+      if (fx.k === "clash") {
+        const owner = fx.id ? this.players[fx.id] : null;
+        const pal = this._palette(owner?.skin || fx.skin || "vanguard");
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * 0.95;
+        ctx.strokeStyle = pal.light; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(fx.x, fx.y, 4 + 16 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = pal.primary; ctx.lineWidth = 1.4;
+        for (let sp = 0; sp < 6; sp++) {
+          const a = (sp / 6) * Math.PI * 2 + k * 1.5;
+          const r0 = 3 + 10 * k, r1 = r0 + 7 * (1 - k);
+          ctx.beginPath();
+          ctx.moveTo(fx.x + Math.cos(a) * r0, fx.y + Math.sin(a) * r0);
+          ctx.lineTo(fx.x + Math.cos(a) * r1, fx.y + Math.sin(a) * r1);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
       const maxR = fx.k === "nova" ? this.SKILL.NOVA_R : fx.k === "perfect" ? 150 : 70;
       const owner = fx.id ? this.players[fx.id] : null;
       const pal = this._palette(owner?.skin || fx.skin || "vanguard");
@@ -2863,54 +3034,42 @@ const MP = {
       ctx.restore();
     }
 
-    // Player bullets: roster owner's DIY shape/scale/traj, main
-    // color from the owner's hull (never client-picked), visual
-    // only (hitbox b.r unchanged). Team ring keeps red/blue
-    // readable; mobs are magenta
-    // bodies with contact damage only (no mob bullets in MP), so
-    // nothing here can be mistaken for an enemy projectile.
+    // Player bullets: fixed identity from the owner's plane
+    // (shape/scale/colour), sub-bullets straight with kind
+    // silhouettes. Snapshot positions already carry the real
+    // trajectory; no client-side wave/spiral faking. Power frac
+    // (cancel damage) shrinks + fades the bullet.
     const bulletGlow = glowOn && this.bullets.length <= 70;
-    const drawNow = performance.now();
     this.bullets.forEach(b => {
       if (!inView(b.x, b.y)) return;
       const owner = b.ownerId ? this.players[b.ownerId] : null;
-      const diy = this._sanitizeDiy(owner?.diy,
-        owner ? this._skinColor(owner.skin)
-              : (b.team === "red" ? "#ff3366" : "#33aaff"));
-      const kind = ["main", "drone", "periodic", "split"].includes(b.kind)
+      const idn = planeBulletIdentity(owner?.skin || b.skinId || "vanguard");
+      const kind = ["main", "drone", "periodic", "split", "reflect", "missile"].includes(b.kind)
         ? b.kind : "main";
-      const pal = this._palette(owner?.skin || "vanguard");
-      let shape = diy.bulletShape;
-      let color = owner ? pal.primary : diy.bulletColor;
-      let vr = 5 * diy.bulletScale;
-      if (kind === "drone") { shape = "DIAMOND"; vr = 3.8 * diy.bulletScale; }
-      else if (kind === "periodic") { shape = "DIAMOND"; color = pal.light; vr = 6 * diy.bulletScale; }
-      else if (kind === "split") { shape = "DIAMOND"; color = pal.light; vr = 4.2 * diy.bulletScale; }
-      let vx = b.vx || 0, vy = b.vy || 0;
-      const spd = Math.hypot(vx, vy) || 1;
-      let dx = b.x, dy = b.y;
-      if (diy.bulletTraj === "WAVE" && kind === "main") {
-        const off = Math.sin(drawNow / 90 + (b.x + b.y) * 0.02) * 6;
-        dx += (-vy / spd) * off; dy += (vx / spd) * off;
-      } else if (diy.bulletTraj === "SPIRAL" && kind === "main") {
-        const rot = drawNow / 160, cos = Math.cos(rot), sin = Math.sin(rot);
-        const rvx = vx * cos - vy * sin, rvy = vx * sin + vy * cos;
-        vx = rvx; vy = rvy;
-      }
+      const pal = this._palette(owner?.skin || b.skinId || "vanguard");
+      const shape = idn.shape;
+      let color = owner ? pal.primary : (b.team === "red" ? "#ff3366" : "#33aaff");
+      if (kind === "periodic" || kind === "split") color = pal.light;
+      const frac = Number.isFinite(b.powerFrac) ? b.powerFrac
+        : b.power0 ? Math.max(0, Math.min(1, (b.cancelHp ?? b.power0) / b.power0)) : 1;
+      const vr = bulletVisualR(idn, kind) * (0.55 + 0.45 * frac);
+      const vx = b.vx || 0, vy = b.vy || 0;
       const teamCol = b.team === "red" ? "#ff0055" : "#00aaff";
       ctx.save();
+      ctx.globalAlpha = 0.45 + 0.55 * frac;
       if (typeof renderBulletShape === "function") {
-        renderBulletShape(ctx, { x: dx, y: dy, vx, vy, r: vr, shape, color },
+        renderBulletShape(ctx, { x: b.x, y: b.y, vx, vy, r: vr, shape, color, kind,
+          pierce0: b.pierce0 || 1, ricochet0: b.ricochet0 || 0 },
           { lowGlow: !bulletGlow, tier: vfxTier, density: this.bullets.length });
       } else {
         ctx.fillStyle = color;
-        ctx.beginPath(); ctx.arc(dx, dy, vr, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(b.x, b.y, vr, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#fff";
-        ctx.beginPath(); ctx.arc(dx, dy, vr * 0.45, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(b.x, b.y, vr * 0.45, 0, Math.PI * 2); ctx.fill();
       }
       ctx.shadowBlur = 0;
       ctx.strokeStyle = teamCol; ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
-      ctx.beginPath(); ctx.arc(dx, dy, vr + 2.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(b.x, b.y, vr + 2.5, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     });
 
