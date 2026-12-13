@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261213-settingsfix1') && read("sw.js").includes('20261213-settingsfix1'),
+assert.ok(html.includes('20261213-settingsfix2') && read("sw.js").includes('20261213-settingsfix2'),
   "VERSION bumped in index + sw");
 // Settings collapse + scroll structure (settingsfix1)
 for (const needed of ["settings-scroll", "settings-actions", "set-general-collapse-btn",

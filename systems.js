@@ -160,4 +160,12 @@ function toggleSettingsSection(key) {
     setUiCollapsed(key, !uiCollapsed(key));
   }
   syncSettingsCollapse();
+  // Aux-AI second opinion (Gemini): expanding a group near the
+  // bottom must not leave its content off-screen.
+  const sec = SETTINGS_SECTIONS.find(([k]) => k === key);
+  const btn = sec && document.getElementById(sec[1]);
+  if (btn && typeof uiCollapsed === "function" && !uiCollapsed(key) &&
+      typeof btn.scrollIntoView === "function") {
+    setTimeout(() => btn.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+  }
 }
