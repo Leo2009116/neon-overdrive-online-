@@ -39,7 +39,7 @@ document.addEventListener("neon-ready", () => {
         if (state === "PLAY" && !(typeof MP !== "undefined" && MP.active)) {
           state = "PAUSE"; syncBodyStateAttr();
           document.getElementById("pause-overlay")?.classList.remove("hidden");
-          resetJoystick(); resetManualFire();
+          InputSys.reset();
         }
       } else if (typeof AudioSys !== "undefined") AudioSys.init(); // resume ctx
     } catch (e) {}
