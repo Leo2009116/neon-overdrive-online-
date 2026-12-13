@@ -34,7 +34,7 @@
 //     {type:"state", tick, serverNow, players, bullets, enemies,
 //      scores, finished, winner, result, remainMs, fx, auth:2, ...}
 //     {type:"error", msgKey, msg, code}  (join rejected etc.)
-//   Root / -> "Neon Overdrive room server OK auth2-60hz-bigupdate1"
+//   Root / -> "Neon Overdrive room server OK auth2-60hz-screenshotfix1"
 //   CLIENT_TYPES is an allowlist: unknown/build types are protocol
 //   violations, never dispatched.
 //
@@ -591,7 +591,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/" || url.pathname === "/health") {
-      return new Response("Neon Overdrive room server OK auth2-60hz-bigupdate1", { status: 200 });
+      return new Response("Neon Overdrive room server OK auth2-60hz-screenshotfix1", { status: 200 });
     }
     const match = url.pathname.match(/^\/room\/([A-Za-z0-9]{4,10})$/);
     if (!match) return new Response("not found", { status: 404 });

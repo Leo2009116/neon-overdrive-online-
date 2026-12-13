@@ -72,7 +72,9 @@ const MP = {
     return {
       bulletShape: ["CIRCLE", "STAR", "HEART", "DIAMOND", "LASER"].includes(d.bulletShape)
         ? d.bulletShape : "CIRCLE",
-      bulletColor: /^#[0-9a-fA-F]{6}$/.test(d.bulletColor || "") ? d.bulletColor : fb,
+      // Bullet main color always follows the owner's hull; a
+      // client-sent bulletColor is ignored (legacy/forged alike).
+      bulletColor: fb,
       bulletTraj: ["STRAIGHT", "WAVE", "SPIRAL"].includes(d.bulletTraj)
         ? d.bulletTraj : "STRAIGHT",
       bulletScale: Number.isFinite(scale)
@@ -367,8 +369,8 @@ const MP = {
     p.skin = valid ? skin : "vanguard";
     p.cons = typeof ConstellationSys !== "undefined" ? ConstellationSys.clampLevel(cons) : 0;
     if (diy !== undefined) p.diy = this._sanitizeDiy(diy, this._skinColor(p.skin));
-    else if (!p.diy) p.diy = p.bot ? this._defaultDiyForSkin(p.skin)
-                                    : this._sanitizeDiy(null, this._skinColor(p.skin));
+    else if (p.diy) p.diy = this._sanitizeDiy(p.diy, this._skinColor(p.skin)); // re-derive hull color
+    else p.diy = this._defaultDiyForSkin(p.skin);
     p.fx = typeof ConstellationSys !== "undefined"
       ? ConstellationSys.effects(p.skin, p.cons) : {};
     const hull = typeof HULL_SKINS !== "undefined"
@@ -2762,9 +2764,10 @@ const MP = {
       ctx.restore();
     }
 
-    // Player bullets: roster owner's DIY shape/color/scale/traj,
-    // visual only (hitbox b.r unchanged). Team ring keeps red/blue
-    // readable whatever DIY color was picked; mobs are magenta
+    // Player bullets: roster owner's DIY shape/scale/traj, main
+    // color from the owner's hull (never client-picked), visual
+    // only (hitbox b.r unchanged). Team ring keeps red/blue
+    // readable; mobs are magenta
     // bodies with contact damage only (no mob bullets in MP), so
     // nothing here can be mistaken for an enemy projectile.
     const bulletGlow = glowOn && this.bullets.length <= 60 &&
@@ -2778,7 +2781,8 @@ const MP = {
               : (b.team === "red" ? "#ff3366" : "#33aaff"));
       const kind = ["main", "drone", "periodic", "split"].includes(b.kind)
         ? b.kind : "main";
-      let shape = diy.bulletShape, color = diy.bulletColor;
+      let shape = diy.bulletShape;
+      let color = owner ? this._skinColor(owner.skin) : diy.bulletColor;
       let vr = 5 * diy.bulletScale;
       if (kind === "drone") { shape = "DIAMOND"; color = "#ffee00"; vr = 3.8 * diy.bulletScale; }
       else if (kind === "periodic") { shape = "DIAMOND"; color = "#ffcc00"; vr = 6 * diy.bulletScale; }

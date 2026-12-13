@@ -119,7 +119,11 @@ const AfkSys = {
     const mpBtn = document.getElementById("mp-afk-btn");
     if (mpBtn) { mpBtn.textContent = this.autoBattle ? "◈ AFK: ON" : "◈ AFK: OFF"; mpBtn.classList.toggle("afk-active-pill", this.autoBattle); }
     if (typeof MP !== "undefined" && MP.active) MP.setAfk(this.autoBattle);
-    if (this.autoBattle) AfkSys.updateUI();
+    if (this.autoBattle) {
+      AfkSys.updateUI();
+      // AFK must never sit stuck on the pick-3 modal.
+      if (typeof autoResolveLevelUp === "function") autoResolveLevelUp();
+    }
   },
 
   toggleAutoBattle() { this.setAutoBattle(!this.autoBattle); },

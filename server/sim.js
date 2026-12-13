@@ -180,7 +180,8 @@ export function normalizeAiCount(v) {
 export function normalizeMode(v) { return v === "pvp" ? "pvp" : "classic"; }
 
 // DIY bullet identity (visual only; hitbox/damage never read it).
-// Mirrors save.js sanitize: shape/traj allowlists, #rrggbb, scale clamp.
+// Mirrors save.js sanitize: shape/traj allowlists, scale clamp;
+// bulletColor is derived from the hull, never client-supplied.
 export const SKIN_COLORS = {
   vanguard: "#00f3ff", phantom: "#b829ff", crimson: "#ff0055",
   gold: "#ffee00", emerald: "#00ff9d", starlight: "#ffdd00",
@@ -194,7 +195,9 @@ export function sanitizeDiy(v, fallbackColor = "#00f3ff") {
   return {
     bulletShape: ["CIRCLE", "STAR", "HEART", "DIAMOND", "LASER"].includes(d.bulletShape)
       ? d.bulletShape : "CIRCLE",
-    bulletColor: /^#[0-9a-fA-F]{6}$/.test(d.bulletColor || "") ? d.bulletColor : fb,
+    // Bullet main color always follows the owner's hull; any
+    // client-sent bulletColor is ignored (legacy/forged alike).
+    bulletColor: fb,
     bulletTraj: ["STRAIGHT", "WAVE", "SPIRAL"].includes(d.bulletTraj)
       ? d.bulletTraj : "STRAIGHT",
     bulletScale: Number.isFinite(scale)
@@ -257,7 +260,7 @@ export class Sim {
       skin: sanitizeSkin(fields.skin), cons: clampCons(fields.cons),
       diy: fields.diy !== undefined
         ? sanitizeDiy(fields.diy, SKIN_COLORS[sanitizeSkin(fields.skin)])
-        : (fields.bot ? defaultDiyForSkin(fields.skin) : sanitizeDiy(null)),
+        : defaultDiyForSkin(fields.skin),
       bot: !!fields.bot, afk: false, connected: fields.connected !== false,
       x: CONFIG.MAP_SIZE / 2, y: CONFIG.MAP_SIZE / 2, angle: 0,
       hp: CONFIG.PLAYER_HP, maxHp: CONFIG.PLAYER_HP, shield: 0, maxShield: 0,

@@ -410,8 +410,93 @@ function addFloatText(x, y, txt, color = "#fff") {
   floatTexts.push({ x, y, txt: String(txt), color, life: 1, vy: -1.1 });
 }
 
+function autoPickWanted() {
+  return !!SaveSys.data?.settings?.autoPickUpgrade ||
+    (typeof AfkSys !== "undefined" && !!AfkSys.autoBattle);
+}
+function syncLevelUpAutoToggle() {
+  const el = document.getElementById("levelup-auto-toggle");
+  if (!el) return;
+  const on = !!SaveSys.data?.settings?.autoPickUpgrade;
+  el.dataset.checked = on ? "1" : "";
+  el.setAttribute("aria-checked", on ? "true" : "false");
+}
+window.syncLevelUpAutoToggle = syncLevelUpAutoToggle;
+function eligibleUpgradePool() {
+  // Rapid Fire drops out once fireDelay is at/near its floor, so
+  // neither manual nor auto pick can waste a level on it.
+  return RUN_UPGRADES.filter(u =>
+    !(u.id === "Attack_spd" && player.fireDelay <= 4.01));
+}
+function rollThreeUpgrades() {
+  const pool = eligibleUpgradePool();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3);
+}
+// Auto strategy: survive first (Nano Leech under 45% HP), otherwise
+// core DPS in a fixed sensible order among the rolled three.
+function pickAutoUpgrade(choices) {
+  if (!choices.length) return null;
+  const byId = id => choices.find(u => u.id === id);
+  if (player.hp < player.maxHp * 0.45 && byId("vamp")) return byId("vamp");
+  for (const id of ["multishot", "pierce", "ricochet", "Attack_spd",
+                    "orbital", "drone", "tesla", "missile", "vamp"]) {
+    if (byId(id)) return byId(id);
+  }
+  return choices[0];
+}
+function applyUpgradeCore(u) {
+  const accent = u.accent || "#00f3ff";
+  try {
+    u.apply(player);
+  } catch (err) {
+    if (typeof console !== "undefined") console.warn("upgrade apply failed", err);
+  }
+  if (!player.upgradeCounts) player.upgradeCounts = {};
+  player.upgradeCounts[u.id] = (player.upgradeCounts[u.id] || 0) + 1;
+  const isEn = SaveSys.data.lang === "en";
+  const title = (isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
+  shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 96, color: accent, alpha: 0.95 });
+  addParticles(player.x, player.y, accent, 10);
+  addFloatText(player.x, player.y - 34,
+    `${title} Lv.${player.upgradeCounts[u.id]}`, accent);
+  return title;
+}
+// Resolve every pending level-up without the modal (setting ON, or
+// AFK so the run never sits stuck on the pick-3 screen). Safe to
+// call with the modal already open: first pick uses the shown three.
+function autoResolveLevelUp() {
+  if (!player || !(player.pendingUpgrades > 0) || !autoPickWanted()) return false;
+  if (state !== "PLAY" && state !== "LEVEL_UP") return false;
+  if (choosingUpgrade) { setTimeout(autoResolveLevelUp, 200); return true; }
+  const picked = [];
+  for (let guard = 0; player.pendingUpgrades > 0 && guard < 100; guard++) {
+    const choices = currentChoices.length ? currentChoices : rollThreeUpgrades();
+    currentChoices = [];
+    const u = pickAutoUpgrade(choices);
+    if (!u) break;
+    picked.push(applyUpgradeCore(u));
+    player.pendingUpgrades--;
+  }
+  player.pendingUpgrades = Math.max(0, player.pendingUpgrades);
+  document.getElementById("levelup-overlay")?.classList.add("hidden");
+  if (state === "LEVEL_UP") { state = "PLAY"; syncBodyStateAttr(); }
+  AudioSys.playPowerup();
+  if (picked.length && typeof NeonUI !== "undefined" && NeonUI.toast) {
+    NeonUI.toast(t("lvl_auto_picked") + picked.join(" + "), "gold");
+  }
+  updateHUD();
+  return true;
+}
+window.autoResolveLevelUp = autoResolveLevelUp;
+
 function triggerLevelUp() {
   if (state === "LEVEL_UP") return;
+  syncLevelUpAutoToggle();
+  if (autoPickWanted() && autoResolveLevelUp()) return; // no modal
   state = "LEVEL_UP";
   syncBodyStateAttr();
   resetJoystick();
@@ -426,15 +511,7 @@ function rollUpgradeChoices() {
   box.innerHTML = "";
   const isEn = SaveSys.data.lang === "en";
   if (!player.upgradeCounts) player.upgradeCounts = {};
-  // Fisher-Yates shuffle of the eligible pool (Rapid Fire drops out
-  // once fireDelay is already at/near the floor).
-  const pool = RUN_UPGRADES.filter(u =>
-    !(u.id === "Attack_spd" && player.fireDelay <= 4.01));
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  currentChoices = pool.slice(0, 3);
+  currentChoices = rollThreeUpgrades();
   // Pending count badge above the cards (created once, reused).
   let pendingEl = document.getElementById("upgrade-pending-count");
   if (!pendingEl && box.parentElement) {
@@ -460,9 +537,9 @@ function rollUpgradeChoices() {
     card.style.setProperty("--card-accent", accent);
     card.style.animationDelay = (idx * 70) + "ms";
     card.innerHTML =
-      `<span class="tag upgrade-stack-tag" style="color:${accent};border-color:${accent};">Lv.${stack} \u2192 ${stack + 1}</span>` +
+      `<span class="tag upgrade-stack-tag" style="border-color:${accent};">Lv.${stack} \u2192 ${stack + 1}</span>` +
       `<svg class="upgrade-icon" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${u.icon || ""}"/></svg>` +
-      `<div><h3 class="shop-title">${title}</h3><p class="shop-desc" style="margin-left:0;">${isEn ? u.descEn : u.descZh}</p></div>` +
+      `<div class="upgrade-copy"><h3 class="shop-title">${title}</h3><p class="shop-desc" style="margin-left:0;">${isEn ? u.descEn : u.descZh}</p></div>` +
       `<div class="price" style="margin-left:0;color:${accent};">${t("upgrade_select")}</div>`;
     card.onclick = () => chooseUpgrade(u);
     box.appendChild(card);
@@ -479,29 +556,14 @@ function chooseUpgrade(u) {
   if (!currentChoices.includes(u)) return false;
   choosingUpgrade = true;
   currentChoices = [];
-  const accent = u.accent || "#00f3ff";
   document.querySelectorAll("#upgrade-choices .upgrade-card").forEach(card => {
     const picked = card.dataset.upgradeId === u.id;
     card.classList.toggle("selected", picked);
     card.disabled = true;
     if (!picked) card.classList.add("dimmed");
   });
-  try {
-    u.apply(player);
-    if (!player.upgradeCounts) player.upgradeCounts = {};
-    player.upgradeCounts[u.id] = (player.upgradeCounts[u.id] || 0) + 1;
-    // Pick feedback: ring + label at the ship (visible on return to
-    // PLAY, or behind the overlay while a reroll is pending).
-    const isEn = SaveSys.data.lang === "en";
-    const title = (isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
-    shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 96, color: accent, alpha: 0.95 });
-    addParticles(player.x, player.y, accent, 10);
-    addFloatText(player.x, player.y - 34,
-      `${title} Lv.${player.upgradeCounts[u.id]}`, accent);
-  } catch (err) {
-    // Never soft-lock the level-up overlay on a broken apply().
-    if (typeof console !== "undefined") console.warn("chooseUpgrade apply failed", err);
-  }
+  // Never soft-locks: applyUpgradeCore swallows apply() errors.
+  applyUpgradeCore(u);
   setTimeout(() => {
     choosingUpgrade = false;
     // Click-through lockout: applies to the rerolled cards too.
@@ -515,6 +577,7 @@ window.chooseUpgrade = chooseUpgrade;
 function finishLevelUpStep() {
   if (state !== "LEVEL_UP" || !player) return;
   player.pendingUpgrades = Math.max(0, player.pendingUpgrades - 1);
+  if (player.pendingUpgrades > 0 && autoPickWanted() && autoResolveLevelUp()) return;
   if (player.pendingUpgrades > 0) rollUpgradeChoices();
   else {
     currentChoices = [];
@@ -823,11 +886,11 @@ function stepSimulation() {
         pierce: player.pierce, ricochet: player.ricochet,
         pierce0: player.pierce, ricochet0: player.ricochet,
         kind: "main", heat: player._heat || 0,
-        color: diy.bulletColor || "#00f3ff", shape: diy.bulletShape || "CIRCLE",
+        color: player.skinColor || "#00f3ff", shape: diy.bulletShape || "CIRCLE",
         traj: diy.bulletTraj || "STRAIGHT", tick: 0,
         homing: player.fx?.homing || 0, forceCrit
       });
-      if (count > 1) pushMuzzleFlash(mxp, myp, a, diy.bulletColor || "#00f3ff", 1);
+      if (count > 1) pushMuzzleFlash(mxp, myp, a, player.skinColor || "#00f3ff", 1);
     }
   }
 

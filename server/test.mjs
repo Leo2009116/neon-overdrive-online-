@@ -1,7 +1,7 @@
 // Server-authoritative sim + Room tests. Run: node server/test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Sim, CONFIG, SKILL, constellationEffects, sanitizeDiy } from "./sim.js";
+import { Sim, CONFIG, SKILL, constellationEffects, sanitizeDiy, SKIN_COLORS } from "./sim.js";
 import { Room } from "./src/index.js";
 
 // Deterministic rng (LCG) so crits/obstacles/bots are stable.
@@ -508,7 +508,7 @@ test("worker root health carries auth2-60hz marker", async () => {
   const worker = (await import("./src/index.js")).default;
   const res = await worker.fetch(new Request("https://x.example/"), {});
   assert.equal(res.status, 200);
-  assert.ok((await res.text()).includes("auth2-60hz-bigupdate1"));
+  assert.ok((await res.text()).includes("auth2-60hz-screenshotfix1"));
   const nf = await worker.fetch(new Request("https://x.example/nope"), {});
   assert.equal(nf.status, 404);
 });
@@ -616,9 +616,10 @@ test("room: loadout message + legit 60Hz input accepted", async () => {
 
 
 test("diy: sanitize, loadout, lobby/start/result, serialize/restore, bots", () => {
+  // Client-sent bulletColor is ignored: color follows the hull.
   assert.deepEqual(sanitizeDiy({ bulletShape: "HEART", bulletColor: "#12abEF",
-    bulletTraj: "WAVE", bulletScale: 9 }),
-    { bulletShape: "HEART", bulletColor: "#12abEF", bulletTraj: "WAVE", bulletScale: 2.2 });
+    bulletTraj: "WAVE", bulletScale: 9 }, "#ff0055"),
+    { bulletShape: "HEART", bulletColor: "#ff0055", bulletTraj: "WAVE", bulletScale: 2.2 });
   assert.deepEqual(sanitizeDiy({ bulletShape: "NUKE", bulletColor: "red",
     bulletTraj: "HOMING", bulletScale: "x" }, "#ff0055"),
     { bulletShape: "CIRCLE", bulletColor: "#ff0055", bulletTraj: "STRAIGHT", bulletScale: 1 });
@@ -630,22 +631,24 @@ test("diy: sanitize, loadout, lobby/start/result, serialize/restore, bots", () =
     diy: { bulletShape: "STAR", bulletColor: "#123456", bulletTraj: "SPIRAL", bulletScale: 1.5 } });
   const b = sim.addHuman({ id: "b", name: "B", skin: "gold", cons: 0 });
   assert.equal(a.diy.bulletShape, "STAR");
-  assert.equal(b.diy.bulletColor, "#00f3ff", "human default diy");
+  assert.equal(a.diy.bulletColor, "#ff0055", "crimson hull color, forged #123456 ignored");
+  assert.equal(b.diy.bulletColor, "#ffee00", "gold human default diy follows hull");
   // Backward compatible setLoadout without diy keeps it; with diy replaces (sanitized).
   assert.equal(sim.setLoadout("a", "phantom", 2), true);
   assert.equal(a.diy.bulletShape, "STAR", "diy kept when omitted");
+  assert.equal(a.diy.bulletColor, "#b829ff", "color re-derived for phantom hull");
   assert.equal(sim.setLoadout("a", "phantom", 2,
     { bulletShape: "LASER", bulletColor: "bad", bulletTraj: "WAVE", bulletScale: 0.2 }), true);
   assert.deepEqual(a.diy, { bulletShape: "LASER", bulletColor: "#b829ff",
-    bulletTraj: "WAVE", bulletScale: 0.6 }, "bad color falls back to skin color");
+    bulletTraj: "WAVE", bulletScale: 0.6 }, "color derived from phantom hull");
   const lobby = sim.lobbyMessage(1000);
   assert.equal(lobby.players.find(p => p.id === "a").diy.bulletShape, "LASER");
   sim.setSettings("a", { aiCount: "auto", mode: "pvp" });
   const start = sim.startMatch("a", 1000);
   assert.equal(start.players.find(p => p.id === "a").diy.bulletTraj, "WAVE");
   const bots = [...sim.players.values()].filter(p => p.bot);
-  assert.ok(bots.length > 0 && bots.every(p => /^#[0-9a-f]{6}$/i.test(p.diy.bulletColor)),
-    "bots get skin-color diy");
+  assert.ok(bots.length > 0 && bots.every(p =>
+    p.diy.bulletColor === SKIN_COLORS[p.skin]), "bots get hull-color diy");
   assert.equal(sim.setLoadout("a", "void", 6, { bulletShape: "HEART" }), false,
     "no mid-match diy swap");
   // Result + persistence carry diy.
@@ -699,13 +702,15 @@ test("room: join/loadout diy syncs; build types rejected by allowlist", () => {
   joinAs(room, guest, "Guesty");
   let lobby = guest.last("lobby");
   assert.equal(lobby.players.find(p => p.id === hw.yourId).diy.bulletShape, "HEART");
-  assert.equal(host.deserializeAttachment().diy.bulletColor, "#abcdef");
+  assert.equal(host.deserializeAttachment().diy.bulletColor, "#ff0055",
+    "attachment color is crimson hull, forged #abcdef ignored");
   room.webSocketMessage(host, JSON.stringify({ type: "loadout", skin: "nova", cons: 3,
     diy: { bulletShape: "DIAMOND", bulletColor: "#010203", bulletTraj: "SPIRAL", bulletScale: 1.2 } }));
   lobby = guest.last("lobby");
   const hp = lobby.players.find(p => p.id === hw.yourId);
   assert.equal(hp.diy.bulletShape, "DIAMOND");
   assert.equal(hp.diy.bulletTraj, "SPIRAL");
+  assert.equal(hp.diy.bulletColor, "#ff80bf", "nova hull color, forged #010203 ignored");
   // Build-mode messages are not in CLIENT_TYPES: dropped as protocol
   // violations, no state change, socket survives (<20 violations).
   const before = JSON.stringify(room.sim.serialize());

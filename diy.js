@@ -135,8 +135,28 @@ const DiySys = {
 
   // Instant apply + autosave for every weapon field: the preview
   // (and the next shot / MP sync) always matches what is on screen.
+  bulletColor() {
+    return typeof planeBulletColor === "function"
+      ? planeBulletColor(SaveSys.data.selectedSkin) : "#00f3ff";
+  },
+  syncBulletColorFollow() {
+    const box = document.getElementById("diy-bullet-color-follow");
+    if (!box) return;
+    const skin = (typeof HULL_SKINS !== "undefined")
+      ? HULL_SKINS.find(h => h.id === SaveSys.data.selectedSkin) : null;
+    const color = this.bulletColor();
+    box.style.setProperty("--hull-color", color);
+    const name = document.getElementById("diy-bullet-color-name");
+    if (name) {
+      const raw = skin ? (SaveSys.data.lang === "en" ? skin.nameEn : skin.nameZh) : "";
+      name.textContent = raw.replace(/^[^\p{L}\p{N}]+/u, "").trim() + " · " + color.toUpperCase();
+    }
+  },
   _applyDiy(patch) {
-    Object.assign(SaveSys.data.diy, patch);
+    const clean = Object.assign({}, patch);
+    delete clean.bulletColor; // color follows hull, never user-picked
+    Object.assign(SaveSys.data.diy, clean);
+    delete SaveSys.data.diy.bulletColor;
     SaveSys.save();
     if (typeof MP !== "undefined" && MP.syncLoadout) MP.syncLoadout();
     this.drawPreview(performance.now());
@@ -146,7 +166,7 @@ const DiySys = {
   init() {
     const d = SaveSys.data.diy;
     if (!["CIRCLE", "STAR", "HEART", "DIAMOND", "LASER"].includes(d.bulletShape)) d.bulletShape = "CIRCLE";
-    if (!/^#[0-9a-fA-F]{6}$/.test(d.bulletColor || "")) d.bulletColor = "#00f3ff";
+    delete d.bulletColor; // legacy saves: color now follows hull
     if (!["STRAIGHT", "WAVE", "SPIRAL"].includes(d.bulletTraj)) d.bulletTraj = "STRAIGHT";
     d.bulletScale = Math.max(0.6, Math.min(2.2, Number(d.bulletScale) || 1));
     const el = id => document.getElementById(id);
@@ -158,9 +178,6 @@ const DiySys = {
         { value: "DIAMOND", label: t("opt_crystal"), color: "#b829ff" },
         { value: "LASER", label: t("opt_laser"), color: "#ff6a00" }
       ], d.bulletShape, v => this._applyDiy({ bulletShape: v }));
-      if (el("diy-bullet-color")) NeonUI.swatches(el("diy-bullet-color"),
-        ["#00f3ff", "#ff007f", "#ffee00", "#00ff9d", "#b829ff", "#ff6a00", "#ffffff", "#ff0055"],
-        d.bulletColor, v => this._applyDiy({ bulletColor: v }));
       if (el("diy-bullet-traj")) NeonUI.segmented(el("diy-bullet-traj"), [
         { value: "STRAIGHT", label: t("opt_straight"), color: "#00f3ff" },
         { value: "WAVE", label: t("opt_wave"), color: "#00ff9d" },
@@ -177,6 +194,7 @@ const DiySys = {
     }
     const bsizeVal = el("diy-bsize-val");
     if (bsizeVal) bsizeVal.textContent = d.bulletScale.toFixed(1) + "x";
+    this.syncBulletColorFollow();
     this.bindTabs();
     this.bindInputs();
     this.bindLayoutControls();
@@ -209,9 +227,7 @@ const DiySys = {
       const el = id => document.getElementById(id);
       const d = SaveSys.data.diy;
       if (el("diy-bullet-shape")?.dataset.value) d.bulletShape = el("diy-bullet-shape").dataset.value;
-      if (/^#[0-9a-fA-F]{6}$/.test(el("diy-bullet-color")?.dataset.value || "")) {
-        d.bulletColor = el("diy-bullet-color").dataset.value;
-      }
+      delete d.bulletColor;
       if (el("diy-bullet-traj")?.dataset.value) d.bulletTraj = el("diy-bullet-traj").dataset.value;
       const scale = parseFloat(el("diy-bsize-slider")?.dataset.value);
       if (Number.isFinite(scale)) d.bulletScale = Math.max(0.6, Math.min(2.2, scale));
@@ -276,16 +292,16 @@ const DiySys = {
       // Trail
       ctx.save();
       ctx.globalAlpha = 0.35;
-      ctx.strokeStyle = d.bulletColor; ctx.lineWidth = Math.max(1, r * 0.45);
-      ctx.shadowColor = d.bulletColor; ctx.shadowBlur = 10;
+      ctx.strokeStyle = this.bulletColor(); ctx.lineWidth = Math.max(1, r * 0.45);
+      ctx.shadowColor = this.bulletColor(); ctx.shadowBlur = 10;
       ctx.beginPath(); ctx.moveTo(Math.max(6, x - 34), y); ctx.lineTo(x, y); ctx.stroke();
       ctx.restore();
       ctx.save();
-      ctx.shadowColor = d.bulletColor; ctx.shadowBlur = 14;
+      ctx.shadowColor = this.bulletColor(); ctx.shadowBlur = 14;
       if (typeof renderBulletShape === "function") {
-        renderBulletShape(ctx, { x, y, vx: 1, vy: 0, r, color: d.bulletColor, shape: d.bulletShape });
+        renderBulletShape(ctx, { x, y, vx: 1, vy: 0, r, color: this.bulletColor(), shape: d.bulletShape });
       } else {
-        ctx.fillStyle = d.bulletColor;
+        ctx.fillStyle = this.bulletColor();
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#fff";
         ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, Math.PI * 2); ctx.fill();
