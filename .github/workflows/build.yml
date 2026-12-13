@@ -98,3 +98,63 @@ jobs:
 
       - name: 6. 注入全屏、硬體加速與網路權限
         run: |
+          npx cap copy android
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          STYLES="android/app/src/main/res/values/styles.xml"
+          STRINGS="android/app/src/main/res/values/strings.xml"
+
+          sed -i 's|android:name=".MainActivity"|android:name=".MainActivity"\n            android:screenOrientation="fullSensor"\n            android:hardwareAccelerated="true"|g' "$MANIFEST" || true
+          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />|g' "$MANIFEST" || true
+
+          if [ -f "$STYLES" ]; then
+            sed -i '/<style name="AppTheme"/,/<\/style>/ {
+              /<item name="android:windowFullscreen">/! s|</style>|    <item name="android:windowFullscreen">true</item>\n    </style>|g
+            }' "$STYLES" || true
+          fi
+          if [ -f "$STRINGS" ]; then
+            sed -i 's|<string name="app_name">.*</string>|<string name="app_name">NEON OVERDRIVE ONLINE</string>|g' "$STRINGS" || true
+            sed -i 's|<string name="title_activity_main">.*</string>|<string name="title_activity_main">NEON OVERDRIVE ONLINE</string>|g' "$STRINGS" || true
+          fi
+
+      - name: 7. 編譯 Release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: 8. 智能處理金鑰與簽名 APK
+        run: |
+          if [ -f "release-key.jks" ]; then
+            echo "✅ 使用倉庫中已存在的 release-key.jks"
+          else
+            echo "🔑 自動生成簽名金鑰..."
+            keytool -genkeypair -v -keystore release-key.jks -alias neonkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass 123456 -keypass 123456 \
+              -dname "CN=NEON OVERDRIVE ONLINE, OU=Cyber, O=Neon, L=HK, ST=HK, C=HK"
+          fi
+          APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          ZIPALIGN=$(find $ANDROID_HOME/build-tools -name zipalign 2>/dev/null | sort -V | tail -n 1)
+          UNSIGNED=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if [ -f "$UNSIGNED" ] && [ -n "$APKSIGNER" ]; then
+            if [ -n "$ZIPALIGN" ]; then
+              $ZIPALIGN -f 4 "$UNSIGNED" app-release-aligned.apk
+            else
+              cp "$UNSIGNED" app-release-aligned.apk
+            fi
+            $APKSIGNER sign --ks release-key.jks --ks-pass pass:123456 \
+              --key-pass pass:123456 --ks-key-alias neonkey \
+              --out NeonOverdriveOnline.apk app-release-aligned.apk
+            echo "✅ APK 簽名完成"
+          else
+            echo "❌ 找不到 APK 或 apksigner"
+            exit 1
+          fi
+
+      - name: 9. 上傳 APK 成品
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeonOverdriveOnline-APK
+          path: NeonOverdriveOnline.apk
+          retention-days: 30
+          if-no-files-found: error
