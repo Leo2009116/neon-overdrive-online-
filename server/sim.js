@@ -178,6 +178,32 @@ export function normalizeAiCount(v) {
   return Number.isFinite(n) ? Math.max(0, Math.min(5, Math.round(n))) : "auto";
 }
 export function normalizeMode(v) { return v === "pvp" ? "pvp" : "classic"; }
+
+// DIY bullet identity (visual only; hitbox/damage never read it).
+// Mirrors save.js sanitize: shape/traj allowlists, #rrggbb, scale clamp.
+export const SKIN_COLORS = {
+  vanguard: "#00f3ff", phantom: "#b829ff", crimson: "#ff0055",
+  gold: "#ffee00", emerald: "#00ff9d", starlight: "#ffdd00",
+  void: "#b829ff", tempest: "#00f3ff", nova: "#ff80bf"
+};
+export const BULLET_KINDS = ["main", "drone", "periodic", "split"];
+export function sanitizeDiy(v, fallbackColor = "#00f3ff") {
+  const d = (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
+  const fb = /^#[0-9a-fA-F]{6}$/.test(fallbackColor || "") ? fallbackColor : "#00f3ff";
+  const scale = Number(d.bulletScale);
+  return {
+    bulletShape: ["CIRCLE", "STAR", "HEART", "DIAMOND", "LASER"].includes(d.bulletShape)
+      ? d.bulletShape : "CIRCLE",
+    bulletColor: /^#[0-9a-fA-F]{6}$/.test(d.bulletColor || "") ? d.bulletColor : fb,
+    bulletTraj: ["STRAIGHT", "WAVE", "SPIRAL"].includes(d.bulletTraj)
+      ? d.bulletTraj : "STRAIGHT",
+    bulletScale: Number.isFinite(scale)
+      ? Math.round(Math.max(0.6, Math.min(2.2, scale)) * 100) / 100 : 1
+  };
+}
+export function defaultDiyForSkin(skin) {
+  return sanitizeDiy(null, SKIN_COLORS[sanitizeSkin(skin)] || "#00f3ff");
+}
 const clampNum = (v, lo, hi, dflt) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt;
@@ -229,6 +255,9 @@ export class Sim {
       id: fields.id, name: sanitizeName(fields.name),
       team: fields.team === "blue" ? "blue" : "red",
       skin: sanitizeSkin(fields.skin), cons: clampCons(fields.cons),
+      diy: fields.diy !== undefined
+        ? sanitizeDiy(fields.diy, SKIN_COLORS[sanitizeSkin(fields.skin)])
+        : (fields.bot ? defaultDiyForSkin(fields.skin) : sanitizeDiy(null)),
       bot: !!fields.bot, afk: false, connected: fields.connected !== false,
       x: CONFIG.MAP_SIZE / 2, y: CONFIG.MAP_SIZE / 2, angle: 0,
       hp: CONFIG.PLAYER_HP, maxHp: CONFIG.PLAYER_HP, shield: 0, maxShield: 0,
@@ -250,6 +279,7 @@ export class Sim {
   _applyLoadout(p) {
     p.skin = sanitizeSkin(p.skin);
     p.cons = clampCons(p.cons);
+    p.diy = sanitizeDiy(p.diy, SKIN_COLORS[p.skin]);
     p.fx = constellationEffects(p.skin, p.cons);
     p.maxHp = CONFIG.PLAYER_HP + (p.fx.hpBonus || 0);
     p.maxShield = p.fx.shieldBonus || 0;
@@ -259,7 +289,7 @@ export class Sim {
 
   // Returns player, or {error: code}. teamPref honoured only if it
   // does not unbalance teams (prefCount <= otherCount and < TEAM_MAX).
-  addHuman({ id, name, skin, cons, teamPref, resumeToken }) {
+  addHuman({ id, name, skin, cons, diy, teamPref, resumeToken }) {
     if (this.players.has(id)) return { error: "duplicate" };
     if (this.humans().length >= CONFIG.MAX_PLAYERS) return { error: "room-full" };
     if (this.phase === "active") return { error: "mp_in_match" };
@@ -281,7 +311,7 @@ export class Sim {
       team = team === "red" ? "blue" : "red";
       if (this.teamCount(team) >= CONFIG.TEAM_MAX) return { error: "room-full" };
     }
-    const p = this._newPlayer({ id, name, skin, cons, team, resumeToken });
+    const p = this._newPlayer({ id, name, skin, cons, diy, team, resumeToken });
     p.x = CONFIG.MAP_SIZE / 2 + (this.rng() - 0.5) * 400;
     p.y = CONFIG.MAP_SIZE / 2 + (this.rng() - 0.5) * 400;
     this.players.set(id, p);
@@ -331,11 +361,13 @@ export class Sim {
     return true;
   }
 
-  setLoadout(id, skin, cons) {
+  // Backward compatible: diy optional (undefined keeps current).
+  setLoadout(id, skin, cons, diy) {
     const p = this.players.get(id);
     if (!p || p.bot || this.phase === "active") return false;
     p.skin = sanitizeSkin(skin);
     p.cons = clampCons(cons);
+    if (diy !== undefined) p.diy = sanitizeDiy(diy, SKIN_COLORS[p.skin]);
     this._applyLoadout(p);
     p.hp = p.maxHp; p.shield = p.maxShield;
     return true;
@@ -499,6 +531,7 @@ export class Sim {
       : this.scores.blue > this.scores.red ? "blue" : "draw";
     const players = [...this.players.values()].map(pl => ({
       id: pl.id, name: pl.name, team: pl.team, bot: !!pl.bot,
+      skin: pl.skin, cons: pl.cons, diy: sanitizeDiy(pl.diy, SKIN_COLORS[pl.skin]),
       kills: pl.kills || 0, deaths: pl.deaths || 0
     })).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     return { winner, scores: { ...this.scores }, players,
@@ -731,7 +764,7 @@ export class Sim {
     this.bullets.push({
       x: p.x + Math.cos(ang) * 20, y: p.y + Math.sin(ang) * 20,
       vx: Math.cos(ang) * CONFIG.BULLET_SPEED, vy: Math.sin(ang) * CONFIG.BULLET_SPEED,
-      ownerId, team: p.team, r: CONFIG.BULLET_RADIUS, alive: true,
+      ownerId, kind: "main", team: p.team, r: CONFIG.BULLET_RADIUS, alive: true,
       dmg: CONFIG.BULLET_DMG * Math.min(1.6, dmgMult),
       pierce: 1 + (fx.pierceAdd || 0), ricochet: fx.ricochetAdd || 0,
       homing: fx.homing || 0, splitChance: fx.splitChance || 0,
@@ -748,7 +781,7 @@ export class Sim {
         this.bullets.push({
           x: p.x + Math.cos(da) * 45, y: p.y + Math.sin(da) * 45,
           vx: Math.cos(ang) * CONFIG.BULLET_SPEED, vy: Math.sin(ang) * CONFIG.BULLET_SPEED,
-          ownerId, team: p.team, r: CONFIG.BULLET_RADIUS - 2, alive: true,
+          ownerId, kind: "drone", team: p.team, r: CONFIG.BULLET_RADIUS - 2, alive: true,
           dmg: CONFIG.BULLET_DMG * 0.4 * Math.min(1.6, dmgMult),
           pierce: 1, ricochet: 0, homing: 0, splitChance: 0, chainChance: 0,
           critAdd: 0, critMult: 2, critBoom: 0, execute: false, lifestealHit: 0,
@@ -801,7 +834,7 @@ export class Sim {
       const base = Math.atan2(b.vy, b.vx);
       for (const off of [-0.45, 0.45]) {
         const a = base + off;
-        this.bullets.push({ ...b, x: target.x, y: target.y,
+        this.bullets.push({ ...b, kind: "split", x: target.x, y: target.y,
           vx: Math.cos(a) * CONFIG.BULLET_SPEED, vy: Math.sin(a) * CONFIG.BULLET_SPEED,
           dmg: (b.dmg || CONFIG.BULLET_DMG) * 0.55, pierce: 1, ricochet: 0,
           splitChance: 0, _splitGen: 1, _hitIds: [] });
@@ -1042,7 +1075,7 @@ export class Sim {
           const a = base + (m - 1) * 0.3;
           this.bullets.push({ x: p.x, y: p.y,
             vx: Math.cos(a) * CONFIG.BULLET_SPEED, vy: Math.sin(a) * CONFIG.BULLET_SPEED,
-            ownerId: id, team: p.team, r: 7, alive: true,
+            ownerId: id, kind: "periodic", team: p.team, r: 7, alive: true,
             dmg: CONFIG.BULLET_DMG * 1.2, pierce: 1, ricochet: 0, homing: 0.09,
             splitChance: 0, chainChance: 0, critAdd: 0, critMult: 2, critBoom: 0,
             execute: false, lifestealHit: 0, slowOnHit: false, forceCrit: false, _hitIds: [] });
@@ -1174,6 +1207,7 @@ export class Sim {
       hp: Math.round(p.hp), maxHp: p.maxHp, shield: Math.round(p.shield || 0),
       angle: Math.round((p.angle || 0) * 1000) / 1000,
       team: p.team, name: p.name, skin: p.skin, cons: p.cons,
+      diy: sanitizeDiy(p.diy, SKIN_COLORS[p.skin]),
       bot: !!p.bot, afk: !!p.afk, god: !!p.god, alive: !!p.alive,
       kills: p.kills || 0, deaths: p.deaths || 0,
       owner: p.id === this.ownerId, connected: p.bot ? true : !!p.connected,
@@ -1193,6 +1227,7 @@ export class Sim {
       players: [...this.players.values()].map(p => ({
         id: p.id, name: p.name, team: p.team,
         hp: Math.round(p.hp), maxHp: p.maxHp, skin: p.skin, cons: p.cons,
+        diy: sanitizeDiy(p.diy, SKIN_COLORS[p.skin]),
         bot: !!p.bot, afk: !!p.afk, god: !!p.god,
         owner: p.id === this.ownerId, connected: p.bot ? true : !!p.connected,
         alive: !!p.alive, kills: p.kills || 0, deaths: p.deaths || 0
@@ -1227,15 +1262,21 @@ export class Sim {
   // player [id,x,y,hp,shield,angle,flags,kills,deaths,slowMs,
   //         parryCdMs,novaCdMs,warpCdMs]
   // flags: afk=1 god=2 alive=4 owner=8 connected=16 parry=32 bot=64
-  // bullet [x,y,vx,vy,teamFlag,r]  enemy [x,y,hp,maxHp,r,angle]
+  // bullet [x,y,vx,vy,teamFlag,r,ownerIdx,kindCode] where ownerIdx
+  // indexes this message's players array (-1 unknown) and kindCode
+  // 0 main / 1 drone / 2 periodic / 3 split. Old clients ignore the
+  // two appended fields. DIY itself rides lobby/start roster only,
+  // never the 60Hz snapshot.  enemy [x,y,hp,maxHp,r,angle]
   // fx [kind,x,y,team,id]
   stateMessage(now = this.now) {
     const fx = this.fx; this.fx = [];
+    const roster = [...this.players.values()];
+    const ownerIdx = new Map(roster.map((p, i) => [p.id, i]));
     const cdMs = until => Math.max(0, Math.round((until - now) / 10) * 10);
     return {
       type: "state", auth: 2, hz: CONFIG.TICK_RATE, compact: 1,
       tick: this.tickCount, serverNow: now, ownerId: this.ownerId,
-      players: [...this.players.values()].map(p => [
+      players: roster.map(p => [
         p.id, Math.round(p.x), Math.round(p.y), Math.round(p.hp),
         Math.round(p.shield || 0), Math.round((p.angle || 0) * 1000) / 1000,
         (p.afk ? 1 : 0) | (p.god ? 2 : 0) | (p.alive ? 4 : 0) |
@@ -1251,7 +1292,9 @@ export class Sim {
       bullets: this.bullets.slice(0, 300).map(b => [
         Math.round(b.x), Math.round(b.y),
         Math.round(b.vx * 10) / 10, Math.round(b.vy * 10) / 10,
-        b.team === "red" ? 0 : 1, b.r
+        b.team === "red" ? 0 : 1, b.r,
+        ownerIdx.has(b.ownerId) ? ownerIdx.get(b.ownerId) : -1,
+        Math.max(0, BULLET_KINDS.indexOf(b.kind))
       ]),
       enemies: this.enemies.slice(0, 64).map(e => [
         Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, e.r,
@@ -1280,6 +1323,7 @@ export class Sim {
       finished: this.finished, winner: this.winner, result: this.result,
       players: [...this.players.values()].map(p => ({
         id: p.id, name: p.name, team: p.team, skin: p.skin, cons: p.cons,
+        diy: sanitizeDiy(p.diy, SKIN_COLORS[p.skin]),
         bot: !!p.bot, afk: !!p.afk, x: p.x, y: p.y, angle: p.angle,
         hp: p.hp, alive: !!p.alive, kills: p.kills, deaths: p.deaths,
         joinedSeq: p.joinedSeq, resumeToken: p.resumeToken || null
@@ -1309,6 +1353,7 @@ export class Sim {
       if (!sp || typeof sp.id !== "string") continue;
       const p = this._newPlayer({
         id: sp.id, name: sp.name, team: sp.team, skin: sp.skin, cons: sp.cons,
+        diy: sp.diy,
         bot: !!sp.bot, connected: false, resumeToken: sp.resumeToken || null
       });
       p.x = clampNum(sp.x, 0, CONFIG.MAP_SIZE, CONFIG.MAP_SIZE / 2);

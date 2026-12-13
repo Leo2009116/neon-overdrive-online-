@@ -22,9 +22,6 @@ function backToMainMenuFromRun() {
   document.getElementById("boss-hud")?.classList.add("hidden");
   document.getElementById("menu-overlay")?.classList.remove("hidden");
   document.getElementById("hud")?.classList.add("hidden");
-  document.getElementById("build-fab-wrap")?.classList.add("hidden");
-  toggleRadial(false);
-  selectedBuildingType = null;
   if (typeof resetManualFire === "function") resetManualFire();
   document.getElementById("active-skills-hud")?.classList.add("hidden");
   document.getElementById("god-panel")?.classList.add("hidden");
@@ -46,8 +43,6 @@ bindPress("afk-Quick-btn", () => AfkSys.toggleAutoBattle());
 bindClick("pause-afk-btn", () => { AfkSys.toggleAutoBattle(); resumeFromPause(); });
 
 bindClick("tp-close-btn", closeTeleportGrid);
-
-bindPress("build-fab", (e) => { e.stopPropagation(); if (!isBuildUnlocked()) { syncBuildModeVisibility(); return; } AudioSys.init(); toggleRadial(); });
 
 document.querySelectorAll("[data-close]").forEach(btn => {
   btn.onclick = () => handleSubModalClose(btn.getAttribute("data-close"));
@@ -93,7 +88,7 @@ bindClick("pause-settings-btn", () => {
 });
 
 bindClick("ach-btn", () => { document.getElementById("ach-overlay")?.classList.remove("hidden"); AchievementSys.render(); });
-bindClick("help-btn", () => { syncBuildModeVisibility(); document.getElementById("help-overlay")?.classList.remove("hidden"); });
+bindClick("help-btn", () => { document.getElementById("help-overlay")?.classList.remove("hidden"); });
 
 bindClick("open-gacha-btn", () => {
   document.getElementById("gacha-overlay")?.classList.remove("hidden");
@@ -125,8 +120,13 @@ bindClick("open-afk-btn", () => { document.getElementById("afk-overlay")?.classL
 bindClick("claim-afk-btn", () => { AfkSys.claim(1); });
 
 bindClick("levelup-skip-x", () => {
-  if (currentChoices[0] && player) currentChoices[0].apply(player);
-  finishLevelUpStep();
+  // Auto-pick: the X takes the first card, never skips the upgrade.
+  if (typeof chooseUpgrade === "function" && currentChoices[0]) {
+    chooseUpgrade(currentChoices[0]);
+  } else if (currentChoices[0] && player) {
+    currentChoices[0].apply(player);
+    finishLevelUpStep();
+  }
 });
 
 bindClick("set-sfx-btn", () => { SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx; SaveSys.save(); SettingsSys.syncUI(); });
@@ -134,7 +134,7 @@ bindClick("set-glow-btn", () => { SaveSys.data.settings.neonGlow = !SaveSys.data
 bindClick("set-map-btn", () => { SaveSys.data.settings.showMinimap = !SaveSys.data.settings.showMinimap; SaveSys.save(); SettingsSys.syncUI(); });
 bindClick("set-god-vis-btn", () => {
   // Turning GOD visibility ON is promo-only; turning off always allowed.
-  if (!SaveSys.data.settings.showGodBtn && !requirePromoCodeAlert()) return;
+  if (!SaveSys.data.settings.showGodBtn && !requirePromoCode()) return;
   SaveSys.data.settings.showGodBtn = !SaveSys.data.settings.showGodBtn; SaveSys.save(); SettingsSys.syncUI();
 });
 document.querySelectorAll("[data-orient]").forEach(btn => {
@@ -145,8 +145,8 @@ bindClick("set-god-off-btn", () => {
   const msg = document.getElementById("set-pass-msg");
   if (msg) { msg.textContent = t("msg_god_off"); msg.style.color = "var(--warning)"; }
 });
-bindClick("set-reset-btn", () => {
-  if (confirm(t("msg_reset_confirm"))) {
+bindClick("set-reset-btn", async () => {
+  if (await NeonUI.confirm(t("msg_reset_confirm"), { danger: true })) {
     localStorage.removeItem(SaveSys.key);
     localStorage.removeItem("neon_hot_base");
     localStorage.removeItem("neon_hot_ver");
@@ -166,13 +166,17 @@ function toggleLang() {
   SettingsSys.syncUI();
   GodMode.syncUI();
   AfkSys.updateUI();
-  if (typeof DiySys !== "undefined") DiySys.syncLayoutControls();
+  if (typeof DiySys !== "undefined") {
+    const diyOv = document.getElementById("diy-overlay");
+    if (diyOv && !diyOv.classList.contains("hidden")) DiySys.init();
+    else DiySys.syncLayoutControls();
+  }
   if (typeof MP !== "undefined") { MP.renderLobbyPlayers(); if (MP.active) MP.updateMPHud(); }
 }
 bindClick("lang-switch-btn", toggleLang);
 bindClick("set-lang-btn", toggleLang);
 
-bindClick("hot-base-save-btn", () => {
+bindClick("hot-base-save-btn", async () => {
   const input = document.getElementById("hot-base-input");
   const msg = document.getElementById("hot-base-msg");
   if (!input || !msg) return;
@@ -180,7 +184,7 @@ bindClick("hot-base-save-btn", () => {
   if (v && !/^https:\/\//i.test(v)) {
     msg.textContent = t("msg_hot_https"); msg.style.color = "var(--danger)"; return;
   }
-  if (v && !confirm(t("msg_hot_warn"))) return;
+  if (v && !(await NeonUI.confirm(t("msg_hot_warn"), { danger: true }))) return;
   try {
     if (v) localStorage.setItem("neon_hot_base", v);
     else localStorage.removeItem("neon_hot_base");
@@ -241,7 +245,6 @@ function handlePromoRedeem() {
   if (ok) {
     if (SaveSys?.data?.settings) { SaveSys.data.settings.showGodBtn = true; SaveSys.save(); }
     SettingsSys.syncUI();
-    syncBuildModeVisibility();
     if (input) { input.value = ""; input.placeholder = t("promo_active_ph"); }
     if (msg) { msg.textContent = t("msg_promo_ok"); msg.style.color = "var(--success)"; }
   } else {
@@ -261,54 +264,46 @@ if (promoInputEl) {
 
 bindClick("god-close-btn", () => document.getElementById("god-panel")?.classList.add("hidden"));
 bindClick("hud-god-btn", () => {
-  if (!requirePromoCodeAlert()) return;
+  if (!requirePromoCode()) return;
   document.getElementById("god-panel")?.classList.toggle("hidden");
 });
 
-bindClick("god-inv-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.markUsed(); GodMode.invincible = !GodMode.invincible; GodMode.syncUI(); if (typeof MP !== "undefined" && (MP.active || (typeof Net !== "undefined" && Net.roomCode))) MP.syncGod(); });
-bindClick("god-ohk-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.markUsed(); GodMode.oneHitKill = !GodMode.oneHitKill; GodMode.syncUI(); if (typeof MP !== "undefined" && (MP.active || (typeof Net !== "undefined" && Net.roomCode))) MP.syncGod(); });
-bindClick("god-cd-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.markUsed(); GodMode.zeroCooldown = !GodMode.zeroCooldown; GodMode.syncUI(); if (typeof MP !== "undefined" && (MP.active || (typeof Net !== "undefined" && Net.roomCode))) MP.syncGod(); });
-bindClick("god-mag-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.markUsed(); GodMode.globalMagnet = !GodMode.globalMagnet; GodMode.syncUI(); });
-bindClick("god-spd-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.markUsed(); GodMode.speedMult = GodMode.speedMult >= 3 ? 1 : GodMode.speedMult + 1; GodMode.syncUI(); });
-bindClick("god-spw-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.markUsed(); GodMode.spawnMult = GodMode.spawnMult >= 5 ? 1 : GodMode.spawnMult + 2; GodMode.syncUI(); });
-bindClick("god-luck-btn", () => { if (!requirePromoCodeAlert()) return; const seq = [1, 2, 5, 10]; GodMode.markUsed(); GodMode.luckMult = seq[(seq.indexOf(GodMode.luckMult) + 1) % seq.length]; GodMode.syncUI(); });
-bindClick("god-gacha-guarantee-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.markUsed(); GodMode.gachaGuarantee = !GodMode.gachaGuarantee; GodMode.syncUI(); });
+bindClick("god-inv-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); GodMode.invincible = !GodMode.invincible; GodMode.syncUI(); if (typeof MP !== "undefined" && (MP.active || (typeof Net !== "undefined" && Net.roomCode))) MP.syncGod(); });
+bindClick("god-ohk-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); GodMode.oneHitKill = !GodMode.oneHitKill; GodMode.syncUI(); if (typeof MP !== "undefined" && (MP.active || (typeof Net !== "undefined" && Net.roomCode))) MP.syncGod(); });
+bindClick("god-cd-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); GodMode.zeroCooldown = !GodMode.zeroCooldown; GodMode.syncUI(); if (typeof MP !== "undefined" && (MP.active || (typeof Net !== "undefined" && Net.roomCode))) MP.syncGod(); });
+bindClick("god-mag-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); GodMode.globalMagnet = !GodMode.globalMagnet; GodMode.syncUI(); });
+bindClick("god-spd-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); GodMode.speedMult = GodMode.speedMult >= 3 ? 1 : GodMode.speedMult + 1; GodMode.syncUI(); });
+bindClick("god-spw-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); GodMode.spawnMult = GodMode.spawnMult >= 5 ? 1 : GodMode.spawnMult + 2; GodMode.syncUI(); });
+bindClick("god-luck-btn", () => { if (!requirePromoCode()) return; const seq = [1, 2, 5, 10]; GodMode.markUsed(); GodMode.luckMult = seq[(seq.indexOf(GodMode.luckMult) + 1) % seq.length]; GodMode.syncUI(); });
+bindClick("god-gacha-guarantee-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); GodMode.gachaGuarantee = !GodMode.gachaGuarantee; GodMode.syncUI(); });
 
-function requirePromoCodeAlert() {
+function requirePromoCode() {
   if (GodMode.isPromoActive()) return true;
   AudioSys.playHit();
-  alert(t("msg_promo_required"));
+  NeonUI.message(t("msg_promo_required"));
   return false;
 }
 
 bindClick("god-infcoin-btn", () => {
-  if (!requirePromoCodeAlert()) return;
+  if (!requirePromoCode()) return;
   GodMode.markUsed();
   GodMode.infiniteCoins = !GodMode.infiniteCoins; // spend-bypass only, balance untouched
   GodMode.syncUI(); updateMenuText(); renderShop();
 });
-bindClick("god-bc-inf-btn", () => {
-  if (!requirePromoCodeAlert()) return;
-  GodMode.markUsed();
-  GodMode.infiniteBuildCoins = !GodMode.infiniteBuildCoins;
-  if (GodMode.infiniteBuildCoins) { buildCoins = Math.max(buildCoins, 9999); updateBuildCoinsUI(); }
-  GodMode.syncUI();
-});
-bindClick("god-bc-add-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.markUsed(); buildCoins += 1000; updateBuildCoinsUI(); });
 bindClick("god-unlock-all-btn", () => {
-  if (!requirePromoCodeAlert()) return;
+  if (!requirePromoCode()) return;
   GodMode.markUsed();
   HULL_SKINS.forEach(s => { if (!SaveSys.data.unlockedSkins.includes(s.id)) SaveSys.data.unlockedSkins.push(s.id); });
   SaveSys.save(); renderSkins(); AudioSys.playPowerup();
 });
 bindClick("god-coin-btn", () => {
-  if (!requirePromoCodeAlert()) return;
+  if (!requirePromoCode()) return;
   GodMode.markUsed();
-  SaveSys.data.coins += 100000; SaveSys.save();
+  SaveSys.data.coins = Math.max(0, Math.min(999999999, Math.floor(Number(SaveSys.data.coins) || 0) + 100000)); SaveSys.save();
   updateMenuText(); renderShop(); updateHUD(); AudioSys.playCoin();
 });
 bindClick("god-lvl-btn", () => {
-  if (!requirePromoCodeAlert()) return;
+  if (!requirePromoCode()) return;
   GodMode.markUsed();
   if (player) {
     player.lvl++; player.pendingUpgrades++; updateHUD();
@@ -316,15 +311,25 @@ bindClick("god-lvl-btn", () => {
   }
 });
 bindClick("god-all-upgrades-btn", () => {
-  if (!requirePromoCodeAlert()) return;
+  if (!requirePromoCode()) return;
   if (!player || typeof RUN_UPGRADES === "undefined") return;
   GodMode.markUsed();
-  RUN_UPGRADES.forEach(u => { try { u.apply(player); } catch (e) {} });
+  RUN_UPGRADES.forEach(u => {
+    try { u.apply(player); } catch (e) {}
+    if (player.upgradeCounts && typeof player.upgradeCounts === "object") {
+      if (typeof player.upgradeCounts.get === "function" &&
+          typeof player.upgradeCounts.set === "function") {
+        player.upgradeCounts.set(u.id, (player.upgradeCounts.get(u.id) || 0) + 1);
+      } else {
+        player.upgradeCounts[u.id] = (Math.floor(Number(player.upgradeCounts[u.id]) || 0)) + 1;
+      }
+    }
+  });
   player.hp = player.maxHp; updateHUD();
   if (typeof addFloatText === "function") addFloatText(player.x, player.y - 40, "✦ ALL UPGRADES!", "#00ff9d");
 });
-bindClick("god-boss-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.markUsed(); if (state === "PLAY") spawnEnemy(true); });
-bindClick("god-nuke-btn", () => { if (!requirePromoCodeAlert()) return; GodMode.markUsed(); for (let i = enemies.length - 1; i >= 0; i--) handleEnemyDeath(enemies[i], i); });
+bindClick("god-boss-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); if (state === "PLAY") spawnEnemy(true); });
+bindClick("god-nuke-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); for (let i = enemies.length - 1; i >= 0; i--) handleEnemyDeath(enemies[i], i); });
 
 bindClick("hud-fullscreen-btn", () => OrientationMgr.requestLandscape());
 
@@ -333,7 +338,7 @@ bindClick("open-mp-btn", () => {
   if (typeof MP !== "undefined") {
     MP.enterLobby();
   } else {
-    alert(t("mp_not_loaded"));
+    NeonUI.message(t("mp_not_loaded"));
   }
 });
 

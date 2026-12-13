@@ -17,7 +17,7 @@
 //      resumeToken}   (token becomes yours once you join)
 //     {type:"__error", code:"code-taken"|"room-not-found"|"room-full"}
 //   Client -> server:
-//     {type:"join", name, skin, cons, team?, resume?}
+//     {type:"join", name, skin, cons, diy?, team?, resume?}
 //     {type:"settings", mode, aiCount, afkDisabled, allowGod} owner, lobby
 //     {type:"start"} owner, lobby    {type:"rematch"} owner, finished
 //     {type:"input", seq, mx, my, angle, shoot, afk?, god?{inv,ohk,cd}}
@@ -34,7 +34,9 @@
 //     {type:"state", tick, serverNow, players, bullets, enemies,
 //      scores, finished, winner, result, remainMs, fx, auth:2, ...}
 //     {type:"error", msgKey, msg, code}  (join rejected etc.)
-//   Root / -> "Neon Overdrive room server OK auth2-60hz"
+//   Root / -> "Neon Overdrive room server OK auth2-60hz-bigupdate1"
+//   CLIENT_TYPES is an allowlist: unknown/build types are protocol
+//   violations, never dispatched.
 //
 // Hibernation: no timers run while the room is idle in lobby, so
 // the DO hibernates. Roster/settings/scores are persisted to DO
@@ -45,7 +47,7 @@
 // (<=5s stale), then the tick loop resumes. Acceptable, not exact.
 // ============================================================
 
-import { Sim, CONFIG, sanitizeName, sanitizeSkin, clampCons, newResumeToken, newPlayerId } from "../sim.js";
+import { Sim, CONFIG, sanitizeName, sanitizeSkin, clampCons, sanitizeDiy, SKIN_COLORS, newResumeToken, newPlayerId } from "../sim.js";
 
 const MAX_MSG_BYTES = 4096;
 const MAX_SOCKETS = 12;               // pending + joined, anti-flood
@@ -133,7 +135,7 @@ export class Room {
         if (p) {
           try {
             ws.serializeAttachment({ ...m, name: p.name, skin: p.skin,
-              cons: p.cons, team: p.team, owner: p.id === this.sim.ownerId });
+              cons: p.cons, diy: p.diy, team: p.team, owner: p.id === this.sim.ownerId });
           } catch (e) {}
         }
       }
@@ -285,7 +287,7 @@ export class Room {
         break;
       }
       case "loadout":
-        if (me.joined && this.sim.setLoadout(me.id, msg.skin, msg.cons)) {
+        if (me.joined && this.sim.setLoadout(me.id, msg.skin, msg.cons, msg.diy)) {
           const p = this.sim.players.get(me.id);
           if (p) this._bindSocket(ws, me, p);
           this.broadcastLobby(); this._persist();
@@ -350,6 +352,8 @@ export class Room {
         // Loadout may change between matches, never mid-match.
         existing.skin = sanitizeSkin(msg.skin ?? existing.skin);
         existing.cons = clampCons(msg.cons ?? existing.cons);
+        if (msg.diy !== undefined)
+          existing.diy = sanitizeDiy(msg.diy, SKIN_COLORS[existing.skin]);
         this.sim._applyLoadout(existing);
       }
       this.sim.clearInput(existing.id);
@@ -365,7 +369,7 @@ export class Room {
     }
     // Fresh join.
     const p = this.sim.addHuman({
-      id: me.id, name: msg.name, skin: msg.skin, cons: msg.cons,
+      id: me.id, name: msg.name, skin: msg.skin, cons: msg.cons, diy: msg.diy,
       teamPref: msg.team, resumeToken: me.token
     });
     if (p.error) {
@@ -390,7 +394,7 @@ export class Room {
     if (timer) { clearTimeout(timer); this._joinTimers.delete(ws); }
     ws.serializeAttachment({
       id: p.id, role: me.role, token: p.resumeToken, joined: true,
-      name: p.name, skin: p.skin, cons: p.cons, team: p.team,
+      name: p.name, skin: p.skin, cons: p.cons, diy: p.diy, team: p.team,
       owner: p.id === this.sim.ownerId
     });
   }
@@ -587,7 +591,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/" || url.pathname === "/health") {
-      return new Response("Neon Overdrive room server OK auth2-60hz", { status: 200 });
+      return new Response("Neon Overdrive room server OK auth2-60hz-bigupdate1", { status: 200 });
     }
     const match = url.pathname.match(/^\/room\/([A-Za-z0-9]{4,10})$/);
     if (!match) return new Response("not found", { status: 404 });

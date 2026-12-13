@@ -83,82 +83,146 @@ function drawPolygonPath(c, sides, radius, rotation = 0) {
   c.closePath();
 }
 
-function getBuildingAccentColor(type, diyTurretColor) {
-  switch (type) {
-    case "TURRET": return diyTurretColor || "#ff0055";
-    case "TESLA": return "#00f3ff";
-    case "HEAL": return "#00ff9d";
-    case "MINER": return "#ffee00";
-    case "WALL": return "#38bdf8";
-    case "VORTEX": return "#b829ff";
-    default: return "#00f3ff";
-  }
-}
+// Bullet renderer shared by single-player and MP.
+// opts (all optional): { lowGlow, quality: "low"|"high", trail, glow }
+// Bullet fields read: x, y, vx, vy (or angle/baseAngle), r, color,
+// shape (DIY), kind ("main"|"drone"|"missile"), pierce0, ricochet0,
+// heat. Unknown/absent fields fall back to the plain DIY look.
+function renderBulletShape(c, b, opts = {}) {
+  if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return;
+  const lowGlow = !!(opts.lowGlow || opts.quality === "low" ||
+    (typeof window !== "undefined" && window.__neonQuality === "low"));
+  const r = Number.isFinite(b.r) && b.r > 0 ? b.r : 5;
+  const vx = Number.isFinite(b.vx) ? b.vx : 0;
+  const vy = Number.isFinite(b.vy) ? b.vy : 0;
+  const angle = (vx || vy) ? Math.atan2(vy, vx)
+    : (Number.isFinite(b.angle) ? b.angle : (b.baseAngle || 0));
+  const heat = Math.max(0, Math.min(1, b.heat || 0));
+  let color = b.color || "#00f3ff";
+  if (b.kind === "drone") color = b.color || "#ffee00";
+  if (b.kind === "missile") color = b.color || "#ff6a00";
+  if (heat > 0.65) color = "#ffb300"; // overheated barrels run amber
 
-function getBuildingRange(type) {
-  switch (type) {
-    case "TURRET": return 260;
-    case "TESLA": return 180;
-    case "HEAL": return 160;
-    case "MINER": return 90;
-    case "WALL": return 48;
-    case "VORTEX": return 180;
-    default: return 150;
+  // Motion trail from the previous position (skipped on low quality).
+  if (opts.trail !== false && !lowGlow && (vx || vy)) {
+    c.save();
+    c.globalAlpha = 0.32;
+    c.strokeStyle = color;
+    c.lineWidth = Math.max(1.2, r * 0.65);
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(b.x - vx * 1.8, b.y - vy * 1.8);
+    c.lineTo(b.x, b.y);
+    c.stroke();
+    c.restore();
   }
-}
 
-function renderBuilding(c, b, diyShape = "HEX", diyTurretColor = "#00ff9d", lowGlow = false) {
-  if (window.NeonDecor && window.NeonDecor.renderBuilding) {
-    return window.NeonDecor.renderBuilding(c, b, diyShape, diyTurretColor, lowGlow);
-  }
-  const accent = b.hitFlash > 0 ? "#ffffff" : getBuildingAccentColor(b.type, diyTurretColor);
-  const sides = diyShape === "OCTA" ? 8 : diyShape === "TRI" ? 3 : 6;
-  const baseRadius = b.r || 20;
-  const baseRot = sides === 3 ? -Math.PI / 2 : sides === 8 ? Math.PI / 8 : 0;
+  const spear = (b.pierce0 || 0) > 1 && b.kind !== "missile";
+  const prism = (b.ricochet0 || 0) > 0;
+
+  const buildPath = () => {
+    c.beginPath();
+    if (b.kind === "missile") {
+      // Elongated body + nose cone; fins/flame drawn after fill.
+      c.moveTo(r * 1.9, 0);
+      c.lineTo(r * 0.7, -r * 0.55);
+      c.lineTo(-r * 1.3, -r * 0.55);
+      c.lineTo(-r * 1.6, 0);
+      c.lineTo(-r * 1.3, r * 0.55);
+      c.lineTo(r * 0.7, r * 0.55);
+      c.closePath();
+    } else if (b.kind === "drone") {
+      c.moveTo(r * 1.7, 0); c.lineTo(0, r * 0.95);
+      c.lineTo(-r * 1.2, 0); c.lineTo(0, -r * 0.95);
+      c.closePath();
+    } else if (b.shape === "LASER") {
+      c.rect(-r * 2.2, -r * 0.45, r * 4.4, r * 0.9);
+    } else if (b.shape === "STAR") {
+      drawPolygonPath(c, 4, r * 1.4, 0);
+    } else if (b.shape === "DIAMOND" || spear) {
+      const len = spear ? r * 2.3 : r * 1.5;
+      const wid = spear ? r * 0.62 : r * 0.85;
+      c.moveTo(len, 0); c.lineTo(0, wid);
+      c.lineTo(-len, 0); c.lineTo(0, -wid);
+      c.closePath();
+    } else if (b.shape === "HEART") {
+      c.arc(-r * 0.38, -r * 0.35, r * 0.65, Math.PI, 0);
+      c.arc(r * 0.38, -r * 0.35, r * 0.65, Math.PI, 0);
+      c.lineTo(0, r * 1.15);
+      c.closePath();
+    } else {
+      c.arc(0, 0, r, 0, Math.PI * 2);
+    }
+  };
+
   c.save();
   c.translate(b.x, b.y);
-  c.scale(1, 0.9);
-  drawPolygonPath(c, sides, baseRadius, baseRot);
-  c.fillStyle = "#060a14"; c.fill();
-  c.strokeStyle = accent; c.lineWidth = 2; c.stroke();
-  c.restore();
-}
+  c.rotate(angle);
+  c.lineJoin = "round"; c.lineCap = "round";
 
-function renderBulletShape(c, b) {
-  c.save();
-  c.translate(b.x, b.y);
-  const angle = Math.atan2(b.vy, b.vx);
-
-  if (b.shape === "LASER") {
-    c.rotate(angle);
-    c.fillStyle = b.color;
-    c.fillRect(-b.r * 2.2, -b.r * 0.45, b.r * 4.4, b.r * 0.9);
-    c.fillStyle = "#fff";
-    c.fillRect(-b.r * 1.6, -b.r * 0.18, b.r * 3.2, b.r * 0.36);
-  } else if (b.shape === "STAR") {
-    c.rotate(angle);
-    drawPolygonPath(c, 4, b.r * 1.4, 0);
-    c.fillStyle = b.color; c.fill();
-  } else if (b.shape === "DIAMOND") {
-    c.rotate(angle);
+  if (b.kind === "missile") {
+    // Flickering exhaust flame behind the body.
+    const flame = r * (1.1 + Math.random() * 0.7);
+    c.globalAlpha = lowGlow ? 0.7 : 0.9;
+    c.fillStyle = "#ffb300";
     c.beginPath();
-    c.moveTo(b.r * 1.5, 0); c.lineTo(0, b.r * 0.85);
-    c.lineTo(-b.r * 1.5, 0); c.lineTo(0, -b.r * 0.85);
-    c.closePath();
-    c.fillStyle = b.color; c.fill();
-  } else if (b.shape === "HEART") {
-    c.fillStyle = b.color;
-    c.beginPath();
-    c.arc(-b.r * 0.38, -b.r * 0.35, b.r * 0.65, Math.PI, 0);
-    c.arc(b.r * 0.38, -b.r * 0.35, b.r * 0.65, Math.PI, 0);
-    c.lineTo(0, b.r * 1.15);
+    c.moveTo(-r * 1.5, -r * 0.42);
+    c.lineTo(-r * 1.5 - flame, 0);
+    c.lineTo(-r * 1.5, r * 0.42);
     c.closePath(); c.fill();
+    c.globalAlpha = 1;
+    // Tail fins.
+    c.fillStyle = "#ff3d00";
+    c.beginPath();
+    c.moveTo(-r * 0.9, -r * 0.5); c.lineTo(-r * 1.7, -r * 1.05); c.lineTo(-r * 1.45, -r * 0.35);
+    c.closePath(); c.fill();
+    c.beginPath();
+    c.moveTo(-r * 0.9, r * 0.5); c.lineTo(-r * 1.7, r * 1.05); c.lineTo(-r * 1.45, r * 0.35);
+    c.closePath(); c.fill();
+  }
+
+  buildPath();
+  c.fillStyle = color;
+  c.fill();
+  if (!lowGlow && opts.glow !== false) {
+    // Double-stroke glow: wide faint halo + tight bright edge.
+    c.globalAlpha = 0.28;
+    c.strokeStyle = color;
+    c.lineWidth = 4;
+    c.stroke();
+    c.globalAlpha = 0.85;
+    c.lineWidth = 1.4;
+    c.stroke();
+    c.globalAlpha = 1;
+  }
+
+  if (heat > 0.15 && heat <= 0.65) {
+    // Amber heat tint over the DIY color.
+    buildPath();
+    c.globalAlpha = heat * 0.55;
+    c.fillStyle = "#ffb300";
+    c.fill();
+    c.globalAlpha = 1;
+  }
+
+  if (prism) {
+    // Magenta prism outline marks ricochet rounds.
+    c.strokeStyle = "#ff00e5";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(r * 1.9, 0); c.lineTo(0, r * 1.15);
+    c.lineTo(-r * 1.9, 0); c.lineTo(0, -r * 1.15);
+    c.closePath(); c.stroke();
+  }
+
+  // White-hot core (LASER keeps its long core bar).
+  c.fillStyle = "#fff";
+  if (b.shape === "LASER" && b.kind !== "missile" && b.kind !== "drone") {
+    c.fillRect(-r * 1.6, -r * 0.18, r * 3.2, r * 0.36);
   } else {
-    c.fillStyle = b.color;
-    c.beginPath(); c.arc(0, 0, b.r, 0, Math.PI * 2); c.fill();
-    c.fillStyle = "#fff";
-    c.beginPath(); c.arc(0, 0, b.r * 0.45, 0, Math.PI * 2); c.fill();
+    c.beginPath();
+    c.arc(b.kind === "missile" ? r * 0.5 : 0, 0, r * 0.4, 0, Math.PI * 2);
+    c.fill();
   }
   c.restore();
 }
-

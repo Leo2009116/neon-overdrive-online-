@@ -4,7 +4,7 @@
 // actual HUD buttons (clones) to reposition, tap to select,
 // size + opacity sliders, snap, save/cancel/reset.
 // Draft edits only persist on 保存 (Save).
-// All 11 HUD buttons are draggable, including HUD AFK.
+// All 10 HUD buttons are draggable, including HUD AFK.
 // Clones are always clamped inside the safe area between the
 // instruction banner (top) and the compact control sheet
 // (bottom), in both portrait and landscape.
@@ -42,7 +42,6 @@ Object.assign(DiySys, {
     const S = {
       "parry-btn": [skill, skill], "nova-btn": [skill, skill],
       "dash-btn": [skill, skill], "afk-Quick-btn": [small ? 40 : 48, small ? 40 : 48],
-      "build-fab-wrap": [small ? 52 : 60, small ? 52 : 60],
       "hud-afk-btn": [96, 32], "hud-diy-btn": [68, 32],
       "hud-god-btn": [76, 32], "hud-fullscreen-btn": [38, 32],
       "hud-settings-btn": [38, 32], "hud-exit-btn": [80, 32]
@@ -53,7 +52,7 @@ Object.assign(DiySys, {
 
   // Fallback anchor (top-left) when the real HUD is hidden.
   // Slots sit inside the safe area: top-left column, top-right row,
-  // bottom-right skill cluster, bottom-left build FAB.
+  // bottom-right skill cluster.
   _editorAnchor(id, vw, vh, w, h, safe) {
     const a = safe || { left: 8, top: 56, right: vw - 8, bottom: vh - 190 };
     const skill = Math.max(w, h);
@@ -62,7 +61,6 @@ Object.assign(DiySys, {
       "nova-btn": [a.right - w, a.bottom - h - skill - 10],
       "dash-btn": [a.right - w - skill - 10, a.bottom - h],
       "afk-Quick-btn": [a.right - w - skill - 10, a.bottom - h - skill - 10],
-      "build-fab-wrap": [a.left, a.bottom - h],
       "hud-afk-btn": [a.left, a.top],
       "hud-diy-btn": [a.left, a.top + 40],
       "hud-god-btn": [a.left, a.top + 80],
@@ -128,33 +126,36 @@ Object.assign(DiySys, {
       "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;";
     bar.appendChild(selName);
     const mkSlider = (labelKey, inputId) => {
-      const d = document.createElement("label");
+      const d = document.createElement("div");
       d.style.cssText = "display:flex;align-items:center;gap:8px;min-width:0;";
       const lbl = document.createElement("span");
       lbl.textContent = tr(labelKey);
       lbl.style.cssText = "flex:0 0 auto;white-space:nowrap;";
-      const input = document.createElement("input");
-      input.type = "range"; input.id = inputId;
-      input.style.cssText = "flex:1 1 auto;min-width:0;margin:0;";
+      const input = document.createElement("div");
+      input.id = inputId;
+      input.style.cssText = "flex:1 1 auto;min-width:0;";
       const val = document.createElement("span");
       val.id = inputId + "-val";
-      val.style.cssText = "flex:0 0 46px;text-align:right;white-space:nowrap;";
+      val.style.cssText = "flex:0 0 46px;text-align:right;white-space:nowrap;font-family:'Share Tech Mono',monospace;";
       d.appendChild(lbl); d.appendChild(input); d.appendChild(val);
       bar.appendChild(d);
       return { label: d, input, val };
     };
     const sizeCtl = mkSlider("layout_size", "layout-editor-size");
-    sizeCtl.input.min = "0.7"; sizeCtl.input.max = "1.6"; sizeCtl.input.step = "0.05";
     const opCtl = mkSlider("layout_opacity", "layout-editor-opacity");
-    opCtl.input.min = "0.25"; opCtl.input.max = "1"; opCtl.input.step = "0.05";
-    const snapL = document.createElement("label");
-    snapL.style.cssText = "display:flex;align-items:center;gap:6px;white-space:nowrap;justify-self:end;";
-    snapL.innerHTML = `<input type="checkbox" id="layout-editor-snap" ${this._editorSnap ? "checked" : ""}>`;
+    const snapL = document.createElement("div");
+    snapL.style.cssText = "display:flex;align-items:center;gap:8px;white-space:nowrap;justify-self:end;";
     const snapTxt = document.createElement("span");
     snapTxt.textContent = tr("layout_snap");
     snapTxt.style.cssText = "white-space:nowrap;";
+    const snapCtl = document.createElement("div");
+    snapCtl.id = "layout-editor-snap";
     snapL.appendChild(snapTxt);
+    snapL.appendChild(snapCtl);
     bar.appendChild(snapL);
+    if (typeof NeonUI !== "undefined") {
+      NeonUI.toggle(snapCtl, !!this._editorSnap, on => { this._editorSnap = on; });
+    }
     const btnRow = document.createElement("div");
     btnRow.style.cssText = "display:flex;gap:8px;grid-column:1/-1;";
     const btn = (label, bg) => { const x = document.createElement("button"); x.type = "button";
@@ -190,7 +191,7 @@ Object.assign(DiySys, {
     const diyOv = document.getElementById("diy-overlay");
     if (diyOv) { try { diyOv.inert = true; } catch (e) {} this._editorDiyInert = diyOv; }
 
-    // ---- Draggable clones (all 11, incl. HUD AFK) ----
+    // ---- Draggable clones (all 10, incl. HUD AFK) ----
     const vw = window.innerWidth, vh = window.innerHeight;
     const safe = this._editorSafeArea();
     const proxies = {};
@@ -268,7 +269,14 @@ Object.assign(DiySys, {
       const v = this._editorDraft[this._editorSelected];
       const def = this.LAYOUT_BUTTONS.find(b => b.id === this._editorSelected);
       selName.textContent = def ? tr(def.key) : this._editorSelected;
-      sizeEl.value = v.scale; opEl.value = v.opacity;
+      if (typeof NeonUI !== "undefined") {
+        NeonUI.setSlider(sizeEl, v.scale);
+        NeonUI.setSlider(opEl, v.opacity);
+        NeonUI.setToggle(snapCtl, !!this._editorSnap);
+      } else {
+        sizeEl.dataset.value = String(v.scale);
+        opEl.dataset.value = String(v.opacity);
+      }
       sizeCtl.val.textContent = v.scale.toFixed(2) + "x";
       opCtl.val.textContent = Math.round(v.opacity * 100) + "%";
       Object.entries(proxies).forEach(([id, p]) => {
@@ -278,11 +286,26 @@ Object.assign(DiySys, {
       });
     };
     this._editorSyncBar = syncBar;
-    sizeEl.oninput = () => { this._editorDraft[this._editorSelected].scale = parseFloat(sizeEl.value);
-      this._editorPaint(proxies[this._editorSelected], this._editorSelected); syncBar(); };
-    opEl.oninput = () => { this._editorDraft[this._editorSelected].opacity = parseFloat(opEl.value);
-      this._editorPaint(proxies[this._editorSelected], this._editorSelected); syncBar(); };
-    snapL.querySelector("input").onchange = e => { this._editorSnap = e.target.checked; };
+    if (typeof NeonUI !== "undefined") {
+      NeonUI.slider(sizeEl, {
+        min: 0.7, max: 1.6, step: 0.05,
+        value: this._editorDraft[this._editorSelected].scale,
+        onInput: val => {
+          this._editorDraft[this._editorSelected].scale = val;
+          this._editorPaint(proxies[this._editorSelected], this._editorSelected);
+          syncBar();
+        }
+      });
+      NeonUI.slider(opEl, {
+        min: 0.25, max: 1, step: 0.05,
+        value: this._editorDraft[this._editorSelected].opacity,
+        onInput: val => {
+          this._editorDraft[this._editorSelected].opacity = val;
+          this._editorPaint(proxies[this._editorSelected], this._editorSelected);
+          syncBar();
+        }
+      });
+    }
     saveBtn.onclick = () => {
       if (!SaveSys.data.uiLayout || typeof SaveSys.data.uiLayout !== "object") SaveSys.data.uiLayout = {};
       this.LAYOUT_BUTTONS.forEach(b => {

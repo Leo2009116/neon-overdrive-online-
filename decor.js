@@ -190,7 +190,6 @@
     drawShieldOutline, drawPlaneCore, drawShipModel,
     maxDpr: 3,
     bgColor: "#04060c",
-    buildingColors: { TURRET: "#ff0055", TESLA: "#00f3ff", HEAL: "#00ff9d", MINER: "#ffee00", WALL: "#38bdf8", VORTEX: "#b829ff" },
 
     renderPlayerShip(ctx, player, skin, diy, lowGlow, isInvincible) {
       drawGroundShadow(ctx, player.x, player.y, player.r || 16, 0.32);
@@ -212,79 +211,6 @@
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
         drawShieldOutline(ctx, skin.model || "vanguard",
           (player.r || 16) * (1 + stage * 0.05), shieldCol, 0.92, pulse);
-      }
-      ctx.restore();
-    },
-
-    renderBuilding(ctx, b, diyShape = "HEX", diyTurretColor = "#00ff9d", lowGlow = false) {
-      const accent = b.hitFlash > 0 ? "#fff"
-        : (b.type === "TURRET" ? (diyTurretColor || "#ff0055") : (this.buildingColors[b.type] || "#00f3ff"));
-      const sides = diyShape === "OCTA" ? 8 : diyShape === "TRI" ? 3 : 6;
-      const baseRadius = b.r || 20;
-      const timeSec = (b.tick || 0) * 0.05;
-      const baseRot = sides === 3 ? -Math.PI / 2 : sides === 8 ? Math.PI / 8 : 0;
-
-      drawGroundShadow(ctx, b.x, b.y, baseRadius, 0.3);
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.scale(1, 0.9);
-      ctx.lineJoin = "round"; ctx.lineCap = "round";
-
-      drawPoly(ctx, sides, baseRadius, baseRot);
-      ctx.fillStyle = "#060a14"; ctx.fill();
-      drawGlowStroke(ctx, accent, 2, 5.5, lowGlow);
-
-      if (b.type === "TURRET") {
-        ctx.save();
-        ctx.rotate(b.aimAngle || 0);
-        const recoil = Math.max(0, b.recoil || 0) * 4;
-        ctx.beginPath();
-        ctx.moveTo(4 - recoil, 0); ctx.lineTo(baseRadius + 7 - recoil, 0);
-        if (!lowGlow) {
-          ctx.strokeStyle = accent; ctx.globalAlpha = 0.3; ctx.lineWidth = 7; ctx.stroke(); ctx.globalAlpha = 1;
-        }
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
-        ctx.fillStyle = "#060a14"; ctx.fill();
-        ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
-        ctx.restore();
-      } else if (b.type === "TESLA") {
-        ctx.beginPath(); ctx.arc(0, 0, 9 + Math.sin(timeSec * 3) * 1.5, 0, Math.PI * 2);
-        ctx.strokeStyle = accent; ctx.lineWidth = 1.6; ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
-        ctx.fillStyle = "#fff"; ctx.fill();
-      } else if (b.type === "HEAL") {
-        const s = 7.5;
-        ctx.beginPath();
-        ctx.moveTo(-s, 0); ctx.lineTo(s, 0);
-        ctx.moveTo(0, -s); ctx.lineTo(0, s);
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 3.2; ctx.stroke();
-      } else if (b.type === "MINER") {
-        ctx.save(); ctx.rotate(timeSec * 0.9);
-        drawPoly(ctx, 4, 8.5, 0);
-        ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
-        ctx.restore();
-      } else if (b.type === "WALL") {
-        drawPoly(ctx, sides, baseRadius * 0.62, baseRot);
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.6; ctx.stroke();
-      } else if (b.type === "VORTEX") {
-        ctx.save(); ctx.rotate(-timeSec * 2);
-        for (let i = 0; i < 2; i++) {
-          const a = i * Math.PI;
-          ctx.beginPath(); ctx.arc(0, 0, 9.5, a, a + 1.8);
-          ctx.strokeStyle = i === 0 ? accent : "#ff007f";
-          ctx.lineWidth = 2.2; ctx.stroke();
-        }
-        ctx.restore();
-      }
-
-      if (b.hp < b.maxHp) {
-        const barW = 26, barH = 3;
-        const pct = Math.max(0, Math.min(1, b.hp / b.maxHp));
-        ctx.fillStyle = "rgba(6,10,20,.9)";
-        ctx.fillRect(-barW / 2, -baseRadius - 9, barW, barH);
-        ctx.fillStyle = pct > 0.5 ? "#00ff9d" : pct > 0.25 ? "#ffee00" : "#ff0055";
-        ctx.fillRect(-barW / 2, -baseRadius - 9, barW * pct, barH);
       }
       ctx.restore();
     },

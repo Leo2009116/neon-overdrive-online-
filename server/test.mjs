@@ -1,7 +1,7 @@
 // Server-authoritative sim + Room tests. Run: node server/test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Sim, CONFIG, SKILL, constellationEffects } from "./sim.js";
+import { Sim, CONFIG, SKILL, constellationEffects, sanitizeDiy } from "./sim.js";
 import { Room } from "./src/index.js";
 
 // Deterministic rng (LCG) so crits/obstacles/bots are stable.
@@ -508,7 +508,7 @@ test("worker root health carries auth2-60hz marker", async () => {
   const worker = (await import("./src/index.js")).default;
   const res = await worker.fetch(new Request("https://x.example/"), {});
   assert.equal(res.status, 200);
-  assert.ok((await res.text()).includes("auth2-60hz"));
+  assert.ok((await res.text()).includes("auth2-60hz-bigupdate1"));
   const nf = await worker.fetch(new Request("https://x.example/nope"), {});
   assert.equal(nf.status, 404);
 });
@@ -611,5 +611,109 @@ test("room: loadout message + legit 60Hz input accepted", async () => {
   assert.equal(guest.closedWith, null, "legit 60Hz input survives");
   const state = guest.last("state");
   assert.equal(state.hz, 60);
+  room.dispose();
+});
+
+
+test("diy: sanitize, loadout, lobby/start/result, serialize/restore, bots", () => {
+  assert.deepEqual(sanitizeDiy({ bulletShape: "HEART", bulletColor: "#12abEF",
+    bulletTraj: "WAVE", bulletScale: 9 }),
+    { bulletShape: "HEART", bulletColor: "#12abEF", bulletTraj: "WAVE", bulletScale: 2.2 });
+  assert.deepEqual(sanitizeDiy({ bulletShape: "NUKE", bulletColor: "red",
+    bulletTraj: "HOMING", bulletScale: "x" }, "#ff0055"),
+    { bulletShape: "CIRCLE", bulletColor: "#ff0055", bulletTraj: "STRAIGHT", bulletScale: 1 });
+  assert.equal(sanitizeDiy(null).bulletScale, 1);
+  assert.equal(sanitizeDiy({ bulletScale: 0.1 }).bulletScale, 0.6);
+
+  const sim = makeSim();
+  const a = sim.addHuman({ id: "a", name: "A", skin: "crimson", cons: 1,
+    diy: { bulletShape: "STAR", bulletColor: "#123456", bulletTraj: "SPIRAL", bulletScale: 1.5 } });
+  const b = sim.addHuman({ id: "b", name: "B", skin: "gold", cons: 0 });
+  assert.equal(a.diy.bulletShape, "STAR");
+  assert.equal(b.diy.bulletColor, "#00f3ff", "human default diy");
+  // Backward compatible setLoadout without diy keeps it; with diy replaces (sanitized).
+  assert.equal(sim.setLoadout("a", "phantom", 2), true);
+  assert.equal(a.diy.bulletShape, "STAR", "diy kept when omitted");
+  assert.equal(sim.setLoadout("a", "phantom", 2,
+    { bulletShape: "LASER", bulletColor: "bad", bulletTraj: "WAVE", bulletScale: 0.2 }), true);
+  assert.deepEqual(a.diy, { bulletShape: "LASER", bulletColor: "#b829ff",
+    bulletTraj: "WAVE", bulletScale: 0.6 }, "bad color falls back to skin color");
+  const lobby = sim.lobbyMessage(1000);
+  assert.equal(lobby.players.find(p => p.id === "a").diy.bulletShape, "LASER");
+  sim.setSettings("a", { aiCount: "auto", mode: "pvp" });
+  const start = sim.startMatch("a", 1000);
+  assert.equal(start.players.find(p => p.id === "a").diy.bulletTraj, "WAVE");
+  const bots = [...sim.players.values()].filter(p => p.bot);
+  assert.ok(bots.length > 0 && bots.every(p => /^#[0-9a-f]{6}$/i.test(p.diy.bulletColor)),
+    "bots get skin-color diy");
+  assert.equal(sim.setLoadout("a", "void", 6, { bulletShape: "HEART" }), false,
+    "no mid-match diy swap");
+  // Result + persistence carry diy.
+  sim.scores.red = 1;
+  const result = sim._buildResult();
+  assert.equal(result.players.find(p => p.id === "a").diy.bulletShape, "LASER");
+  const restored = makeSim();
+  assert.equal(restored.restore(sim.serialize(), 2000), true);
+  assert.equal(restored.players.get("a").diy.bulletShape, "LASER");
+  assert.equal(restored.players.get("a").diy.bulletScale, 0.6);
+});
+
+test("state bullets: ownerIdx + kindCode appended, old fields unchanged", () => {
+  const { sim, a, b, now } = duel({ skinA: "gold", consA: 6 });
+  sim.obstacles = []; place(a, 1000, 1800, 0); place(b, 1400, 1800, Math.PI);
+  sim.now = now;
+  a.shotCount = 2; // next shot is #3 -> drone wingmen fire too
+  sim._spawnBullet("a", a);
+  assert.ok(sim.bullets.some(x => x.kind === "main"));
+  assert.ok(sim.bullets.some(x => x.kind === "drone"));
+  a.constTick = 5 * CONFIG.TICK_RATE - 1;
+  sim._periodic("a", a, now);
+  assert.ok(sim.bullets.some(x => x.kind === "periodic"));
+  sim.rng = () => 0.5;
+  sim._bulletHitFx({ x: 1200, y: 1800, vx: 12, vy: 0, ownerId: "b", team: "blue",
+    dmg: 15, splitChance: 1, critAdd: 0, critMult: 2, _hitIds: [] }, a, true);
+  assert.ok(sim.bullets.some(x => x.kind === "split" && x.ownerId === "b"));
+  const state = sim.stateMessage(now);
+  const rosterIds = state.players.map(e => e[0]);
+  assert.deepEqual(rosterIds, ["a", "b"]);
+  for (const entry of state.bullets) {
+    assert.equal(entry.length, 8, "bullet entry has ownerIdx+kindCode");
+    assert.ok(entry[6] === 0 || entry[6] === 1, "ownerIdx in roster range");
+    assert.ok([0, 1, 2, 3].includes(entry[7]), "kindCode valid");
+  }
+  const byKind = k => state.bullets.filter(e => e[7] === k);
+  assert.ok(byKind(0).length >= 1 && byKind(0).every(e => e[6] === 0), "main owner a");
+  assert.ok(byKind(1).length >= 1, "drone kindCode 1");
+  assert.ok(byKind(2).length >= 1, "periodic kindCode 2");
+  assert.ok(byKind(3).length >= 1 && byKind(3).every(e => e[6] === 1), "split owner b");
+  // DIY never rides the 60Hz snapshot.
+  assert.ok(!JSON.stringify(state).includes("bulletShape"));
+});
+
+test("room: join/loadout diy syncs; build types rejected by allowlist", () => {
+  const { room } = makeRoom();
+  const host = connect(room, "host");
+  const hw = joinAs(room, host, "Hosty", { skin: "crimson", cons: 1,
+    diy: { bulletShape: "HEART", bulletColor: "#abcdef", bulletTraj: "WAVE", bulletScale: 2 } });
+  const guest = connect(room, "client");
+  joinAs(room, guest, "Guesty");
+  let lobby = guest.last("lobby");
+  assert.equal(lobby.players.find(p => p.id === hw.yourId).diy.bulletShape, "HEART");
+  assert.equal(host.deserializeAttachment().diy.bulletColor, "#abcdef");
+  room.webSocketMessage(host, JSON.stringify({ type: "loadout", skin: "nova", cons: 3,
+    diy: { bulletShape: "DIAMOND", bulletColor: "#010203", bulletTraj: "SPIRAL", bulletScale: 1.2 } }));
+  lobby = guest.last("lobby");
+  const hp = lobby.players.find(p => p.id === hw.yourId);
+  assert.equal(hp.diy.bulletShape, "DIAMOND");
+  assert.equal(hp.diy.bulletTraj, "SPIRAL");
+  // Build-mode messages are not in CLIENT_TYPES: dropped as protocol
+  // violations, no state change, socket survives (<20 violations).
+  const before = JSON.stringify(room.sim.serialize());
+  for (const type of ["build", "place-building", "build-place", "turret"]) {
+    room.webSocketMessage(host, JSON.stringify({ type, x: 1, y: 2, building: "TURRET" }));
+  }
+  assert.equal(JSON.stringify(room.sim.serialize()), before, "build types change nothing");
+  assert.equal(host.closedWith, null);
+  assert.equal(room.sim.phase, "lobby");
   room.dispose();
 });

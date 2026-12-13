@@ -13,13 +13,14 @@ const SaveSys = {
     selectedSkin: DEFAULT_SKIN,
     constellations: {},
     achievements: [],
+    achievementsClaimed: [],
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
     settings: { sfx: true, neonGlow: true, showMinimap: true, showGodBtn: false, orientation: "auto" },
     diy: {
       bulletShape: "CIRCLE", bulletColor: "#00f3ff", bulletTraj: "STRAIGHT",
-      bulletScale: 1.0, turretShape: "HEX", turretColor: "#00ff9d"
+      bulletScale: 1.0
     },
     mpFirstWin: false,
     uiLayout: {}
@@ -34,16 +35,17 @@ const SaveSys = {
       const n = Number(v);
       return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
     };
-    const lvl = v => Math.floor(num(v, 0, 0, 999));
+    const lvl = (v, max) => Math.floor(num(v, 0, 0, max));
+    const armoryMax = key => (typeof ArmorySys !== "undefined" && ArmorySys.def(key)) ? ArmorySys.def(key).max : 15;
     // Whitelist construction: unknown/imported fields never persist
     // (a 50KB junk field used to be stored verbatim and could fill
     // the localStorage quota, silently breaking all future saves).
     const out = {};
     out.commanderName = String(parsed.commanderName || "Commander").slice(0, 24) || "Commander";
     out.coins = Math.floor(num(parsed.coins, 300, 0, 999999999));
-    out.dmgLvl = lvl(parsed.dmgLvl); out.hpLvl = lvl(parsed.hpLvl);
-    out.speedLvl = lvl(parsed.speedLvl); out.greedLvl = lvl(parsed.greedLvl);
-    out.critLvl = lvl(parsed.critLvl); out.shieldLvl = lvl(parsed.shieldLvl);
+    out.dmgLvl = lvl(parsed.dmgLvl, armoryMax("dmgLvl")); out.hpLvl = lvl(parsed.hpLvl, armoryMax("hpLvl"));
+    out.speedLvl = lvl(parsed.speedLvl, armoryMax("speedLvl")); out.greedLvl = lvl(parsed.greedLvl, armoryMax("greedLvl"));
+    out.critLvl = lvl(parsed.critLvl, armoryMax("critLvl")); out.shieldLvl = lvl(parsed.shieldLvl, armoryMax("shieldLvl"));
     out.bestWave = Math.floor(num(parsed.bestWave, 1, 1, 99999));
     out.parryCount = Math.floor(num(parsed.parryCount, 0, 0, 999999999));
     out.lang = parsed.lang === "en" ? "en" : "zh";
@@ -79,6 +81,12 @@ const SaveSys = {
     const knownAch = new Set((typeof ACHIEVEMENTS_LIST !== "undefined" ? ACHIEVEMENTS_LIST : []).map(a => a.id));
     out.achievements = Array.isArray(parsed.achievements)
       ? [...new Set(parsed.achievements.filter(a => knownAch.has(a)))] : [];
+    // Rewards auto-pay on unlock, so old saves (no claimed field)
+    // already received theirs: seed claimed = unlocked to stop
+    // double-pay. New saves carry the field explicitly.
+    out.achievementsClaimed = Array.isArray(parsed.achievementsClaimed)
+      ? [...new Set(parsed.achievementsClaimed.filter(a => knownAch.has(a) && out.achievements.includes(a)))]
+      : [...out.achievements];
     const ps = (parsed.settings && typeof parsed.settings === "object") ? parsed.settings : {};
     out.settings = {
       sfx: ps.sfx !== false, neonGlow: ps.neonGlow !== false,
@@ -88,16 +96,14 @@ const SaveSys = {
     const pd = (parsed.diy && typeof parsed.diy === "object") ? parsed.diy : {};
     const color = (v, d) => /^#[0-9a-fA-F]{6}$/.test(v || "") ? v : d;
     out.diy = {
-      bulletShape: ["CIRCLE", "TRI", "DIAMOND", "OCTA", "STAR", "HEART", "HEX"].includes(pd.bulletShape) ? pd.bulletShape : "CIRCLE",
+      bulletShape: ["CIRCLE", "STAR", "HEART", "DIAMOND", "LASER"].includes(pd.bulletShape) ? pd.bulletShape : "CIRCLE",
       bulletColor: color(pd.bulletColor, "#00f3ff"),
-      bulletTraj: ["STRAIGHT", "WAVE", "SPIRAL", "LASER"].includes(pd.bulletTraj) ? pd.bulletTraj : "STRAIGHT",
-      bulletScale: num(pd.bulletScale, 1.0, 0.5, 2.5),
-      turretShape: ["HEX", "CIRCLE", "TRI", "DIAMOND", "OCTA", "STAR", "HEART", "HEX"].includes(pd.turretShape) ? pd.turretShape : "HEX",
-      turretColor: color(pd.turretColor, "#00ff9d")
+      bulletTraj: ["STRAIGHT", "WAVE", "SPIRAL"].includes(pd.bulletTraj) ? pd.bulletTraj : "STRAIGHT",
+      bulletScale: num(pd.bulletScale, 1.0, 0.6, 2.2)
     };
     // uiLayout: known button ids only, every value clamped.
     out.uiLayout = {};
-    const LAYOUT_IDS = ["parry-btn","nova-btn","dash-btn","afk-Quick-btn","build-fab-wrap",
+    const LAYOUT_IDS = ["parry-btn","nova-btn","dash-btn","afk-Quick-btn",
       "hud-exit-btn","hud-afk-btn","hud-diy-btn","hud-settings-btn","hud-fullscreen-btn","hud-god-btn"];
     const rawLayout = (parsed.uiLayout && typeof parsed.uiLayout === "object" && !Array.isArray(parsed.uiLayout))
       ? parsed.uiLayout : {};
@@ -118,8 +124,30 @@ const SaveSys = {
     try {
       const raw = localStorage.getItem(this.key);
       if (!raw) return;
-      const clean = this.sanitize(JSON.parse(raw));
-      if (clean) this.data = clean;
+      const parsed = JSON.parse(raw);
+      const clean = this.sanitize(parsed);
+      if (clean) {
+        this.data = clean;
+        // One-time armory-cap migration: levels above the new cap
+        // are clamped by sanitize; refund (capped) exactly once.
+        // Flag lives OUTSIDE the save so re-importing an old code
+        // on this device cannot farm the refund again.
+        try {
+          if (!localStorage.getItem("neon_armory_cap_refund_v1")) {
+            let refund = 0;
+            if (typeof ARMORY_DEFS !== "undefined" && typeof ArmorySys !== "undefined") {
+              ARMORY_DEFS.forEach(def => { refund += ArmorySys.refundFor(def, parsed[def.key]); });
+            }
+            refund = Math.min(200000, refund);
+            localStorage.setItem("neon_armory_cap_refund_v1", "1");
+            if (refund > 0) {
+              this.data.coins = Math.min(999999999, this.data.coins + refund);
+              this.pendingArmoryRefund = refund;
+              this.save();
+            }
+          }
+        } catch (e) {}
+      }
     } catch (e) { console.warn("[SaveSys] load failed:", e); }
   },
 

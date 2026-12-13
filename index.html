@@ -30,7 +30,7 @@
   .panel{background:var(--bg-panel);border:1.5px solid var(--border-subtle);border-radius:14px;padding:18px 20px;width:100%;max-width:720px;box-shadow:0 0 24px rgba(0,243,255,.12),0 12px 32px rgba(0,0,0,.8);margin:auto;position:relative}
   .close-x-btn{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:8px;background:rgba(255,0,85,.14);border:1.5px solid rgba(255,0,85,.55);color:#ff4d88;font-size:1.05rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:10}
   .close-x-btn:hover{background:var(--danger);color:#fff}
-  button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
   .top-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border-subtle)}
   .top-bar-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -74,17 +74,6 @@
   #boss-bar-wrap{width:100%;height:9px;background:rgba(255,0,85,.15);border-radius:99px;overflow:hidden}
   #boss-bar{width:100%;height:100%;background:var(--danger);transition:width .1s linear;box-shadow:0 0 10px var(--danger)}
 
-  #build-fab-wrap{position:fixed;left:16px;bottom:16px;z-index:14;pointer-events:auto}
-  #build-fab{width:60px;height:60px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(0,243,255,.35),rgba(6,10,20,.95));border:2px solid var(--accent);color:#fff;font-size:1.35rem;cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(0,243,255,.6);font-family:inherit}
-  #build-fab .fab-coins{position:absolute;bottom:-8px;right:-8px;background:#04060c;border:1.5px solid var(--warning);color:var(--warning);font-size:.6rem;font-weight:900;padding:1px 6px;border-radius:99px;min-width:34px;text-align:center;font-family:var(--font-cyber)}
-  #build-radial{position:fixed;left:46px;bottom:46px;width:0;height:0;z-index:15;pointer-events:none}
-  #build-radial.open{pointer-events:auto}
-  .radial-slot{position:absolute;left:0;top:0;width:62px;height:62px;border-radius:14px;background:rgba(6,10,20,.96);border:1.5px solid var(--border-subtle);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;font-family:inherit;opacity:0;transform-origin:center;transition:opacity .16s,transform .16s,box-shadow .16s;box-shadow:0 0 12px rgba(0,243,255,.25)}
-  #build-radial.open .radial-slot{opacity:1}
-  .radial-slot .r-icon{font-size:1.05rem;line-height:1}
-  .radial-slot .r-name{font-size:.56rem;font-weight:800;color:var(--text-muted)}
-  .radial-slot .r-cost{font-size:.54rem;color:var(--warning);font-weight:900;font-family:var(--font-cyber)}
-  .radial-slot.selected{border-color:var(--success);background:rgba(0,255,157,.2);box-shadow:0 0 18px rgba(0,255,157,.8)}
 
   #active-skills-hud{position:fixed;bottom:18px;right:16px;display:flex;flex-direction:column;gap:10px;z-index:12;pointer-events:auto}
   .skill-btn{width:56px;height:56px;border-radius:50%;background:rgba(6,10,20,.92);border:2px solid var(--accent);color:#fff;font-weight:900;font-size:.62rem;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;font-family:var(--font-cyber);box-shadow:0 0 14px rgba(0,243,255,.4)}
@@ -158,7 +147,7 @@
   #mp-my-hp-bar{height:100%;background:var(--success);transition:width .15s linear}
 
   /* MP HUD compact + no SP/MP overlap */
-  body.mp-active #hud,body.mp-active #build-fab-wrap{display:none!important}
+  body.mp-active #hud{display:none!important}
   body.mp-active #build-stamp{right:auto!important;left:6px;bottom:6px}
   #mp-hud{padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))}
   #mp-hud-left{max-width:min(36vw,170px)}
@@ -184,12 +173,9 @@
   h2,h3,.stat-pill,.icon-btn,button.action-btn{letter-spacing:.08em;text-transform:uppercase}
   .card,.hud-group,.mp-hud-box,.setting-row,.ach-item,.gacha-item{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));border-radius:0;background:linear-gradient(145deg,rgba(0,243,255,.08),rgba(184,41,255,.07) 55%,rgba(6,10,20,.94))}
   button.action-btn,.icon-btn,.god-toggle{clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));border-radius:0}
-  .skill-btn,#build-fab{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:radial-gradient(circle at 50% 35%,rgba(0,243,255,.28),rgba(6,10,20,.96) 70%)}
+  .skill-btn{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:radial-gradient(circle at 50% 35%,rgba(0,243,255,.28),rgba(6,10,20,.96) 70%)}
   .neon-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;filter:drop-shadow(0 0 5px currentColor);pointer-events:none}
   .skill-btn .neon-icon{width:19px;height:19px}
-  #build-fab .neon-icon{width:27px;height:27px;color:var(--accent)}
-  .radial-slot{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-  .radial-slot .r-icon{color:var(--accent);text-shadow:0 0 9px var(--accent);font-family:var(--font-cyber)}
   #fire-hint{position:fixed;right:88px;bottom:24px;z-index:11;pointer-events:none;color:var(--accent);font-family:var(--font-cyber);font-size:.58rem;font-weight:900;letter-spacing:.14em;text-shadow:0 0 9px rgba(0,243,255,.8);opacity:.75}
   body[data-state="MENU"] #fire-hint,body[data-state="PAUSE"] #fire-hint{display:none}
   /* ===== CYBERPUNK // NEON TYPOGRAPHY (all text) ===== */
@@ -221,22 +207,22 @@
   /* Buttons & labels */
   button.action-btn{font-family:var(--font-cyber);letter-spacing:.14em;text-transform:uppercase;
     text-shadow:0 0 6px rgba(255,255,255,.45)}
-  .icon-btn,.god-toggle,.skin-chip,.skill-btn,.tp-cell,.radial-slot{
+  .icon-btn,.god-toggle,.skin-chip,.skill-btn,.tp-cell{
     font-family:var(--font-cyber);letter-spacing:.1em;text-transform:uppercase;
     text-shadow:0 0 8px rgba(0,243,255,.65)}
   .card .tag,.card .price,.stat-pill{font-family:var(--font-cyber);letter-spacing:.1em}
   /* Numbers / timers / codes: tabular mono */
   #hp-text,#shield-text,#lvl-text,#wave-text,#score-text,#coin-text,#bank-coins,
   #best-wave-txt,#gacha-bank-txt,#fps-txt,#mp-timer,#mp-score-display,#mp-my-hp,
-  #build-coins-txt,.fab-coins,.r-cost,.card .price{
+  .card .price{
     font-family:var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:.06em;
     text-shadow:0 0 9px currentColor}
   #mp-room-code-display,#mp-code-input{font-family:var(--font-mono);letter-spacing:.35em;
     text-shadow:0 0 16px rgba(0,243,255,.9),0 0 34px rgba(184,41,255,.5)}
-  /* Inputs & selects */
-  input,select,textarea{font-family:var(--font-ui);letter-spacing:.08em;color:#eafcff;caret-color:var(--accent)}
+  /* Text inputs */
+  input,textarea{font-family:var(--font-ui);letter-spacing:.08em;color:#eafcff;caret-color:var(--accent)}
   input::placeholder,textarea::placeholder{color:rgba(125,211,252,.55);letter-spacing:.12em;text-transform:uppercase}
-  input:focus,select:focus,textarea:focus{outline:1px solid var(--accent);box-shadow:0 0 14px rgba(0,243,255,.55)}
+  input:focus,textarea:focus{outline:1px solid var(--accent);box-shadow:0 0 14px rgba(0,243,255,.55)}
   /* HUD / boss / toast / banners */
   #boss-hud .b-title,.tp-head{font-family:var(--font-display);letter-spacing:.18em;
     text-shadow:0 0 12px currentColor,0 0 28px rgba(255,0,85,.45)}
@@ -368,10 +354,6 @@
     #active-skills-hud{bottom:8px;right:6px;flex-direction:row;gap:6px}
     .skill-btn{width:48px;height:48px;font-size:.54rem}
     .skill-btn.afk-active{width:40px;height:40px}
-    #build-fab-wrap{left:10px;bottom:10px}
-    #build-fab{width:52px;height:52px;font-size:1.15rem}
-    #build-radial{left:36px;bottom:36px}
-    .radial-slot{width:54px;height:54px}
     .grid{grid-template-columns:repeat(2,1fr)}
     .panel{padding:12px 14px}
     .top-bar-actions{gap:4px}
@@ -423,18 +405,16 @@
   .btn-row{gap:10px;margin-top:12px}
   .btn-row .action-btn{padding:14px 8px;line-height:1.3}
   /* Skill/HUD buttons: reliable multitouch press, customisable transform */
-  .skill-btn,#build-fab,.icon-btn{touch-action:none;-webkit-user-select:none;user-select:none}
-  .skill-btn,#build-fab-wrap,#hud .icon-btn{transform-origin:center center;will-change:transform}
+  .skill-btn,.icon-btn{touch-action:none;-webkit-user-select:none;user-select:none}
+  .skill-btn,#hud .icon-btn{transform-origin:center center;will-change:transform}
   .skill-btn:active{filter:brightness(1.5)}
   /* DIY button-layout controls */
   .layout-controls{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-  .layout-controls select{width:100%;background:#0f172a;color:#fff;border:1.5px solid var(--accent);
-    padding:9px 10px;font-family:var(--font-cyber);font-size:.85rem;letter-spacing:.06em}
   .layout-row{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--bg-card);
     border:1px solid var(--border-subtle);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
   .layout-row label{flex:0 0 118px;font-size:.78rem;font-weight:800;letter-spacing:.06em;color:#a5fbff;
     text-shadow:0 0 8px rgba(0,243,255,.6)}
-  .layout-row input[type=range]{flex:1;accent-color:#00f3ff;min-width:0}
+  .layout-row .neon-slider{flex:1;min-width:0}
   .layout-val{flex:0 0 52px;text-align:right;font-family:var(--font-mono);font-size:.8rem;color:var(--warning);
     text-shadow:0 0 9px rgba(255,238,0,.8)}
   @media (max-width:560px){
@@ -443,6 +423,139 @@
     .shop-icon{width:28px;height:28px}
     .armory-card .shop-desc,.armory-card .price{margin-left:36px}
     .layout-row label{flex-basis:96px;font-size:.72rem}
+  }
+  /* ===== BIG UPDATE: NeonUI controls (no native popups) ===== */
+  #neon-toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(180%);z-index:400;max-width:min(92vw,520px);padding:11px 18px;text-align:center;color:#eafcff;background:linear-gradient(145deg,rgba(0,243,255,.18),rgba(184,41,255,.14) 55%,rgba(6,10,20,.97));border:1.5px solid var(--accent);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);box-shadow:0 0 24px rgba(0,243,255,.55),inset 0 0 18px rgba(0,243,255,.12);font-family:var(--font-cyber);font-weight:900;font-size:.82rem;letter-spacing:.07em;line-height:1.45;pointer-events:none;transition:transform .28s ease;overflow-wrap:anywhere}
+  #neon-toast.show{transform:translateX(-50%) translateY(0)}
+  #neon-toast[data-tone="danger"]{border-color:var(--danger);box-shadow:0 0 24px rgba(255,0,85,.65)}
+  #neon-toast[data-tone="gold"]{border-color:var(--warning);color:#fff8c5;box-shadow:0 0 24px rgba(255,238,0,.6)}
+  .neon-modal-overlay{position:fixed;inset:0;z-index:390;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,4,10,.78);backdrop-filter:blur(3px)}
+  .neon-modal-panel{width:min(440px,94vw);max-height:88vh;overflow-y:auto;padding:20px;background:linear-gradient(155deg,rgba(0,243,255,.12),rgba(184,41,255,.10) 55%,rgba(6,10,20,.98));border:1.5px solid var(--accent);clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));box-shadow:0 0 34px rgba(0,243,255,.5),inset 0 0 28px rgba(184,41,255,.10);color:#eafcff}
+  .neon-modal-panel.danger{border-color:var(--danger);box-shadow:0 0 34px rgba(255,0,85,.55)}
+  .neon-modal-title{font-family:var(--font-display,var(--font-cyber));font-weight:900;letter-spacing:.14em;font-size:.86rem;color:#a5fbff;text-shadow:0 0 12px rgba(0,243,255,.85);margin-bottom:10px}
+  .neon-modal-body{font-family:'Orbitron','Noto Sans TC',sans-serif;font-size:.92rem;font-weight:700;line-height:1.65;letter-spacing:.04em;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 0 8px rgba(0,243,255,.35)}
+  .neon-modal-input{width:100%;margin-top:14px;padding:11px 12px;background:#04060c;border:1.5px solid var(--accent);color:#fff;font-family:var(--font-mono);font-size:1rem;letter-spacing:.08em;user-select:text;-webkit-user-select:text}
+  .neon-modal-row{display:flex;gap:10px;margin-top:18px}
+  .neon-btn{flex:1;min-width:0;min-height:46px;padding:10px 8px;border:1.5px solid var(--accent);background:linear-gradient(92deg,var(--accent),#a5fbff);color:#02141c;font-family:var(--font-cyber);font-weight:900;letter-spacing:.12em;cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);box-shadow:0 0 16px rgba(0,243,255,.5)}
+  .neon-btn.ghost{background:rgba(15,23,42,.92);color:var(--text-muted);box-shadow:none}
+  .neon-btn.danger{background:linear-gradient(92deg,var(--danger),#ff7ac2);border-color:#ff7ac2;color:#fff;box-shadow:0 0 16px rgba(255,0,85,.55)}
+  .neon-segmented{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
+  .neon-chip{--chip-accent:var(--accent);flex:1 1 auto;min-width:0;min-height:40px;padding:8px 10px;background:linear-gradient(145deg,rgba(0,243,255,.08),rgba(6,10,20,.95));border:1.5px solid rgba(0,243,255,.35);color:var(--text-muted);font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;font-size:.78rem;letter-spacing:.05em;line-height:1.3;cursor:pointer;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);overflow-wrap:anywhere}
+  .neon-chip:hover{border-color:var(--chip-accent);color:#fff}
+  .neon-chip.selected{border-color:var(--chip-accent);color:#02141c;background:linear-gradient(92deg,var(--chip-accent),#ffffff);box-shadow:0 0 16px var(--chip-accent);text-shadow:none}
+  .neon-chip:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
+  .neon-disabled{opacity:.45}
+  .neon-toggle{position:relative;flex:0 0 auto;width:56px;height:30px;cursor:pointer;background:rgba(15,23,42,.95);border:1.5px solid rgba(0,243,255,.45);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:.18s}
+  .neon-toggle-knob{position:absolute;top:3px;left:4px;width:22px;height:20px;background:var(--text-muted);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:.18s;pointer-events:none}
+  .neon-toggle.on,.neon-toggle[data-checked="1"]{border-color:var(--success);background:rgba(0,255,157,.18);box-shadow:0 0 16px rgba(0,255,157,.55)}
+  .neon-toggle.on .neon-toggle-knob,.neon-toggle[data-checked="1"] .neon-toggle-knob{left:28px;background:var(--success);box-shadow:0 0 12px var(--success)}
+  .neon-toggle:focus-visible,.neon-chip:focus-visible,.neon-swatch:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .neon-slider{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+  .neon-step{flex:0 0 34px;width:34px;height:36px;background:rgba(6,10,20,.95);border:1.5px solid rgba(0,243,255,.55);color:var(--accent);font-family:var(--font-mono);font-size:1.05rem;font-weight:900;cursor:pointer;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+  .neon-step:active{background:var(--accent);color:#02141c}
+  .neon-slider-track{position:relative;flex:1;min-width:36px;height:22px;cursor:pointer;touch-action:none}
+  .neon-slider-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:6px;transform:translateY(-50%);background:rgba(255,255,255,.12);border:1px solid rgba(0,243,255,.35)}
+  .neon-slider-fill{position:absolute;left:0;top:50%;height:6px;transform:translateY(-50%);background:linear-gradient(90deg,var(--neon-purple),var(--accent),#fff);box-shadow:0 0 12px rgba(0,243,255,.85);pointer-events:none}
+  .neon-slider-thumb{position:absolute;top:50%;width:18px;height:18px;transform:translate(-50%,-50%) rotate(45deg);background:#fff;border:2px solid var(--accent);box-shadow:0 0 14px var(--accent);pointer-events:none}
+  .neon-swatches{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0}
+  .neon-swatch{--sw:#00f3ff;width:34px;height:34px;flex:0 0 auto;background:radial-gradient(circle at 38% 32%,#fff 0 12%,var(--sw) 42%,rgba(4,6,12,.9) 100%);border:2px solid var(--sw);cursor:pointer;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);filter:drop-shadow(0 0 6px var(--sw))}
+  .neon-swatch.selected{transform:scale(1.16);filter:drop-shadow(0 0 12px var(--sw)) brightness(1.25)}
+  .neon-hex-input{width:92px;max-width:38vw;padding:8px;background:#04060c;border:1.5px solid rgba(0,243,255,.55);color:#fff;font-family:var(--font-mono);font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;user-select:text;-webkit-user-select:text}
+  /* Armory caps / bulk buy */
+  .armory-card{cursor:default;min-width:0}
+  .armory-card.armory-maxed{border-color:var(--warning);box-shadow:inset 4px 0 0 var(--warning),0 0 20px rgba(255,238,0,.45)}
+  .armory-progress{height:8px;margin:2px 0 4px;background:rgba(255,255,255,.09);border:1px solid rgba(0,243,255,.3);overflow:hidden}
+  .armory-progress-fill{height:100%;background:linear-gradient(90deg,var(--card-accent),#fff,var(--warning));box-shadow:0 0 10px var(--card-accent);transition:width .25s ease}
+  .armory-buy-row{display:flex;gap:7px;margin-top:auto}
+  .armory-buy-btn{flex:1;min-width:0;min-height:42px;padding:7px 4px;background:linear-gradient(145deg,rgba(0,243,255,.16),rgba(6,10,20,.96));border:1.5px solid var(--card-accent);color:#fff;font-family:var(--font-mono);font-weight:900;font-size:.76rem;letter-spacing:.02em;line-height:1.3;cursor:pointer;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);overflow-wrap:anywhere}
+  .armory-buy-btn:hover:not(:disabled){background:linear-gradient(92deg,var(--card-accent),#fff);color:#02141c;box-shadow:0 0 16px var(--card-accent)}
+  .armory-buy-btn:disabled{opacity:.42;cursor:not-allowed}
+  .armory-buy-btn.armory-buy-max,.armory-maxed .armory-buy-btn{border-color:var(--warning);color:var(--warning);background:linear-gradient(145deg,rgba(255,238,0,.18),rgba(6,10,20,.96));box-shadow:0 0 12px rgba(255,238,0,.35)}
+  /* Constellation / skins typography + stats */
+  .cons-panel{overflow:hidden}
+  .cons-stats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+  .cons-stat{flex:1 1 auto;min-width:0;padding:5px 8px;text-align:center;background:rgba(0,0,0,.38);border:1px solid color-mix(in srgb,var(--skin-color) 55%,transparent);font-family:var(--font-mono);font-size:.72rem;font-weight:900;letter-spacing:.05em;color:#eafcff;white-space:nowrap}
+  .cons-stat b{color:var(--skin-color);text-shadow:0 0 9px var(--skin-color)}
+  .cons-locked-hint{margin:0 0 8px;padding:7px 10px;border:1px dashed rgba(255,238,0,.55);color:#fff3a3;background:rgba(255,238,0,.06);font-family:'Orbitron','Noto Sans TC',sans-serif;font-size:.78rem;font-weight:900;letter-spacing:.06em;text-align:center}
+  .cons-node.next{opacity:1;border-color:var(--skin-color);box-shadow:0 0 14px color-mix(in srgb,var(--skin-color) 55%,transparent),inset 0 0 14px rgba(255,255,255,.05);animation:consNextPulse 1.5s ease-in-out infinite alternate}
+  @keyframes consNextPulse{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+  .cons-node-next-tag{display:inline-block;margin-left:6px;padding:1px 6px;background:var(--skin-color);color:#02141c;font-family:var(--font-cyber);font-size:.58rem;font-weight:900;letter-spacing:.1em;vertical-align:2px}
+  .cons-node-state{font-family:var(--font-cyber);color:#ffee00;text-shadow:0 0 9px rgba(255,238,0,.8)}
+  .cons-node:not(.on) .cons-node-state{color:var(--text-muted);text-shadow:none}
+  .skin-chip .skin-lock{font-family:var(--font-cyber);color:var(--text-muted)}
+  .skin-chip.locked{opacity:.62;cursor:pointer}
+  .cons-plane,.cons-node-body strong{font-family:'Orbitron','Noto Sans TC',sans-serif;letter-spacing:.06em}
+  .cons-node-body small{font-family:'Noto Sans TC','Orbitron',sans-serif}
+  /* Upgrade pick-3 cards */
+  #upgrade-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .upgrade-card{animation:upgradeIn .45s cubic-bezier(.2,1.4,.4,1) both;min-width:0}
+  .upgrade-card:nth-child(2){animation-delay:.08s}.upgrade-card:nth-child(3){animation-delay:.16s}
+  @keyframes upgradeIn{from{opacity:0;transform:translateY(26px) scale(.94)}to{opacity:1;transform:none}}
+  .upgrade-card.selected,.upgrade-card:active{border-color:#fff;box-shadow:0 0 28px var(--card-accent,var(--accent)),inset 0 0 22px rgba(255,255,255,.10);transform:translateY(-3px) scale(1.02)}
+  .upgrade-stack{font-family:var(--font-mono);font-size:.72rem;color:var(--warning);letter-spacing:.05em}
+  .levelup-auto-pick{color:var(--warning);border-color:rgba(255,238,0,.65);background:rgba(255,238,0,.12)}
+  @media (orientation:portrait){#upgrade-choices{grid-template-columns:minmax(0,1fr)}.upgrade-card{min-height:0}}
+  /* Achievements paid/locked */
+  #ach-toast{max-width:calc(100vw - 20px)}
+  #ach-toast-reward{font-family:var(--font-mono);font-weight:900;color:var(--warning);letter-spacing:.06em;text-shadow:0 0 10px rgba(255,238,0,.9);min-height:1em}
+  .ach-summary{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:8px 0;padding:8px 12px;border:1px solid rgba(255,238,0,.45);background:rgba(255,238,0,.06);font-family:var(--font-mono);font-weight:900;color:#fff3a3;letter-spacing:.06em}
+  .ach-item{min-width:0}
+  .ach-item.paid{opacity:1;border-color:var(--warning)}
+  .ach-item.locked{opacity:.52}
+  .ach-body{flex:1;min-width:0}
+  .ach-name{font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;font-size:.86rem;letter-spacing:.05em;color:#fff;overflow-wrap:anywhere}
+  .ach-desc{font-family:'Noto Sans TC','Orbitron',sans-serif;font-size:.72rem;color:var(--text-muted);line-height:1.45;overflow-wrap:anywhere}
+  .ach-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+  .ach-reward{font-family:var(--font-mono);font-size:.76rem;color:var(--warning);font-weight:900;text-shadow:0 0 8px rgba(255,238,0,.7)}
+  .ach-state{padding:2px 7px;font-family:var(--font-cyber);font-size:.6rem;font-weight:900;letter-spacing:.1em;border:1px solid var(--border-subtle);color:var(--text-muted)}
+  .ach-state.paid{border-color:var(--success);color:#02141c;background:var(--success);box-shadow:0 0 10px rgba(0,255,157,.6)}
+  .ach-progress{height:6px;margin-top:6px;background:rgba(255,255,255,.09);border:1px solid rgba(255,238,0,.3);overflow:hidden}
+  .ach-progress-fill{height:100%;background:linear-gradient(90deg,var(--neon-pink),var(--warning));box-shadow:0 0 9px rgba(255,238,0,.8)}
+  /* Help list */
+  .help-list{gap:8px;max-height:62vh;overflow-y:auto;padding-right:3px}
+  .help-item{padding:10px 12px;background:linear-gradient(145deg,rgba(0,243,255,.07),rgba(184,41,255,.05) 55%,rgba(6,10,20,.94));border:1px solid rgba(0,243,255,.28);border-left:3px solid var(--accent);clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px));font-family:'Noto Sans TC','Orbitron',sans-serif;font-size:.82rem;line-height:1.65;letter-spacing:.04em;color:#c9f4ff;overflow-wrap:anywhere}
+  .help-item strong{font-family:'Orbitron','Noto Sans TC',sans-serif;background:linear-gradient(92deg,#00f3ff,#fff 55%,#ff7ac2);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 7px rgba(0,243,255,.65))}
+  /* DIY preview + controls */
+  .diy-control-row{flex-direction:column;align-items:stretch;gap:9px}
+  .diy-control-row>span{font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;letter-spacing:.08em;color:#a5fbff;text-shadow:0 0 9px rgba(0,243,255,.65)}
+  #diy-bsize-val{font-family:var(--font-mono);color:var(--warning)}
+  .diy-preview-wrap{margin-top:10px;padding:10px;background:rgba(4,6,12,.92);border:1.5px solid rgba(0,243,255,.45);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));box-shadow:inset 0 0 24px rgba(0,243,255,.08),0 0 16px rgba(0,243,255,.22)}
+  .diy-preview-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;margin-bottom:7px;font-family:var(--font-cyber);font-size:.7rem;font-weight:900;letter-spacing:.12em;color:var(--accent);text-shadow:0 0 10px rgba(0,243,255,.8)}
+  .diy-mp-note{color:#ff7ac2;text-shadow:0 0 10px rgba(255,0,127,.75);letter-spacing:.05em}
+  #diy-preview-canvas{display:block;width:100%;max-width:440px;height:auto;aspect-ratio:440/120;margin:0 auto;background:#04060c}
+  .layout-chips .neon-chip{flex:1 1 30%}
+  /* MP segmented/toggle rows */
+  .mp-control-row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:10px;margin-top:10px;border:1.5px solid var(--accent);border-radius:10px;background:rgba(0,243,255,.07);font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;letter-spacing:.05em;min-width:0}
+  .mp-loadout-row{margin-top:12px}
+  .mp-mode-row{border-color:var(--purple);background:rgba(184,41,255,.07)}
+  .mp-toggle-row{border-color:var(--warning);background:rgba(255,238,0,.06);justify-content:space-between}
+  .mp-god-row{border-color:var(--danger);background:rgba(255,0,85,.06)}
+  .mp-segmented{flex:1 1 220px;justify-content:center}
+  .mp-segmented .neon-chip{flex:0 1 auto}
+  /* Typography: numbers mono, headings gradient/glow */
+  .armory-card .tag,.cons-level,.cons-node-lvl,.skin-cons,.ach-reward,.layout-val{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+  #diy-overlay h2,#ach-overlay h2,#help-overlay h2{font-family:var(--font-display,var(--font-cyber));letter-spacing:.1em}
+  .setting-row{min-width:0;gap:10px}
+  .setting-row>span{min-width:0;overflow-wrap:anywhere}
+  /* Mobile: no horizontal overflow anywhere */
+  .panel{max-width:min(720px,calc(100vw - 24px))}
+  .overlay{overflow-x:hidden}
+  .grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+  img,canvas{max-width:100%}
+  @media (max-width:560px){
+    .overlay{padding:10px}
+    .panel{padding:13px 11px 15px}
+    .neon-chip{font-size:.74rem;padding:8px 6px}
+    .mp-segmented{flex-basis:100%}
+    .mp-control-row{justify-content:flex-start}
+    .mp-toggle-row{justify-content:space-between}
+    .ach-list{grid-template-columns:minmax(0,1fr)}
+    .armory-buy-btn{font-size:.7rem}
+    .layout-row{gap:7px;padding:9px 8px}
+    .layout-row label{flex-basis:74px}
+    .layout-val{flex-basis:44px}
+    .neon-step{flex-basis:30px;width:30px}
+    .btn-row .action-btn{min-width:0}
   }
 </style>
 </head>
@@ -457,6 +570,7 @@
   <div>
     <div style="font-size:.68rem;color:var(--warning);font-weight:800;font-family:var(--font-cyber);" data-i18n="ach_unlocked">ACHIEVEMENT UNLOCKED</div>
     <div style="font-size:.88rem;font-weight:800;color:#fff;" id="ach-toast-title">First Blood</div>
+    <div id="ach-toast-reward"></div>
   </div>
 </div>
 
@@ -519,11 +633,7 @@
   <div id="boss-bar-wrap"><div id="boss-bar"></div></div>
 </div>
 
-<div id="build-fab-wrap" class="hidden">
-  <button type="button" id="build-fab" title="BUILD // promo only"><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 2 21 7v10l-9 5-9-5V7Z"/><path d="M12 22V12M3 7l9 5 9-5"/></svg><span class="fab-coins" id="build-coins-txt">100</span></button>
-</div>
 <div id="fire-hint">⌖ HOLD // FIRE</div>
-<div id="build-radial" class="hidden"></div>
 
 <div id="god-panel" class="hidden">
   <h4><span data-i18n="god_console">⚡ GOD CONSOLE</span><button type="button" class="icon-btn" id="god-close-btn" style="padding:2px 6px;">✕</button></h4>
@@ -537,8 +647,6 @@
   <div style="height:1px;background:rgba(255,238,0,.3);margin:8px 0;"></div>
   <div style="font-size:.66rem;color:var(--warning);font-weight:800;margin-bottom:5px;" data-i18n="god_resources">💰 資源控制</div>
   <div class="god-row"><span data-i18n="god_infcoin">無限星幣</span><button type="button" class="god-toggle" id="god-infcoin-btn">OFF</button></div>
-  <div class="god-row build-god-row hidden"><span data-i18n="god_bc_inf">無限建造幣</span><button type="button" class="god-toggle" id="god-bc-inf-btn">OFF</button></div>
-  <div class="god-row build-god-row hidden"><span data-i18n="god_bc_add">建造幣 +1000</span><button type="button" class="god-toggle" id="god-bc-add-btn">+1000</button></div>
   <div style="height:1px;background:rgba(255,238,0,.3);margin:8px 0;"></div>
   <div style="font-size:.66rem;color:var(--warning);font-weight:800;margin-bottom:5px;" data-i18n="god_gacha_ctrl">🎰 抽獎控制</div>
   <div class="god-row"><span data-i18n="god_luck">幸運倍率</span><button type="button" class="god-toggle" id="god-luck-btn">1x</button></div>
@@ -574,7 +682,7 @@
     <div class="top-bar">
       <div>
         <h1 id="game-title-el">NEON OVERDRIVE ONLINE</h1>
-        <p class="sub" style="margin-bottom:0;" data-i18n="sub_title">2.5D 霓虹星區建造 × DIY 彈幕生存 × 多人團隊對戰</p>
+        <p class="sub" style="margin-bottom:0;" data-i18n="sub_title">2.5D 霓虹彈幕生存 × DIY 戰機 × 多人團隊對戰</p>
       </div>
       <div class="top-bar-actions">
         <button type="button" class="icon-btn" id="account-btn"><span id="account-name-txt" data-i18n="btn_account">[存檔]</span></button>
@@ -646,40 +754,33 @@
       <button type="button" class="icon-btn" id="mp-copy-code-btn" style="margin-top:6px;border-color:var(--warning);color:var(--warning);" data-i18n="mp_copy">📋 複製房間碼</button>
     </div>
 
-    <label style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;margin-top:12px;border:1.5px solid var(--accent);border-radius:10px;background:rgba(0,243,255,.07);font-family:var(--font-cyber);flex-wrap:wrap;">
+    <div class="mp-control-row mp-loadout-row">
       <span data-i18n="mp_my_plane">🛩️ 我嘅戰機（帶入聯機）</span>
-      <select id="mp-loadout-select" style="background:#0f172a;color:#fff;border:1.5px solid var(--accent);padding:8px 10px;border-radius:8px;font-family:inherit;font-weight:900;min-height:40px;max-width:100%;"></select>
-    </label>
+      <div id="mp-loadout-select" class="neon-segmented mp-segmented" data-value="" role="group" aria-label="MP loadout"></div>
+    </div>
     <div style="font-size:.75rem;color:var(--text-muted);margin-top:12px;margin-bottom:4px;" data-i18n="mp_players">玩家列表：</div>
     <div id="mp-player-list" style="max-height:180px;overflow-y:auto;"></div>
 
     <div id="mp-bots-row" style="margin-top:12px;">
-      <label style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;border:1.5px solid var(--accent);border-radius:10px;background:rgba(0,243,255,.07);font-family:var(--font-cyber);letter-spacing:.08em;flex-wrap:wrap;">
+      <div class="mp-control-row">
         <span data-i18n="mp_ai_count">🤖 AI 數量</span>
-        <select id="mp-ai-count" style="background:#0f172a;color:#fff;border:1.5px solid var(--accent);padding:8px 10px;border-radius:8px;font-family:inherit;font-weight:900;min-height:40px;">
-          <option value="auto" data-i18n="mp_ai_auto">自動（補滿 3v3）</option>
-          <option value="0">0</option><option value="1">1</option><option value="2">2</option>
-          <option value="3">3</option><option value="4">4</option><option value="5">5</option>
-        </select>
-      </label>
+        <div id="mp-ai-count" class="neon-segmented mp-segmented" data-value="auto" role="group" aria-label="AI count"></div>
+      </div>
     </div>
 
     <div style="margin-top:10px;display:grid;gap:8px;">
-      <label style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;border:1.5px solid var(--purple);border-radius:10px;background:rgba(184,41,255,.07);font-family:var(--font-cyber);flex-wrap:wrap;">
+      <div class="mp-control-row mp-mode-row">
         <span data-i18n="mp_mode">⚔️ 模式</span>
-        <select id="mp-game-mode" style="background:#0f172a;color:#fff;border:1.5px solid var(--purple);padding:8px 10px;border-radius:8px;font-family:inherit;font-weight:900;min-height:40px;">
-          <option value="classic" data-i18n="mp_mode_classic">經典（小怪+PVP）</option>
-          <option value="pvp" data-i18n="mp_mode_pvp">純PVP（無小怪·擊殺得分）</option>
-        </select>
-      </label>
-      <label style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;border:1.5px solid var(--warning);border-radius:10px;background:rgba(255,238,0,.06);font-family:var(--font-cyber);cursor:pointer;">
-        <input type="checkbox" id="mp-afk-disable" style="width:20px;height:20px;accent-color:var(--warning);">
+        <div id="mp-game-mode" class="neon-segmented mp-segmented" data-value="classic" role="group" aria-label="Game mode"></div>
+      </div>
+      <div class="mp-control-row mp-toggle-row">
         <span data-i18n="mp_afk_disable">🚫 整局禁用 AFK</span>
-      </label>
-      <label style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;border:1.5px solid var(--danger);border-radius:10px;background:rgba(255,0,85,.06);font-family:var(--font-cyber);cursor:pointer;">
-        <input type="checkbox" id="mp-allow-god" style="width:20px;height:20px;accent-color:var(--danger);">
+        <div id="mp-afk-disable" class="neon-toggle" data-checked="" role="switch" aria-checked="false" aria-label="Disable AFK"></div>
+      </div>
+      <div class="mp-control-row mp-toggle-row mp-god-row">
         <span data-i18n="mp_allow_god">⚡ 允許客機 GOD（房主決定）</span>
-      </label>
+        <div id="mp-allow-god" class="neon-toggle" data-checked="" role="switch" aria-checked="false" aria-label="Allow GOD"></div>
+      </div>
     </div>
     <div id="mp-host-controls" class="hidden btn-row" style="margin-top:14px;">
       <button type="button" class="action-btn btn-success" id="mp-start-btn" data-i18n="mp_start">▶️ 開始對戰</button>
@@ -707,54 +808,43 @@
   <div class="panel" style="max-width:520px;">
     <button type="button" class="close-x-btn" data-close="diy-overlay">✕</button>
     <h2 style="color:var(--accent);margin-bottom:4px;" data-i18n="diy_title">🎨 賽博 DIY 工坊</h2>
-    <p class="sub" data-i18n="diy_sub2">自訂彈幕、炮塔外觀與戰鬥按鍵</p>
+    <p class="sub" data-i18n="diy_sub2">自訂彈幕外觀與戰鬥按鍵</p>
     <div class="diy-tabs">
-      <div class="diy-tab active" data-diytab="weapon" data-i18n="diy_tab_wpn">💥 彈幕設定</div>
-      <div class="diy-tab" data-diytab="turret" data-i18n="diy_tab_turret">🗼 炮塔造型</div>
+      <div class="diy-tab active" data-diytab="weapon" data-i18n="diy_tab_wpn">⬢ 彈幕設定</div>
       <div class="diy-tab" data-diytab="buttons" data-i18n="diy_tab_buttons">⬢ 按鍵佈局</div>
     </div>
     <div id="diy-panel-weapon">
-      <div class="setting-row"><span data-i18n="diy_bullet_shape">彈幕形狀</span>
-        <select id="diy-bullet-shape" style="background:#0f172a;color:#fff;border:1px solid var(--accent);padding:5px 8px;border-radius:6px;font-family:inherit;">
-          <option value="CIRCLE" data-i18n="opt_energy_ball">能量球</option><option value="STAR" data-i18n="opt_shuriken">手裏劍</option><option value="HEART" data-i18n="opt_heart">霓虹心</option><option value="DIAMOND" data-i18n="opt_crystal">晶體刃</option><option value="LASER" data-i18n="opt_laser">激光束</option>
-        </select></div>
-      <div class="setting-row"><span data-i18n="diy_bullet_color">彈幕顏色</span><input type="color" id="diy-bullet-color" value="#00f3ff" style="width:46px;height:30px;border:none;background:transparent;cursor:pointer;"></div>
-      <div class="setting-row"><span data-i18n="diy_bullet_traj">彈道軌跡</span>
-        <select id="diy-bullet-traj" style="background:#0f172a;color:#fff;border:1px solid var(--accent);padding:5px 8px;border-radius:6px;font-family:inherit;">
-          <option value="STRAIGHT" data-i18n="opt_straight">直線直射</option><option value="WAVE" data-i18n="opt_wave">正弦波浪</option><option value="SPIRAL" data-i18n="opt_spiral">螺旋擴散</option>
-        </select></div>
-      <div class="setting-row"><span><span data-i18n="diy_bullet_size">彈體大小</span> (<span id="diy-bsize-val">1.0x</span>)</span><input type="range" id="diy-bsize-slider" min="0.6" max="2.2" step="0.2" value="1.0"></div>
-    </div>
-    <div id="diy-panel-turret" class="hidden">
-      <div class="setting-row"><span data-i18n="diy_turret_shape">炮塔底座幾何</span>
-        <select id="diy-turret-shape" style="background:#0f172a;color:#fff;border:1px solid var(--accent);padding:5px 8px;border-radius:6px;font-family:inherit;">
-          <option value="HEX" data-i18n="opt_hex">六角蜂巢</option><option value="OCTA" data-i18n="opt_octa">八角重裝</option><option value="TRI" data-i18n="opt_tri">三角稜鏡</option>
-        </select></div>
-      <div class="setting-row"><span data-i18n="diy_turret_color">炮塔主題色</span><input type="color" id="diy-turret-color" value="#00ff9d" style="width:46px;height:30px;border:none;background:transparent;cursor:pointer;"></div>
-      <div style="margin-top:8px;background:rgba(4,6,12,.9);border:1px solid var(--border-subtle);border-radius:10px;padding:8px;text-align:center;">
-        <div style="font-size:.7rem;color:var(--accent);font-weight:800;margin-bottom:4px;" data-i18n="diy_preview">極簡 NEON 建築預覽</div>
-        <canvas id="diy-turret-preview-canvas" width="440" height="96" style="width:100%;max-width:440px;height:96px;margin:0 auto;border-radius:6px;"></canvas>
+      <div class="setting-row diy-control-row"><span data-i18n="diy_bullet_shape">彈幕形狀</span>
+        <div id="diy-bullet-shape" class="neon-segmented" data-value="CIRCLE" role="group" aria-label="Bullet shape"></div></div>
+      <div class="setting-row diy-control-row"><span data-i18n="diy_bullet_color">彈幕顏色</span>
+        <div id="diy-bullet-color" class="neon-swatches" data-value="#00f3ff" role="group" aria-label="Bullet color"></div></div>
+      <div class="setting-row diy-control-row"><span data-i18n="diy_bullet_traj">彈道軌跡</span>
+        <div id="diy-bullet-traj" class="neon-segmented" data-value="STRAIGHT" role="group" aria-label="Bullet trajectory"></div></div>
+      <div class="setting-row diy-control-row"><span><span data-i18n="diy_bullet_size">彈體大小</span> (<span id="diy-bsize-val">1.0x</span>)</span>
+        <div id="diy-bsize-slider" class="neon-slider" data-value="1" role="group" aria-label="Bullet size"></div></div>
+      <div class="diy-preview-wrap">
+        <div class="diy-preview-head"><span data-i18n="diy_preview">彈幕即時預覽</span><span class="diy-mp-note" data-i18n="diy_mp_note">聯機同步外觀 · 判定統一</span></div>
+        <canvas id="diy-preview-canvas" width="440" height="120" aria-label="DIY bullet preview"></canvas>
       </div>
     </div>
-
     <div id="diy-panel-buttons" class="hidden">
       <div class="section-label" data-i18n="layout_title">戰鬥按鍵自定義</div>
       <p class="sub" data-i18n="layout_sub">揀按鍵，調大小同位置，即時生效並自動儲存</p>
       <button type="button" class="action-btn btn-pink" id="layout-editor-btn" data-i18n="layout_editor" style="width:100%;margin-bottom:10px;">⬢ 進入佈局編輯（拖拉）</button>
       <div class="layout-controls">
         <label style="font-size:.78rem;font-weight:800;color:#a5fbff;" data-i18n="layout_select">選擇按鍵</label>
-        <select id="layout-btn-select"></select>
+        <div id="layout-btn-select" class="neon-segmented layout-chips" data-value="parry-btn" role="group" aria-label="Select button"></div>
         <div class="layout-row"><label data-i18n="layout_size">大小</label>
-          <input type="range" id="layout-size-slider" min="0.7" max="1.6" step="0.05" value="1">
+          <div id="layout-size-slider" class="neon-slider" data-value="1" role="group" aria-label="layout-size-slider"></div>
           <span class="layout-val" id="layout-size-val">1.00x</span></div>
         <div class="layout-row"><label data-i18n="layout_x">左右位置 (X)</label>
-          <input type="range" id="layout-x-slider" min="-900" max="900" step="2" value="0">
+          <div id="layout-x-slider" class="neon-slider" data-value="0" role="group" aria-label="layout-x-slider"></div>
           <span class="layout-val" id="layout-x-val">0</span></div>
         <div class="layout-row"><label data-i18n="layout_y">上下位置 (Y)</label>
-          <input type="range" id="layout-y-slider" min="-900" max="900" step="2" value="0">
+          <div id="layout-y-slider" class="neon-slider" data-value="0" role="group" aria-label="layout-y-slider"></div>
           <span class="layout-val" id="layout-y-val">0</span></div>
         <div class="layout-row"><label data-i18n="layout_opacity">透明度</label>
-          <input type="range" id="layout-opacity-slider" min="0.25" max="1" step="0.05" value="1">
+          <div id="layout-opacity-slider" class="neon-slider" data-value="1" role="group" aria-label="layout-opacity-slider"></div>
           <span class="layout-val" id="layout-opacity-val">100%</span></div>
         <button type="button" class="action-btn btn-secondary" id="layout-reset-btn" data-i18n="layout_reset">↺ 重置所有按鍵佈局</button>
         <div id="layout-msg" style="font-size:.72rem;color:var(--success);min-height:14px;"></div>
@@ -830,7 +920,7 @@
 
 <div id="levelup-overlay" class="overlay modal-overlay hidden">
   <div class="panel" style="max-width:600px;">
-    <button type="button" class="close-x-btn" id="levelup-skip-x" title="略過" data-i18n-title="lvl_skip_title">✕</button>
+    <button type="button" class="close-x-btn levelup-auto-pick" id="levelup-skip-x" title="Auto-pick first upgrade / 自動揀第一個" aria-label="Auto-pick first upgrade / 自動揀第一個" data-auto-pick="1">⬢</button>
     <h2 style="color:var(--purple);text-align:center;" data-i18n="lvl_title">⚡ 系統升級</h2>
     <p class="sub" style="text-align:center;" data-i18n="lvl_sub">三選一戰術模組強化</p>
     <div class="grid" id="upgrade-choices"></div>
@@ -911,12 +1001,17 @@
     <button type="button" class="close-x-btn" data-close="help-overlay">✕</button>
     <h2 style="color:var(--accent);margin-bottom:6px;" data-i18n="help_title">❓ 操作指南</h2>
     <div class="help-list">
-      <div data-i18n="help_1">⌖ <strong>手動瞄準開火：</strong>WASD 移動，滑鼠瞄準＋按住左鍵開火；觸控雙搖桿第二指開火；F/K 向移動方向開火。自動只限 AFK。</div>
-      <div data-i18n="help_2" class="hidden">⬢ <strong>建造模式（Promo 專屬）：</strong>兌換優惠碼後先顯示建造按鈕，選取建築後點地面放置。</div>
-      <div data-i18n="help_3">📡 <strong>座標傳送 (WARP)：</strong>點 WARP 或按 Space 開啟九宮格，選 Xi + Zj 瞬移到對應星區，附短暫無敵。</div>
-      <div data-i18n="help_4">⛨ <strong>完美格擋 (PARRY)：</strong>J / PARRY，窗口內受擊＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY/WARP 冷卻。</div>
-      <div data-i18n="help_5">⚡ <strong>NOVA：</strong>E 鍵釋放超新星震波清彈幕。</div>
-      <div data-i18n="help_6">🌐 <strong>多人對戰：</strong>主選單 → 🌐 聯機 → 創建/加入房間 → 選陣營 → 主機開始。</div>
+      <div class="help-item" data-i18n="help_goal">◎ <strong>目標：</strong>單機捱過一波波敵機，每 5 波打 Boss；升級揀三選一技能，賺星幣強化戰機。聯機 5 分鐘內擊殺最多嘅隊伍贏。</div>
+      <div class="help-item" data-i18n="help_1">⌖ <strong>手動瞄準開火：</strong>WASD 移動，滑鼠瞄準＋按住左鍵開火；觸控雙搖桿第二指開火；F/K 向移動方向開火。自動只限 AFK。</div>
+      <div class="help-item" data-i18n="help_3">◎ <strong>座標傳送 (WARP)：</strong>點 WARP 或按 Space 開啟九宮格，選 Xi + Zj 瞬移到對應星區，附短暫無敵。</div>
+      <div class="help-item" data-i18n="help_4">⛨ <strong>完美格擋 (PARRY)：</strong>J / PARRY，窗口內受擊＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY/WARP 冷卻。</div>
+      <div class="help-item" data-i18n="help_5">✦ <strong>NOVA：</strong>E 鍵釋放超新星震波清彈幕。</div>
+      <div class="help-item" data-i18n="help_6">◎ <strong>多人對戰：</strong>主選單 → 聯機 → 創建/加入房間 → 選陣營 → 主機開始，5 分鐘擊殺最多贏。</div>
+      <div class="help-item" data-i18n="help_growth">⬢ <strong>成長：</strong>主選單揀機體；永久強化有上限，可以 ×1 或 ×10 一次買多級；抽獎重複機體升命座 C1–C6。</div>
+      <div class="help-item" data-i18n="help_pick3">✦ <strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加，戰鬥效果即刻睇到。</div>
+      <div class="help-item" data-i18n="help_afk">◐ <strong>AFK 託管：</strong>撳 AUTO 自動移動、瞄準、開火同用技能；離線收益最多 12 小時。</div>
+      <div class="help-item" data-i18n="help_ach">♛ <strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領。</div>
+      <div class="help-item" data-i18n="help_diy">⬢ <strong>DIY：</strong>改彈幕形狀、顏色、軌跡同大小，聯機同步外觀（判定不變）；按鍵可拖拉調大小透明度。</div>
     </div>
     <div class="btn-row"><button type="button" class="action-btn" data-close="help-overlay" data-i18n="btn_got_it">明白！</button></div>
   </div>
@@ -941,8 +1036,8 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-serverauth60hz1"; // bump on every release: busts SW + CDN cache for all game JS
-  var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-build.js", "ui.js", "main.js"];
+  var VERSION = "20261213-bigupdate1"; // bump on every release: busts SW + CDN cache for all game JS
+  var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
     return new Promise(function (res, rej) {

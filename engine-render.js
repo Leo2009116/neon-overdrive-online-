@@ -1,6 +1,9 @@
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine-render.js
 // 小地圖 + 主渲染，由 engine.js 拆出
+// Draw order: world -> enemies/player -> player bullets -> VFX
+// (particles/shockwaves/lightning/trails/motes/muzzle/orbitals/
+// drones) -> enemyBullets (last, readable) -> floatTexts.
 // ============================================================
 
 function drawMinimap() {
@@ -25,10 +28,6 @@ function drawMinimap() {
     ctx.beginPath(); ctx.moveTo(x0, y0 + p); ctx.lineTo(x0 + size, y0 + p); ctx.stroke();
   }
 
-  buildings.forEach(b => {
-    ctx.fillStyle = getBuildingAccentColor(b.type, SaveSys.data.diy.turretColor);
-    ctx.fillRect(x0 + b.x * k - 1.5, y0 + b.y * k - 1.5, 3, 3);
-  });
   obstacles.forEach(o => {
     ctx.fillStyle = "rgba(255,128,255,.6)";
     ctx.beginPath();
@@ -51,6 +50,228 @@ function drawMinimap() {
   ctx.restore();
 }
 
+// --- Combat VFX renderers (pools live in engine.js) ---
+function drawTrailSegs(inView, glowOn) {
+  if (typeof trailSegs === "undefined") return;
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const t of trailSegs) {
+    if (!inView((t.x1 + t.x2) / 2, (t.y1 + t.y2) / 2)) continue;
+    const a = Math.max(0, Math.min(1, t.life));
+    if (glowOn) {
+      ctx.globalAlpha = a * 0.3;
+      ctx.strokeStyle = t.color;
+      ctx.lineWidth = (t.width || 2) * 2.6;
+      ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke();
+    }
+    ctx.globalAlpha = a * 0.9;
+    ctx.strokeStyle = t.color;
+    ctx.lineWidth = t.width || 2;
+    ctx.beginPath(); ctx.moveTo(t.x1, t.y1); ctx.lineTo(t.x2, t.y2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLightningBolts(glowOn) {
+  if (typeof lightningBolts === "undefined") return;
+  ctx.save();
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  for (const bolt of lightningBolts) {
+    if (!bolt.pts || bolt.pts.length < 2) continue;
+    const a = Math.max(0, Math.min(1, (bolt.life || 0) / 6));
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(bolt.pts[0].x, bolt.pts[0].y);
+      for (let i = 1; i < bolt.pts.length; i++) ctx.lineTo(bolt.pts[i].x, bolt.pts[i].y);
+    };
+    if (glowOn) {
+      ctx.globalAlpha = a * 0.35;
+      ctx.strokeStyle = bolt.color || "#00f3ff";
+      ctx.lineWidth = 6;
+      path(); ctx.stroke();
+    }
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = bolt.color || "#00f3ff";
+    ctx.lineWidth = 2.4;
+    path(); ctx.stroke();
+    ctx.globalAlpha = a * 0.95;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.1;
+    path(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawVampMotes(glowOn) {
+  if (typeof vampMotes === "undefined" || !player) return;
+  ctx.save();
+  for (const m of vampMotes) {
+    const f = Math.max(0, Math.min(1, m.t / (m.dur || 1)));
+    const e = f * f * (3 - 2 * f); // smoothstep ease
+    // Quadratic Bezier: kill point -> bent midpoint -> player.
+    const mx = (m.sx + player.x) / 2, my = (m.sy + player.y) / 2;
+    const dx = player.x - m.sx, dy = player.y - m.sy;
+    const len = Math.hypot(dx, dy) || 1;
+    const cxp = mx + (-dy / len) * (m.bend || 0);
+    const cyp = my + (dx / len) * (m.bend || 0);
+    const at = tt => ({
+      x: (1 - tt) * (1 - tt) * m.sx + 2 * (1 - tt) * tt * cxp + tt * tt * player.x,
+      y: (1 - tt) * (1 - tt) * m.sy + 2 * (1 - tt) * tt * cyp + tt * tt * player.y
+    });
+    const pos = at(e);
+    const prev = at(Math.max(0, e - 0.09));
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = m.color || "#ff2e63";
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(pos.x, pos.y); ctx.stroke();
+    if (glowOn) {
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = m.color || "#ff2e63";
+      ctx.beginPath(); ctx.arc(pos.x, pos.y, (m.size || 3) * 2.1, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = m.color || "#ff2e63";
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, m.size || 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, (m.size || 3) * 0.42, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawMuzzleFlashes(glowOn) {
+  if (typeof muzzleFlashes === "undefined") return;
+  ctx.save();
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const m of muzzleFlashes) {
+    const a = Math.max(0, Math.min(1, m.life));
+    const sc = (m.scale || 1) * (0.8 + (1 - a) * 0.55);
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(m.angle || 0);
+    ctx.scale(sc, sc);
+    for (let k = 0; k < 2; k++) {
+      const ox = 4 + k * 7;
+      const w = 9 - k * 2.5;
+      if (glowOn) {
+        ctx.globalAlpha = a * 0.35;
+        ctx.strokeStyle = m.color || "#ffee00";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(ox, -w); ctx.lineTo(ox + 7, 0); ctx.lineTo(ox, w);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = k === 0 ? "#ffffff" : (m.color || "#ffee00");
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(ox, -w); ctx.lineTo(ox + 7, 0); ctx.lineTo(ox, w);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawOrbitals(glowOn) {
+  if (!player || !(player.orbitals > 0)) return;
+  const R = 62;
+  ctx.save();
+  // Dashed orbit ring.
+  ctx.globalAlpha = glowOn ? 0.4 : 0.25;
+  ctx.strokeStyle = "#00ff9d";
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([6, 8]);
+  ctx.lineDashOffset = -performance.now() * 0.02;
+  ctx.beginPath(); ctx.arc(player.x, player.y, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < player.orbitals; i++) {
+    const ang = player.orbitalAngle + (i * Math.PI * 2) / player.orbitals;
+    const ox = player.x + Math.cos(ang) * R;
+    const oy = player.y + Math.sin(ang) * R;
+    const blade = Math.max(12, 12 + player.orbitals); // visual min 12
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(ang + Math.PI / 2); // crescent sweeps tangentially
+    ctx.beginPath();
+    ctx.moveTo(0, -blade);
+    ctx.quadraticCurveTo(blade * 0.72, 0, 0, blade);
+    ctx.quadraticCurveTo(blade * 0.18, 0, 0, -blade);
+    ctx.closePath();
+    ctx.fillStyle = "#06351f";
+    ctx.fill();
+    if (glowOn) {
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = "#00ff9d";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = "#00ff9d";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(blade * 0.22, 0, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawDrones(glowOn) {
+  if (!player || !(player.droneLvl > 0)) return;
+  const shown = Math.min(4, player.droneLvl);
+  const tierPips = Math.min(3, Math.ceil(player.droneLvl / 4));
+  ctx.save();
+  for (let dn = 0; dn < shown; dn++) {
+    const da = player.droneAngle + (dn * Math.PI * 2) / shown;
+    const dx = player.x + Math.cos(da) * 45;
+    const dy = player.y + Math.sin(da) * 45;
+    // Link line back to the ship.
+    ctx.globalAlpha = 0.18;
+    ctx.strokeStyle = "#ffee00";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(dx, dy); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.rotate(da);
+    // Hex mini-ship hull.
+    drawPolygonPath(ctx, 6, 9.5, 0);
+    ctx.fillStyle = "#060a14";
+    ctx.fill();
+    if (glowOn) {
+      ctx.globalAlpha = 0.3;
+      ctx.strokeStyle = "#ffee00";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = "#ffee00";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    // Nose + muzzle dot.
+    ctx.beginPath();
+    ctx.moveTo(11, 0); ctx.lineTo(2, -4.5); ctx.lineTo(2, 4.5);
+    ctx.closePath();
+    ctx.fillStyle = "#ffee00";
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(11.5, 0, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // Tier pips under the drone.
+    ctx.fillStyle = "#ffee00";
+    for (let p = 0; p < tierPips; p++) {
+      ctx.beginPath();
+      ctx.arc(dx + (p - (tierPips - 1) / 2) * 6, dy + 14, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function draw() {
   ctx.fillStyle = "#04060c";
   ctx.fillRect(0, 0, W, H);
@@ -60,6 +281,9 @@ function draw() {
     MP.draw();
     return;
   }
+
+  const qualityLow = typeof window !== "undefined" && window.__neonQuality === "low";
+  const glowOn = !!SaveSys.data.settings.neonGlow && !qualityLow;
 
   ctx.save();
 
@@ -73,6 +297,10 @@ function draw() {
     screenShake--;
   }
   ctx.translate(-camX, -camY);
+
+  // Viewport culling (90px margin) for entities/particles/bullets.
+  const inView = (x, y) =>
+    x >= camX - 90 && x <= camX + W + 90 && y >= camY - 90 && y <= camY + H + 90;
 
   ctx.save();
   ctx.strokeStyle = "rgba(0,243,255,.05)";
@@ -97,6 +325,7 @@ function draw() {
   ctx.restore();
 
   gems.forEach(g => {
+    if (!inView(g.x, g.y)) return;
     ctx.fillStyle = "rgba(0,0,0,.3)";
     ctx.beginPath();
     ctx.ellipse(g.x, g.y + g.r * 0.7, g.r * 0.9, g.r * 0.32, 0, 0, Math.PI * 2);
@@ -105,32 +334,18 @@ function draw() {
     ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2); ctx.fill();
   });
 
-  buildings.forEach(b => renderBuilding(ctx, b, SaveSys.data.diy.turretShape, SaveSys.data.diy.turretColor, !SaveSys.data.settings.neonGlow));
-  bullets.forEach(b => renderBulletShape(ctx, b));
-
-  enemyBullets.forEach(b => {
-    ctx.fillStyle = b.color || "#ff0055";
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.4, 0, Math.PI * 2); ctx.fill();
-  });
-
-  enemies.forEach(e => {
-    if (window.NeonDecor && window.NeonDecor.renderEnemy) {
-      window.NeonDecor.renderEnemy(ctx, e, !SaveSys.data.settings.neonGlow);
+  obstacles.forEach(o => {
+    if (!inView(o.x, o.y)) return;
+    if (window.NeonDecor?.renderObstacle) {
+      window.NeonDecor.renderObstacle(ctx, o, !glowOn);
     } else {
-      ctx.fillStyle = e.color;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
-    }
-    if (e.hp < e.maxHp) {
-      ctx.fillStyle = "rgba(0,0,0,.5)";
-      ctx.fillRect(e.x - 10, e.y - e.r - 8, 20, 3);
-      ctx.fillStyle = "#ff0055";
-      ctx.fillRect(e.x - 10, e.y - e.r - 8, 20 * (e.hp / e.maxHp), 3);
+      ctx.fillStyle = "rgba(255,128,255,.35)";
+      ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2); ctx.fill();
     }
   });
 
   afterimages.forEach(a => {
+    if (!inView(a.x, a.y)) return;
     ctx.save();
     ctx.translate(a.x, a.y); ctx.rotate(a.angle);
     ctx.globalAlpha = a.alpha;
@@ -140,9 +355,25 @@ function draw() {
     ctx.restore();
   });
 
+  enemies.forEach(e => {
+    if (!inView(e.x, e.y)) return;
+    if (window.NeonDecor && window.NeonDecor.renderEnemy) {
+      window.NeonDecor.renderEnemy(ctx, e, !glowOn);
+    } else {
+      ctx.fillStyle = e.color;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+    }
+    if (e.hp < e.maxHp) {
+      ctx.fillStyle = "rgba(0,0,0,.5)";
+      ctx.fillRect(e.x - 10, e.y - e.r - 8, 20, 3);
+      ctx.fillStyle = "#ff0055";
+      ctx.fillRect(e.x - 10, e.y - e.r - 8, 20 * Math.max(0, e.hp / e.maxHp), 3);
+    }
+  });
+
   const currentSkin = getSelectedSkinObj();
   if (window.NeonDecor && window.NeonDecor.renderPlayerShip) {
-    window.NeonDecor.renderPlayerShip(ctx, player, currentSkin, SaveSys.data.diy, !SaveSys.data.settings.neonGlow, player.dashActive > 0);
+    window.NeonDecor.renderPlayerShip(ctx, player, currentSkin, SaveSys.data.diy, !glowOn, player.dashActive > 0);
   } else {
     ctx.save();
     ctx.translate(player.x, player.y); ctx.rotate(player.angle);
@@ -164,58 +395,72 @@ function draw() {
     ctx.restore();
   }
 
-  if (player.orbitals > 0) {
-    for (let i = 0; i < player.orbitals; i++) {
-      const ang = player.orbitalAngle + (i * Math.PI * 2) / player.orbitals;
-      const ox = player.x + Math.cos(ang) * 62;
-      const oy = player.y + Math.sin(ang) * 62;
-      ctx.fillStyle = "#00ff9d";
-      ctx.beginPath(); ctx.arc(ox, oy, 4, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-  if (player.droneLvl > 0) {
-    const dx = player.x + Math.cos(player.droneAngle) * 45;
-    const dy = player.y + Math.sin(player.droneAngle) * 45;
-    ctx.fillStyle = "#ffee00";
-    ctx.beginPath(); ctx.arc(dx, dy, 6, 0, Math.PI * 2); ctx.fill();
-  }
+  // Player bullets (trail/glow drop out on low quality / glow off).
+  const bulletOpts = { lowGlow: !glowOn, quality: qualityLow ? "low" : "high" };
+  bullets.forEach(b => {
+    if (!inView(b.x, b.y)) return;
+    renderBulletShape(ctx, b, bulletOpts);
+  });
 
+  // --- VFX layer, all before enemy bullets ---
   particles.forEach(p => {
+    if (!inView(p.x, p.y)) return;
     ctx.fillStyle = p.color;
-    ctx.globalAlpha = p.life;
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
     ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1;
   });
   shockwaves.forEach(s => {
+    if (!inView(s.x, s.y)) return;
+    if (glowOn) {
+      ctx.strokeStyle = s.color;
+      ctx.globalAlpha = Math.max(0, Math.min(1, s.alpha)) * 0.3;
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke();
+    }
     ctx.strokeStyle = s.color;
-    ctx.globalAlpha = s.alpha;
+    ctx.globalAlpha = Math.max(0, Math.min(1, s.alpha));
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
   });
+  drawLightningBolts(glowOn);
+  drawTrailSegs(inView, glowOn);
+  drawVampMotes(glowOn);
+  drawMuzzleFlashes(glowOn);
+  drawOrbitals(glowOn);
+  drawDrones(glowOn);
+
+  // Enemy bullets last among entities: dark outline + hot core so
+  // they stay readable over every VFX layer.
+  enemyBullets.forEach(b => {
+    if (!inView(b.x, b.y)) return;
+    if (glowOn) {
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = b.color || "#ff0055";
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = b.color || "#ff0055";
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(4,6,12,.85)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.42, 0, Math.PI * 2); ctx.fill();
+  });
+
   floatTexts.forEach(f => {
+    if (!inView(f.x, f.y)) return;
     ctx.fillStyle = f.color;
-    ctx.globalAlpha = f.life;
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
     ctx.font = "700 13px 'Share Tech Mono', Orbitron, 'Noto Sans TC', monospace";
     ctx.textAlign = "center";
-    ctx.shadowColor = f.color; ctx.shadowBlur = 9;
+    if (glowOn) { ctx.shadowColor = f.color; ctx.shadowBlur = 9; }
     ctx.fillText(f.txt, f.x, f.y);
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
   });
-
-  if (isBuildUnlocked() && selectedBuildingType && mouseWorldPos.active && !touchJoy.active) {
-    ctx.globalAlpha = 0.5;
-    renderBuilding(ctx, {
-      x: mouseWorldPos.x, y: mouseWorldPos.y, hp: 100, maxHp: 100, r: 20,
-      type: selectedBuildingType, tick: 0, aimAngle: 0, hitFlash: 0
-    }, SaveSys.data.diy.turretShape, SaveSys.data.diy.turretColor, true);
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = "rgba(0,255,157,.3)";
-    ctx.beginPath();
-    ctx.arc(mouseWorldPos.x, mouseWorldPos.y, getBuildingRange(selectedBuildingType), 0, Math.PI * 2);
-    ctx.stroke();
-  }
 
   ctx.restore();
 

@@ -13,11 +13,12 @@ let slowmoTick = 0;
 let slowmoUntil = 0; // wall-clock watchdog: slowmo can never outlive this
 let timeScale = 1;
 
-let selectedBuildingType = null;
-let buildCoins = 100;
-let buildingsBuiltThisRun = 0;
-let buildings = [];
 let currentChoices = [];
+let choosingUpgrade = false;
+let upgradeLockoutUntil = 0;
+// Combat VFX pools (visual only, capped): ricochet/pierce trails,
+// vamp leech motes flying to the player, muzzle chevron flashes.
+let trailSegs = [], vampMotes = [], muzzleFlashes = [];
 
 const touchJoy = { active: false, id: null, startX: 0, startY: 0, curX: 0, curY: 0, dx: 0, dy: 0 };
 // Manual firing: mouse hold / second touch (twin-stick) / F-K keys. AFK is the only auto-fire.
@@ -32,27 +33,6 @@ function resetJoystick() {
 function resetManualFire() {
   manualFire.mouse = false; manualFire.touchId = null; manualFire.dx = 0; manualFire.dy = 0;
 }
-// Build mode is promo-only: hidden in normal play AND in god panel without promo.
-function isBuildUnlocked() {
-  return typeof GodMode !== "undefined" && GodMode.isPromoActive();
-}
-function syncBuildModeVisibility() {
-  const unlocked = isBuildUnlocked();
-  const inRun = ["PLAY", "PAUSE", "LEVEL_UP"].includes(state);
-  const wrap = document.getElementById("build-fab-wrap");
-  if (wrap) wrap.classList.toggle("hidden", !(unlocked && inRun));
-  document.querySelectorAll(".build-god-row").forEach(el => el.classList.toggle("hidden", !unlocked));
-  const help2 = document.querySelector('[data-i18n="help_2"]');
-  if (help2) help2.classList.toggle("hidden", !unlocked);
-  if (unlocked && typeof buildRadial === "function") buildRadial();
-  if (!unlocked) {
-    selectedBuildingType = null;
-    document.querySelectorAll(".radial-slot").forEach(slot => slot.classList.remove("selected"));
-    const radial = document.getElementById("build-radial");
-    if (radial) { radial.classList.add("hidden"); radial.classList.remove("open"); }
-    if (typeof radialOpen !== "undefined") radialOpen = false;
-  }
-}
 function updateSkillCdOverlays() {
   if (!player) return;
   const setH = (id, pct) => { const e = document.getElementById(id); if (e) e.style.height = Math.max(0, Math.min(100, pct)) + "%"; };
@@ -66,7 +46,7 @@ function updateSkillCdOverlays() {
 }
 
 function isPointInsideHud(clientX, clientY) {
-  const hudEls = document.querySelectorAll("#hud .hud-group, #active-skills-hud, #god-panel, #god-penalty-banner, #build-fab-wrap, #build-radial, #mp-hud");
+  const hudEls = document.querySelectorAll("#hud .hud-group, #active-skills-hud, #god-panel, #god-penalty-banner, #mp-hud");
   for (let i = 0; i < hudEls.length; i++) {
     const el = hudEls[i];
     if (!el.classList.contains("hidden") && el.offsetParent !== null) {
@@ -87,19 +67,11 @@ window.addEventListener("keydown", e => {
   if (e.code === "Space") { e.preventDefault(); if (!e.repeat) openTeleportGrid(); }
   if (e.code === "KeyJ") { e.preventDefault(); if (!e.repeat) ParrySys.start(); }
   if (e.code === "KeyE") { e.preventDefault(); if (!e.repeat) triggerOverdriveBurst(); }
-  if (e.code === "Escape" && selectedBuildingType) selectBuildSlot(selectedBuildingType);
-
-  const mapKey = { Digit1: "TURRET", Digit2: "TESLA", Digit3: "HEAL", Digit4: "MINER", Digit5: "WALL", Digit6: "VORTEX" };
-  if (mapKey[e.code] && isBuildUnlocked()) selectBuildSlot(mapKey[e.code]);
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });
 window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; resetManualFire(); resetJoystick(); });
 
-canvas.addEventListener("contextmenu", e => {
-  e.preventDefault();
-  if (typeof MP !== "undefined" && MP.active) return;
-  if (selectedBuildingType) selectBuildSlot(selectedBuildingType);
-});
+canvas.addEventListener("contextmenu", e => { e.preventDefault(); });
 canvas.addEventListener("mousemove", e => {
   if (typeof MP !== "undefined" && MP.active) return;
   if (!player) return;
@@ -112,7 +84,7 @@ canvas.addEventListener("mousemove", e => {
 canvas.addEventListener("mousedown", e => {
   if (typeof MP !== "undefined" && MP.active) return;
   if (state !== "PLAY") return;
-  if (e.button === 2) { if (selectedBuildingType) selectBuildSlot(selectedBuildingType); return; }
+  if (e.button === 2) return;
   if (e.button !== 0) return;
   if (isPointInsideHud(e.clientX, e.clientY)) return;
   AudioSys.init();
@@ -120,10 +92,6 @@ canvas.addEventListener("mousedown", e => {
   mouseWorldPos.x = clampToMap(wPos.x, 24);
   mouseWorldPos.y = clampToMap(wPos.y, 24);
   mouseWorldPos.active = true;
-  if (selectedBuildingType && player && isBuildUnlocked()) {
-    tryBuildAt(wPos.x, wPos.y);
-    return;
-  }
   manualFire.mouse = true;
 });
 window.addEventListener("mousemove", e => {
@@ -143,12 +111,6 @@ canvas.addEventListener("touchstart", e => {
   AudioSys.init();
   for (const tTouch of e.changedTouches) {
     if (isPointInsideHud(tTouch.clientX, tTouch.clientY)) continue;
-    if (selectedBuildingType && player && isBuildUnlocked()) {
-      e.preventDefault();
-      const wPos = screenToWorld(tTouch.clientX, tTouch.clientY);
-      tryBuildAt(wPos.x, wPos.y);
-      return;
-    }
     if (!touchJoy.active) {
       e.preventDefault();
       touchJoy.active = true; touchJoy.id = tTouch.identifier;
@@ -193,52 +155,6 @@ const endTouch = e => {
 window.addEventListener("touchend", endTouch);
 window.addEventListener("touchcancel", endTouch);
 
-function updateBuildCoinsUI() {
-  const el = document.getElementById("build-coins-txt");
-  if (el) el.textContent = buildCoins;
-}
-
-function selectBuildSlot(type) {
-  if (!isBuildUnlocked()) { selectedBuildingType = null; syncBuildModeVisibility(); return false; }
-  selectedBuildingType = selectedBuildingType === type ? null : type;
-  document.querySelectorAll(".radial-slot").forEach(slot => {
-    slot.classList.toggle("selected", slot.getAttribute("data-build") === selectedBuildingType);
-  });
-}
-
-function tryBuildAt(worldX, worldY) {
-  if (!isBuildUnlocked()) { selectedBuildingType = null; syncBuildModeVisibility(); return false; }
-  if (!selectedBuildingType || !player) return false;
-  if (buildings.length >= 80) { AudioSys.playHit(); return false; } // entity cap
-  if (buildings.some(b => Math.hypot(b.x - worldX, b.y - worldY) < 36)) {
-    AudioSys.playHit(); return false; // no stacking on one spot
-  }
-  const cost = GodMode.infiniteBuildCoins ? 0 : (BUILD_COSTS[selectedBuildingType] || 25);
-  if (buildCoins < cost && !GodMode.infiniteBuildCoins) {
-    AudioSys.playHit();
-    addFloatText(player.x, player.y - 25, (typeof t === "function" ? t("msg_build_coins") : "⚠️ Not enough build coins!"), "#ff0055");
-    updateBuildCoinsUI();
-    return;
-  }
-  if (!GodMode.infiniteBuildCoins) buildCoins -= cost;
-  buildingsBuiltThisRun++;
-  updateBuildCoinsUI();
-
-  const bx = clampToMap(worldX, 36);
-  const by = clampToMap(worldY, 36);
-  const maxHp = selectedBuildingType === "WALL" ? 450 : 140;
-  buildings.push({
-    x: bx, y: by, type: selectedBuildingType,
-    hp: maxHp, maxHp,
-    r: selectedBuildingType === "WALL" ? 24 : 20,
-    tick: 0, level: 1, aimAngle: -Math.PI / 2, recoil: 0, hitFlash: 0
-  });
-  AudioSys.playPowerup();
-  addParticles(bx, by, getBuildingAccentColor(selectedBuildingType, SaveSys.data.diy.turretColor), 8);
-  addFloatText(bx, by - 22, `+ ${selectedBuildingType}`, "#00ff9d");
-  if (buildingsBuiltThisRun >= 10) AchievementSys.unlock("master_builder");
-}
-
 function teleportTo(i, j) {
   if (!player || state !== "PLAY" || player.hp <= 0) return false;
   if (player.dashCd > 0 && !GodMode.zeroCooldown) {
@@ -279,11 +195,7 @@ function initRun() {
   const d = SaveSys.data;
   const skin = getSelectedSkinObj();
 
-  buildCoins = 150;
-  buildingsBuiltThisRun = 0;
-  buildings = [];
   obstacles = [];
-  updateBuildCoinsUI();
 
   const consLvl = typeof ConstellationSys !== "undefined" ? ConstellationSys.levelOf(skin.id, d) : 0;
   const fx = typeof ConstellationSys !== "undefined" ? ConstellationSys.effects(skin.id, consLvl)
@@ -307,27 +219,28 @@ function initRun() {
     dashCd: 0, dashMaxCd: Math.round(300 * fx.warpCdMult), dashActive: 0, hurtCd: 0,
     burstCd: 0, burstMaxCd: Math.round(420 * fx.novaCdMult),
     afterWarpTick: 0, aegisUsed: false, constTick: 0,
-    overdriveBuffTick: 0, magnetRadius: 150 + fx.magnetAdd, xp: 0, nextXp: 10, lvl: 1, pendingUpgrades: 0
+    overdriveBuffTick: 0, magnetRadius: 150 + fx.magnetAdd, xp: 0, nextXp: 10, lvl: 1, pendingUpgrades: 0,
+    upgradeCounts: {}, _heat: 0, _vampFloatAcc: 0, _vampFloatTick: 0, _orbitalSparkCd: []
   };
 
   bullets = []; enemyBullets = []; missiles = []; enemies = []; gems = [];
   supplyCrates = []; blackHoles = []; particles = []; floatTexts = [];
   shockwaves = []; lightningBolts = []; afterimages = [];
+  trailSegs = []; vampMotes = []; muzzleFlashes = [];
+  currentChoices = []; choosingUpgrade = false; upgradeLockoutUntil = 0;
   score = 0; runCoins = 0; bankedCoins = 0; wave = 1; waveTimer = 0; spawnTimer = 0; crateTimer = 0;
   revivedThisRun = false; doubledThisRun = false; returnToPause = false; resumePlayOnClose = false;
   GodMode.usedThisRun = !!(GodMode.invincible || GodMode.oneHitKill || GodMode.zeroCooldown ||
-    GodMode.globalMagnet || GodMode.infiniteCoins || GodMode.infiniteBuildCoins ||
+    GodMode.globalMagnet || GodMode.infiniteCoins ||
     GodMode.gachaGuarantee || GodMode.speedMult > 1 || GodMode.spawnMult > 1 ||
     GodMode.luckMult > 1 || GodMode.dmgMult > 1);
   ParrySys.active = 0; ParrySys.cd = 0;
   slowmoTick = 0; slowmoUntil = 0; timeScale = 1;
-  selectedBuildingType = null;
   resetJoystick();
   resetManualFire();
   if (typeof AfkSys !== "undefined" && AfkSys.autoBattle) AfkSys.setAutoBattle(false); // AFK never carries into a new run
 
   document.getElementById("hud")?.classList.remove("hidden");
-  syncBuildModeVisibility();
   document.getElementById("active-skills-hud")?.classList.remove("hidden");
   document.getElementById("boss-hud")?.classList.add("hidden");
 
@@ -447,6 +360,9 @@ function spawnEnemy(forceBoss = false) {
 
 function addParticles(x, y, color, count = 6) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  if (typeof window !== "undefined" && window.__neonQuality === "low") {
+    count = Math.max(count > 0 ? 1 : 0, Math.round(count * 0.5));
+  }
   if (particles.length > 220) particles.splice(0, particles.length - 220);
   for (let i = 0; i < count; i++) {
     const ang = Math.random() * Math.PI * 2;
@@ -455,6 +371,37 @@ function addParticles(x, y, color, count = 6) {
       x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
       life: 1, decay: 0.035 + Math.random() * 0.025, color, size: 2 + Math.random() * 2.5
     });
+  }
+  if (particles.length > 220) particles.splice(0, particles.length - 220);
+}
+
+// --- Combat VFX spawners (visual only; never affect hitbox/dmg) ---
+function pushTrailSeg(x1, y1, x2, y2, color, width = 2) {
+  trailSegs.push({ x1, y1, x2, y2, color: color || "#00f3ff", width, life: 1, decay: 0.07 });
+  if (trailSegs.length > 32) trailSegs.splice(0, trailSegs.length - 32);
+}
+function pushMuzzleFlash(x, y, angle, color, scale = 1) {
+  muzzleFlashes.push({ x, y, angle, color: color || "#ffee00", scale, life: 1, decay: 0.24 });
+  if (muzzleFlashes.length > 6) muzzleFlashes.splice(0, muzzleFlashes.length - 6);
+}
+// Leech motes arc from the kill point to the player; the +HP float is
+// aggregated and throttled to ~1/sec so vamp builds don't spam text.
+function spawnVampMotes(x, y, healed) {
+  if (!player || !(healed > 0)) return;
+  const n = Math.min(6, 2 + Math.ceil(healed));
+  for (let i = 0; i < n; i++) {
+    vampMotes.push({
+      sx: x + (Math.random() - 0.5) * 18, sy: y + (Math.random() - 0.5) * 18,
+      t: 0, dur: 24 + Math.random() * 14, bend: (Math.random() - 0.5) * 90,
+      color: "#ff2e63", size: 2.4 + Math.random() * 1.8
+    });
+  }
+  if (vampMotes.length > 24) vampMotes.splice(0, vampMotes.length - 24);
+  player._vampFloatAcc = (player._vampFloatAcc || 0) + healed;
+  if ((player._vampFloatTick || 0) <= 0) {
+    addFloatText(player.x, player.y - 30, "+" + Math.round(player._vampFloatAcc) + " HP", "#ff2e63");
+    player._vampFloatAcc = 0;
+    player._vampFloatTick = 60;
   }
 }
 
@@ -475,25 +422,102 @@ function triggerLevelUp() {
 
 function rollUpgradeChoices() {
   const box = document.getElementById("upgrade-choices");
+  if (!box || !player) return;
   box.innerHTML = "";
   const isEn = SaveSys.data.lang === "en";
-  currentChoices = RUN_UPGRADES.filter(u => u.id !== "turret_boost" || isBuildUnlocked())
-    .sort(() => Math.random() - 0.5).slice(0, 3);
-  currentChoices.forEach(u => {
+  if (!player.upgradeCounts) player.upgradeCounts = {};
+  // Fisher-Yates shuffle of the eligible pool (Rapid Fire drops out
+  // once fireDelay is already at/near the floor).
+  const pool = RUN_UPGRADES.filter(u =>
+    !(u.id === "Attack_spd" && player.fireDelay <= 4.01));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  currentChoices = pool.slice(0, 3);
+  // Pending count badge above the cards (created once, reused).
+  let pendingEl = document.getElementById("upgrade-pending-count");
+  if (!pendingEl && box.parentElement) {
+    pendingEl = document.createElement("div");
+    pendingEl.id = "upgrade-pending-count";
+    pendingEl.className = "upgrade-pending-count";
+    box.parentElement.insertBefore(pendingEl, box);
+  }
+  if (pendingEl) {
+    pendingEl.textContent = player.pendingUpgrades > 1
+      ? (isEn ? `PENDING UPGRADES ×${player.pendingUpgrades}` : `待選升級 ×${player.pendingUpgrades}`)
+      : "";
+    pendingEl.classList.toggle("hidden", !(player.pendingUpgrades > 1));
+  }
+  currentChoices.forEach((u, idx) => {
+    const accent = u.accent || "#00f3ff";
+    const stack = player.upgradeCounts[u.id] || 0;
+    const title = (isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
     const card = document.createElement("button");
     card.type = "button";
-    card.className = "card armory-card upgrade-card";
-    card.innerHTML = `<div><h3 class="shop-title">${(isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim()}</h3><p class="shop-desc" style="margin-left:0;">${isEn ? u.descEn : u.descZh}</p></div><div class="price" style="margin-left:0;color:var(--accent);">${t("upgrade_select")}</div>`;
-    card.onclick = () => { u.apply(player); finishLevelUpStep(); };
+    card.className = "card armory-card upgrade-card upgrade-card-in";
+    card.dataset.upgradeId = u.id;
+    card.style.setProperty("--card-accent", accent);
+    card.style.animationDelay = (idx * 70) + "ms";
+    card.innerHTML =
+      `<span class="tag upgrade-stack-tag" style="color:${accent};border-color:${accent};">Lv.${stack} \u2192 ${stack + 1}</span>` +
+      `<svg class="upgrade-icon" viewBox="0 0 24 24" fill="none" stroke="${accent}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${u.icon || ""}"/></svg>` +
+      `<div><h3 class="shop-title">${title}</h3><p class="shop-desc" style="margin-left:0;">${isEn ? u.descEn : u.descZh}</p></div>` +
+      `<div class="price" style="margin-left:0;color:${accent};">${t("upgrade_select")}</div>`;
+    card.onclick = () => chooseUpgrade(u);
     box.appendChild(card);
   });
 }
+
+// Single entry point for picking a card — the overlay X button also
+// routes here via chooseUpgrade(currentChoices[0]). Guarded against
+// double-clicks, stale choices and click-through into a reroll.
+function chooseUpgrade(u) {
+  if (state !== "LEVEL_UP" || !player || !u) return false;
+  if (choosingUpgrade) return false;
+  if (performance.now() < upgradeLockoutUntil) return false;
+  if (!currentChoices.includes(u)) return false;
+  choosingUpgrade = true;
+  currentChoices = [];
+  const accent = u.accent || "#00f3ff";
+  document.querySelectorAll("#upgrade-choices .upgrade-card").forEach(card => {
+    const picked = card.dataset.upgradeId === u.id;
+    card.classList.toggle("selected", picked);
+    card.disabled = true;
+    if (!picked) card.classList.add("dimmed");
+  });
+  try {
+    u.apply(player);
+    if (!player.upgradeCounts) player.upgradeCounts = {};
+    player.upgradeCounts[u.id] = (player.upgradeCounts[u.id] || 0) + 1;
+    // Pick feedback: ring + label at the ship (visible on return to
+    // PLAY, or behind the overlay while a reroll is pending).
+    const isEn = SaveSys.data.lang === "en";
+    const title = (isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
+    shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 96, color: accent, alpha: 0.95 });
+    addParticles(player.x, player.y, accent, 10);
+    addFloatText(player.x, player.y - 34,
+      `${title} Lv.${player.upgradeCounts[u.id]}`, accent);
+  } catch (err) {
+    // Never soft-lock the level-up overlay on a broken apply().
+    if (typeof console !== "undefined") console.warn("chooseUpgrade apply failed", err);
+  }
+  setTimeout(() => {
+    choosingUpgrade = false;
+    // Click-through lockout: applies to the rerolled cards too.
+    upgradeLockoutUntil = performance.now() + 300;
+    finishLevelUpStep();
+  }, 150);
+  return true;
+}
+window.chooseUpgrade = chooseUpgrade;
 
 function finishLevelUpStep() {
   if (state !== "LEVEL_UP" || !player) return;
   player.pendingUpgrades = Math.max(0, player.pendingUpgrades - 1);
   if (player.pendingUpgrades > 0) rollUpgradeChoices();
   else {
+    currentChoices = [];
     document.getElementById("levelup-overlay")?.classList.add("hidden");
     state = "PLAY";
     syncBodyStateAttr();
@@ -617,17 +641,18 @@ function handleEnemyDeath(e, index) {
   AchievementSys.unlock("first_blood");
   if (e.type === "BOSS") { AchievementSys.unlock("boss_slayer"); screenShake = 12; }
 
-  if (player.vampLvl > 0 && player.hp < player.maxHp) {
-    player.hp = Math.min(player.maxHp, player.hp + player.vampLvl * 1.5);
-  }
-  if (player.fx?.lifestealKill > 0) {
-    player.hp = Math.min(player.maxHp, player.hp + player.fx.lifestealKill);
+  const leechWant = (player.vampLvl > 0 ? player.vampLvl * 1.5 : 0) +
+    (player.fx?.lifestealKill > 0 ? player.fx.lifestealKill : 0);
+  if (leechWant > 0 && player.hp < player.maxHp) {
+    const healed = Math.min(player.maxHp - player.hp, leechWant);
+    if (healed > 0) {
+      player.hp += healed;
+      spawnVampMotes(e.x, e.y, healed);
+    }
   }
 
   const greedMult = 1 + (SaveSys.data.greedLvl || 0) * 0.2;
   const coinDrop = Math.max(1, Math.round((e.type === "BOSS" ? 45 : 3) * greedMult * (player.fx?.coinMult || 1)));
-  buildCoins += e.type === "BOSS" ? 30 : 2;
-  updateBuildCoinsUI();
 
   const gx = clampToMap(e.x, 8);
   const gy = clampToMap(e.y, 8);
@@ -660,11 +685,6 @@ function stepSimulation() {
   if (enemyBullets.length > 300) enemyBullets.splice(0, enemyBullets.length - 300);
   if (gems.length > 300) gems.splice(0, gems.length - 300);
   if (enemies.length > 140) enemies.splice(0, enemies.length - 140);
-
-  if (GodMode.infiniteBuildCoins) {
-    buildCoins = Math.max(buildCoins, 9999);
-    updateBuildCoinsUI();
-  }
 
   // slowmoTick is decremented once per frame in main.js gameLoop only.
   const ts = Number.isFinite(timeScale) ? Math.min(1, Math.max(0.1, timeScale)) : 1;
@@ -715,6 +735,15 @@ function stepSimulation() {
   if (player.burstCd > 0) player.burstCd--;
   if (player.overdriveBuffTick > 0) player.overdriveBuffTick--;
   if (player.afterWarpTick > 0) player.afterWarpTick--;
+  if (player._heat > 0) player._heat = Math.max(0, player._heat - 0.008);
+  if (player._vampFloatTick > 0) {
+    player._vampFloatTick--;
+    if (player._vampFloatTick <= 0 && player._vampFloatAcc > 0) {
+      addFloatText(player.x, player.y - 30,
+        "+" + Math.round(player._vampFloatAcc) + " HP", "#ff2e63");
+      player._vampFloatAcc = 0;
+    }
+  }
   const cfx = player.fx || {};
   if (cfx.regen > 0 && player.hp > 0 && player.hp < player.maxHp) {
     player.hp = Math.min(player.maxHp, player.hp + cfx.regen / 60);
@@ -780,28 +809,44 @@ function stepSimulation() {
     const baseAng = player.angle - ((count - 1) * spread) / 2;
     player.shotCount = (player.shotCount || 0) + 1;
     const forceCrit = !!(player.fx?.critEvery5 && player.shotCount % 5 === 0);
+    // Rapid Fire heat: sustained fire with Attack_spd stacks heats
+    // the barrels (visual tint only, decays in stepSimulation).
+    const spdStacks = player.upgradeCounts?.Attack_spd || 0;
+    if (spdStacks > 0) player._heat = Math.min(1, (player._heat || 0) + 0.07 + spdStacks * 0.03);
     for (let i = 0; i < count; i++) {
       const a = baseAng + i * spread;
+      const mxp = player.x + Math.cos(a) * 16, myp = player.y + Math.sin(a) * 16;
       bullets.push({
-        x: player.x + Math.cos(a) * 16, y: player.y + Math.sin(a) * 16,
+        x: mxp, y: myp,
         vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, baseAngle: a, speed: 11,
         r: 5 * (diy.bulletScale || 1), dmg: getEffectivePlayerDmg(),
         pierce: player.pierce, ricochet: player.ricochet,
+        pierce0: player.pierce, ricochet0: player.ricochet,
+        kind: "main", heat: player._heat || 0,
         color: diy.bulletColor || "#00f3ff", shape: diy.bulletShape || "CIRCLE",
         traj: diy.bulletTraj || "STRAIGHT", tick: 0,
         homing: player.fx?.homing || 0, forceCrit
       });
+      if (count > 1) pushMuzzleFlash(mxp, myp, a, diy.bulletColor || "#00f3ff", 1);
     }
   }
 
   const effDmg = getEffectivePlayerDmg();
   if (player.orbitals > 0) {
     player.orbitalAngle += 0.065;
+    if (!Array.isArray(player._orbitalSparkCd)) player._orbitalSparkCd = [];
     for (let i = 0; i < player.orbitals; i++) {
       const ang = player.orbitalAngle + (i * Math.PI * 2) / player.orbitals;
       const ox = player.x + Math.cos(ang) * 62, oy = player.y + Math.sin(ang) * 62;
+      if (player._orbitalSparkCd[i] > 0) player._orbitalSparkCd[i]--;
       for (const e of enemies) {
-        if (Math.hypot(e.x - ox, e.y - oy) < e.r + 12) e.hp -= effDmg * 0.22;
+        if (Math.hypot(e.x - ox, e.y - oy) < e.r + 12) {
+          e.hp -= effDmg * 0.22;
+          if (!(player._orbitalSparkCd[i] > 0)) {
+            player._orbitalSparkCd[i] = 10; // spark throttle per blade
+            addParticles(ox, oy, "#00ff9d", 2);
+          }
+        }
       }
     }
   }
@@ -820,8 +865,11 @@ function stepSimulation() {
         bullets.push({
           x: dx, y: dy, vx: Math.cos(ang) * 12, vy: Math.sin(ang) * 12,
           baseAngle: ang, speed: 12, r: 4, dmg: effDmg * 0.4,
-          pierce: 1, ricochet: 0, color: "#ffee00", shape: "CIRCLE", traj: "STRAIGHT", tick: 0
+          pierce: 1, ricochet: 0, pierce0: 1, ricochet0: 0,
+          kind: "drone", heat: 0,
+          color: "#ffee00", shape: "DIAMOND", traj: "STRAIGHT", tick: 0
         });
+        pushMuzzleFlash(dx, dy, ang, "#ffee00", 0.7);
       }
     }
   }
@@ -853,6 +901,15 @@ function stepSimulation() {
       b.y += Math.sin(b.baseAngle) * b.speed;
     } else {
       b.x += b.vx; b.y += b.vy;
+    }
+
+    if (b.kind === "missile" && b.tick % 3 === 0 && particles.length < 190) {
+      particles.push({
+        x: b.x - b.vx * 0.6, y: b.y - b.vy * 0.6,
+        vx: -b.vx * 0.04 + (Math.random() - 0.5) * 0.6,
+        vy: -b.vy * 0.04 + (Math.random() - 0.5) * 0.6,
+        life: 0.8, decay: 0.045, color: "#ff9a3c", size: 3 + Math.random() * 2
+      });
     }
 
     if (pointInObstacle(b.x, b.y)) { bullets.splice(i, 1); continue; }
@@ -899,11 +956,23 @@ function stepSimulation() {
           });
         }
 
+        if ((b.pierce0 || 0) > 1) {
+          // Pierce cross/shards at the puncture point.
+          const pa = b.baseAngle || 0, px = Math.cos(pa), py = Math.sin(pa);
+          pushTrailSeg(b.x - px * 14, b.y - py * 14, b.x + px * 14, b.y + py * 14, "#ff4d88", 2.2);
+          pushTrailSeg(b.x + py * 10, b.y - px * 10, b.x - py * 10, b.y + px * 10, "#ff4d88", 1.6);
+          addParticles(b.x, b.y, "#ff4d88", 3);
+        }
         if (b.ricochet > 0) {
           b.ricochet--;
           const nextE = findNearestEnemy(b.x, b.y, 300, e);
           if (nextE) {
             const a = Math.atan2(nextE.y - b.y, nextE.x - b.x);
+            // Bounce node + trail from the old heading into the new one.
+            pushTrailSeg(b.x - b.vx * 2, b.y - b.vy * 2, b.x, b.y, "#ff00e5", 2.4);
+            pushTrailSeg(b.x, b.y, b.x + Math.cos(a) * 30, b.y + Math.sin(a) * 30, "#ff00e5", 2.4);
+            shockwaves.push({ x: b.x, y: b.y, r: 3, maxR: 26, color: "#ff00e5", alpha: 0.9 });
+            addParticles(b.x, b.y, "#ff00e5", 3);
             b.vx = Math.cos(a) * b.speed; b.vy = Math.sin(a) * b.speed; b.baseAngle = a;
           }
         } else b.pierce--;
@@ -1003,79 +1072,6 @@ function stepSimulation() {
     }
   }
 
-  for (let i = (isBuildUnlocked() ? buildings.length - 1 : -1); i >= 0; i--) {
-    const b = buildings[i];
-    b.tick++;
-    if (b.hitFlash > 0) b.hitFlash--;
-
-    if (b.type === "TURRET" && b.tick % 30 === 0) {
-      const e = findNearestEnemy(b.x, b.y, getBuildingRange(b.type));
-      if (e) {
-        b.aimAngle = Math.atan2(e.y - b.y, e.x - b.x);
-        b.recoil = 2;
-        bullets.push({
-          x: b.x, y: b.y, vx: Math.cos(b.aimAngle) * 12, vy: Math.sin(b.aimAngle) * 12,
-          baseAngle: b.aimAngle, speed: 12, r: 4, dmg: 15, pierce: 1, ricochet: 0,
-          color: SaveSys.data.diy.turretColor || "#00ff9d", shape: "CIRCLE", traj: "STRAIGHT", tick: 0
-        });
-      }
-    }
-    if (b.type === "TESLA" && b.tick % 45 === 0) {
-      const e = findNearestEnemy(b.x, b.y, getBuildingRange(b.type));
-      if (e) {
-        e.hp -= 20;
-        shockwaves.push({ x: e.x, y: e.y, r: 5, maxR: 40, color: "#00f3ff", alpha: 0.8 });
-        if (e.hp <= 0) handleEnemyDeath(e, enemies.indexOf(e));
-      }
-    }
-    if (b.type === "HEAL" && b.tick % 60 === 0) {
-      if (Math.hypot(player.x - b.x, player.y - b.y) < getBuildingRange(b.type)) {
-        player.hp = Math.min(player.maxHp, player.hp + 5);
-        addFloatText(player.x, player.y - 15, "+5 HP", "#00ff9d");
-        updateHUD();
-      }
-    }
-    if (b.type === "MINER" && b.tick % 120 === 0) {
-      gems.push({
-        x: clampToMap(b.x + (Math.random() - 0.5) * 20, 6),
-        y: clampToMap(b.y + (Math.random() - 0.5) * 20, 6),
-        r: 6, type: "COIN", val: 5
-      });
-    }
-    if (b.type === "VORTEX") {
-      const range = getBuildingRange("VORTEX");
-      for (let j = enemies.length - 1; j >= 0; j--) {
-        const e = enemies[j];
-        if (!e || e.hp <= 0) continue;
-        const d = Math.hypot(e.x - b.x, e.y - b.y);
-        if (d < range && d > 10) {
-          const pullAng = Math.atan2(b.y - e.y, b.x - e.x);
-          e.x = clampToMap(e.x + Math.cos(pullAng) * 1.6 * ts, e.r);
-          e.y = clampToMap(e.y + Math.sin(pullAng) * 1.6 * ts, e.r);
-          if (b.tick % 20 === 0) { e.hp -= 6; if (e.hp <= 0) handleEnemyDeath(e, j); }
-        }
-      }
-    }
-    if (b.recoil > 0) b.recoil -= 0.2;
-
-    for (let j = enemies.length - 1; j >= 0; j--) {
-      const e = enemies[j];
-      if (!e || e.hp <= 0) continue;
-      if (Math.hypot(b.x - e.x, b.y - e.y) < b.r + e.r) {
-        if (b.tick % 20 === 0) { b.hp -= 25; e.hp -= (b.type === "WALL" ? 10 : 50); } // DPS, not per-frame
-        b.hitFlash = 5;
-        const pushAng = Math.atan2(e.y - b.y, e.x - b.x);
-        e.x = clampToMap(e.x + Math.cos(pushAng) * 10, e.r);
-        e.y = clampToMap(e.y + Math.sin(pushAng) * 10, e.r);
-        if (e.hp <= 0) handleEnemyDeath(e, j);
-      }
-    }
-    if (b.hp <= 0) {
-      addParticles(b.x, b.y, getBuildingAccentColor(b.type, SaveSys.data.diy.turretColor), 15);
-      buildings.splice(i, 1);
-    }
-  }
-
   waveTimer += ts;
   if (waveTimer > 600) {
     wave++;
@@ -1096,8 +1092,31 @@ function stepSimulation() {
   }
   for (let i = shockwaves.length - 1; i >= 0; i--) {
     const s = shockwaves[i];
-    s.r += 8; s.alpha -= 0.05;
-    if (s.alpha <= 0) shockwaves.splice(i, 1);
+    const maxR = Number.isFinite(s.maxR) ? s.maxR : s.r + 60;
+    s.r += Math.max(1.5, (maxR - s.r) * 0.2); // approach maxR, never past it
+    if (s.r > maxR) s.r = maxR;
+    s.alpha -= 0.05;
+    if (s.alpha <= 0 || (s.r >= maxR - 0.5 && s.alpha < 0.35)) shockwaves.splice(i, 1);
+  }
+  if (lightningBolts.length > 16) lightningBolts.splice(0, lightningBolts.length - 16);
+  for (let i = lightningBolts.length - 1; i >= 0; i--) {
+    lightningBolts[i].life = (lightningBolts[i].life || 0) - 1;
+    if (lightningBolts[i].life <= 0) lightningBolts.splice(i, 1);
+  }
+  if (trailSegs.length > 32) trailSegs.splice(0, trailSegs.length - 32);
+  for (let i = trailSegs.length - 1; i >= 0; i--) {
+    trailSegs[i].life -= trailSegs[i].decay || 0.07;
+    if (trailSegs[i].life <= 0) trailSegs.splice(i, 1);
+  }
+  if (vampMotes.length > 24) vampMotes.splice(0, vampMotes.length - 24);
+  for (let i = vampMotes.length - 1; i >= 0; i--) {
+    vampMotes[i].t++;
+    if (vampMotes[i].t >= vampMotes[i].dur) vampMotes.splice(i, 1);
+  }
+  if (muzzleFlashes.length > 6) muzzleFlashes.splice(0, muzzleFlashes.length - 6);
+  for (let i = muzzleFlashes.length - 1; i >= 0; i--) {
+    muzzleFlashes[i].life -= muzzleFlashes[i].decay || 0.24;
+    if (muzzleFlashes[i].life <= 0) muzzleFlashes.splice(i, 1);
   }
   for (let i = floatTexts.length - 1; i >= 0; i--) {
     const f = floatTexts[i];
