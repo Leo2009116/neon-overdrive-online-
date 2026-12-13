@@ -11,7 +11,6 @@ const DiySys = {
     { id: "nova-btn", key: "layout_nova" },
     { id: "dash-btn", key: "layout_warp" },
     { id: "afk-Quick-btn", key: "layout_afk" },
-    { id: "build-fab-wrap", key: "layout_build" },
     { id: "hud-exit-btn", key: "layout_pause" },
     { id: "hud-afk-btn", key: "layout_hud_afk" },
     { id: "hud-diy-btn", key: "layout_hud_diy" },
@@ -75,142 +74,223 @@ const DiySys = {
   },
 
   syncLayoutControls() {
+    if (!this.LAYOUT_BUTTONS.some(b => b.id === this._layoutSelected)) {
+      this._layoutSelected = "parry-btn";
+    }
     const sel = document.getElementById("layout-btn-select");
-    if (sel) {
-      const cur = sel.value || this._layoutSelected;
-      sel.innerHTML = "";
-      this.LAYOUT_BUTTONS.forEach(b => {
-        const opt = document.createElement("option");
-        opt.value = b.id;
-        opt.textContent = (typeof t === "function") ? t(b.key) : b.id;
-        sel.appendChild(opt);
-      });
-      sel.value = this.LAYOUT_BUTTONS.some(b => b.id === cur) ? cur : "parry-btn";
-      this._layoutSelected = sel.value;
+    if (sel && typeof NeonUI !== "undefined") {
+      NeonUI.segmented(sel,
+        this.LAYOUT_BUTTONS.map(b => ({ value: b.id, label: t(b.key) })),
+        this._layoutSelected,
+        id => { this._layoutSelected = id; this.syncLayoutControls(); });
+      NeonUI.setSegmented(sel, this._layoutSelected);
     }
     const v = this.getLayout(this._layoutSelected);
-    const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
-    const setT = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    set("layout-size-slider", v.scale); setT("layout-size-val", v.scale.toFixed(2) + "x");
-    set("layout-x-slider", v.x); setT("layout-x-val", String(Math.round(v.x)));
-    set("layout-y-slider", v.y); setT("layout-y-val", String(Math.round(v.y)));
-    set("layout-opacity-slider", v.opacity); setT("layout-opacity-val", Math.round(v.opacity * 100) + "%");
+    const setSlider = (id, val, valId, txt) => {
+      const el = document.getElementById(id);
+      if (el && typeof NeonUI !== "undefined") NeonUI.setSlider(el, val);
+      else if (el) el.dataset.value = String(val);
+      const valEl = document.getElementById(valId);
+      if (valEl) valEl.textContent = txt;
+    };
+    setSlider("layout-size-slider", v.scale, "layout-size-val", v.scale.toFixed(2) + "x");
+    setSlider("layout-x-slider", v.x, "layout-x-val", String(Math.round(v.x)));
+    setSlider("layout-y-slider", v.y, "layout-y-val", String(Math.round(v.y)));
+    setSlider("layout-opacity-slider", v.opacity, "layout-opacity-val",
+      Math.round(v.opacity * 100) + "%");
   },
 
   bindLayoutControls() {
-    const sel = document.getElementById("layout-btn-select");
-    if (sel) sel.onchange = () => { this._layoutSelected = sel.value; this.syncLayoutControls(); };
-    const bindSlider = (id, field, fmt) => {
+    const bindSlider = (id, field, min, max, step, fmt) => {
       const el = document.getElementById(id);
-      if (!el) return;
-      el.oninput = () => {
-        const v = this.setLayout(this._layoutSelected, { [field]: parseFloat(el.value) });
-        const valEl = document.getElementById(id.replace("-slider", "-val"));
-        if (valEl) valEl.textContent = fmt(v[field]);
-      };
+      if (!el || typeof NeonUI === "undefined") return;
+      NeonUI.slider(el, {
+        min, max, step, value: this.getLayout(this._layoutSelected)[field],
+        onInput: val => {
+          const v = this.setLayout(this._layoutSelected, { [field]: val });
+          const valEl = document.getElementById(id.replace("-slider", "-val"));
+          if (valEl) valEl.textContent = fmt(v[field]);
+        }
+      });
     };
-    bindSlider("layout-size-slider", "scale", x => x.toFixed(2) + "x");
-    bindSlider("layout-x-slider", "x", x => String(Math.round(x)));
-    bindSlider("layout-y-slider", "y", x => String(Math.round(x)));
-    bindSlider("layout-opacity-slider", "opacity", x => Math.round(x * 100) + "%");
+    bindSlider("layout-size-slider", "scale", 0.7, 1.6, 0.05, x => x.toFixed(2) + "x");
+    bindSlider("layout-x-slider", "x", -900, 900, 2, x => String(Math.round(x)));
+    bindSlider("layout-y-slider", "y", -900, 900, 2, x => String(Math.round(x)));
+    bindSlider("layout-opacity-slider", "opacity", 0.25, 1, 0.05,
+      x => Math.round(x * 100) + "%");
     const enterBtn = document.getElementById("layout-editor-btn");
     if (enterBtn) enterBtn.onclick = () => this.openLayoutEditor();
     const resetBtn = document.getElementById("layout-reset-btn");
-    if (resetBtn) resetBtn.onclick = () => {
+    if (resetBtn) resetBtn.onclick = async () => {
+      if (typeof NeonUI !== "undefined" &&
+          !(await NeonUI.confirm(t("layout_reset"), { danger: true }))) return;
       this.resetLayout();
       const msg = document.getElementById("layout-msg");
-      if (msg) msg.textContent = (typeof t === "function") ? t("layout_reset_done") : "Layout reset";
+      if (msg) msg.textContent = t("layout_reset_done");
+      if (typeof NeonUI !== "undefined") NeonUI.toast(t("layout_reset_done"));
       AudioSys.playPowerup();
     };
     this.syncLayoutControls();
   },
 
+  // Instant apply + autosave for every weapon field: the preview
+  // (and the next shot / MP sync) always matches what is on screen.
+  _applyDiy(patch) {
+    Object.assign(SaveSys.data.diy, patch);
+    SaveSys.save();
+    if (typeof MP !== "undefined" && MP.syncLoadout) MP.syncLoadout();
+    this.drawPreview(performance.now());
+    this.startPreview();
+  },
+
   init() {
     const d = SaveSys.data.diy;
-    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
-    setVal("diy-bullet-shape", d.bulletShape);
-    setVal("diy-bullet-color", d.bulletColor);
-    setVal("diy-bullet-traj", d.bulletTraj);
-    setVal("diy-bsize-slider", d.bulletScale);
-    setVal("diy-turret-shape", d.turretShape);
-    setVal("diy-turret-color", d.turretColor);
-    const bsizeVal = document.getElementById("diy-bsize-val");
+    if (!["CIRCLE", "STAR", "HEART", "DIAMOND", "LASER"].includes(d.bulletShape)) d.bulletShape = "CIRCLE";
+    if (!/^#[0-9a-fA-F]{6}$/.test(d.bulletColor || "")) d.bulletColor = "#00f3ff";
+    if (!["STRAIGHT", "WAVE", "SPIRAL"].includes(d.bulletTraj)) d.bulletTraj = "STRAIGHT";
+    d.bulletScale = Math.max(0.6, Math.min(2.2, Number(d.bulletScale) || 1));
+    const el = id => document.getElementById(id);
+    if (typeof NeonUI !== "undefined") {
+      if (el("diy-bullet-shape")) NeonUI.segmented(el("diy-bullet-shape"), [
+        { value: "CIRCLE", label: t("opt_energy_ball"), color: "#00f3ff" },
+        { value: "STAR", label: t("opt_shuriken"), color: "#ffee00" },
+        { value: "HEART", label: t("opt_heart"), color: "#ff007f" },
+        { value: "DIAMOND", label: t("opt_crystal"), color: "#b829ff" },
+        { value: "LASER", label: t("opt_laser"), color: "#ff6a00" }
+      ], d.bulletShape, v => this._applyDiy({ bulletShape: v }));
+      if (el("diy-bullet-color")) NeonUI.swatches(el("diy-bullet-color"),
+        ["#00f3ff", "#ff007f", "#ffee00", "#00ff9d", "#b829ff", "#ff6a00", "#ffffff", "#ff0055"],
+        d.bulletColor, v => this._applyDiy({ bulletColor: v }));
+      if (el("diy-bullet-traj")) NeonUI.segmented(el("diy-bullet-traj"), [
+        { value: "STRAIGHT", label: t("opt_straight"), color: "#00f3ff" },
+        { value: "WAVE", label: t("opt_wave"), color: "#00ff9d" },
+        { value: "SPIRAL", label: t("opt_spiral"), color: "#b829ff" }
+      ], d.bulletTraj, v => this._applyDiy({ bulletTraj: v }));
+      if (el("diy-bsize-slider")) NeonUI.slider(el("diy-bsize-slider"), {
+        min: 0.6, max: 2.2, step: 0.2, value: d.bulletScale,
+        onInput: v => {
+          const valEl = el("diy-bsize-val");
+          if (valEl) valEl.textContent = v.toFixed(1) + "x";
+          this._applyDiy({ bulletScale: v });
+        }
+      });
+    }
+    const bsizeVal = el("diy-bsize-val");
     if (bsizeVal) bsizeVal.textContent = d.bulletScale.toFixed(1) + "x";
-
-    this.renderPreview();
     this.bindTabs();
     this.bindInputs();
     this.bindLayoutControls();
     this.applyLayout();
+    this.drawPreview(performance.now());
+    this.startPreview();
   },
 
   bindTabs() {
     document.querySelectorAll("[data-diytab]").forEach(tab => {
       tab.onclick = () => {
-        const t = tab.getAttribute("data-diytab");
-        document.querySelectorAll("[data-diytab]").forEach(x => x.classList.toggle("active", x === tab));
-        document.getElementById("diy-panel-weapon")?.classList.toggle("hidden", t !== "weapon");
-        document.getElementById("diy-panel-turret")?.classList.toggle("hidden", t !== "turret");
-        document.getElementById("diy-panel-buttons")?.classList.toggle("hidden", t !== "buttons");
-        if (t === "buttons") DiySys.syncLayoutControls();
-        if (t === "turret") this.renderPreview();
+        const name = tab.getAttribute("data-diytab");
+        document.querySelectorAll("[data-diytab]").forEach(x =>
+          x.classList.toggle("active", x === tab));
+        document.getElementById("diy-panel-weapon")?.classList.toggle("hidden", name !== "weapon");
+        document.getElementById("diy-panel-buttons")?.classList.toggle("hidden", name !== "buttons");
+        if (name === "buttons") this.syncLayoutControls();
+        if (name === "weapon") { this.drawPreview(performance.now()); this.startPreview(); }
       };
     });
   },
 
   bindInputs() {
-    const el = (id) => document.getElementById(id);
-    const bsizeSlider = el("diy-bsize-slider");
-    if (bsizeSlider) {
-      bsizeSlider.oninput = () => {
-        const v = parseFloat(bsizeSlider.value) || 1;
-        const bsizeVal = el("diy-bsize-val");
-        if (bsizeVal) bsizeVal.textContent = v.toFixed(1) + "x";
-        SaveSys.data.diy.bulletScale = v;
-      };
-    }
-    const tcolor = el("diy-turret-color");
-    if (tcolor) tcolor.oninput = () => { SaveSys.data.diy.turretColor = tcolor.value; this.renderPreview(); };
-    const tshape = el("diy-turret-shape");
-    if (tshape) tshape.onchange = () => { SaveSys.data.diy.turretShape = tshape.value; this.renderPreview(); };
-
-    const saveBtn = el("diy-save-btn");
-    if (saveBtn) {
-      saveBtn.onclick = () => {
-        SaveSys.data.diy.bulletShape = el("diy-bullet-shape")?.value || "CIRCLE";
-        SaveSys.data.diy.bulletColor = el("diy-bullet-color")?.value || "#00f3ff";
-        SaveSys.data.diy.bulletTraj = el("diy-bullet-traj")?.value || "STRAIGHT";
-        SaveSys.data.diy.bulletScale = parseFloat(el("diy-bsize-slider")?.value) || 1;
-        SaveSys.data.diy.turretShape = el("diy-turret-shape")?.value || "HEX";
-        SaveSys.data.diy.turretColor = el("diy-turret-color")?.value || "#00ff9d";
-        SaveSys.save();
-        AchievementSys.unlock("diy_creator");
-        AudioSys.playPowerup();
-        alert(t("msg_diy_saved"));
-      };
-    }
+    const saveBtn = document.getElementById("diy-save-btn");
+    if (!saveBtn) return;
+    saveBtn.onclick = () => {
+      // Fields already applied+autosaved instantly; the button is
+      // the explicit confirm: final dataset sync, achievement,
+      // toast, then close (respecting pause-return routing).
+      const el = id => document.getElementById(id);
+      const d = SaveSys.data.diy;
+      if (el("diy-bullet-shape")?.dataset.value) d.bulletShape = el("diy-bullet-shape").dataset.value;
+      if (/^#[0-9a-fA-F]{6}$/.test(el("diy-bullet-color")?.dataset.value || "")) {
+        d.bulletColor = el("diy-bullet-color").dataset.value;
+      }
+      if (el("diy-bullet-traj")?.dataset.value) d.bulletTraj = el("diy-bullet-traj").dataset.value;
+      const scale = parseFloat(el("diy-bsize-slider")?.dataset.value);
+      if (Number.isFinite(scale)) d.bulletScale = Math.max(0.6, Math.min(2.2, scale));
+      SaveSys.save();
+      if (typeof MP !== "undefined" && MP.syncLoadout) MP.syncLoadout();
+      if (typeof AchievementSys !== "undefined") AchievementSys.unlock("diy_creator");
+      AudioSys.playPowerup();
+      if (typeof NeonUI !== "undefined") NeonUI.toast(t("msg_diy_saved"), "gold");
+      this.stopPreview();
+      if (typeof handleSubModalClose === "function") handleSubModalClose("diy-overlay");
+      else document.getElementById("diy-overlay")?.classList.add("hidden");
+    };
   },
 
-  renderPreview() {
-    const canvas = document.getElementById("diy-turret-preview-canvas");
+  // Animated bullet preview: rAF runs only while the DIY overlay
+  // + weapon panel are visible; it self-stops when hidden.
+  _previewRaf: null,
+  _previewVisible() {
+    const ov = document.getElementById("diy-overlay");
+    const panel = document.getElementById("diy-panel-weapon");
+    return !!(ov && panel && !ov.classList.contains("hidden") &&
+      !panel.classList.contains("hidden") && !document.hidden);
+  },
+  startPreview() {
+    if (this._previewRaf || !this._previewVisible()) return;
+    const step = ts => {
+      this._previewRaf = null;
+      if (!this._previewVisible()) return;
+      this.drawPreview(ts);
+      this._previewRaf = requestAnimationFrame(step);
+    };
+    this._previewRaf = requestAnimationFrame(step);
+  },
+  stopPreview() {
+    if (this._previewRaf) cancelAnimationFrame(this._previewRaf);
+    this._previewRaf = null;
+  },
+  renderPreview() { this.drawPreview(performance.now()); this.startPreview(); },
+  drawPreview(now) {
+    const canvas = document.getElementById("diy-preview-canvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const w = canvas.width, h = canvas.height;
+    const d = SaveSys.data.diy;
     ctx.fillStyle = "#04060c"; ctx.fillRect(0, 0, w, h);
-    // 網格
-    ctx.strokeStyle = "rgba(0,243,255,.1)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x < w; x += 20) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
-    for (let y = 0; y < h; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-    // 用 NeonDecor 繪製
-    if (window.NeonDecor && window.NeonDecor.renderBuilding) {
-      const mock = {
-        x: w / 2, y: h / 2 + 10, r: 22, hp: 100, maxHp: 100,
-        type: "TURRET", tick: 20, aimAngle: Math.PI, recoil: 0, hitFlash: 0
-      };
-      // 需要先 translate
-      const origRender = window.NeonDecor.renderBuilding;
-      origRender(ctx, mock, SaveSys.data.diy.turretShape, SaveSys.data.diy.turretColor, false);
+    ctx.strokeStyle = "rgba(0,243,255,.10)"; ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 22) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += 22) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    ctx.strokeStyle = "rgba(255,0,127,.25)";
+    ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+    const tSec = (Number(now) || 0) / 1000;
+    const r = Math.max(3, 7 * (Number(d.bulletScale) || 1));
+    for (let i = 0; i < 4; i++) {
+      const frac = ((tSec * 0.28 + i / 4) % 1 + 1) % 1;
+      const x = 24 + frac * (w - 48);
+      let y = h / 2;
+      if (d.bulletTraj === "WAVE") y += Math.sin(frac * Math.PI * 4 - tSec * 2) * h * 0.28;
+      else if (d.bulletTraj === "SPIRAL") {
+        const a = frac * Math.PI * 6 - tSec * 3;
+        y += Math.sin(a) * h * 0.30;
+      }
+      // Trail
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = d.bulletColor; ctx.lineWidth = Math.max(1, r * 0.45);
+      ctx.shadowColor = d.bulletColor; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.moveTo(Math.max(6, x - 34), y); ctx.lineTo(x, y); ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.shadowColor = d.bulletColor; ctx.shadowBlur = 14;
+      if (typeof renderBulletShape === "function") {
+        renderBulletShape(ctx, { x, y, vx: 1, vy: 0, r, color: d.bulletColor, shape: d.bulletShape });
+      } else {
+        ctx.fillStyle = d.bulletColor;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
   }
 };

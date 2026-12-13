@@ -12,7 +12,6 @@ const GodMode = {
   zeroCooldown: false,
   globalMagnet: false,
   infiniteCoins: false,
-  infiniteBuildCoins: false,
   gachaGuarantee: false,
   speedMult: 1,
   spawnMult: 1,
@@ -32,7 +31,6 @@ const GodMode = {
       this.enabled = true;
       try { localStorage.setItem("neon_promo", "1"); } catch (e) {}
       this.syncUI();
-      if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
       return true;
     }
     return false;
@@ -44,7 +42,6 @@ const GodMode = {
     document.getElementById("god-panel")?.classList.add("hidden");
     try { localStorage.removeItem("neon_promo"); } catch (e) {}
     this.syncUI();
-    if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
   },
 
   redeemPromoCode(code) { return this.verifyPassword(code); },
@@ -61,7 +58,6 @@ const GodMode = {
     this.zeroCooldown = false;
     this.globalMagnet = false;
     this.infiniteCoins = false;
-    this.infiniteBuildCoins = false;
     this.gachaGuarantee = false;
     this.speedMult = 1;
     this.spawnMult = 1;
@@ -72,26 +68,27 @@ const GodMode = {
     this.syncUI();
     this.updateBanner();
   },
-  registerSecretTap() {
+  async registerSecretTap() {
     this._taps = (this._taps || 0) + 1;
-    setTimeout(() => { this._taps = 0; }, 2000);
+    clearTimeout(this._tapTimer);
+    this._tapTimer = setTimeout(() => { this._taps = 0; }, 2000);
     if (this._taps >= 5) {
+      this._taps = 0;
       if (!this.promoActive) {
-        const pass = prompt(t("msg_promo_prompt"));
+        const pass = await NeonUI.prompt(t("msg_promo_prompt"));
         if (pass && this.verifyPassword(pass)) {
           SaveSys.data.settings.showGodBtn = true;
           SaveSys.save();
           SettingsSys.syncUI();
-          alert(t("msg_promo_ok_short"));
+          NeonUI.toast(t("msg_promo_ok_short"), "gold");
         } else if (pass) {
-          alert(t("msg_promo_bad_short"));
+          NeonUI.toast(t("msg_promo_bad_short"), "danger");
         }
       } else {
         SaveSys.data.settings.showGodBtn = true;
         SaveSys.save();
         SettingsSys.syncUI();
       }
-      this._taps = 0;
     }
   },
   syncUI() {
@@ -107,7 +104,6 @@ const GodMode = {
     setBtn("god-cd-btn", this.zeroCooldown);
     setBtn("god-mag-btn", this.globalMagnet);
     setBtn("god-infcoin-btn", this.infiniteCoins);
-    setBtn("god-bc-inf-btn", this.infiniteBuildCoins);
     setBtn("god-gacha-guarantee-btn", this.gachaGuarantee);
     const spdBtn = document.getElementById("god-spd-btn");
     if (spdBtn) spdBtn.textContent = this.speedMult + "x";
@@ -129,7 +125,6 @@ const GodMode = {
     // Promo-only: visibility setting alone never reveals GOD.
     if (hudGodBtn) hudGodBtn.classList.toggle("hidden",
       !(this.promoActive && SaveSys?.data?.settings?.showGodBtn));
-    if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility();
     this.updateBanner();
   },
   updateBanner() {

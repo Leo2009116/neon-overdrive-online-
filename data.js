@@ -1,17 +1,16 @@
 const I18N = {
   zh: {
-    sub_title: "2.5D 霓虹星區建造 × DIY 彈幕生存 × 多人團隊對戰",
+    sub_title: "2.5D 霓虹彈幕生存 × DIY 戰機 × 多人團隊對戰",
     btn_account: "[存檔]", btn_ach: "成就", btn_settings: "設置", btn_mp: "聯機",
     lbl_best: "最高紀錄:",
     Select_hull: "選擇機體 (HULL):",
     select_hull: "選擇機體 (HULL):",
     mode_classic: "經典波次 + 大Boss",
-    mode_classic_d: "每 5 波必出首領，考驗你嘅防線同走位",
+    mode_classic_d: "每 5 波必出首領，考驗你嘅走位同火力",
     lbl_armory: "永久強化 (ARMORY):", btn_deploy: "投放作戰單元", btn_ad_500: "領取 +500 ₵",
     hud_hull: "HP", hud_shield: "SHD", hud_lvl: "LV", hud_wave: "WAVE", hud_score: "SCORE", hud_pause: "⏸ 暫停",
-    b_turret: "炮塔", b_tesla: "電塔", b_heal: "維修", b_miner: "礦機", b_wall: "護欄", b_vortex: "黑洞",
-    diy_title: "🎨 賽博 DIY 工坊", diy_sub: "自訂彈幕與炮塔外觀",
-    diy_tab_wpn: "💥 彈幕設定", diy_tab_turret: "🗼 炮塔造型",
+    diy_title: "⬢ 賽博 DIY 工坊", diy_sub: "自訂彈幕外觀與戰鬥按鍵",
+    diy_tab_wpn: "⬢ 彈幕設定",
     set_title: "⚙️ 系統設置", set_sub: "調整音效、畫質與兌換優惠碼",
     set_sfx: "🔊 遊戲音效", set_glow: "✨ 雙層霓虹光暈", set_map: "🗺️ 顯示雷達小地圖",
     set_god_vis: "⚡ 顯示特權面板",
@@ -35,14 +34,19 @@ const I18N = {
     acc_title: "👤 帳號與存檔管理", acc_desc: "支援匯出備份碼跨裝置轉移進度",
     acc_callsign: "指揮官呼號:", acc_code: "存檔備份碼:",
     btn_save: "儲存", btn_export: "📤 匯出並複製", btn_import: "📥 匯入存檔碼",
-    ach_title: "🏆 榮譽成就榜", ach_desc: "達成挑戰即可直接領取星幣獎勵",
+    ach_title: "🏆 榮譽成就榜", ach_desc: "完成挑戰自動入帳星幣獎勵",
     help_title: "❓ 操作指南",
-    help_1: "⌖ <strong>手動瞄準開火：</strong>WASD / 方向鍵移動，滑鼠瞄準＋按住左鍵開火（放開即停）；觸控用雙搖桿，第二隻手指瞄準開火；鍵盤按住 F / K 向移動方向開火。自動瞄準開火只限 AFK 託管。",
-    help_2: "⬢ <strong>建造模式（Promo 專屬）：</strong>兌換優惠碼後先會顯示左下角建造按鈕；扇形展開建築槽，選取後點地面放置（右鍵或 Esc 取消）。",
-    help_3: "📡 <strong>座標傳送 (WARP)：</strong>點 WARP 或按 Space 開啟九宮格，選 Xi + Zj 瞬移到對應星區，附短暫無敵。",
-    help_4: "⛨ <strong>完美格擋 (PARRY)：</strong>按 J 或 PARRY 按鈕，判定窗口內受擊＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY 同 WARP 冷卻，可直接再用；普通格擋唔會刷新冷卻。",
-    help_5: "⚡ <strong>NOVA：</strong>E 鍵釋放超新星震波清彈幕。",
-    help_6: "🌐 <strong>多人對戰：</strong>主選單 → 🌐 聯機 → 創建/加入房間 → 選陣營 → 主機開始。⏱️ 5分鐘 · 擊殺最多一方獲勝。",
+    help_goal: "◎ <strong>目標：</strong>單機捱過一波波敵機，每 5 波打 Boss；升級揀三選一技能，賺星幣強化戰機。聯機 5 分鐘內擊殺最多嘅隊伍贏。",
+    help_1: "⌖ <strong>移動＋開火：</strong>手機左指移動、右指瞄準開火；電腦 WASD 移動、滑鼠瞄準＋按住左鍵開火，F/K 向移動方向開火。自動瞄準只限 AFK。",
+    help_3: "◎ <strong>WARP 傳送：</strong>撳 WARP 或 Space，揀九宮格星區瞬移，附短暫無敵；完美格擋會即刻刷新佢嘅冷卻。",
+    help_4: "⛨ <strong>PARRY 格擋：</strong>撳 J 或 PARRY。窗口內中彈＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY 同 WARP，可以連續用。",
+    help_5: "✦ <strong>NOVA：</strong>撳 E 或 NOVA 放超新星震波，清走周圍敵彈兼大傷敵機。冷卻好先再用。",
+    help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；揀自己戰機入局，房主揀 AI 數量同模式再開始。斷線會保留席位 60 秒俾你重連。",
+    help_growth: "⬢ <strong>成長：</strong>主選單揀機體；永久強化有上限，可以 ×1 或 ×10 一次買多級；抽獎抽到重複機體升命座 C1–C6，每級解鎖新技能。",
+    help_pick3: "✦ <strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加：多重射擊、穿透、彈射、環繞刃、無人機、閃電、飛彈、吸血等，戰鬥效果即刻睇到。",
+    help_afk: "◐ <strong>AFK 託管：</strong>撳 AUTO 俾戰機自動移動、瞄準、開火同用技能；離線收益最多累積 12 小時，返主選單領取。房主可以整局禁用 AFK。",
+    help_ach: "♛ <strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領；成就頁會顯示獎勵同已入帳狀態。",
+    help_diy: "⬢ <strong>DIY：</strong>改彈幕形狀、顏色、軌跡同大小，聯機其他玩家都睇到你嘅彈幕外觀（判定不變）；按鍵佈局可以拖拉位置、調大小同透明度。",
     btn_got_it: "明白！",
     go_title: "系統離線 // 戰敗", go_loot: "本局獲得星幣",
     btn_revive: "滿血復活繼續打", btn_double: "雙倍結算星幣", btn_return: "返回基地",
@@ -65,7 +69,7 @@ const I18N = {
     god_console: "⚡ GOD 控制台", god_auth_ok: "✅ 已授權：紀錄正常", god_auth_no: "🔒 未授權：不計紀錄",
     god_inv: "無敵模式", god_ohk: "一擊必殺", god_cd: "技能零冷卻", god_mag: "全圖吸寶石",
     god_spd: "遊戲速度", god_spw: "刷怪倍率", god_resources: "💰 資源控制", god_infcoin: "無限星幣",
-    god_bc_inf: "無限建造幣", god_bc_add: "建造幣 +1000", god_gacha_ctrl: "🎰 抽獎控制",
+god_gacha_ctrl: "🎰 抽獎控制",
     god_luck: "幸運倍率", god_guarantee: "必出未解鎖機體", god_unlock_all: "解鎖全部機體",
     god_coin10: "+10萬星幣", god_lvl: "+1 升級", god_boss: "召喚BOSS", god_nuke: "清場秒殺",
     tp_head: "📡 座標傳送 // GRID WARP", tp_sub: "選擇 Xi + Zj 星區座標進行相位跳躍",
@@ -84,18 +88,17 @@ const I18N = {
     mp_reconnecting: "📡 連線中斷，自動重連中…（對戰喺伺服器繼續）", mp_reconnected: "✅ 已重連，同步緊狀態…",
     mp_reconnect_fail: "❌ 重連失敗，已離開房間", mp_disconnected: "斷線·保留席位",
     mp_not_owner: "只有房主可以咁做",
-    diy_tab_buttons: "⬢ 按鍵佈局", diy_sub2: "自訂彈幕、炮塔外觀與戰鬥按鍵",
+    diy_tab_buttons: "⬢ 按鍵佈局", diy_sub2: "自訂彈幕外觀與戰鬥按鍵，聯機同步顯示",
     diy_bullet_shape: "彈幕形狀", diy_bullet_color: "彈幕顏色", diy_bullet_traj: "彈道軌跡", diy_bullet_size: "彈體大小",
-    diy_turret_shape: "炮塔底座幾何", diy_turret_color: "炮塔主題色", diy_preview: "極簡 NEON 建築預覽",
+    diy_preview: "彈幕即時預覽", diy_mp_note: "聯機同步外觀 · 判定統一", diy_color_custom: "自訂 HEX",
     diy_save: "💾 儲存並套用 DIY",
     opt_energy_ball: "能量球", opt_shuriken: "手裏劍", opt_heart: "霓虹心", opt_crystal: "晶體刃", opt_laser: "激光束",
     opt_straight: "直線直射", opt_wave: "正弦波浪", opt_spiral: "螺旋擴散",
-    opt_hex: "六角蜂巢", opt_octa: "八角重裝", opt_tri: "三角稜鏡",
     layout_title: "戰鬥按鍵自定義", layout_sub: "揀按鍵，調大小同位置，即時生效並自動儲存",
     layout_select: "選擇按鍵", layout_size: "大小", layout_x: "左右位置 (X)", layout_y: "上下位置 (Y)",
     layout_reset: "↺ 重置所有按鍵佈局", layout_reset_done: "按鍵佈局已重置",
     layout_parry: "PARRY 格擋", layout_nova: "NOVA 超新星", layout_warp: "WARP 傳送", layout_afk: "AUTO 託管",
-    layout_build: "建造按鈕", layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DIY",
+layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DIY",
     layout_hud_settings: "HUD 設置", layout_hud_fullscreen: "HUD 全屏", layout_hud_god: "HUD GOD",
     layout_editor: "⬢ 進入佈局編輯（拖拉）", layout_editor_hint: "拖拉按鍵移動 · 撳選按鍵調大小/透明度",
     layout_opacity: "透明度", layout_save: "保存", layout_cancel: "取消", layout_reset_short: "重置", layout_snap: "吸附",
@@ -117,11 +120,16 @@ const I18N = {
     msg_callsign_saved: "指揮官呼號已儲存！", msg_exported: "代碼已產生並嘗試複製到剪貼簿！",
     msg_import_ok: "存檔匯入成功！數據已刷新。", msg_import_bad: "無效的存檔代碼或格式錯誤！",
     msg_promo_required: "🎟️ 此項永久特權需先兌換「活動優惠碼 (Promo Code)」！\n請前往「設置」輸入優惠碼解鎖。",
-    msg_diy_saved: "DIY 設計已儲存！", msg_build_coins: "⚠️ 建造幣不足！"
+    msg_diy_saved: "DIY 設計已儲存！",
+    armory_max: "MAX", armory_buy1: "×1 強化", armory_buy10: "×10", armory_short: "差 ₵", armory_refund: "強化上限遷移退款 +₵", armory_capped: "已達上限",
+    ach_paid: "已入帳", ach_locked: "未解鎖", ach_reward: "獎勵",
+    neon_confirm: "確定", neon_cancel: "取消", neon_ok: "明白", neon_close: "關閉",
+    cons_stats_spd: "速度", cons_stats_dmg: "傷害", cons_next: "下一命座", cons_unlock_hint: "抽獎解鎖呢部機體",
+    lvl_pending: "仲有升級次數", lvl_stack: "目前疊層",
 
   },
   en: {
-    sub_title: "2.5D NEON BUILDER × DIY SURVIVOR × MULTIPLAYER PVP",
+    sub_title: "2.5D NEON SURVIVOR × DIY HULLS × MULTIPLAYER PVP",
     btn_account: "[Save]", btn_ach: "Trophies", btn_settings: "Settings", btn_mp: "Online",
     lbl_best: "Best:",
     Select_hull: "SELECT HULL:",
@@ -130,9 +138,8 @@ const I18N = {
     mode_classic_d: "Boss every 5 waves — survive the neon swarm",
     lbl_armory: "PERMANENT ARMORY:", btn_deploy: "DEPLOY", btn_ad_500: "CLAIM +500 ₵",
     hud_hull: "HP", hud_shield: "SHD", hud_lvl: "LV", hud_wave: "WAVE", hud_score: "SCORE", hud_pause: "⏸ PAUSE",
-    b_turret: "Turret", b_tesla: "Tesla", b_heal: "Medic", b_miner: "Miner", b_wall: "Wall", b_vortex: "Vortex",
-    diy_title: "🎨 CYBER DIY WORKSHOP", diy_sub: "Customize bullets & turret visuals",
-    diy_tab_wpn: "💥 Bullets", diy_tab_turret: "🗼 Turrets",
+    diy_title: "⬢ CYBER DIY WORKSHOP", diy_sub: "Customize bullet visuals & combat buttons",
+    diy_tab_wpn: "⬢ Bullets",
     set_title: "⚙️ SETTINGS", set_sub: "Audio, graphics & promo code",
     set_sfx: "🔊 Sound Effects", set_glow: "✨ Neon Halo", set_map: "🗺️ Radar Minimap",
     set_god_vis: "⚡ Show Perks Button",
@@ -158,12 +165,17 @@ const I18N = {
     btn_save: "Save", btn_export: "📤 Export", btn_import: "📥 Import",
     ach_title: "🏆 ACHIEVEMENTS", ach_desc: "Complete challenges for coin rewards",
     help_title: "❓ HOW TO PLAY",
-    help_1: "⌖ <strong>Manual Aim & Fire:</strong> WASD/Arrows move, mouse aims, hold LMB to fire (release to stop). Touch: twin-stick, second finger aims+fires. Keyboard: hold F/K to fire toward move direction. Auto-aim/fire is AFK-only.",
-    help_2: "⬢ <strong>Build Mode (Promo only):</strong> Redeem a promo code to reveal the build button, fan out slots, then tap ground to place.",
-    help_3: "📡 <strong>GRID WARP:</strong> Press WARP or Space, pick Xi + Zj to phase-jump with brief invincibility.",
-    help_4: "⛨ <strong>PERFECT PARRY:</strong> Press J or PARRY. Hit inside the window = no damage + reflect + bullet-time + instant PARRY & WARP CD reset, reusable at once. Normal parry does not refresh CD.",
-    help_5: "⚡ <strong>NOVA:</strong> Press E to release an overdrive shockwave.",
-    help_6: "🌐 <strong>Multiplayer:</strong> Main menu → 🌐 Online → Create/Join room → Pick team → Host starts. ⏱️ 5 min · most kills wins.",
+    help_goal: "◎ <strong>Goal:</strong> Survive enemy waves solo, boss every 5 waves; level up, pick 1-of-3 skills, earn coins to grow your hull. Online: most team kills in 5 minutes wins.",
+    help_1: "⌖ <strong>Move & Fire:</strong> Phone: left finger moves, right finger aims+fires. PC: WASD move, mouse aim + hold LMB, F/K fire toward movement. Auto-aim is AFK-only.",
+    help_3: "◎ <strong>WARP:</strong> Tap WARP or Space, pick a grid sector to teleport with brief invincibility. Perfect parry refreshes its cooldown instantly.",
+    help_4: "⛨ <strong>PARRY:</strong> Press J or PARRY. Hit inside the window = no damage + reflect + bullet-time + instant PARRY & WARP cooldown reset.",
+    help_5: "✦ <strong>NOVA:</strong> Press E or NOVA for a shockwave that clears enemy bullets and heavily damages nearby enemies.",
+    help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; bring your own hull, host picks AI count and mode, then start. Disconnects hold your seat 60s for reconnect.",
+    help_growth: "⬢ <strong>Growth:</strong> Pick a hull in the menu. Permanent armory upgrades have caps and can be bought ×1 or ×10 at once. Duplicate gacha hulls raise constellation C1–C6, unlocking new skills.",
+    help_pick3: "✦ <strong>Pick 1 of 3:</strong> On level-up choose a skill card. They stack: multishot, pierce, ricochet, orbitals, drones, tesla, missiles, leech and more — effects show in battle at once.",
+    help_afk: "◐ <strong>AFK:</strong> Tap AUTO and your hull moves, aims, fires and uses skills by itself. Offline rewards cap at 12 hours; claim in the menu. Hosts can disable AFK for a whole match.",
+    help_ach: "♛ <strong>Achievements:</strong> Coin rewards are paid automatically on unlock — no manual claim. The achievements page shows reward and paid status.",
+    help_diy: "⬢ <strong>DIY:</strong> Change bullet shape, color, trajectory and size; other online players see your bullet style (hitbox unchanged). Drag combat buttons and adjust size/opacity.",
     btn_got_it: "Got It!",
     go_title: "SYSTEM OFFLINE", go_loot: "Coins Harvested",
     btn_revive: "Revive Full HP", btn_double: "Double Coins (2x)", btn_return: "Return to Base",
@@ -186,7 +198,7 @@ const I18N = {
     god_console: "⚡ GOD CONSOLE", god_auth_ok: "✅ Authorized: records on", god_auth_no: "🔒 Unauthorized: records paused",
     god_inv: "Invincible", god_ohk: "One-Hit Kill", god_cd: "Zero Cooldown", god_mag: "Global Magnet",
     god_spd: "Game Speed", god_spw: "Spawn Rate", god_resources: "💰 Resources", god_infcoin: "Infinite Coins",
-    god_bc_inf: "Infinite Build Coins", god_bc_add: "Build Coins +1000", god_gacha_ctrl: "🎰 Gacha Control",
+god_gacha_ctrl: "🎰 Gacha Control",
     god_luck: "Luck Multiplier", god_guarantee: "Guarantee Locked Hull", god_unlock_all: "Unlock All Hulls",
     god_coin10: "+100K Coins", god_lvl: "+1 Level", god_boss: "Summon BOSS", god_nuke: "Nuke All",
     tp_head: "📡 GRID WARP", tp_sub: "Pick an Xi + Zj sector to phase-jump",
@@ -205,18 +217,17 @@ const I18N = {
     mp_reconnecting: "📡 Connection lost — reconnecting… (match continues on server)", mp_reconnected: "✅ Reconnected — resyncing…",
     mp_reconnect_fail: "❌ Reconnect failed — left the room", mp_disconnected: "offline · seat held",
     mp_not_owner: "Only the room owner can do that",
-    diy_tab_buttons: "⬢ Buttons", diy_sub2: "Customize bullets, turrets & combat buttons",
+    diy_tab_buttons: "⬢ Buttons", diy_sub2: "Customize bullet visuals & combat buttons, synced online",
     diy_bullet_shape: "Bullet Shape", diy_bullet_color: "Bullet Color", diy_bullet_traj: "Trajectory", diy_bullet_size: "Bullet Size",
-    diy_turret_shape: "Turret Base", diy_turret_color: "Turret Color", diy_preview: "NEON BUILD PREVIEW",
+    diy_preview: "LIVE BULLET PREVIEW", diy_mp_note: "Synced online · unified hitbox", diy_color_custom: "Custom HEX",
     diy_save: "💾 Save & Apply DIY",
     opt_energy_ball: "Energy Orb", opt_shuriken: "Shuriken", opt_heart: "Neon Heart", opt_crystal: "Crystal Blade", opt_laser: "Laser",
     opt_straight: "Straight", opt_wave: "Sine Wave", opt_spiral: "Spiral",
-    opt_hex: "Hex Hive", opt_octa: "Octa Heavy", opt_tri: "Tri Prism",
     layout_title: "Combat Button Layout", layout_sub: "Pick a button, adjust size & position. Applies live and auto-saves.",
     layout_select: "Select Button", layout_size: "Size", layout_x: "Horizontal (X)", layout_y: "Vertical (Y)",
     layout_reset: "↺ Reset All Button Layout", layout_reset_done: "Button layout reset",
     layout_parry: "PARRY", layout_nova: "NOVA", layout_warp: "WARP", layout_afk: "AUTO (AFK)",
-    layout_build: "Build Button", layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DIY",
+layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DIY",
     layout_hud_settings: "HUD Settings", layout_hud_fullscreen: "HUD Fullscreen", layout_hud_god: "HUD GOD",
     layout_editor: "⬢ Layout Editor (Drag)", layout_editor_hint: "Drag buttons to move · Tap to select, adjust size/opacity",
     layout_opacity: "Opacity", layout_save: "Save", layout_cancel: "Cancel", layout_reset_short: "Reset", layout_snap: "Snap",
@@ -238,7 +249,12 @@ const I18N = {
     msg_callsign_saved: "Callsign saved!", msg_exported: "Code generated and copied to clipboard!",
     msg_import_ok: "Save imported! Data refreshed.", msg_import_bad: "Invalid save code or format!",
     msg_promo_required: "🎟️ This permanent perk needs a Promo Code!\nEnter it in Settings to unlock.",
-    msg_diy_saved: "DIY saved!", msg_build_coins: "⚠️ Not enough build coins!"
+    msg_diy_saved: "DIY saved!",
+    armory_max: "MAX", armory_buy1: "×1 UPGRADE", armory_buy10: "×10", armory_short: "Need ₵", armory_refund: "Armory cap migration refund +₵", armory_capped: "CAPPED",
+    ach_paid: "PAID", ach_locked: "LOCKED", ach_reward: "Reward",
+    neon_confirm: "CONFIRM", neon_cancel: "CANCEL", neon_ok: "OK", neon_close: "CLOSE",
+    cons_stats_spd: "SPD", cons_stats_dmg: "DMG", cons_next: "NEXT", cons_unlock_hint: "Unlock this hull in gacha",
+    lvl_pending: "Upgrades left", lvl_stack: "Current stack",
 
   }
 };
@@ -263,7 +279,7 @@ const ACHIEVEMENTS_LIST = [
   { id: "wave_5",         icon: "🌊", zh: "星區生存者",   en: "Wave 5 Survivor", descZh: "存活達到第 5 波",       descEn: "Reach Wave 5",                 reward: 300  },
   { id: "wave_10",        icon: "🔥", zh: "霓虹傳奇",     en: "Wave 10 Legend", descZh: "存活達到第 10 波",      descEn: "Reach Wave 10",                reward: 800  },
   { id: "boss_slayer",    icon: "💀", zh: "無畏艦殺手",   en: "Boss Slayer",    descZh: "擊破任意首領級敵機",    descEn: "Defeat a Boss",                reward: 500  },
-  { id: "master_builder", icon: "🏗️", zh: "星際總工程師", en: "Master Builder", descZh: "單局累積建造 10 座建築", descEn: "Build 10 structures in 1 run", reward: 400  },
+  { id: "cons_c6", icon: "⬢", zh: "滿命星輝", en: "Full Constellation", descZh: "任意機體命座達到 C6", descEn: "Reach C6 on any hull", reward: 1200  },
   { id: "diy_creator",    icon: "🎨", zh: "首席設計師",   en: "Chief Designer", descZh: "儲存一次 DIY 設計",     descEn: "Save a DIY design",            reward: 250  },
   { id: "rich_commander", icon: "💎", zh: "星際大亨",     en: "Space Tycoon",   descZh: "單局累積獲得 3000 星幣", descEn: "Earn 3000 coins in 1 run",     reward: 600  },
   { id: "gacha_ur",       icon: "🌟", zh: "歐皇降臨",     en: "Gacha Luck",     descZh: "抽中任意 UR 機體",      descEn: "Roll any UR hull",             reward: 1000 },
@@ -272,7 +288,39 @@ const ACHIEVEMENTS_LIST = [
 ];
 
 const MAP_SIZE = 3600;
-const BUILD_COSTS = { TURRET: 25, TESLA: 40, HEAL: 35, MINER: 50, WALL: 15, VORTEX: 60 };
+
+const ARMORY_DEFS = [
+  { key: "dmgLvl", base: 100, max: 15 },
+  { key: "hpLvl", base: 120, max: 15 },
+  { key: "speedLvl", base: 90, max: 8 },
+  { key: "greedLvl", base: 150, max: 10 },
+  { key: "critLvl", base: 130, max: 12 },
+  { key: "shieldLvl", base: 110, max: 15 }
+];
+const ArmorySys = {
+  def(key) { return ARMORY_DEFS.find(d => d.key === key) || null; },
+  costAt(def, lvl) { return Math.round(def.base * Math.pow(1.55, Math.max(0, Math.min(def.max, lvl)))); },
+  quote(def, lvl, coins, want = 10, infinite = false) {
+    lvl = Math.max(0, Math.min(def.max, Math.floor(lvl) || 0));
+    const room = Math.min(Math.max(0, want), def.max - lvl);
+    let count = 0, total = 0;
+    while (count < room) {
+      const c = this.costAt(def, lvl + count);
+      if (!infinite && total + c > coins) break;
+      total += c; count++;
+    }
+    const shortfall = count < room ? this.costAt(def, lvl + count) - (coins - total) : 0;
+    return { count, total, room, maxed: lvl >= def.max, shortfall: Math.max(0, shortfall) };
+  },
+  refundFor(def, oldLvl) {
+    // Only the first 10 levels above cap, hard-capped: legit saves
+    // never lose everything, god/overflow saves cannot mint coins.
+    let sum = 0;
+    const end = Math.min(Math.floor(oldLvl) || 0, def.max + 10);
+    for (let l = def.max; l < end; l++) sum += this.costAt(def, Math.min(l, def.max));
+    return Math.min(200000, sum);
+  }
+};
 const GRID_DIV = 3;
 
 const MP_CONFIG = {
@@ -315,6 +363,18 @@ function ensureAuxSkillsLoop() {
             if (typeof shockwaves !== "undefined") {
               shockwaves.push({ x: e.x, y: e.y, r: 4, maxR: 38, color: "#00f3ff", alpha: 0.85 });
             }
+            if (typeof lightningBolts !== "undefined" && typeof player !== "undefined" && player) {
+              if (lightningBolts.length > 16) lightningBolts.splice(0, lightningBolts.length - 16);
+              const pts = [];
+              for (let sIdx = 0; sIdx <= 7; sIdx++) {
+                const f = sIdx / 7;
+                const jx = (sIdx === 0 || sIdx === 7) ? 0 : (Math.random() - 0.5) * 34;
+                const jy = (sIdx === 0 || sIdx === 7) ? 0 : (Math.random() - 0.5) * 34;
+                pts.push({ x: player.x + (e.x - player.x) * f + jx, y: player.y + (e.y - player.y) * f + jy });
+              }
+              lightningBolts.push({ pts, life: 9, color: "#00f3ff" });
+              if (typeof addParticles === "function") addParticles(e.x, e.y, "#00f3ff", 3);
+            }
             if (typeof addFloatText === "function") addFloatText(e.x, e.y - 14, `⚡${Math.round(tDmg)}`, "#00f3ff");
             if (e.hp <= 0 && typeof handleEnemyDeath === "function") handleEnemyDeath(e, i);
           }
@@ -335,7 +395,7 @@ function ensureAuxSkillsLoop() {
               x: player.x, y: player.y,
               vx: Math.cos(ang) * 13, vy: Math.sin(ang) * 13,
               baseAngle: ang, speed: 13, r: 7, dmg: effDmg * 1.45,
-              pierce: 1, ricochet: 1, color: "#ff007f", homing: 0.12,
+              pierce: 1, ricochet: 1, color: "#ff6a00", homing: 0.12, kind: "missile",
               shape: "DIAMOND", traj: "STRAIGHT", tick: 0
             });
           }
@@ -346,26 +406,13 @@ function ensureAuxSkillsLoop() {
 }
 
 const RUN_UPGRADES = [
-  { id: "multishot", zh: "🔱 多重射擊", en: "🔱 Multishot", descZh: "主武器發射數 +1", descEn: "+1 Projectile", apply: p => p.multishot++ },
-  { id: "Attack_spd", zh: "⚡ 極速射擊", en: "⚡ Rapid Fire", descZh: "射擊冷卻縮短 18%", descEn: "-18% Fire Delay", apply: p => { p.fireDelay = Math.max(4, p.fireDelay * 0.82); } },
-  { id: "pierce", zh: "🗡️ 貫穿彈頭", en: "🗡️ Piercing", descZh: "子彈穿透數 +1，傷害 +15%", descEn: "+1 Pierce, +15% DMG", apply: p => { p.pierce++; p.dmg *= 1.15; } },
-  { id: "ricochet", zh: "🪃 彈射折射", en: "🪃 Ricochet", descZh: "子彈命中後自動彈射 +1 次", descEn: "+1 Bullet Bounce", apply: p => p.ricochet++ },
-  { id: "orbital", zh: "🛰️ 環繞光刃", en: "🛰️ Orbital Blade", descZh: "新增 1 把環繞戰機旋轉的霓虹刃", descEn: "+1 Orbital Blade", apply: p => p.orbitals++ },
-  { id: "drone", zh: "🤖 浮游無人機", en: "🤖 Attack Drone", descZh: "召喚自動協同射擊的無人機", descEn: "+1 Auto-firing Drone", apply: p => p.droneLvl++ },
-  { id: "tesla", zh: "🌩️ 電磁連鎖", en: "🌩️ Tesla Coil", descZh: "週期性對周圍敵機釋放連鎖閃電", descEn: "Chain lightning", apply: p => { p.teslaLvl++; ensureAuxSkillsLoop(); } },
-  { id: "missile", zh: "🚀 追蹤飛彈", en: "🚀 Swarm Missiles", descZh: "週期發射自動導引高爆飛彈", descEn: "Homing missiles", apply: p => { p.missileLvl++; ensureAuxSkillsLoop(); } },
-  { id: "vamp", zh: "🩸 納米吸血", en: "🩸 Nano Leech", descZh: "擊殺敵機時回復生命並提升上限", descEn: "Heal on kill & +30 Max HP", apply: p => { p.vampLvl++; p.maxHp += 30; p.hp = Math.min(p.maxHp, p.hp + 30); } },
-  { id: "turret_boost", zh: "🏗️ 建築大師", en: "🏗️ Turret Overclock",
-    descZh: "立即獲得 +120 建造星幣，並強化修復所有建築",
-    descEn: "+120 Build Coins & Buff Structures",
-    apply: () => {
-      if (typeof buildCoins !== "undefined") {
-        buildCoins += 120;
-        if (typeof updateBuildCoinsUI === "function") updateBuildCoinsUI();
-      }
-      if (Array.isArray(buildings)) {
-        buildings.forEach(b => { b.maxHp = Math.round(b.maxHp * 1.25); b.hp = b.maxHp; b.level = (b.level || 1) + 1; });
-      }
-    }
-  }
+  { id: "multishot", accent: "#b829ff", icon: 'M4 12h9M13 12l7-6M13 12h8M13 12l7 6', zh: "🔱 多重射擊", en: "🔱 Multishot", descZh: "主武器發射數 +1", descEn: "+1 Projectile", apply: p => p.multishot++ },
+  { id: "Attack_spd", accent: "#ffb300", icon: 'M13 2 4 14h6l-1 8 9-12h-6Z', zh: "⚡ 極速射擊", en: "⚡ Rapid Fire", descZh: "射擊冷卻縮短 18%", descEn: "-18% Fire Delay", apply: p => { p.fireDelay = Math.max(4, p.fireDelay * 0.82); } },
+  { id: "pierce", accent: "#ff4d88", icon: 'M3 21 17 7M14 4l6 6M17 3l4 4-2.5 2.5L14.5 5.5Z', zh: "🗡️ 貫穿彈頭", en: "🗡️ Piercing", descZh: "子彈穿透數 +1，傷害 +15%", descEn: "+1 Pierce, +15% DMG", apply: p => { p.pierce++; p.dmg *= 1.15; } },
+  { id: "ricochet", accent: "#00e5ff", icon: 'M4 18 10 6l5 8 5-8M15 6h5v5', zh: "🪃 彈射折射", en: "🪃 Ricochet", descZh: "子彈命中後自動彈射 +1 次", descEn: "+1 Bullet Bounce", apply: p => p.ricochet++ },
+  { id: "orbital", accent: "#00ff9d", icon: 'M12 3a9 9 0 1 0 9 9M21 3v6h-6', zh: "🛰️ 環繞光刃", en: "🛰️ Orbital Blade", descZh: "新增 1 把環繞戰機旋轉的霓虹刃", descEn: "+1 Orbital Blade", apply: p => p.orbitals++ },
+  { id: "drone", accent: "#ffee00", icon: 'M12 8l5 4-5 4-5-4Z M12 3v5M5 20h14', zh: "🤖 浮游無人機", en: "🤖 Attack Drone", descZh: "召喚自動協同射擊的無人機", descEn: "+1 Auto-firing Drone", apply: p => p.droneLvl++ },
+  { id: "tesla", accent: "#38bdf8", icon: 'M13 2 5 13h6l-2 9 9-12h-6Z', zh: "🌩️ 電磁連鎖", en: "🌩️ Tesla Coil", descZh: "週期性對周圍敵機釋放連鎖閃電", descEn: "Chain lightning", apply: p => { p.teslaLvl++; ensureAuxSkillsLoop(); } },
+  { id: "missile", accent: "#ff6a00", icon: 'M5 19c6-1 12-7 14-14l-4 1C9 8 5 13 5 19ZM5 19l-2 2M9 15l-4 1 1-4', zh: "🚀 追蹤飛彈", en: "🚀 Swarm Missiles", descZh: "週期發射自動導引高爆飛彈", descEn: "Homing missiles", apply: p => { p.missileLvl++; ensureAuxSkillsLoop(); } },
+  { id: "vamp", accent: "#ff2e63", icon: 'M12 20s-7-4.3-9-9c-1.2-3 .6-6.5 3.8-6.5C9 4.5 11 6 12 7.5 13 6 15 4.5 17.2 4.5c3.2 0 5 3.5 3.8 6.5-2 4.7-9 9-9 9Z', zh: "🩸 納米吸血", en: "🩸 Nano Leech", descZh: "擊殺敵機時回復生命並提升上限", descEn: "Heal on kill & +30 Max HP", apply: p => { p.vampLvl++; p.maxHp += 30; p.hp = Math.min(p.maxHp, p.hp + 30); } }
 ];

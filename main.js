@@ -12,11 +12,16 @@ document.addEventListener("neon-ready", () => {
   safe("updateMenuText", () => updateMenuText());
   safe("syncBodyStateAttr", () => syncBodyStateAttr());
   safe("SettingsSys.syncUI", () => SettingsSys.syncUI());
-  safe("buildRadial", () => buildRadial());
   safe("buildTeleportGrid", () => buildTeleportGrid());
-  safe("syncBuildModeVisibility", () => { if (typeof syncBuildModeVisibility === "function") syncBuildModeVisibility(); });
   safe("DiySys.applyLayout", () => { if (typeof DiySys !== "undefined") DiySys.applyLayout(); });
   safe("AfkSys.updateUI", () => AfkSys.updateUI());
+  safe("armoryRefundToast", () => {
+    const refund = Math.floor(Number(SaveSys.pendingArmoryRefund) || 0);
+    if (refund > 0 && typeof NeonUI !== "undefined") {
+      NeonUI.toast(t("armory_refund") + refund, "gold");
+      SaveSys.pendingArmoryRefund = 0;
+    }
+  });
 
   try {
     const base = localStorage.getItem("neon_hot_base") || "";
@@ -39,15 +44,6 @@ document.addEventListener("neon-ready", () => {
       } else if (typeof AudioSys !== "undefined") AudioSys.init(); // resume ctx
     } catch (e) {}
   });
-
-  document.addEventListener("click", (e) => {
-    if (!radialOpen) return;
-    const fab = document.getElementById("build-fab");
-    const radial = document.getElementById("build-radial");
-    if (fab && fab.contains(e.target)) return;
-    if (radial && radial.contains(e.target)) return;
-    toggleRadial(false);
-  });
 });
 
 let _mpPrevState = null;
@@ -58,6 +54,7 @@ const _SIM_STEP_MS = 1000 / 60;
 let _simAcc = 0, _simLastAt = 0;
 let _frameEmaMs = 16.7, _govFrames = 0, _govSlow = 0, _govFast = 0;
 window.__neonFps = 60;
+window.__neonQuality = "high";
 
 function _qualityGovernor(frameMs) {
   _frameEmaMs = _frameEmaMs * 0.92 + frameMs * 0.08;
@@ -65,6 +62,9 @@ function _qualityGovernor(frameMs) {
   if (++_govFrames % 30 === 0) {
     const fpsEl = document.getElementById("fps-txt");
     if (fpsEl) fpsEl.textContent = window.__neonFps;
+  }
+  if (typeof dprCap !== "undefined") {
+    window.__neonQuality = dprCap >= 1.75 ? "high" : dprCap >= 1.25 ? "med" : "low";
   }
   if (typeof setDprCap !== "function") return;
   if (_frameEmaMs > 22) { _govSlow++; _govFast = 0; }
@@ -74,6 +74,7 @@ function _qualityGovernor(frameMs) {
   // sustained fast -> step back up. Hysteresis avoids oscillation.
   if (_govSlow > 90 && dprCap > 1) { setDprCap(dprCap >= 2 ? 1.5 : dprCap >= 1.5 ? 1.25 : 1); _govSlow = 0; }
   else if (_govFast > 600 && dprCap < 2) { setDprCap(dprCap < 1.25 ? 1.25 : dprCap < 1.5 ? 1.5 : 2); _govFast = 0; }
+  window.__neonQuality = dprCap >= 1.75 ? "high" : dprCap >= 1.25 ? "med" : "low";
 }
 
 function gameLoop(time) {

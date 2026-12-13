@@ -84,12 +84,16 @@ const GachaSys = {
         d.constellations[reward.skinId] = cur + 1;
         reward.outcome = "cons"; reward.consLevel = cur + 1;
         reward.nodeName = ConstellationSys.nodeName(reward.skinId, cur + 1, d.lang);
+        if (cur + 1 >= 6 && typeof AchievementSys !== "undefined") {
+          AchievementSys.unlock("cons_c6");
+        }
       } else {
         // Conversion EV must stay below pull cost (was +325/pull profit at all-C6).
         const conv = reward.rarity === "UR" ? 500 : reward.rarity === "SSR" ? 250 : 80;
         reward.outcome = "maxed"; reward.consLevel = ConstellationSys.MAX;
         reward.convertCoins = conv;
         if (!GodMode.infiniteCoins) d.coins += conv;
+        if (typeof AchievementSys !== "undefined") AchievementSys.unlock("cons_c6");
       }
       if (reward.rarity === "UR") AchievementSys.unlock("gacha_ur");
     } else if (reward.type === "COINS") {

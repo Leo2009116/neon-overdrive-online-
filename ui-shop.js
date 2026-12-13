@@ -1,53 +1,111 @@
 // ============================================================
 // NEON OVERDRIVE ONLINE // ui-shop.js
 // 商店 + 皮膚，由 ui.js 拆出
+// Armory caps + x1/x10 bulk buy via ArmorySys.quote (data.js).
 // ============================================================
+
+let _armoryBuying = false;
 
 function renderShop() {
   const box = document.getElementById("shop-container");
   if (!box || !SaveSys?.data) return;
   const isEn = SaveSys.data.lang === "en";
   const ups = [
-    { key: "dmgLvl", zh: "火力強化", en: "Damage", descZh: "+15% 傷害", descEn: "+15% DMG", base: 100, accent: "#ff007f",
+    { key: "dmgLvl", zh: "火力強化", en: "Damage", descZh: "+15% 傷害", descEn: "+15% DMG", accent: "#ff007f",
       icon: '<path d="M4 20 16.5 7.5M14 4l6 6M17 3l4 4-2.5 2.5L14.5 5.5Z"/><path d="M3 15l6 6M6 12l6 6"/>' },
-    { key: "hpLvl", zh: "裝甲強化", en: "Hull HP", descZh: "+25 生命", descEn: "+25 HP", base: 120, accent: "#ff0055",
+    { key: "hpLvl", zh: "裝甲強化", en: "Hull HP", descZh: "+25 生命", descEn: "+25 HP", accent: "#ff0055",
       icon: '<path d="M12 20s-7-4.3-9-9c-1.2-3 .6-6.5 3.8-6.5C9 4.5 11 6 12 7.5 13 6 15 4.5 17.2 4.5c3.2 0 5 3.5 3.8 6.5-2 4.7-9 9-9 9Z"/><path d="M5 12h4l1.5-3 2 5L14 12h5"/>' },
-    { key: "speedLvl", zh: "引擎強化", en: "Thrusters", descZh: "+8% 移速", descEn: "+8% Speed", base: 90, accent: "#00f3ff",
+    { key: "speedLvl", zh: "引擎強化", en: "Thrusters", descZh: "+8% 移速", descEn: "+8% Speed", accent: "#00f3ff",
       icon: '<path d="M3 8h9a3 3 0 1 0-3-3M2 12h14a3 3 0 1 1-3 3M4 16h7a2.5 2.5 0 1 1-2.5 2.5"/>' },
-    { key: "greedLvl", zh: "財富增幅", en: "Greed", descZh: "+20% 星幣", descEn: "+20% Coins", base: 150, accent: "#ffee00",
+    { key: "greedLvl", zh: "財富增幅", en: "Greed", descZh: "+20% 星幣", descEn: "+20% Coins", accent: "#ffee00",
       icon: '<circle cx="12" cy="12" r="8.5"/><path d="M12 6.5v11M15 8.6c-.7-1-1.8-1.4-3-1.4-1.9 0-3.2 1-3.2 2.4 0 3.4 6.6 1.8 6.6 4.4 0 1.4-1.5 2.4-3.4 2.4-1.3 0-2.5-.5-3.2-1.5"/>' },
-    { key: "critLvl", zh: "暴擊瞄準", en: "Crit Rate", descZh: "+5% 暴擊", descEn: "+5% Crit", base: 130, accent: "#b829ff",
+    { key: "critLvl", zh: "暴擊瞄準", en: "Crit Rate", descZh: "+5% 暴擊", descEn: "+5% Crit", accent: "#b829ff",
       icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/>' },
-    { key: "shieldLvl", zh: "護盾核心", en: "Shield", descZh: "+20 護盾", descEn: "+20 Shield", base: 110, accent: "#00ff9d",
+    { key: "shieldLvl", zh: "護盾核心", en: "Shield", descZh: "+20 護盾", descEn: "+20 Shield", accent: "#00ff9d",
       icon: '<path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z"/><path d="m8.5 12 2.5 2.5 4.5-4.5"/>' }
   ];
+  const infinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
+  const coins = Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0));
   box.innerHTML = "";
   ups.forEach(u => {
-    const lvl = SaveSys.data[u.key] || 0;
-    const cost = Math.round(u.base * Math.pow(1.55, lvl));
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "card armory-card";
+    const def = (typeof ArmorySys !== "undefined" && ArmorySys.def(u.key)) ||
+      { key: u.key, base: 100, max: 15 };
+    const max = def.max;
+    const lvl = Math.max(0, Math.min(max, Math.floor(Number(SaveSys.data[u.key]) || 0)));
+    const maxed = lvl >= max;
+    const quote = want => (typeof ArmorySys !== "undefined" && ArmorySys.quote)
+      ? ArmorySys.quote(def, lvl, coins, want, infinite)
+      : { count: maxed ? 0 : Math.min(want, max - lvl), total: 0, room: Math.min(want, max - lvl), maxed, shortfall: 0 };
+    const q1 = quote(1), q10 = quote(10);
+    const nextCost = maxed ? 0 : ((typeof ArmorySys !== "undefined" && ArmorySys.costAt)
+      ? ArmorySys.costAt(def, lvl) : 0);
+    const label = (q, want) => maxed
+      ? t("armory_max")
+      : "×" + (q.count > 0 ? q.count : want) + " · ₵" + (q.count > 0 ? q.total : nextCost);
+    const card = document.createElement("div");
+    card.className = "card armory-card" + (maxed ? " armory-maxed" : "");
     card.style.setProperty("--card-accent", u.accent);
     card.innerHTML = `
-      <div class="shop-head"><span class="shop-icon"><svg class="neon-icon" viewBox="0 0 24 24">${u.icon}</svg></span><h3 class="shop-title">${isEn ? u.en : u.zh}</h3><span class="tag">Lv.${lvl}</span></div>
+      <div class="shop-head"><span class="shop-icon"><svg class="neon-icon" viewBox="0 0 24 24">${u.icon}</svg></span><h3 class="shop-title">${isEn ? u.en : u.zh}</h3><span class="tag">Lv.${lvl}/${max}${maxed ? " " + t("armory_max") : ""}</span></div>
       <p class="shop-desc">${isEn ? u.descEn : u.descZh}</p>
-      <div class="price">${t("shop_buy")}${cost}</div>`;
-    card.onclick = () => {
-      if (!GodMode.infiniteCoins && SaveSys.data.coins < cost) { AudioSys.playHit(); return; }
-      if (!GodMode.infiniteCoins) SaveSys.data.coins -= cost;
-      SaveSys.data[u.key] = lvl + 1;
-      SaveSys.save();
-      AudioSys.playPowerup();
-      renderShop();
-      updateMenuText();
-    };
+      <div class="armory-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${lvl}"><div class="armory-progress-fill" style="width:${max ? Math.round(lvl / max * 100) : 100}%"></div></div>
+      <div class="armory-buy-row">
+        <button type="button" class="armory-buy-btn${maxed ? " armory-buy-max" : ""}" data-buy="1" ${maxed || _armoryBuying ? "disabled" : ""}>${label(q1, 1)}</button>
+        <button type="button" class="armory-buy-btn${maxed ? " armory-buy-max" : ""}" data-buy="10" ${maxed || _armoryBuying ? "disabled" : ""}>${label(q10, 10)}</button>
+      </div>`;
+    card.querySelectorAll(".armory-buy-btn").forEach(btn => {
+      btn.onclick = () => {
+        if (_armoryBuying) return;
+        const want = parseInt(btn.dataset.buy, 10) || 1;
+        // Fresh read at click time: coins/level/infinite may have
+        // changed since render (AFK claim, god toggle, other buys).
+        const freshDef = (typeof ArmorySys !== "undefined" && ArmorySys.def(u.key)) || def;
+        const freshLvl = Math.max(0, Math.min(freshDef.max,
+          Math.floor(Number(SaveSys.data[u.key]) || 0)));
+        const freshCoins = Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0));
+        const freshInfinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
+        const q = (typeof ArmorySys !== "undefined" && ArmorySys.quote)
+          ? ArmorySys.quote(freshDef, freshLvl, freshCoins, want, freshInfinite)
+          : { count: 0, total: 0, room: 0, maxed: freshLvl >= freshDef.max, shortfall: 0 };
+        if (q.maxed || freshLvl >= freshDef.max) {
+          if (typeof NeonUI !== "undefined") NeonUI.toast(t("armory_capped"), "gold");
+          renderShop();
+          return;
+        }
+        if (q.count <= 0) {
+          AudioSys.playHit();
+          if (typeof NeonUI !== "undefined") {
+            NeonUI.toast(t("armory_short") + Math.max(0, q.shortfall), "danger");
+          }
+          renderShop(); // refresh labels with the fresh balance
+          return;
+        }
+        _armoryBuying = true;
+        box.querySelectorAll(".armory-buy-btn").forEach(b => { b.disabled = true; });
+        try {
+          if (!freshInfinite) {
+            SaveSys.data.coins = Math.max(0, Math.min(999999999, freshCoins - q.total));
+          }
+          SaveSys.data[u.key] = Math.min(freshDef.max, freshLvl + q.count);
+          SaveSys.save();
+          AudioSys.playPowerup();
+          if (q.count < want && typeof NeonUI !== "undefined") {
+            NeonUI.toast(t("armory_short") + Math.max(0, q.shortfall), "gold");
+          }
+        } finally {
+          _armoryBuying = false;
+        }
+        renderShop();
+        updateMenuText();
+      };
+    });
     box.appendChild(card);
   });
   updateMenuText();
 }
 
 let _consViewSkinId = null;
+const _LOCK_SVG = '<svg class="neon-icon" viewBox="0 0 24 24" style="width:15px;height:15px" aria-hidden="true"><rect x="5" y="11" width="14" height="9"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
 function renderConstellationPanel(skinId) {
   const panel = document.getElementById("constellation-panel");
@@ -60,12 +118,22 @@ function renderConstellationPanel(skinId) {
   const cleanName = (isEn ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
   const pips = Array.from({ length: 6 }, (_, i) =>
     `<span class="cons-pip${i < lvl ? " on" : ""}"></span>`).join("");
+  const spd = Math.round((skin.spdBonus || 0) * 100);
+  const dmg = Math.round((skin.dmgBonus || 0) * 100);
+  const stats = `<div class="cons-stats">` +
+    `<span class="cons-stat"><b>${skin.rarity || "BASE"}</b></span>` +
+    `<span class="cons-stat">${t("cons_stats_spd")} <b>+${spd}%</b></span>` +
+    `<span class="cons-stat">${t("cons_stats_dmg")} <b>+${dmg}%</b></span>` +
+    `<span class="cons-stat"><b>C${lvl}/6</b></span></div>`;
+  const hint = unlocked ? "" :
+    `<div class="cons-locked-hint">◇ ${t("cons_locked")} · ${t("cons_unlock_hint")}</div>`;
   const nodes = ConstellationSys.nodes(skin.id).map((n, i) => {
     const on = unlocked && lvl >= i + 1;
-    return `<div class="cons-node${on ? " on" : ""}">
+    const next = unlocked && lvl < 6 && i === lvl;
+    return `<div class="cons-node${on ? " on" : ""}${next ? " next" : ""}">
       <span class="cons-node-lvl">C${i + 1}</span>
-      <span class="cons-node-body"><strong>${isEn ? n.en : n.zh}</strong><small>${isEn ? n.de : n.dz}</small></span>
-      <span class="cons-node-state">${on ? "⬢" : "🔒"}</span>
+      <span class="cons-node-body"><strong>${isEn ? n.en : n.zh}${next ? `<span class="cons-node-next-tag">${t("cons_next")}</span>` : ""}</strong><small>${isEn ? n.de : n.dz}</small></span>
+      <span class="cons-node-state">${on ? "⬢" : next ? "◇" : _LOCK_SVG}</span>
     </div>`;
   }).join("");
   panel.style.setProperty("--skin-color", skin.color);
@@ -73,9 +141,10 @@ function renderConstellationPanel(skinId) {
     <div class="cons-head">
       <span class="cons-title">${t("cons_title")}</span>
       <span class="cons-plane">${cleanName}</span>
-      <span class="cons-level">${unlocked ? "C" + lvl + (lvl >= 6 ? " " + t("cons_max") : "") : t("cons_locked")}</span>
+      <span class="cons-level">${unlocked ? "C" + lvl + "/6" + (lvl >= 6 ? " " + t("cons_max") : "") : t("cons_locked")}</span>
       <span class="cons-pips">${pips}</span>
     </div>
+    ${stats}${hint}
     <div class="cons-nodes">${nodes}</div>`;
 }
 
@@ -90,11 +159,14 @@ function renderSkins() {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "skin-chip" + (SaveSys.data.selectedSkin === skin.id ? " selected" : "") + (unlocked ? "" : " locked");
+    if (!unlocked) chip.title = t("cons_unlock_hint");
     const cleanName = (isEn ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
     const pips = Array.from({ length: 6 }, (_, i) =>
       `<span class="cons-pip${i < lvl ? " on" : ""}"></span>`).join("");
     chip.innerHTML = `<span class="skin-dot"></span><span class="skin-name">${cleanName}</span>` +
-      `<span class="skin-cons">${unlocked ? "C" + lvl : "🔒"}</span><span class="cons-pips">${pips}</span>`;
+      (unlocked
+        ? `<span class="skin-cons">C${lvl}/6</span><span class="cons-pips">${pips}</span>`
+        : `<span class="skin-lock" aria-label="${t("cons_locked")}">◇</span><span class="skin-cons">${skin.rarity || ""}</span>`);
     chip.style.setProperty("--skin-color", skin.color);
     if (unlocked) chip.style.borderColor = skin.color;
     chip.onclick = () => {
