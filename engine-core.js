@@ -208,7 +208,7 @@ function renderBulletShape(c, b, opts = {}) {
     : { primary: color, light: "#ffffff", deep: "#02040a" };
 
   // Motion trail from the previous position (skipped on low quality).
-  if (opts.trail !== false && tier <= 1 && density <= 130 && (vx || vy)) {
+  if (opts.trail !== false && opts.glow !== false && tier <= 1 && density <= 130 && (vx || vy)) {
     c.save();
     c.lineCap = "round";
     c.globalAlpha = tier === 0 ? 0.38 : 0.2;

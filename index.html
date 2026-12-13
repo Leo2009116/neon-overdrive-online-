@@ -714,9 +714,18 @@
     .settings-panel{padding:10px 12px}
     .settings-head .sub{display:none}
   }
+  /* Glow OFF (default): kill UI neon shadows/scanlines, keep
+     colours/borders/contrast. Toggle: settings neonGlow. */
+  body.no-glow *,body.no-glow *::before,body.no-glow *::after{
+    text-shadow:none!important;box-shadow:none!important}
+  body.no-glow .neon-icon,body.no-glow .logo-title,body.no-glow .neon-swatch,
+  body.no-glow .help-item strong,body.no-glow .diy-color-dot,body.no-glow .upgrade-icon,
+  body.no-glow [class*="icon"],body.no-glow .skin-card,body.no-glow .mode-card,
+  body.no-glow .upgrade-card{filter:none!important}
+  body.no-glow #scanlines{opacity:0!important}
 </style>
 </head>
-<body data-state="MENU">
+<body data-state="MENU" class="no-glow">
 
 <canvas id="gameCanvas" role="img" aria-label="Neon Overdrive game canvas"></canvas>
 <div id="scanlines"></div>
@@ -1037,7 +1046,8 @@
       <div class="settings-section">
         <button type="button" class="section-collapse-btn settings-section-btn" id="set-display-collapse-btn" aria-expanded="false" aria-controls="set-display-collapse-body"><span class="settings-section-title" data-i18n="set_group_display">◈ 畫面與方向</span><span class="settings-section-summary" id="set-display-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
         <div class="collapsible-body collapsed" id="set-display-collapse-body"><div class="settings-section-inner">
-    <div class="setting-row"><span data-i18n="set_glow">✨ 雙層霓虹光暈</span><button type="button" class="icon-btn" id="set-glow-btn">ON</button></div>
+    <div class="setting-row"><span data-i18n="set_glow">✨ 霓虹光效 Neon Glow</span><button type="button" class="icon-btn" id="set-glow-btn" aria-pressed="false">OFF</button></div>
+      <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_glow_note">預設關閉；開啟後回復全部霓虹光暈同特效光</div>
     <div class="setting-row"><span data-i18n="set_map">🗺️ 顯示雷達小地圖</span><button type="button" class="icon-btn" id="set-map-btn">ON</button></div>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
       <span data-i18n="set_quality">◈ 畫面清晰度</span>
@@ -1236,7 +1246,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-control6"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261213-glowoff1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {

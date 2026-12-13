@@ -106,7 +106,7 @@
   };
   function growthStage(p){ const lvl=p.lvl||1, cons=p.cons||p.consLvl||0;
     return Math.max(0,Math.min(5,Math.floor((lvl-1)/3)+Math.ceil(cons/2))); }
-  function drawGrowth(ctx,model,accent,r,stage,now){
+  function drawGrowth(ctx,model,accent,r,stage,now,lowGlow){
     if(stage<=0) return; const g=GROWTH[model]||GROWTH.vanguard;
     const s=1+stage*0.07;
     // engine trail flames
@@ -116,7 +116,7 @@
       ctx.lineTo(-r*.7,side*r*.05); ctx.closePath(); ctx.fill(); }
     ctx.restore();
     // evolved wings per plane
-    ctx.save(); ctx.strokeStyle=accent; ctx.lineWidth=2; ctx.shadowColor=accent; ctx.shadowBlur=8;
+    ctx.save(); ctx.strokeStyle=accent; ctx.lineWidth=2; ctx.shadowColor=accent; ctx.shadowBlur=lowGlow?0:8;
     for(const side of[-1,1]){ ctx.beginPath();
       if(g.wing==="bat"){ ctx.moveTo(0,side*r*.5); ctx.quadraticCurveTo(-r*.6,side*r*(1.2+stage*.18),-r*1.25,side*r*.75); ctx.quadraticCurveTo(-r*.7,side*r*.95,-r*.35,side*r*.55); }
       else if(g.wing==="shard"){ ctx.moveTo(r*.35,side*r*.45); ctx.lineTo(-r*.25,side*r*(1.05+stage*.14)); ctx.lineTo(-r*.75,side*r*.72); ctx.lineTo(-r*.95,side*r*1.12); ctx.lineTo(-r*.35,side*r*.42); }
@@ -127,13 +127,13 @@
     ctx.restore();
     if(stage>=3){ // angular evolution chevrons — deliberately no halo ring
       ctx.save(); ctx.strokeStyle=shieldColorFor(model); ctx.globalAlpha=.65; ctx.lineWidth=1.6;
-      ctx.shadowColor=shieldColorFor(model); ctx.shadowBlur=6;
+      ctx.shadowColor=shieldColorFor(model); ctx.shadowBlur=lowGlow?0:6;
       for(const side of[-1,1]){ ctx.beginPath();
         ctx.moveTo(-r*.55,side*r*.62); ctx.lineTo(-r*1.05,side*r*(1.18+stage*.07));
         ctx.lineTo(-r*1.28,side*r*.88); ctx.stroke(); }
       ctx.restore(); }
     if(stage>=5){ // diamond sparks at wing tips, not orbiting dots
-      ctx.save(); ctx.fillStyle="#fff"; ctx.shadowColor=accent; ctx.shadowBlur=14;
+      ctx.save(); ctx.fillStyle="#fff"; ctx.shadowColor=accent; ctx.shadowBlur=lowGlow?0:14;
       for(const side of[-1,1]){ const x=-r*1.18, y=side*r*1.18, d=3.2+Math.sin(now*.01+side)*.7;
         ctx.beginPath(); ctx.moveTo(x,y-d); ctx.lineTo(x+d,y); ctx.lineTo(x,y+d); ctx.lineTo(x-d,y);
         ctx.closePath(); ctx.fill(); } ctx.restore(); }
@@ -190,29 +190,29 @@
   // miniature hull-shaped core. No circular bubble/ring for any plane.
   // Inner outline = plane color; optional outer accent = team color
   // (multiplayer readability without hiding the plane's identity).
-  function drawShieldOutline(ctx, model, r, color, alpha = 0.9, pulse = 0, teamColor = null) {
+  function drawShieldOutline(ctx, model, r, color, alpha = 0.9, pulse = 0, teamColor = null, lowGlow = false) {
     const planeColor = color || shieldColorFor(model);
     ctx.save();
     ctx.lineJoin = "round"; ctx.lineCap = "round";
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = planeColor;
-    ctx.shadowColor = planeColor; ctx.shadowBlur = 14;
+    ctx.shadowColor = planeColor; ctx.shadowBlur = lowGlow ? 0 : 14;
     ctx.lineWidth = 3;
     drawShipModel(ctx, model, planeColor, r * (1.28 + pulse));
     ctx.stroke();
     const outer = teamColor || planeColor;
     ctx.globalAlpha = alpha * (teamColor ? 0.5 : 0.6);
     ctx.strokeStyle = outer;
-    ctx.shadowColor = outer; ctx.shadowBlur = 10;
+    ctx.shadowColor = outer; ctx.shadowBlur = lowGlow ? 0 : 10;
     ctx.lineWidth = 1.8;
     drawShipModel(ctx, model, outer, r * (1.48 + pulse));
     ctx.stroke();
     ctx.restore();
   }
-  function drawPlaneCore(ctx, model, r, color) {
+  function drawPlaneCore(ctx, model, r, color, lowGlow = false) {
     ctx.save();
     ctx.fillStyle = color;
-    ctx.shadowColor = color; ctx.shadowBlur = 16;
+    ctx.shadowColor = color; ctx.shadowBlur = lowGlow ? 0 : 16;
     drawShipModel(ctx, model, color, r * 0.32);
     ctx.fill();
     ctx.fillStyle = "#fff";
@@ -286,18 +286,18 @@
       ctx.lineJoin = "round"; ctx.lineCap = "round";
       const accent = isInvincible ? paletteFor(skin.model || skin.id).light : paletteFor(skin.model || skin.id || "vanguard").primary;
       const stage = growthStage(player);
-      drawGrowth(ctx, skin.model || "vanguard", accent, player.r || 16, stage, performance.now());
+      drawGrowth(ctx, skin.model || "vanguard", accent, player.r || 16, stage, performance.now(), lowGlow);
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       drawShipModel(ctx, skin.model || "vanguard", accent, player.r || 16);
       ctx.fillStyle = "#060a14"; ctx.fill();
       drawGlowStroke(ctx, accent, 3, 9, lowGlow);
       drawArmorLayers(ctx, skin.model || "vanguard", accent, player.r || 16, stage, lowGlow);
       const shieldCol = shieldColorFor(skin.model || skin.id || "vanguard");
-      drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, shieldCol);
+      drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, shieldCol, lowGlow);
       if (player.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
         drawShieldOutline(ctx, skin.model || "vanguard",
-          (player.r || 16) * (1 + stage * 0.05), shieldCol, 0.92, pulse);
+          (player.r || 16) * (1 + stage * 0.05), shieldCol, 0.92, pulse, null, lowGlow);
       }
       ctx.restore();
     },
@@ -359,23 +359,23 @@
       const planeCol = paletteFor(p.skin || "vanguard").primary;
       const shieldCol = shieldColorFor(p.skin || "vanguard");
       const stage = growthStage(p);
-      drawGrowth(ctx, p.skin || "vanguard", planeCol, 16, stage, performance.now());
+      drawGrowth(ctx, p.skin || "vanguard", planeCol, 16, stage, performance.now(), lowGlow);
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       drawShipModel(ctx, p.skin || "vanguard", planeCol, 16);
       ctx.fillStyle = "#060a14"; ctx.fill();
       drawGlowStroke(ctx, planeCol, 3, 9, lowGlow);
       drawArmorLayers(ctx, p.skin || "vanguard", planeCol, 16, stage, lowGlow);
-      drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol);
+      drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol, lowGlow);
       if (p.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
         drawShieldOutline(ctx, p.skin || "vanguard",
-          16 * (1 + stage * 0.05), shieldCol, 0.92, pulse, teamCol);
+          16 * (1 + stage * 0.05), shieldCol, 0.92, pulse, teamCol, lowGlow);
       }
       ctx.restore();
       ctx.save();
       ctx.fillStyle = teamCol;
       ctx.font = "700 11px Orbitron, 'Noto Sans TC', sans-serif";
-      ctx.shadowColor = teamCol; ctx.shadowBlur = 8;
+      ctx.shadowColor = teamCol; ctx.shadowBlur = lowGlow ? 0 : 8;
       ctx.textAlign = "center";
       ctx.fillText(p.name || "???", p.x, p.y - MP_CONFIG.PLAYER_RADIUS - 10);
       ctx.shadowBlur = 0;

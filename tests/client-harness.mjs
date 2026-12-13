@@ -23,8 +23,20 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261213-settingsfix2') && read("sw.js").includes('20261213-settingsfix2'),
+assert.ok(html.includes('20261213-glowoff1') && read("sw.js").includes('20261213-glowoff1'),
   "VERSION bumped in index + sw");
+// Glow default OFF: body class, CSS override, toggle label/note.
+assert.ok(html.includes('<body data-state="MENU" class="no-glow">'), "body no-glow default");
+assert.ok(html.includes("body.no-glow *") && html.includes("text-shadow:none!important")
+  && html.includes("body.no-glow #scanlines{opacity:0!important}"), "no-glow CSS override");
+assert.ok(html.includes('id="set-glow-btn" aria-pressed="false">OFF'), "glow toggle OFF default");
+assert.ok(html.includes('data-i18n="set_glow_note"'), "glow note i18n");
+// No ungated non-zero shadowBlur in canvas code.
+for (const f of ["decor.js","engine-render.js","engine-core.js","multiplayer.js","main.js"]) {
+  for (const m of read(f).matchAll(/shadowBlur\s*=\s*([^;]+);/g)) {
+    assert.ok(m[1].trim() === "0" || m[1].includes("?"), `${f} ungated shadowBlur: ${m[0]}`);
+  }
+}
 // Settings collapse + scroll structure (settingsfix1)
 for (const needed of ["settings-scroll", "settings-actions", "set-general-collapse-btn",
                       "set-display-collapse-btn", "set-promo-collapse-btn",
@@ -190,6 +202,15 @@ const testCode = `
     { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true,
       setGeneral: true, setDisplay: true, setPromo: true, setAdvanced: true });
   assert.equal(fresh.settings.uiCollapseVer, 1);
+  // Glow: fresh OFF, legacy ON forced OFF once, migrated choice persists.
+  assert.equal(fresh.settings.neonGlow, false, "fresh glow OFF");
+  assert.equal(fresh.settings.glowDefaultVer, 1);
+  assert.equal(SaveSys.sanitize({ settings: { neonGlow: true } }).settings.neonGlow, false,
+    "legacy glow ON migrated OFF once");
+  assert.equal(SaveSys.sanitize({ settings: { neonGlow: true, glowDefaultVer: 1 } }).settings.neonGlow, true,
+    "glow ON persists after migration");
+  assert.equal(SaveSys.sanitize({ settings: { glowDefaultVer: 1 } }).settings.neonGlow, false,
+    "missing glow stays OFF after migration");
   assert.equal(fresh.diy, undefined, "no diy in save");
   const legacy = SaveSys.sanitize({
     diy: { bulletShape: "HEART", bulletTraj: "SPIRAL", bulletScale: 2 },
