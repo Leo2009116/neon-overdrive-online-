@@ -1269,8 +1269,10 @@ export class Sim {
     if (len > 0) {
       const spd = CONFIG.PLAYER_SPEED * 60 * dt * (p.fx?.speedMult || 1) *
         (now < p.slowUntil ? 0.55 : 1);
-      p.x += (mx / Math.max(1, len)) * spd * Math.min(1, len);
-      p.y += (my / Math.max(1, len)) * spd * Math.min(1, len);
+      // Analog magnitude is linear, exactly like SP/prediction:
+      // half-tilt stick = half speed (was quadratic: quarter).
+      p.x += (mx / Math.max(1, len)) * spd;
+      p.y += (my / Math.max(1, len)) * spd;
       this._resolveCollision(p, CONFIG.PLAYER_RADIUS);
     }
     p.angle = p.input.angle;

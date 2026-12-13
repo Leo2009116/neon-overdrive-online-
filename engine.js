@@ -23,19 +23,10 @@ function currentPlanePalette() {
   return planePalette(player?.skinId || SaveSys?.data?.selectedSkin || DEFAULT_SKIN);
 }
 
-const touchJoy = { active: false, id: null, startX: 0, startY: 0, curX: 0, curY: 0, dx: 0, dy: 0 };
-// Manual firing: mouse hold / second touch (twin-stick) / F-K keys. AFK is the only auto-fire.
-const manualFire = { mouse: false, touchId: null, startX: 0, startY: 0, dx: 0, dy: 0 };
-const mouseWorldPos = { x: MAP_SIZE / 2, y: MAP_SIZE / 2, active: false };
-const mouseScreenPos = { x: 0, y: 0, active: false }; // aim recomputed per step (no stale world point)
-const keys = {};
+// Control: shared InputSys (engine-core.js) — identical in SP and MP.
+function resetJoystick() { InputSys.resetJoystick(); }
+function resetManualFire() { InputSys.resetFire(); }
 
-function resetJoystick() {
-  touchJoy.active = false; touchJoy.id = null; touchJoy.dx = 0; touchJoy.dy = 0;
-}
-function resetManualFire() {
-  manualFire.mouse = false; manualFire.touchId = null; manualFire.dx = 0; manualFire.dy = 0;
-}
 function updateSkillCdOverlays() {
   if (!player) return;
   const setH = (id, pct) => { const e = document.getElementById(id); if (e) e.style.height = Math.max(0, Math.min(100, pct)) + "%"; };
@@ -46,117 +37,9 @@ function updateSkillCdOverlays() {
   if (pb) pb.classList.toggle("on-cd", ParrySys.cd > 0 && ParrySys.active <= 0);
   const db = document.getElementById("dash-btn");
   if (db) db.classList.toggle("on-cd", player.dashCd > 0 && !GodMode.zeroCooldown);
+  const nb = document.getElementById("nova-btn");
+  if (nb) nb.classList.toggle("on-cd", player.burstCd > 0 && !GodMode.zeroCooldown);
 }
-
-function isPointInsideHud(clientX, clientY) {
-  const hudEls = document.querySelectorAll("#hud .hud-group, #active-skills-hud, #god-panel, #god-penalty-banner, #mp-hud");
-  for (let i = 0; i < hudEls.length; i++) {
-    const el = hudEls[i];
-    if (!el.classList.contains("hidden") && el.offsetParent !== null) {
-      const rect = el.getBoundingClientRect();
-      if (clientX >= rect.left - 8 && clientX <= rect.right + 8 &&
-          clientY >= rect.top - 8 && clientY <= rect.bottom + 8) return true;
-    }
-  }
-  return false;
-}
-
-// ★ 加入 MP.active 隔離，防止聯機時單機事件干擾
-window.addEventListener("keydown", e => {
-  keys[e.code] = true;
-  if (typeof MP !== "undefined" && MP.active) return;
-  if (state !== "PLAY") return;
-
-  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) openTeleportGrid(); }
-  if (e.code === "KeyJ") { e.preventDefault(); if (!e.repeat) ParrySys.start(); }
-  if (e.code === "KeyE") { e.preventDefault(); if (!e.repeat) triggerOverdriveBurst(); }
-});
-window.addEventListener("keyup", e => { keys[e.code] = false; });
-window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; resetManualFire(); resetJoystick(); });
-
-canvas.addEventListener("contextmenu", e => { e.preventDefault(); });
-canvas.addEventListener("mousemove", e => {
-  if (typeof MP !== "undefined" && MP.active) return;
-  if (!player) return;
-  const wPos = screenToWorld(e.clientX, e.clientY);
-  mouseWorldPos.x = clampToMap(wPos.x, 24);
-  mouseWorldPos.y = clampToMap(wPos.y, 24);
-  mouseWorldPos.active = true;
-  mouseScreenPos.x = e.clientX; mouseScreenPos.y = e.clientY; mouseScreenPos.active = true;
-});
-canvas.addEventListener("mousedown", e => {
-  if (typeof MP !== "undefined" && MP.active) return;
-  if (state !== "PLAY") return;
-  if (e.button === 2) return;
-  if (e.button !== 0) return;
-  if (isPointInsideHud(e.clientX, e.clientY)) return;
-  AudioSys.init();
-  const wPos = screenToWorld(e.clientX, e.clientY);
-  mouseWorldPos.x = clampToMap(wPos.x, 24);
-  mouseWorldPos.y = clampToMap(wPos.y, 24);
-  mouseWorldPos.active = true;
-  manualFire.mouse = true;
-});
-window.addEventListener("mousemove", e => {
-  if (typeof MP !== "undefined" && MP.active) return;
-  if (!player || state !== "PLAY") return;
-  const wPos = screenToWorld(e.clientX, e.clientY);
-  mouseWorldPos.x = clampToMap(wPos.x, 24);
-  mouseWorldPos.y = clampToMap(wPos.y, 24);
-  mouseWorldPos.active = true;
-  mouseScreenPos.x = e.clientX; mouseScreenPos.y = e.clientY; mouseScreenPos.active = true;
-});
-window.addEventListener("mouseup", e => { if (e.button === 0) manualFire.mouse = false; });
-
-canvas.addEventListener("touchstart", e => {
-  if (typeof MP !== "undefined" && MP.active) return;
-  if (state !== "PLAY") return;
-  AudioSys.init();
-  for (const tTouch of e.changedTouches) {
-    if (isPointInsideHud(tTouch.clientX, tTouch.clientY)) continue;
-    if (!touchJoy.active) {
-      e.preventDefault();
-      touchJoy.active = true; touchJoy.id = tTouch.identifier;
-      touchJoy.startX = tTouch.clientX; touchJoy.startY = tTouch.clientY;
-      touchJoy.curX = tTouch.clientX; touchJoy.curY = tTouch.clientY;
-      touchJoy.dx = 0; touchJoy.dy = 0;
-    } else if (manualFire.touchId === null && tTouch.identifier !== touchJoy.id) {
-      // Second finger: twin-stick aim + fire while held.
-      e.preventDefault();
-      manualFire.touchId = tTouch.identifier;
-      manualFire.startX = tTouch.clientX; manualFire.startY = tTouch.clientY;
-      manualFire.dx = 0; manualFire.dy = 0;
-    }
-  }
-}, { passive: false });
-
-window.addEventListener("touchmove", e => {
-  if (typeof MP !== "undefined" && MP.active) return;
-  for (const tTouch of e.changedTouches) {
-    if (touchJoy.active && tTouch.identifier === touchJoy.id) {
-      if (e.cancelable) e.preventDefault();
-      const dx = tTouch.clientX - touchJoy.startX, dy = tTouch.clientY - touchJoy.startY;
-      const dist = Math.hypot(dx, dy), maxR = 48;
-      touchJoy.dx = dist > 0 ? (dx / dist) * Math.min(1, dist / maxR) : 0;
-      touchJoy.dy = dist > 0 ? (dy / dist) * Math.min(1, dist / maxR) : 0;
-    } else if (tTouch.identifier === manualFire.touchId) {
-      if (e.cancelable) e.preventDefault();
-      const dx = tTouch.clientX - manualFire.startX, dy = tTouch.clientY - manualFire.startY;
-      const dist = Math.hypot(dx, dy), maxR = 48;
-      manualFire.dx = dist > 0 ? (dx / dist) * Math.min(1, dist / maxR) : 0;
-      manualFire.dy = dist > 0 ? (dy / dist) * Math.min(1, dist / maxR) : 0;
-    }
-  }
-}, { passive: false });
-
-const endTouch = e => {
-  for (const tTouch of e.changedTouches) {
-    if (tTouch.identifier === touchJoy.id) resetJoystick();
-    if (tTouch.identifier === manualFire.touchId) { manualFire.touchId = null; manualFire.dx = 0; manualFire.dy = 0; }
-  }
-};
-window.addEventListener("touchend", endTouch);
-window.addEventListener("touchcancel", endTouch);
 
 function teleportTo(i, j) {
   if (!player || state !== "PLAY" || player.hp <= 0) return false;
@@ -521,7 +404,7 @@ function triggerLevelUp() {
   if (autoPickWanted() && autoResolveLevelUp()) return; // no modal
   state = "LEVEL_UP";
   syncBodyStateAttr();
-  resetJoystick();
+  InputSys.reset();
   AudioSys.playPowerup();
   rollUpgradeChoices();
   document.getElementById("levelup-overlay").classList.remove("hidden");
@@ -704,7 +587,7 @@ function damagePlayer(amount) {
 function triggerGameOver() {
   state = "GAMEOVER";
   syncBodyStateAttr();
-  resetJoystick();
+  InputSys.reset();
   bankUnbankedCoins();
   const isEn = SaveSys.data.lang === "en";
   const gs = document.getElementById("go-stats-text");
@@ -775,12 +658,12 @@ function stepSimulation() {
   // slowmoTick is decremented once per frame in main.js gameLoop only.
   const ts = Number.isFinite(timeScale) ? Math.min(1, Math.max(0.1, timeScale)) : 1;
 
-  let mx = 0, my = 0;
-  if (keys["KeyW"] || keys["ArrowUp"]) my -= 1;
-  if (keys["KeyS"] || keys["ArrowDown"]) my += 1;
-  if (keys["KeyA"] || keys["ArrowLeft"]) mx -= 1;
-  if (keys["KeyD"] || keys["ArrowRight"]) mx += 1;
-  if (touchJoy.active) { mx = touchJoy.dx; my = touchJoy.dy; }
+  // Shared control intent — byte-identical logic to online mode.
+  const wpAim = screenToWorld(InputSys.mouse.x, InputSys.mouse.y);
+  const intent = InputSys.intent({
+    mouseAngle: Math.atan2(wpAim.y - player.y, wpAim.x - player.x)
+  });
+  let mx = intent.mx, my = intent.my;
 
   if (mx === 0 && my === 0 && AfkSys.autoBattle) {
     let nearGem = null, minGD = 420;
@@ -868,23 +751,12 @@ function stepSimulation() {
   }
 
   const target = findNearestEnemy(player.x, player.y, 680);
-  // Manual aim/fire. Only AFK autoBattle auto-aims and auto-fires.
-  let firing = false;
+  // Manual aim/fire from shared intent. Only AFK auto-aims/fires.
+  let firing = intent.firing;
+  player.angle = intent.angle;
   if (AfkSys.autoBattle) {
     if (target) { player.angle = Math.atan2(target.y - player.y, target.x - player.x); firing = true; }
-    else if (len > 0) player.angle = Math.atan2(player.lastDirY, player.lastDirX);
-  } else if (manualFire.touchId !== null) {
-    if (Math.hypot(manualFire.dx, manualFire.dy) > 0.25) player.angle = Math.atan2(manualFire.dy, manualFire.dx);
-    firing = true;
-  } else if (keys["KeyF"] || keys["KeyK"]) {
-    player.angle = Math.atan2(player.lastDirY, player.lastDirX);
-    firing = true;
-  } else if (mouseScreenPos.active) {
-    const wp = screenToWorld(mouseScreenPos.x, mouseScreenPos.y);
-    player.angle = Math.atan2(wp.y - player.y, wp.x - player.x);
-    firing = manualFire.mouse;
-  } else if (len > 0) {
-    player.angle = Math.atan2(player.lastDirY, player.lastDirX);
+    else { firing = false; if (len > 0) player.angle = Math.atan2(player.lastDirY, player.lastDirX); }
   }
 
   const effDelay = player.overdriveBuffTick > 0 ? player.fireDelay * 0.55 : player.fireDelay;

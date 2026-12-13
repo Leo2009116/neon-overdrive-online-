@@ -62,12 +62,15 @@ bindClick("start-btn", () => {
   OrientationMgr.applyOnBattleStart();
   document.getElementById("menu-overlay")?.classList.add("hidden");
   state = "PLAY";
+  InputSys.reset();
   initRun();
+  if (typeof DiySys !== "undefined") DiySys.applyLayout();
   syncBodyStateAttr();
 });
 
 bindPress("hud-exit-btn", () => {
   if (state !== "PLAY") return;
+  InputSys.reset();
   state = "PAUSE";
   syncBodyStateAttr();
   const pw = document.getElementById("pause-wave-txt"); if (pw) pw.textContent = wave;

@@ -41,7 +41,10 @@ const DiySys = {
       if (!el) return;
       const v = this.getLayout(b.id);
       el.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.scale})`;
-      el.style.opacity = String(v.opacity);
+      // CSS var, not inline opacity: inline opacity (even 1) used to
+      // override .skill-btn.on-cd dimming permanently.
+      el.style.opacity = "";
+      el.style.setProperty("--diy-opacity", String(v.opacity));
       // After rotate, a saved offset can push the button off-screen.
       // Nudge the *rendered* position back inside (saved x/y unchanged,
       // so rotating back restores the user's layout).

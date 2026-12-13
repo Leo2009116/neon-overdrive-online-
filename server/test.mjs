@@ -53,6 +53,18 @@ test("movement clamp: input magnitude and speed capped", () => {
   assert.equal(a.x, x0, "expired input does not keep moving");
 });
 
+test("analog stick magnitude is linear like SP (half tilt = half speed)", () => {
+  const { sim, a, now } = duel();
+  sim.obstacles = [];
+  place(a, 1800, 1800);
+  sim.applyInput("a", { seq: 1, mx: 0.5, my: 0, angle: 0, shoot: false }, now);
+  sim.tick(now + 1000 / CONFIG.TICK_RATE);
+  const moved = a.x - 1800;
+  const halfStep = CONFIG.PLAYER_SPEED * 60 / CONFIG.TICK_RATE * 0.5;
+  assert.ok(Math.abs(moved - halfStep) < 0.05,
+    `half tilt moved ${moved}, expected ~${halfStep} (not quarter)`);
+});
+
 test("fire / collision / damage / kill / score / respawn", () => {
   const { sim, a, b } = duel();
   sim.rng = noCrit;

@@ -767,7 +767,7 @@ const MP = {
     if (!this.active || this.finished) return false;
     const me = this.players[this.myId];
     if (!me || !me.alive) return false;
-    const angle = Number.isFinite(this._mouseAngle) ? this._mouseAngle : me.angle;
+    const angle = Number.isFinite(InputSys.angle) ? InputSys.angle : me.angle;
     if (this._simulates()) return this.hostApplySkill(this.myId, skill, angle);
     // Intent only; server/host validates cooldown/effects.
     Net.send({ type: "skill", skill, angle });
@@ -975,10 +975,7 @@ const MP = {
 
   resetInput() {
     this.input = { mx: 0, my: 0, angle: this.input?.angle || 0, shoot: false };
-    this._keys = {};
-    this._hasMouseAim = false;
-    if (this._touch) { this._touch.active = false; this._touch.id = null; this._touch.dx = 0; this._touch.dy = 0; }
-    if (this._aimTouch) { this._aimTouch.active = false; this._aimTouch.id = null; }
+    InputSys.reset();
   },
 
   resolveCollision(entity, radius) {
@@ -2076,6 +2073,7 @@ const MP = {
     document.getElementById("mp-hud")?.classList.remove("hidden");
     document.getElementById("hud")?.classList.add("hidden");
     document.getElementById("active-skills-hud")?.classList.remove("hidden");
+    if (typeof DiySys !== "undefined") DiySys.applyLayout();
     document.body.classList.add("mp-active");
     this._fx = []; this._fxRender = [];
     this.syncGod();
@@ -2552,16 +2550,31 @@ const MP = {
     }
   },
 
+  // Shared control intent (InputSys, engine-core.js): identical
+  // twin-stick/mouse/keyboard feel to normal mode. MP only sends
+  // the intent; the server remains authoritative.
+  _intent() {
+    const me = this.players[this.myId];
+    let mouseAngle = null;
+    if (me) {
+      // Aim from the player's actual screen position (camera-clamped
+      // at map edges), same math as SP screenToWorld aim — not from
+      // screen centre.
+      const camX = W >= MAP_SIZE ? (MAP_SIZE - W) / 2
+        : Math.max(0, Math.min(MAP_SIZE - W, me.x - W / 2));
+      const camY = H >= MAP_SIZE ? (MAP_SIZE - H) / 2
+        : Math.max(0, Math.min(MAP_SIZE - H, me.y - H / 2));
+      mouseAngle = Math.atan2(InputSys.mouse.y - (me.y - camY),
+                              InputSys.mouse.x - (me.x - camX));
+    }
+    return InputSys.intent({ mouseAngle });
+  },
+
   _moveVector() {
-    let mx = 0, my = 0;
-    if (this._keys?.["KeyW"] || this._keys?.["ArrowUp"]) my -= 1;
-    if (this._keys?.["KeyS"] || this._keys?.["ArrowDown"]) my += 1;
-    if (this._keys?.["KeyA"] || this._keys?.["ArrowLeft"]) mx -= 1;
-    if (this._keys?.["KeyD"] || this._keys?.["ArrowRight"]) mx += 1;
-    if (this._touch?.active) { mx = this._touch.dx; my = this._touch.dy; }
-    const len = Math.hypot(mx, my);
-    if (len > 1) { mx /= len; my /= len; }
-    return { mx, my };
+    const v = InputSys.moveVector();
+    const len = Math.hypot(v.mx, v.my);
+    if (len > 1) { v.mx /= len; v.my /= len; }
+    return v;
   },
 
   // Input intent only (60Hz deadline loop + immediate-on-change):
@@ -2571,112 +2584,21 @@ const MP = {
     this._lastInputSentAt = performance.now();
     const me = this.players[this.myId];
     if (!me) return;
-    const v = (me.alive && !me.afk) ? this._moveVector() : { mx: 0, my: 0 };
-    const angle = Number.isFinite(this._mouseAngle) ? this._mouseAngle : (me.angle || 0);
+    const it = this._intent();
+    const alive = me.alive && !me.afk;
     Net.send({
       type: "input", seq: ++this._inputSeq,
-      mx: Math.round(v.mx * 1000) / 1000,
-      my: Math.round(v.my * 1000) / 1000,
-      angle: Math.round(angle * 1000) / 1000,
-      shoot: !!(this.input.shoot && me.alive && !me.afk)
+      mx: alive ? Math.round(it.mx * 1000) / 1000 : 0,
+      my: alive ? Math.round(it.my * 1000) / 1000 : 0,
+      angle: Math.round(it.angle * 1000) / 1000,
+      shoot: !!(it.firing && alive)
     });
   },
 
   bindInput() {
-    if (this._inputBound) return;
-    this._inputBound = true;
-    this._keys = {};
-    this._mouseAngle = 0;
-    this._hasMouseAim = false;
-    this._touch = { active: false, id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
-    this._aimTouch = { active: false, id: null };
-
-    window.addEventListener("keydown", e => {
-      this._keys[e.code] = true;
-      if (!this.active || e.repeat) return;
-      if (e.code === "KeyJ") this.useSkill("parry");
-      else if (e.code === "KeyE") this.useSkill("nova");
-      else if (e.code === "Space") { e.preventDefault(); this.useSkill("warp"); }
-      else if (e.code === "KeyF") this.input.shoot = true;
-      this._inputChanged();
-    });
-    window.addEventListener("keyup", e => {
-      this._keys[e.code] = false;
-      if (e.code === "KeyF") this.input.shoot = false;
-      this._inputChanged();
-    });
-    window.addEventListener("blur", () => this.resetInput());
-    window.addEventListener("mouseup", () => { this.input.shoot = false; this._inputChanged(); });
-
-    const cvs = document.getElementById("gameCanvas");
-    if (!cvs) return;
-
-    const aimFromPoint = (clientX, clientY) => {
-      const rect = cvs.getBoundingClientRect();
-      this._mouseAngle = Math.atan2(clientY - rect.top - H / 2, clientX - rect.left - W / 2);
-      this._hasMouseAim = true;
-    };
-
-    // 雙指 twin-stick：第一隻手指移動，第二隻手指瞄準＋開火。
-    // 以前手機只有移動，完全冇方法開火。
-    cvs.addEventListener("touchstart", e => {
-      if (!this.active) return;
-      for (const t of e.changedTouches) {
-        if (!this._touch.active) {
-          this._touch.active = true; this._touch.id = t.identifier;
-          this._touch.sx = t.clientX; this._touch.sy = t.clientY;
-          this._touch.dx = 0; this._touch.dy = 0;
-        } else if (!this._aimTouch.active) {
-          this._aimTouch.active = true; this._aimTouch.id = t.identifier;
-          aimFromPoint(t.clientX, t.clientY);
-          this.input.shoot = true;
-        }
-      }
-      this._inputChanged();
-    }, { passive: true });
-
-    cvs.addEventListener("touchmove", e => {
-      if (!this.active) return;
-      for (const t of e.changedTouches) {
-        if (this._touch.active && t.identifier === this._touch.id) {
-          const dx = t.clientX - this._touch.sx, dy = t.clientY - this._touch.sy;
-          const d = Math.hypot(dx, dy), maxR = 60;
-          this._touch.dx = dx / Math.max(1, d) * Math.min(1, d / maxR);
-          this._touch.dy = dy / Math.max(1, d) * Math.min(1, d / maxR);
-        } else if (this._aimTouch.active && t.identifier === this._aimTouch.id) {
-          aimFromPoint(t.clientX, t.clientY);
-        }
-      }
-      this._inputChanged();
-    }, { passive: true });
-
-    const endT = e => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === this._touch.id) {
-          this._touch.active = false; this._touch.id = null;
-          this._touch.dx = 0; this._touch.dy = 0;
-        }
-        if (t.identifier === this._aimTouch.id) {
-          this._aimTouch.active = false; this._aimTouch.id = null;
-          this.input.shoot = false;
-        }
-      }
-      this._inputChanged();
-    };
-    cvs.addEventListener("touchend", endT);
-    cvs.addEventListener("touchcancel", endT);
-
-    cvs.addEventListener("mousedown", e => {
-      if (!this.active) return;
-      this.input.shoot = true;
-      aimFromPoint(e.clientX, e.clientY);
-      this._inputChanged();
-    });
-    cvs.addEventListener("mousemove", e => {
-      if (!this.active) return;
-      aimFromPoint(e.clientX, e.clientY);
-      this._inputChanged();
-    });
+    // Events live in InputSys.bind() (shared with SP); MP only
+    // hooks the immediate-on-change send.
+    InputSys.onChange = () => this._inputChanged();
   },
 
   stepLocal() {
@@ -2698,9 +2620,10 @@ const MP = {
     const dt = Math.min(0.05, Math.max(0, (now - (this._lastStepAt || now)) / 1000));
     this._lastStepAt = now;
 
-    // Own-player prediction: same movement the server integrates
-    // from our input intent; state snapshots reconcile (soft/snap).
-    const { mx, my } = this._moveVector();
+    // Own-player prediction: same shared intent + movement the
+    // server integrates; state snapshots reconcile (soft/snap).
+    const it = this._intent();
+    const mx = it.mx, my = it.my;
 
     const len = Math.hypot(mx, my);
     if (len > 0) {
@@ -2712,13 +2635,13 @@ const MP = {
       this.resolveCollision(me, MP_CONFIG.PLAYER_RADIUS);
       me.x = Math.max(0, Math.min(MAP_SIZE, me.x));
       me.y = Math.max(0, Math.min(MAP_SIZE, me.y));
-      if (!this._hasMouseAim) this._mouseAngle = Math.atan2(ny, nx);
     }
 
-    me.angle = this._mouseAngle;
+    me.angle = it.angle;
     this.input.angle = me.angle;
+    this.input.shoot = it.firing;
     const cooldownMs = MP_CONFIG.FIRE_DELAY * (1000 / 60) * (me.fx?.fireDelayMult || 1);
-    if (this._simulates() && this.input.shoot && now >= (this._fireReadyAt || 0)) {
+    if (this._simulates() && it.firing && now >= (this._fireReadyAt || 0)) {
       this.spawnBulletFor(this.myId, me);
       this._fireReadyAt = now + cooldownMs;
     }
@@ -2833,6 +2756,10 @@ const MP = {
       setH("parry-cd-fill", Math.max(0, (me.parryCdUntil || 0) - nowMs) / this.SKILL.PARRY_CD * 100);
       setH("nova-cd-fill", Math.max(0, (me.novaCdUntil || 0) - nowMs) / this.SKILL.NOVA_CD * 100);
       setH("dash-cd-fill", Math.max(0, (me.warpCdUntil || 0) - nowMs) / this.SKILL.WARP_CD * 100);
+      const tog = (id, until) => document.getElementById(id)
+        ?.classList.toggle("on-cd", (until || 0) > nowMs);
+      tog("parry-btn", me.parryCdUntil); tog("nova-btn", me.novaCdUntil);
+      tog("dash-btn", me.warpCdUntil);
     }
     const diagEl = document.getElementById("mp-diag");
     if (diagEl && performance.now() - (this._diagAt || 0) > 500) {

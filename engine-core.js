@@ -131,11 +131,16 @@ function resizeCanvas() {
   document.body.setAttribute("data-orientation", W >= H ? "landscape" : "portrait");
 }
 let _resizeTimer = null;
+let _lastLandscape = window.innerWidth > window.innerHeight;
 function handleViewportChange() {
-  // Rotate mid-battle: drop stuck touches first, then resize + re-clamp
-  // custom buttons into the new viewport. Game state is untouched.
-  if (typeof resetJoystick === "function") resetJoystick();
-  if (typeof resetManualFire === "function") resetManualFire();
+  // Rotate mid-battle: drop stuck touches, then resize + re-clamp
+  // custom buttons. Plain resize (URL bar show/hide) must NOT reset
+  // input mid-fight — only an actual portrait<->landscape flip does.
+  const landscape = window.innerWidth > window.innerHeight;
+  if (landscape !== _lastLandscape) {
+    _lastLandscape = landscape;
+    if (typeof InputSys !== "undefined") InputSys.reset();
+  }
   resizeCanvas();
   clearTimeout(_resizeTimer);
   _resizeTimer = setTimeout(() => {
@@ -355,3 +360,215 @@ function renderBulletShape(c, b, opts = {}) {
   }
   c.restore();
 }
+
+// ============================================================
+// InputSys — ONE control layer for normal (SP) and online (MP).
+// Normal-mode feel is the standard: floating twin-stick touch
+// (1st finger move, 2nd finger drag-aim + hold fire), 48px stick
+// radius, 0.25 aim deadzone, WASD/arrows, mouse aim + hold fire,
+// F/K fire toward last direction, Space warp, J parry, E nova.
+// SP consumes intent() locally; MP sends the same intent to the
+// server. No second control scheme exists anymore.
+// ============================================================
+function isPointInsideHud(clientX, clientY) {
+  const hudEls = document.querySelectorAll("#hud .hud-group, #active-skills-hud, #god-panel, #god-penalty-banner, #mp-hud");
+  for (let i = 0; i < hudEls.length; i++) {
+    const el = hudEls[i];
+    if (!el.classList.contains("hidden") && el.offsetParent !== null) {
+      const rect = el.getBoundingClientRect();
+      if (clientX >= rect.left - 8 && clientX <= rect.right + 8 &&
+          clientY >= rect.top - 8 && clientY <= rect.bottom + 8) return true;
+    }
+  }
+  return false;
+}
+
+const InputSys = {
+  JOY_MAX_R: 48,
+  AIM_DEADZONE: 0.25,
+  keys: {},
+  joy: { active: false, id: null, sx: 0, sy: 0, dx: 0, dy: 0 },
+  aim: { id: null, sx: 0, sy: 0, dx: 0, dy: 0 },
+  mouse: { down: false, x: 0, y: 0, active: false },
+  angle: -Math.PI / 2,
+  lastDirX: 0, lastDirY: -1,
+  onChange: null, // MP hooks immediate-on-change input send
+  _bound: false,
+
+  inMp() { return typeof MP !== "undefined" && !!MP.active; },
+  inBattle() { return this.inMp() || state === "PLAY"; },
+  _changed() { if (typeof this.onChange === "function") this.onChange(); },
+
+  reset() {
+    this.keys = {};
+    this.joy.active = false; this.joy.id = null; this.joy.dx = 0; this.joy.dy = 0;
+    this.aim.id = null; this.aim.dx = 0; this.aim.dy = 0;
+    this.mouse.down = false; this.mouse.active = false;
+    this._changed();
+  },
+  resetJoystick() {
+    this.joy.active = false; this.joy.id = null; this.joy.dx = 0; this.joy.dy = 0;
+  },
+  resetFire() {
+    this.mouse.down = false;
+    this.aim.id = null; this.aim.dx = 0; this.aim.dy = 0;
+  },
+
+  _stick(dx, dy) {
+    const dist = Math.hypot(dx, dy);
+    if (!dist) return { dx: 0, dy: 0 };
+    const mag = Math.min(1, dist / this.JOY_MAX_R);
+    return { dx: (dx / dist) * mag, dy: (dy / dist) * mag };
+  },
+
+  moveVector() {
+    let mx = 0, my = 0;
+    if (this.keys["KeyW"] || this.keys["ArrowUp"]) my -= 1;
+    if (this.keys["KeyS"] || this.keys["ArrowDown"]) my += 1;
+    if (this.keys["KeyA"] || this.keys["ArrowLeft"]) mx -= 1;
+    if (this.keys["KeyD"] || this.keys["ArrowRight"]) mx += 1;
+    if (this.joy.active) { mx = this.joy.dx; my = this.joy.dy; }
+    return { mx, my };
+  },
+
+  // ctx.mouseAngle: aim angle toward mouse in world terms (caller
+  // owns camera/player position), or null when unavailable.
+  // Aim priority is exactly normal mode's: aim-touch > F/K >
+  // mouse > move direction. Firing sources are independent ORs:
+  // releasing one never cancels another still held.
+  intent(ctx) {
+    ctx = ctx || {};
+    const { mx, my } = this.moveVector();
+    const len = Math.hypot(mx, my);
+    if (len > 0) {
+      const n = len > 1 ? len : 1;
+      this.lastDirX = mx / n; this.lastDirY = my / n;
+    }
+    let firing = false;
+    if (this.aim.id !== null) {
+      if (Math.hypot(this.aim.dx, this.aim.dy) > this.AIM_DEADZONE)
+        this.angle = Math.atan2(this.aim.dy, this.aim.dx);
+      firing = true;
+    } else if (this.keys["KeyF"] || this.keys["KeyK"]) {
+      this.angle = Math.atan2(this.lastDirY, this.lastDirX);
+      firing = true;
+    } else if (this.mouse.active) {
+      if (Number.isFinite(ctx.mouseAngle)) this.angle = ctx.mouseAngle;
+      firing = this.mouse.down;
+    } else if (len > 0) {
+      this.angle = Math.atan2(this.lastDirY, this.lastDirX);
+    }
+    return { mx, my, angle: this.angle, firing };
+  },
+
+  _skill(code) {
+    if (this.inMp()) {
+      if (code === "Space") MP.useSkill("warp");
+      else if (code === "KeyJ") MP.useSkill("parry");
+      else if (code === "KeyE") MP.useSkill("nova");
+    } else if (state === "PLAY") {
+      if (code === "Space" && typeof openTeleportGrid === "function") openTeleportGrid();
+      else if (code === "KeyJ" && typeof ParrySys !== "undefined") ParrySys.start();
+      else if (code === "KeyE" && typeof triggerOverdriveBurst === "function") triggerOverdriveBurst();
+    }
+  },
+
+  bind() {
+    if (this._bound) return;
+    this._bound = true;
+
+    window.addEventListener("keydown", e => {
+      if (!this.inBattle()) return; // no input residue from menus/pause
+      this.keys[e.code] = true;
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code))
+        e.preventDefault();
+      if (!e.repeat && ["Space", "KeyJ", "KeyE"].includes(e.code)) this._skill(e.code);
+      this._changed();
+    });
+    window.addEventListener("keyup", e => {
+      this.keys[e.code] = false;
+      this._changed();
+    });
+    // Stuck-input guards, both modes: blur, tab/app switch, rotate.
+    window.addEventListener("blur", () => this.reset());
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) this.reset();
+    });
+    window.addEventListener("orientationchange", () => this.reset());
+
+    canvas.addEventListener("contextmenu", e => { e.preventDefault(); });
+    const setMouse = e => {
+      this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.active = true;
+    };
+    canvas.addEventListener("mousemove", e => {
+      if (!this.inBattle()) return;
+      setMouse(e); this._changed();
+    });
+    window.addEventListener("mousemove", e => {
+      if (!this.inBattle()) return;
+      setMouse(e); this._changed();
+    });
+    canvas.addEventListener("mousedown", e => {
+      if (!this.inBattle() || e.button !== 0) return;
+      if (isPointInsideHud(e.clientX, e.clientY)) return;
+      if (typeof AudioSys !== "undefined") AudioSys.init();
+      setMouse(e);
+      this.mouse.down = true;
+      this._changed();
+    });
+    window.addEventListener("mouseup", e => {
+      if (e.button !== 0) return;
+      this.mouse.down = false;
+      this._changed();
+    });
+
+    canvas.addEventListener("touchstart", e => {
+      if (!this.inBattle()) return;
+      if (typeof AudioSys !== "undefined") AudioSys.init();
+      for (const t of e.changedTouches) {
+        if (isPointInsideHud(t.clientX, t.clientY)) continue;
+        if (!this.joy.active) {
+          e.preventDefault();
+          this.joy.active = true; this.joy.id = t.identifier;
+          this.joy.sx = t.clientX; this.joy.sy = t.clientY;
+          this.joy.dx = 0; this.joy.dy = 0;
+        } else if (this.aim.id === null && t.identifier !== this.joy.id) {
+          e.preventDefault();
+          this.aim.id = t.identifier;
+          this.aim.sx = t.clientX; this.aim.sy = t.clientY;
+          this.aim.dx = 0; this.aim.dy = 0;
+        }
+      }
+      this._changed();
+    }, { passive: false });
+
+    window.addEventListener("touchmove", e => {
+      if (!this.inBattle()) return;
+      for (const t of e.changedTouches) {
+        if (this.joy.active && t.identifier === this.joy.id) {
+          if (e.cancelable) e.preventDefault();
+          const v = this._stick(t.clientX - this.joy.sx, t.clientY - this.joy.sy);
+          this.joy.dx = v.dx; this.joy.dy = v.dy;
+        } else if (this.aim.id !== null && t.identifier === this.aim.id) {
+          if (e.cancelable) e.preventDefault();
+          const v = this._stick(t.clientX - this.aim.sx, t.clientY - this.aim.sy);
+          this.aim.dx = v.dx; this.aim.dy = v.dy;
+        }
+      }
+      this._changed();
+    }, { passive: false });
+
+    const endTouch = e => {
+      for (const t of e.changedTouches) {
+        if (this.joy.active && t.identifier === this.joy.id) this.resetJoystick();
+        if (this.aim.id !== null && t.identifier === this.aim.id) {
+          this.aim.id = null; this.aim.dx = 0; this.aim.dy = 0;
+        }
+      }
+      this._changed();
+    };
+    window.addEventListener("touchend", endTouch);
+    window.addEventListener("touchcancel", endTouch);
+  }
+};
+InputSys.bind();

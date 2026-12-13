@@ -16,10 +16,12 @@ function bindPress(id, handler) {
   if (!el) return;
   let lastPressAt = 0;
   el.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     lastPressAt = performance.now();
     handler(e);
+    if (el.blur) el.blur(); // Space must not re-click a focused skill
   });
   el.addEventListener("touchstart", (e) => { e.stopPropagation(); }, { passive: true });
   el.onclick = (e) => {
