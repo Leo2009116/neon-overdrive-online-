@@ -179,33 +179,172 @@ export function normalizeAiCount(v) {
 }
 export function normalizeMode(v) { return v === "pvp" ? "pvp" : "classic"; }
 
-// DIY bullet identity (visual only; hitbox/damage never read it).
-// Mirrors save.js sanitize: shape/traj allowlists, scale clamp;
-// bulletColor is derived from the hull, never client-supplied.
-export const SKIN_COLORS = {
-  vanguard: "#00f3ff", phantom: "#b829ff", crimson: "#ff0055",
-  gold: "#ffee00", emerald: "#00ff9d", starlight: "#ffdd00",
-  void: "#b829ff", tempest: "#00f3ff", nova: "#ff80bf"
+// Fixed bullet identity per hull (mirror HULL_SKINS.bullet in
+// data.js). Shape/colour/trajectory/scale derive from the owner's
+// plane only; legacy diy payload fields are ignored everywhere.
+export const SKIN_BULLET = {
+  vanguard:  { shape: "CIRCLE",  traj: "STRAIGHT", amp: 0,  period: 0,  phaseMode: "sync", scale: 1.10, speed: 1.00, dmg: 1.00, ttl: 150 },
+  phantom:   { shape: "STAR",    traj: "WAVE",     amp: 18, period: 36, phaseMode: "alt",  scale: 0.90, speed: 1.12, dmg: 0.92, ttl: 120 },
+  crimson:   { shape: "LASER",   traj: "STRAIGHT", amp: 0,  period: 0,  phaseMode: "sync", scale: 1.20, speed: 0.92, dmg: 1.08, ttl: 135 },
+  gold:      { shape: "DIAMOND", traj: "WAVE",     amp: 36, period: 52, phaseMode: "sync", scale: 1.05, speed: 0.88, dmg: 0.95, ttl: 140 },
+  emerald:   { shape: "DIAMOND", traj: "SPIRAL",   amp: 26, period: 24, phaseMode: "sync", scale: 0.92, speed: 1.02, dmg: 0.90, ttl: 115 },
+  starlight: { shape: "STAR",    traj: "STRAIGHT", amp: 0,  period: 0,  phaseMode: "sync", scale: 0.95, speed: 1.08, dmg: 0.96, ttl: 155 },
+  void:      { shape: "CIRCLE",  traj: "SPIRAL",   amp: 48, period: 34, phaseMode: "alt",  scale: 1.25, speed: 0.80, dmg: 1.02, ttl: 125 },
+  tempest:   { shape: "LASER",   traj: "WAVE",     amp: 28, period: 38, phaseMode: "tri",  scale: 0.95, speed: 1.10, dmg: 0.94, ttl: 125 },
+  nova:      { shape: "HEART",   traj: "SPIRAL",   amp: 38, period: 30, phaseMode: "alt",  scale: 1.15, speed: 0.90, dmg: 1.05, ttl: 120 }
 };
-export const BULLET_KINDS = ["main", "drone", "periodic", "split"];
-export function sanitizeDiy(v, fallbackColor = "#00f3ff") {
-  const d = (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
-  const fb = /^#[0-9a-fA-F]{6}$/.test(fallbackColor || "") ? fallbackColor : "#00f3ff";
-  const scale = Number(d.bulletScale);
-  return {
-    bulletShape: ["CIRCLE", "STAR", "HEART", "DIAMOND", "LASER"].includes(d.bulletShape)
-      ? d.bulletShape : "CIRCLE",
-    // Bullet main color always follows the owner's hull; any
-    // client-sent bulletColor is ignored (legacy/forged alike).
-    bulletColor: fb,
-    bulletTraj: ["STRAIGHT", "WAVE", "SPIRAL"].includes(d.bulletTraj)
-      ? d.bulletTraj : "STRAIGHT",
-    bulletScale: Number.isFinite(scale)
-      ? Math.round(Math.max(0.6, Math.min(2.2, scale)) * 100) / 100 : 1
-  };
+export function bulletIdentity(skin) {
+  return SKIN_BULLET[sanitizeSkin(skin)];
 }
-export function defaultDiyForSkin(skin) {
-  return sanitizeDiy(null, SKIN_COLORS[sanitizeSkin(skin)] || "#00f3ff");
+export function bulletPhaseFor(identity, seq) {
+  const n = Math.abs(Math.floor(Number(seq) || 0));
+  if (identity.phaseMode === "alt") return (n % 2) * Math.PI;
+  if (identity.phaseMode === "tri") return (n % 3) * (Math.PI * 2 / 3);
+  return 0;
+}
+export const BULLET_KINDS = ["main", "drone", "periodic", "split", "reflect", "missile"];
+export const CANCEL_R = { main: 9, drone: 6, periodic: 8, split: 7, missile: 11, reflect: 9, enemy: 8, boss: 8 };
+const POWER_KIND = { drone: 0.45, split: 0.60, periodic: 1.25, missile: 2.40, reflect: 1.50 };
+export function bulletPower(b) {
+  if (b.kind === "enemy") return 1.00;
+  if (b.kind === "boss") return 1.30;
+  const dm = Number.isFinite(b.dmgMult) ? b.dmgMult : 1;
+  if (b.kind === "main" || !b.kind) {
+    return Math.min(2.6, dm * (1 + 0.5 * Math.max(0, (b.pierce0 || 1) - 1)));
+  }
+  return (POWER_KIND[b.kind] ?? 1) * dm;
+}
+let _bulletSeq = 0;
+// Normalise a freshly spawned bullet (anchor/traj/power fields).
+export function initBullet(b, identity, opts = {}) {
+  const idn = identity || bulletIdentity(b.skin);
+  b.id = ++_bulletSeq;
+  b.kind = b.kind || "main";
+  b.shape = idn.shape;
+  b.traj = opts.straight ? "STRAIGHT" : idn.traj;
+  b.amp = b.traj === "STRAIGHT" ? 0 : idn.amp;
+  b.period = b.traj === "STRAIGHT" ? 0 : idn.period;
+  b.phase = b.traj === "STRAIGHT" ? 0 : bulletPhaseFor(idn, opts.seq || 0);
+  b.phase0 = b.phase;
+  b.baseAngle = Number.isFinite(b.baseAngle) ? b.baseAngle : Math.atan2(b.vy || 0, b.vx || 1);
+  b.speed = Number.isFinite(b.speed) && b.speed > 0 ? b.speed
+    : Math.hypot(b.vx || 0, b.vy || 0) || CONFIG.BULLET_SPEED;
+  b.anchorX = b.x; b.anchorY = b.y; b.anchorAge = 0;
+  b.age = 0; b.trajAge = 0;
+  b.ttl = Number.isFinite(b.ttl) ? b.ttl : idn.ttl;
+  b.pierce0 = b.pierce0 ?? b.pierce ?? 1;
+  b.power0 = bulletPower(b);
+  b.cancelHp = b.power0;
+  const off = perpOffset(b, 0);
+  b.x += off.x; b.y += off.y;
+  b.px = b.x; b.py = b.y;
+  b.vx = Math.cos(b.baseAngle) * b.speed;
+  b.vy = Math.sin(b.baseAngle) * b.speed;
+  return b;
+}
+function perpOffset(b, trajAge) {
+  if (!b.amp || !b.period) return { x: 0, y: 0 };
+  const s = b.amp * Math.sin((Math.PI * 2 * trajAge) / b.period + (b.phase || 0));
+  return { x: -Math.sin(b.baseAngle) * s, y: Math.cos(b.baseAngle) * s };
+}
+// One tick: forward anchor + perpendicular sine; vx,vy = actual
+// displacement this tick.
+export function stepBullet(b) {
+  b.px = b.x; b.py = b.y;
+  b.age = (b.age || 0) + 1;
+  b.trajAge = (b.trajAge || 0) + 1;
+  if (b.traj === "STRAIGHT" || !b.amp) {
+    b.x += Math.cos(b.baseAngle) * b.speed;
+    b.y += Math.sin(b.baseAngle) * b.speed;
+  } else {
+    const fwd = (b.trajAge - (b.anchorAge || 0)) * b.speed;
+    const off = perpOffset(b, b.trajAge);
+    b.x = b.anchorX + Math.cos(b.baseAngle) * fwd + off.x;
+    b.y = b.anchorY + Math.sin(b.baseAngle) * fwd + off.y;
+  }
+  b.vx = b.x - b.px; b.vy = b.y - b.py;
+  return b;
+}
+// Homing keeps forward speed + traj age; ricochet resets both.
+export function reanchorBullet(b, angle, resetTraj) {
+  b.baseAngle = angle;
+  if (resetTraj) { b.trajAge = 0; b.phase = b.phase0 || 0; }
+  const off = perpOffset(b, b.trajAge || 0);
+  b.anchorX = b.x - off.x; b.anchorY = b.y - off.y;
+  b.anchorAge = b.trajAge || 0;
+  return b;
+}
+function segDist(a, b) {
+  const p1 = { x: a.px ?? a.x, y: a.py ?? a.y }, p2 = { x: a.x, y: a.y };
+  const p3 = { x: b.px ?? b.x, y: b.py ?? b.y }, p4 = { x: b.x, y: b.y };
+  const ptSeg = (p, s, e) => {
+    const dx = e.x - s.x, dy = e.y - s.y;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 ? ((p.x - s.x) * dx + (p.y - s.y) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p.x - (s.x + dx * t), p.y - (s.y + dy * t));
+  };
+  const d1 = (p4.x - p3.x) * (p1.y - p3.y) - (p4.y - p3.y) * (p1.x - p3.x);
+  const d2 = (p4.x - p3.x) * (p2.y - p3.y) - (p4.y - p3.y) * (p2.x - p3.x);
+  const d3 = (p2.x - p1.x) * (p3.y - p1.y) - (p2.y - p1.y) * (p3.x - p1.x);
+  const d4 = (p2.x - p1.x) * (p4.y - p1.y) - (p2.y - p1.y) * (p4.x - p1.x);
+  if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) return 0;
+  return Math.min(ptSeg(p1, p3, p4), ptSeg(p2, p3, p4),
+                  ptSeg(p3, p1, p2), ptSeg(p4, p1, p2));
+}
+// Bullet cancel between opposing lists: grid cell 64, insert B,
+// query A 3x3, pairs by distance + id. Marks _cancelDead.
+export function cancelBullets(listA, listB, onClash) {
+  if (!listA.length || !listB.length) return 0;
+  const CELL = 64;
+  const grid = new Map();
+  for (const b of listB) {
+    if (b._cancelDead) continue;
+    const k = Math.floor(b.x / CELL) + "," + Math.floor(b.y / CELL);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(b);
+  }
+  const pairs = [];
+  for (const a of listA) {
+    if (a._cancelDead) continue;
+    const cx = Math.floor(a.x / CELL), cy = Math.floor(a.y / CELL);
+    for (let gx = cx - 1; gx <= cx + 1; gx++)
+      for (let gy = cy - 1; gy <= cy + 1; gy++) {
+        const cell = grid.get(gx + "," + gy);
+        if (!cell) continue;
+        for (const b of cell) {
+          if (a === b) continue;
+          if (a.team && b.team && a.team === b.team) continue;
+          if (a.ownerId && b.ownerId && a.ownerId === b.ownerId) continue;
+          if ((a.age || 0) < 3 || (b.age || 0) < 3) continue;
+          const dist = segDist(a, b);
+          const rr = (CANCEL_R[a.kind] ?? 9) + (CANCEL_R[b.kind] ?? 9);
+          if (dist <= rr) pairs.push({ a, b, dist });
+        }
+      }
+  }
+  pairs.sort((p, q) => p.dist - q.dist ||
+    (p.a.id || 0) - (q.a.id || 0) || (p.b.id || 0) - (q.b.id || 0));
+  let clashes = 0;
+  for (const { a, b } of pairs) {
+    if (a._cancelDead || b._cancelDead) continue;
+    for (const x of [a, b]) {
+      if (x.power0 === undefined) { x.power0 = bulletPower(x); x.cancelHp = x.power0; }
+    }
+    const ex = Math.min(a.cancelHp, b.cancelHp);
+    a.cancelHp -= ex; b.cancelHp -= ex;
+    clashes++;
+    if (onClash) onClash((a.x + b.x) / 2, (a.y + b.y) / 2, a, b);
+    for (const x of [a, b]) {
+      if (x.cancelHp <= 0.001) { x._cancelDead = true; x.alive = false; }
+      else {
+        const frac = Math.max(0.4, Math.min(1, x.cancelHp / x.power0));
+        if (Number.isFinite(x.dmg)) x.dmg *= frac;
+        if ((x.pierce || 0) > 1) x.pierce--;
+      }
+    }
+  }
+  return clashes;
 }
 const clampNum = (v, lo, hi, dflt) => {
   const n = Number(v);
@@ -258,10 +397,8 @@ export class Sim {
       id: fields.id, name: sanitizeName(fields.name),
       team: fields.team === "blue" ? "blue" : "red",
       skin: sanitizeSkin(fields.skin), cons: clampCons(fields.cons),
-      diy: fields.diy !== undefined
-        ? sanitizeDiy(fields.diy, SKIN_COLORS[sanitizeSkin(fields.skin)])
-        : defaultDiyForSkin(fields.skin),
-      bot: !!fields.bot, afk: false, connected: fields.connected !== false,
+      bot: !!fields.bot, ready: fields.bot ? true : !!fields.ready,
+      afk: false, connected: fields.connected !== false,
       x: CONFIG.MAP_SIZE / 2, y: CONFIG.MAP_SIZE / 2, angle: 0,
       hp: CONFIG.PLAYER_HP, maxHp: CONFIG.PLAYER_HP, shield: 0, maxShield: 0,
       alive: true, kills: 0, deaths: 0,
@@ -282,7 +419,6 @@ export class Sim {
   _applyLoadout(p) {
     p.skin = sanitizeSkin(p.skin);
     p.cons = clampCons(p.cons);
-    p.diy = sanitizeDiy(p.diy, SKIN_COLORS[p.skin]);
     p.fx = constellationEffects(p.skin, p.cons);
     p.maxHp = CONFIG.PLAYER_HP + (p.fx.hpBonus || 0);
     p.maxShield = p.fx.shieldBonus || 0;
@@ -292,7 +428,7 @@ export class Sim {
 
   // Returns player, or {error: code}. teamPref honoured only if it
   // does not unbalance teams (prefCount <= otherCount and < TEAM_MAX).
-  addHuman({ id, name, skin, cons, diy, teamPref, resumeToken }) {
+  addHuman({ id, name, skin, cons, teamPref, resumeToken }) {
     if (this.players.has(id)) return { error: "duplicate" };
     if (this.humans().length >= CONFIG.MAX_PLAYERS) return { error: "room-full" };
     if (this.phase === "active") return { error: "mp_in_match" };
@@ -314,7 +450,7 @@ export class Sim {
       team = team === "red" ? "blue" : "red";
       if (this.teamCount(team) >= CONFIG.TEAM_MAX) return { error: "room-full" };
     }
-    const p = this._newPlayer({ id, name, skin, cons, diy, team, resumeToken });
+    const p = this._newPlayer({ id, name, skin, cons, team, resumeToken }); // fresh join: ready=false
     p.x = CONFIG.MAP_SIZE / 2 + (this.rng() - 0.5) * 400;
     p.y = CONFIG.MAP_SIZE / 2 + (this.rng() - 0.5) * 400;
     this.players.set(id, p);
@@ -351,6 +487,7 @@ export class Sim {
     if (byId !== this.ownerId) return false;
     if (this.phase === "active") return false; // lobby/finished only
     if (!s || typeof s !== "object") return false;
+    const before = [this.mode, this.aiCount, this.afkDisabled, this.allowGod].join("|");
     if (s.mode !== undefined) this.mode = normalizeMode(s.mode);
     if (s.aiCount !== undefined) this.aiCount = normalizeAiCount(s.aiCount);
     if (s.afkDisabled !== undefined) {
@@ -361,16 +498,68 @@ export class Sim {
       this.allowGod = !!s.allowGod;
       if (!this.allowGod) this._regateGod();
     }
+    // Effective host-settings change: everyone must ready up again.
+    if ([this.mode, this.aiCount, this.afkDisabled, this.allowGod].join("|") !== before) {
+      this._resetReady();
+    }
     return true;
   }
 
-  // Backward compatible: diy optional (undefined keeps current).
-  setLoadout(id, skin, cons, diy) {
+  // ---------- ready gate ----------
+  _resetReady() {
+    for (const p of this.players.values()) p.ready = !!p.bot;
+  }
+  setReady(id, on) {
+    const p = this.players.get(id);
+    if (!p || p.bot || this.phase !== "lobby") return false;
+    p.ready = !!on;
+    return true;
+  }
+  readySummary() {
+    const hs = this.humans();
+    const ready = hs.filter(p => p.connected && p.ready).length;
+    return { ready, total: hs.length,
+             allReady: hs.length > 0 && hs.every(p => p.connected && p.ready) };
+  }
+  canStart(byId) {
+    if (this.phase !== "lobby") return { ok: false, error: "wrong-phase" };
+    if (byId !== this.ownerId) return { ok: false, error: "not-owner" };
+    if (!this.readySummary().allReady) return { ok: false, error: "not-ready" };
+    return { ok: true, error: null };
+  }
+  // Two-stage rematch: finished -> lobby (clear bots/scores/ready),
+  // then everyone readies up before the next start.
+  reopenLobby(byId) {
+    if (byId !== this.ownerId) return { ok: false, error: "not-owner" };
+    if (this.phase !== "finished") return { ok: false, error: "wrong-phase" };
+    this._removeBots();
+    this.phase = "lobby";
+    this.finished = false;
+    this.winner = null;
+    this.result = null;
+    this.scores = { red: 0, blue: 0 };
+    this.bullets = []; this.enemies = []; this.fx = [];
+    this.matchStart = 0; this.matchEnd = 0;
+    for (const p of this.players.values()) {
+      p.kills = 0; p.deaths = 0; p.alive = true;
+      this._applyLoadout(p);
+      p.hp = p.maxHp; p.shield = p.maxShield;
+      p.input = { mx: 0, my: 0, angle: p.angle, shoot: false };
+    }
+    this._resetReady();
+    return { ok: true, error: null };
+  }
+
+  // Loadout wire is {skin, cons} only; legacy diy is ignored.
+  // An effective skin/cons change resets only that player's ready.
+  setLoadout(id, skin, cons) {
     const p = this.players.get(id);
     if (!p || p.bot || this.phase === "active") return false;
-    p.skin = sanitizeSkin(skin);
-    p.cons = clampCons(cons);
-    if (diy !== undefined) p.diy = sanitizeDiy(diy, SKIN_COLORS[p.skin]);
+    const nextSkin = sanitizeSkin(skin);
+    const nextCons = clampCons(cons);
+    if (nextSkin !== p.skin || nextCons !== p.cons) p.ready = false;
+    p.skin = nextSkin;
+    p.cons = nextCons;
     this._applyLoadout(p);
     p.hp = p.maxHp; p.shield = p.maxShield;
     return true;
@@ -483,12 +672,10 @@ export class Sim {
     return obs;
   }
 
-  // Owner-only start (lobby) / rematch (finished). Returns start
-  // message payload or null if not allowed.
+  // Owner-only start from lobby, gated on everyone ready.
+  // Returns start message payload or null (see canStart for code).
   startMatch(byId, now) {
-    if (byId !== this.ownerId) return null;
-    if (this.phase === "active") return null;
-    if (!this.humans().some(p => p.connected)) return null;
+    if (!this.canStart(byId).ok) return null;
     this.now = now;
     this.obstacles = this._genObstacles();
     this._fillBots();
@@ -516,6 +703,7 @@ export class Sim {
     this.matchStart = now;
     this.matchEnd = now + this.durationMs;
     this.finished = false; this.winner = null; this.result = null;
+    this._resetReady(); // humans false, bots true
     this.phase = "active";
     this.startSeq++;
     return this.startMessage(now);
@@ -524,6 +712,7 @@ export class Sim {
   _finish(now) {
     this.finished = true;
     this.phase = "finished";
+    this._resetReady();
     this.bullets = [];
     this.result = this._buildResult();
     this.winner = this.result.winner;
@@ -534,7 +723,7 @@ export class Sim {
       : this.scores.blue > this.scores.red ? "blue" : "draw";
     const players = [...this.players.values()].map(pl => ({
       id: pl.id, name: pl.name, team: pl.team, bot: !!pl.bot,
-      skin: pl.skin, cons: pl.cons, diy: sanitizeDiy(pl.diy, SKIN_COLORS[pl.skin]),
+      skin: pl.skin, cons: pl.cons, ready: !!pl.ready,
       kills: pl.kills || 0, deaths: pl.deaths || 0
     })).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     return { winner, scores: { ...this.scores }, players,
@@ -764,12 +953,18 @@ export class Sim {
     let dmgMult = fx.dmgMult || 1;
     if (fx.shieldDmg > 1 && p.shield > 0) dmgMult *= fx.shieldDmg;
     if (fx.afterWarpDmg > 1 && this.now < p.afterWarpUntil) dmgMult *= fx.afterWarpDmg;
-    this.bullets.push({
+    const idn = bulletIdentity(p.skin);
+    p.bulletSeq = (p.bulletSeq || 0) + 1;
+    this.bullets.push(initBullet({
       x: p.x + Math.cos(ang) * 20, y: p.y + Math.sin(ang) * 20,
-      vx: Math.cos(ang) * CONFIG.BULLET_SPEED, vy: Math.sin(ang) * CONFIG.BULLET_SPEED,
+      vx: Math.cos(ang) * CONFIG.BULLET_SPEED * idn.speed,
+      vy: Math.sin(ang) * CONFIG.BULLET_SPEED * idn.speed,
+      baseAngle: ang, speed: CONFIG.BULLET_SPEED * idn.speed, skin: p.skin,
       ownerId, kind: "main", team: p.team, r: CONFIG.BULLET_RADIUS, alive: true,
-      dmg: CONFIG.BULLET_DMG * Math.min(1.6, dmgMult),
-      pierce: 1 + (fx.pierceAdd || 0), ricochet: fx.ricochetAdd || 0,
+      dmg: CONFIG.BULLET_DMG * Math.min(1.6, dmgMult) * idn.dmg,
+      dmgMult: dmgMult * idn.dmg,
+      pierce: 1 + (fx.pierceAdd || 0), pierce0: 1 + (fx.pierceAdd || 0),
+      ricochet: fx.ricochetAdd || 0,
       homing: fx.homing || 0, splitChance: fx.splitChance || 0,
       chainChance: fx.chainChance || 0, critAdd: fx.critAdd || 0,
       critMult: 2.2 + (fx.critMultAdd || 0), critBoom: fx.critBoom || 0,
@@ -777,19 +972,21 @@ export class Sim {
       slowOnHit: !!fx.slowOnHit,
       forceCrit: !!(fx.critEvery5 && p.shotCount % 5 === 0),
       _hitIds: []
-    });
+    }, idn, { seq: p.bulletSeq }));
     if ((fx.droneAdd || 0) > 0 && p.shotCount % 3 === 0) {
       for (let d = 0; d < fx.droneAdd; d++) {
         const da = this.now / 500 + d * Math.PI;
-        this.bullets.push({
+        this.bullets.push(initBullet({
           x: p.x + Math.cos(da) * 45, y: p.y + Math.sin(da) * 45,
           vx: Math.cos(ang) * CONFIG.BULLET_SPEED, vy: Math.sin(ang) * CONFIG.BULLET_SPEED,
-          ownerId, kind: "drone", team: p.team, r: CONFIG.BULLET_RADIUS - 2, alive: true,
+          baseAngle: ang, speed: CONFIG.BULLET_SPEED, skin: p.skin, ttl: 100,
+          ownerId, kind: "drone", team: p.team, r: CONFIG.BULLET_RADIUS, alive: true,
           dmg: CONFIG.BULLET_DMG * 0.4 * Math.min(1.6, dmgMult),
+          dmgMult: dmgMult * idn.dmg,
           pierce: 1, ricochet: 0, homing: 0, splitChance: 0, chainChance: 0,
           critAdd: 0, critMult: 2, critBoom: 0, execute: false, lifestealHit: 0,
           slowOnHit: false, forceCrit: false, _hitIds: []
-        });
+        }, idn, { straight: true }));
       }
     }
   }
@@ -837,18 +1034,23 @@ export class Sim {
       const base = Math.atan2(b.vy, b.vx);
       for (const off of [-0.45, 0.45]) {
         const a = base + off;
-        this.bullets.push({ ...b, kind: "split", x: target.x, y: target.y,
+        const ownerSkin = this.players.get(b.ownerId)?.skin || b.skin;
+        this.bullets.push(initBullet({ ...b, kind: "split", x: target.x, y: target.y,
           vx: Math.cos(a) * CONFIG.BULLET_SPEED, vy: Math.sin(a) * CONFIG.BULLET_SPEED,
-          dmg: (b.dmg || CONFIG.BULLET_DMG) * 0.55, pierce: 1, ricochet: 0,
-          splitChance: 0, _splitGen: 1, _hitIds: [] });
+          baseAngle: a, speed: CONFIG.BULLET_SPEED, skin: ownerSkin,
+          dmg: (b.dmg || CONFIG.BULLET_DMG) * 0.55, pierce: 1, pierce0: 1, ricochet: 0,
+          splitChance: 0, _splitGen: 1, _hitIds: [], _cancelDead: false },
+          bulletIdentity(ownerSkin), { straight: true }));
       }
     }
     return dmg;
   }
 
   _stepBullets(dt) {
+    // Phase order: move -> obstacle -> cancel -> hit.
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
+      if (!Array.isArray(b._hitIds)) b._hitIds = [];
       if (b.homing > 0) {
         let tgt = null, bestD = 620;
         for (const o of this.players.values()) {
@@ -861,55 +1063,67 @@ export class Sim {
           if (d < bestD) { bestD = d; tgt = e; }
         }
         if (tgt) {
-          const cur = Math.atan2(b.vy, b.vx);
+          const cur = b.baseAngle ?? Math.atan2(b.vy, b.vx);
           let diff = Math.atan2(tgt.y - b.y, tgt.x - b.x) - cur;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          // homing was tuned as rad/20Hz-tick; scale to rad/sec.
-          const maxTurn = b.homing * 20 * dt;
-          const na = cur + Math.max(-maxTurn, Math.min(maxTurn, diff));
-          b.vx = Math.cos(na) * CONFIG.BULLET_SPEED;
-          b.vy = Math.sin(na) * CONFIG.BULLET_SPEED;
+          const maxTurn = b.homing * 20 * dt; // rad/20Hz-tick -> rad/sec
+          // Homing keeps forward speed + traj age (no reset).
+          reanchorBullet(b, cur + Math.max(-maxTurn, Math.min(maxTurn, diff)), false);
         }
       }
-      b.x += b.vx * 60 * dt; b.y += b.vy * 60 * dt;
-      let hit = false;
-      for (const o of this.obstacles) {
-        const dx = b.x - o.x, dy = b.y - o.y, rr = o.r + b.r;
-        if (dx * dx + dy * dy < rr * rr) { hit = true; break; }
+      stepBullet(b);
+      let dead = b.age > (b.ttl || 360) ||
+        b.x < 0 || b.x > CONFIG.MAP_SIZE || b.y < 0 || b.y > CONFIG.MAP_SIZE;
+      if (!dead) {
+        for (const o of this.obstacles) {
+          const dx = b.x - o.x, dy = b.y - o.y, rr = o.r + b.r;
+          if (dx * dx + dy * dy < rr * rr) { dead = true; break; }
+        }
       }
-      if (!hit) {
-        for (let j = this.enemies.length - 1; j >= 0; j--) {
-          const e = this.enemies[j];
-          if (b._hitIds.includes(e)) continue;
-          const edx = b.x - e.x, edy = b.y - e.y, err2 = e.r + b.r + 10;
-          if (edx * edx + edy * edy < err2 * err2) {
-            b._hitIds.push(e);
-            e.hp -= this._bulletHitFx(b, e, false);
-            if (e.hp <= 0) {
-              this._creditKill(b.team, b.ownerId);
-              this.enemies.splice(j, 1);
-              const owner = this.players.get(b.ownerId);
-              if (owner?.fx?.lifestealKill > 0 && owner.alive) {
-                owner.hp = Math.min(owner.maxHp, owner.hp + owner.fx.lifestealKill);
-              }
+      if (dead) this.bullets.splice(i, 1);
+    }
+    {
+      let clashFx = 0;
+      const red = this.bullets.filter(b => b.team === "red");
+      const blue = this.bullets.filter(b => b.team === "blue");
+      cancelBullets(red, blue, (x, y, a) => {
+        if (++clashFx > 8) return; // fx cap 8/tick
+        this._addFx("clash", x, y, a.team, a.ownerId);
+      });
+      if (clashFx) this.bullets = this.bullets.filter(b => !b._cancelDead);
+    }
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      const b = this.bullets[i];
+      let hit = false;
+      for (let j = this.enemies.length - 1; j >= 0; j--) {
+        const e = this.enemies[j];
+        if (b._hitIds.includes(e)) continue;
+        const edx = b.x - e.x, edy = b.y - e.y, err2 = e.r + b.r + 10;
+        if (edx * edx + edy * edy < err2 * err2) {
+          b._hitIds.push(e);
+          e.hp -= this._bulletHitFx(b, e, false);
+          if (e.hp <= 0) {
+            this._creditKill(b.team, b.ownerId);
+            this.enemies.splice(j, 1);
+            const owner = this.players.get(b.ownerId);
+            if (owner?.fx?.lifestealKill > 0 && owner.alive) {
+              owner.hp = Math.min(owner.maxHp, owner.hp + owner.fx.lifestealKill);
             }
-            if (b.ricochet > 0) {
-              b.ricochet--;
-              let next = null, bestD = 360;
-              for (const o2 of this.enemies) {
-                if (b._hitIds.includes(o2)) continue;
-                const d = Math.hypot(o2.x - b.x, o2.y - b.y);
-                if (d < bestD) { bestD = d; next = o2; }
-              }
-              if (next) {
-                const a = Math.atan2(next.y - b.y, next.x - b.x);
-                b.vx = Math.cos(a) * CONFIG.BULLET_SPEED;
-                b.vy = Math.sin(a) * CONFIG.BULLET_SPEED;
-              } else hit = true;
-            } else if ((b.pierce = (b.pierce || 1) - 1) <= 0) hit = true;
-            break;
           }
+          if (b.ricochet > 0) {
+            b.ricochet--;
+            let next = null, bestD = 360;
+            for (const o2 of this.enemies) {
+              if (b._hitIds.includes(o2)) continue;
+              const d = Math.hypot(o2.x - b.x, o2.y - b.y);
+              if (d < bestD) { bestD = d; next = o2; }
+            }
+            if (next) {
+              reanchorBullet(b, Math.atan2(next.y - b.y, next.x - b.x), true);
+            } else hit = true;
+          } else if ((b.pierce = (b.pierce || 1) - 1) <= 0) hit = true;
+          break;
         }
       }
       if (!hit) {
@@ -923,12 +1137,28 @@ export class Sim {
             const dmg = defended ? (b.dmg || CONFIG.BULLET_DMG) : this._bulletHitFx(b, p, true);
             const res = this.damagePlayer(id, dmg, b.ownerId);
             if (res === "parried") {
+              // Reflect: straight, speed x1.25, owner/team/shape flip
+              // to the defender's fixed identity.
               const a = Math.atan2(b.y - p.y, b.x - p.x);
+              const ridn = bulletIdentity(p.skin);
               b.x = p.x + Math.cos(a) * 24; b.y = p.y + Math.sin(a) * 24;
-              b.vx = Math.cos(a) * CONFIG.BULLET_SPEED * 1.25;
-              b.vy = Math.sin(a) * CONFIG.BULLET_SPEED * 1.25;
-              b.dmg = (b.dmg || CONFIG.BULLET_DMG) * (p.fx?.parryReflectMult || 1);
+              b.px = b.x; b.py = b.y;
+              b.kind = "reflect";
+              b.skin = p.skin;
               b.team = p.team; b.ownerId = id; b._hitIds = [id];
+              b.dmg = (b.dmg || CONFIG.BULLET_DMG) * (p.fx?.parryReflectMult || 1);
+              b.dmgMult = (p.fx?.dmgMult || 1) * ridn.dmg;
+              b.speed = CONFIG.BULLET_SPEED * 1.25;
+              b.ttl = ridn.ttl;
+              b.age = 0;
+              b.shape = ridn.shape;
+              b.traj = "STRAIGHT"; b.amp = 0; b.period = 0;
+              b.phase = 0; b.phase0 = 0;
+              b.power0 = bulletPower(b);
+              b.cancelHp = b.power0;
+              reanchorBullet(b, a, true);
+              b.vx = Math.cos(a) * b.speed;
+              b.vy = Math.sin(a) * b.speed;
             } else if (b.ricochet > 0) {
               b.ricochet--;
               let next = null, bestD = 360;
@@ -938,18 +1168,14 @@ export class Sim {
                 if (d < bestD) { bestD = d; next = o; }
               }
               if (next) {
-                const a = Math.atan2(next.y - b.y, next.x - b.x);
-                b.vx = Math.cos(a) * CONFIG.BULLET_SPEED;
-                b.vy = Math.sin(a) * CONFIG.BULLET_SPEED;
+                reanchorBullet(b, Math.atan2(next.y - b.y, next.x - b.x), true);
               } else hit = true;
             } else if ((b.pierce = (b.pierce || 1) - 1) <= 0) hit = true;
             break;
           }
         }
       }
-      if (hit || b.x < 0 || b.x > CONFIG.MAP_SIZE || b.y < 0 || b.y > CONFIG.MAP_SIZE) {
-        this.bullets.splice(i, 1);
-      }
+      if (hit) this.bullets.splice(i, 1);
     }
   }
 
@@ -1076,12 +1302,16 @@ export class Sim {
         const base = Math.atan2(tgt.y - p.y, tgt.x - p.x);
         for (let m = 0; m < 3; m++) {
           const a = base + (m - 1) * 0.3;
-          this.bullets.push({ x: p.x, y: p.y,
+          const pidn = bulletIdentity(p.skin);
+          this.bullets.push(initBullet({ x: p.x, y: p.y,
             vx: Math.cos(a) * CONFIG.BULLET_SPEED, vy: Math.sin(a) * CONFIG.BULLET_SPEED,
-            ownerId: id, kind: "periodic", team: p.team, r: 7, alive: true,
-            dmg: CONFIG.BULLET_DMG * 1.2, pierce: 1, ricochet: 0, homing: 0.09,
+            baseAngle: a, speed: CONFIG.BULLET_SPEED, skin: p.skin,
+            ownerId: id, kind: "periodic", team: p.team, r: CONFIG.BULLET_RADIUS, alive: true,
+            dmg: CONFIG.BULLET_DMG * 1.2, dmgMult: (p.fx?.dmgMult || 1) * pidn.dmg,
+            pierce: 1, ricochet: 0, homing: 0.09,
             splitChance: 0, chainChance: 0, critAdd: 0, critMult: 2, critBoom: 0,
-            execute: false, lifestealHit: 0, slowOnHit: false, forceCrit: false, _hitIds: [] });
+            execute: false, lifestealHit: 0, slowOnHit: false, forceCrit: false, _hitIds: [] },
+            pidn, { straight: true }));
         }
       }
     } else if (fx.periodic === "void") {
@@ -1210,7 +1440,7 @@ export class Sim {
       hp: Math.round(p.hp), maxHp: p.maxHp, shield: Math.round(p.shield || 0),
       angle: Math.round((p.angle || 0) * 1000) / 1000,
       team: p.team, name: p.name, skin: p.skin, cons: p.cons,
-      diy: sanitizeDiy(p.diy, SKIN_COLORS[p.skin]),
+      ready: !!p.ready,
       bot: !!p.bot, afk: !!p.afk, god: !!p.god, alive: !!p.alive,
       kills: p.kills || 0, deaths: p.deaths || 0,
       owner: p.id === this.ownerId, connected: p.bot ? true : !!p.connected,
@@ -1230,12 +1460,14 @@ export class Sim {
       players: [...this.players.values()].map(p => ({
         id: p.id, name: p.name, team: p.team,
         hp: Math.round(p.hp), maxHp: p.maxHp, skin: p.skin, cons: p.cons,
-        diy: sanitizeDiy(p.diy, SKIN_COLORS[p.skin]),
+        ready: !!p.ready,
         bot: !!p.bot, afk: !!p.afk, god: !!p.god,
         owner: p.id === this.ownerId, connected: p.bot ? true : !!p.connected,
         alive: !!p.alive, kills: p.kills || 0, deaths: p.deaths || 0
       })),
       scores: { ...this.scores },
+      ...(() => { const r = this.readySummary();
+        return { readyCount: r.ready, readyTotal: r.total, allReady: r.allReady }; })(),
       aiCount: this.aiCount, botsEnabled: this.aiCount !== 0,
       mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod
     };
@@ -1265,11 +1497,11 @@ export class Sim {
   // player [id,x,y,hp,shield,angle,flags,kills,deaths,slowMs,
   //         parryCdMs,novaCdMs,warpCdMs]
   // flags: afk=1 god=2 alive=4 owner=8 connected=16 parry=32 bot=64
-  // bullet [x,y,vx,vy,teamFlag,r,ownerIdx,kindCode] where ownerIdx
-  // indexes this message's players array (-1 unknown) and kindCode
-  // 0 main / 1 drone / 2 periodic / 3 split. Old clients ignore the
-  // two appended fields. DIY itself rides lobby/start roster only,
-  // never the 60Hz snapshot.  enemy [x,y,hp,maxHp,r,angle]
+  // bullet [x,y,vx,vy,teamFlag,r,ownerIdx,kindCode,powerFrac100]
+  // ownerIdx indexes this message's players array (-1 unknown),
+  // kindCode 0 main / 1 drone / 2 periodic / 3 split / 4 reflect /
+  // 5 missile, powerFrac100 = cancel power remaining x100.
+  // enemy [x,y,hp,maxHp,r,angle]
   // fx [kind,x,y,team,id]
   stateMessage(now = this.now) {
     const fx = this.fx; this.fx = [];
@@ -1297,7 +1529,9 @@ export class Sim {
         Math.round(b.vx * 10) / 10, Math.round(b.vy * 10) / 10,
         b.team === "red" ? 0 : 1, b.r,
         ownerIdx.has(b.ownerId) ? ownerIdx.get(b.ownerId) : -1,
-        Math.max(0, BULLET_KINDS.indexOf(b.kind))
+        Math.max(0, BULLET_KINDS.indexOf(b.kind)),
+        Math.round(Math.max(0, Math.min(1,
+          b.power0 ? (b.cancelHp ?? b.power0) / b.power0 : 1)) * 100)
       ]),
       enemies: this.enemies.slice(0, 64).map(e => [
         Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, e.r,
@@ -1326,7 +1560,7 @@ export class Sim {
       finished: this.finished, winner: this.winner, result: this.result,
       players: [...this.players.values()].map(p => ({
         id: p.id, name: p.name, team: p.team, skin: p.skin, cons: p.cons,
-        diy: sanitizeDiy(p.diy, SKIN_COLORS[p.skin]),
+        ready: !!p.ready,
         bot: !!p.bot, afk: !!p.afk, x: p.x, y: p.y, angle: p.angle,
         hp: p.hp, alive: !!p.alive, kills: p.kills, deaths: p.deaths,
         joinedSeq: p.joinedSeq, resumeToken: p.resumeToken || null
@@ -1356,7 +1590,8 @@ export class Sim {
       if (!sp || typeof sp.id !== "string") continue;
       const p = this._newPlayer({
         id: sp.id, name: sp.name, team: sp.team, skin: sp.skin, cons: sp.cons,
-        diy: sp.diy,
+        // Ready persists only in lobby; non-lobby restore clears it.
+        ready: data.phase === "lobby" ? !!sp.ready : false,
         bot: !!sp.bot, connected: false, resumeToken: sp.resumeToken || null
       });
       p.x = clampNum(sp.x, 0, CONFIG.MAP_SIZE, CONFIG.MAP_SIZE / 2);

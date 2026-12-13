@@ -68,14 +68,18 @@ const ParrySys = {
         if (++reflected > 24) { enemyBullets.splice(i, 1); continue; }
         enemyBullets.splice(i, 1);
         const a = Math.atan2(b.y - player.y, b.x - player.x);
-        bullets.push({
+        const ridn = planeBulletIdentity(player.skinId);
+        const rspd = 11 * ridn.speed * 1.25; // reflect: straight, speed x1.25
+        bullets.push(BulletSys.init({
           x: player.x, y: player.y,
-          vx: Math.cos(a) * 15, vy: Math.sin(a) * 15,
-          baseAngle: a, speed: 15, r: 5,
+          vx: Math.cos(a) * rspd, vy: Math.sin(a) * rspd,
+          baseAngle: a, speed: rspd, r: 5, visualR: bulletVisualR(ridn, "main"),
           dmg: getEffectivePlayerDmg() * 1.6 * (player.fx?.parryReflectMult || 1),
-          pierce: 2, ricochet: 1,
-          color: planePalette(player.skinId).primary, shape: "DIAMOND", traj: "STRAIGHT", tick: 0
-        });
+          dmgMult: ridn.dmg * (player.dmg / 22),
+          pierce: 2, pierce0: 2, ricochet: 1, kind: "reflect",
+          team: "player", ownerId: "player", skinId: player.skinId,
+          color: planePalette(player.skinId).primary
+        }, { identity: ridn, straight: true }));
       }
     }
 

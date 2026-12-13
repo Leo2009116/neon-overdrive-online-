@@ -14,6 +14,7 @@ bindClick("pause-resume-btn", resumeFromPause);
 bindClick("pause-resume-x", resumeFromPause);
 
 function backToMainMenuFromRun() {
+  if (typeof DiySys !== "undefined") DiySys.closeForBattle();
   bankUnbankedCoins();
   document.getElementById("pause-overlay")?.classList.add("hidden");
   document.getElementById("gameover-overlay")?.classList.add("hidden");
@@ -48,22 +49,14 @@ document.querySelectorAll("[data-close]").forEach(btn => {
   btn.onclick = () => handleSubModalClose(btn.getAttribute("data-close"));
 });
 
+// DIY = pre-battle button layout only. Menu entry opens it; HUD /
+// pause entries are battle-locked (toast, no state change).
 bindClick("open-diy-btn", () => {
   returnToPause = false; resumePlayOnClose = false;
-  document.getElementById("diy-overlay")?.classList.remove("hidden");
-  DiySys.init();
+  DiySys.open();
 });
-bindClick("hud-diy-btn", () => {
-  returnToPause = false; resumePlayOnClose = true; state = "PAUSE"; syncBodyStateAttr();
-  document.getElementById("diy-overlay")?.classList.remove("hidden");
-  DiySys.init();
-});
-bindClick("pause-diy-btn", () => {
-  returnToPause = true; resumePlayOnClose = false;
-  document.getElementById("pause-overlay")?.classList.add("hidden");
-  document.getElementById("diy-overlay")?.classList.remove("hidden");
-  DiySys.init();
-});
+bindClick("hud-diy-btn", () => { DiySys.open(); });
+bindClick("pause-diy-btn", () => { DiySys.open(); });
 
 function openSettingsModal() {
   document.getElementById("settings-overlay")?.classList.remove("hidden");

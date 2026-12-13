@@ -1,6 +1,6 @@
 const I18N = {
   zh: {
-    sub_title: "2.5D 霓虹彈幕生存 × DIY 戰機 × 多人團隊對戰",
+    sub_title: "2.5D 霓虹彈幕生存 × 固定彈幕身份 × 多人團隊對戰",
     btn_account: "[存檔]", btn_ach: "成就", btn_settings: "設置", btn_mp: "聯機",
     lbl_best: "最高紀錄:",
     Select_hull: "選擇機體 (HULL):",
@@ -9,8 +9,7 @@ const I18N = {
     mode_classic_d: "每 5 波必出首領，考驗你嘅走位同火力",
     lbl_armory: "永久強化 (ARMORY):", btn_deploy: "投放作戰單元", btn_ad_500: "領取 +500 ₵",
     hud_hull: "HP", hud_shield: "SHD", hud_lvl: "LV", hud_wave: "WAVE", hud_score: "SCORE", hud_pause: "⏸ 暫停",
-    diy_title: "⬢ 賽博 DIY 工坊", diy_sub: "自訂彈幕外觀與戰鬥按鍵",
-    diy_tab_wpn: "⬢ 彈幕設定",
+    diy_title: "⬢ 賽博 DIY 工坊", diy_sub: "戰前自訂戰鬥按鍵佈局（彈幕跟隨機體固定身份）",
     set_title: "⚙️ 系統設置", set_sub: "調整音效、畫質與兌換優惠碼",
     set_sfx: "🔊 遊戲音效", set_glow: "✨ 雙層霓虹光暈", set_map: "🗺️ 顯示雷達小地圖",
     set_god_vis: "⚡ 顯示特權面板",
@@ -41,12 +40,14 @@ const I18N = {
     help_3: "◎ <strong>WARP 傳送：</strong>撳 WARP 或 Space，揀九宮格星區瞬移，附短暫無敵；完美格擋會即刻刷新佢嘅冷卻。",
     help_4: "⛨ <strong>PARRY 格擋：</strong>撳 J 或 PARRY。窗口內中彈＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY 同 WARP，可以連續用。",
     help_5: "✦ <strong>NOVA：</strong>撳 E 或 NOVA 放超新星震波，清走周圍敵彈兼大傷敵機。冷卻好先再用。",
-    help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；揀自己戰機入局，房主揀 AI 數量同模式再開始。斷線會保留席位 60 秒俾你重連。",
+    help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；揀自己戰機入局，房主揀 AI 數量同模式，全員撳 Ready 準備好先可以開始。斷線會保留席位 60 秒俾你重連。再來一場要先返大廳重新全員準備。",
+    help_bullet: "⬢ <strong>固定彈幕身份：</strong>每架機嘅彈幕形狀、顏色、軌跡同大小固定跟機，唔可以自選；機體介紹同聯機揀機處會顯示形狀＋軌跡＋定位。判定大小統一。",
+    help_cancel: "◎ <strong>彈幕相殺：</strong>敵我子彈相撞會互相抵消，威力高嘅一邊可以穿過去但傷害會減弱；穿透彈相殺後仲會額外消耗一層穿透。同隊子彈唔會相殺。",
     help_growth: "⬢ <strong>成長：</strong>主選單揀機體；永久強化有上限，可以 ×1 或 ×10 一次買多級；抽獎抽到重複機體升命座 C1–C6，每級解鎖新技能。",
     help_pick3: "✦ <strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加：多重射擊、穿透、彈射、環繞刃、無人機、閃電、飛彈、吸血等，戰鬥效果即刻睇到。開「自動選擇」就唔彈介面、系統幫你揀；AFK 時亦會自動揀。",
     help_afk: "◐ <strong>AFK 託管：</strong>撳 AUTO 俾戰機自動移動、瞄準、開火同用技能；離線收益最多累積 12 小時，返主選單領取。房主可以整局禁用 AFK。",
     help_ach: "♛ <strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領；成就頁會顯示獎勵同已入帳狀態。",
-    help_diy: "⬢ <strong>DIY：</strong>改彈幕形狀、軌跡同大小；彈幕顏色自動跟隨機體，聯機其他玩家都睇到你嘅彈幕外觀（判定不變）；按鍵佈局可以拖拉位置、調大小同透明度。",
+    help_diy: "⬢ <strong>DIY：</strong>只限戰前（主選單／聯機大廳）調整按鍵佈局：拖拉位置、調大小同透明度。戰鬥中唔可以開 DIY。彈幕外觀固定跟隨機體，唔可以改。",
     btn_got_it: "明白！",
     go_title: "系統離線 // 戰敗", go_loot: "本局獲得星幣",
     btn_revive: "滿血復活繼續打", btn_double: "雙倍結算星幣", btn_return: "返回基地",
@@ -79,7 +80,7 @@ god_gacha_ctrl: "🎰 抽獎控制",
     mp_wait_next: "等待房主開始下一場...", mp_player_left: "有玩家已離開，等待玩家加入...",
     mp_conn_fail: "❌ 連線失敗: ", mp_in_match: "對戰進行中，請等下一場再加入", mp_room_full: "房間已滿",
     mp_error_generic: "錯誤", mp_need_player: "至少需要 1 名玩家", mp_not_loaded: "聯機模組未載入，請重新整理頁面或重啟 APP！",
-    mp_bots_fill: "🤖 AI 補位（補滿 3v3）", mp_bots_note: "🤖 開局時 AI 會補滿 3v3，真人加入會取代 AI", mp_rule: "⏱️ 5分鐘 · 擊殺最多一方獲勝", mp_ai_count: "🤖 AI 數量", mp_mode: "⚔️ 模式", mp_mode_classic: "經典（小怪+PVP）", mp_mode_pvp: "純PVP（無小怪·擊殺得分）", mp_afk_disable: "🚫 整局禁用 AFK", mp_allow_god: "⚡ 允許客機 GOD（房主決定）", mp_diag: "連線", upgrade_select: "選擇 ➔", warp_cooldown: "WARP 冷卻中", msg_hot_https: "只接受 https:// 網址。", msg_hot_warn: "警告：該伺服器嘅 JS 會喺你部機完整執行，可讀取存檔。只喺你完全信任時先儲存。確定？", god_all_upgrades: "✦ 獲得全部三選一升級", mp_ai_auto: "自動（補滿 3v3）", mp_ai_auto_short: "自動", mp_match_settings: "⚔️ 對戰設定", mp_ai_note: "🤖 開局加入 AI：", mp_rematch: "🔄 再來一場", mp_mvp: "🏆 MVP", mp_kills: "擊殺", mp_deaths: "死亡", mp_time_up: "⏰ 時間到！", mp_wait_rematch: "等待房主再開一場...", mp_update_needed: "⚠️ 房主版本較舊，技能/AI 可能唔生效，請更新遊戲",
+    mp_bots_fill: "🤖 AI 補位（補滿 3v3）", mp_bots_note: "🤖 開局時 AI 會補滿 3v3，真人加入會取代 AI", mp_rule: "⏱️ 5分鐘 · 擊殺最多一方獲勝", mp_ai_count: "🤖 AI 數量", mp_mode: "⚔️ 模式", mp_mode_classic: "經典（小怪+PVP）", mp_mode_pvp: "純PVP（無小怪·擊殺得分）", mp_afk_disable: "🚫 整局禁用 AFK", mp_allow_god: "⚡ 允許客機 GOD（房主決定）", mp_diag: "連線", upgrade_select: "選擇 ➔", warp_cooldown: "WARP 冷卻中", msg_hot_https: "只接受 https:// 網址。", msg_hot_warn: "警告：該伺服器嘅 JS 會喺你部機完整執行，可讀取存檔。只喺你完全信任時先儲存。確定？", god_all_upgrades: "✦ 獲得全部三選一升級", mp_ai_auto: "自動（補滿 3v3）", mp_ai_auto_short: "自動", mp_match_settings: "⚔️ 對戰設定", mp_ai_note: "🤖 開局加入 AI：", mp_rematch: "🔄 返大廳重新準備", mp_ready_btn: "✅ Ready 準備", mp_unready_btn: "↩️ 取消準備", mp_not_ready: "未準備", mp_wait_ready: "等待全員準備", mp_all_ready: "全員準備完成！", mp_press_ready: "撳 Ready 準備好先開局", mp_not_ready_error: "⚠️ 仲有人未準備好，唔可以開始", mp_rematch_first: "🔄 先返大廳全員重新準備", mp_mvp: "🏆 MVP", mp_kills: "擊殺", mp_deaths: "死亡", mp_time_up: "⏰ 時間到！", mp_wait_rematch: "等待房主再開一場...", mp_update_needed: "⚠️ 房主版本較舊，技能/AI 可能唔生效，請更新遊戲",
     net_cdn_fail: "聯機模組載入失敗，請檢查網路連線", net_host_fail: "無法建立房間，請再試一次",
     net_host_timeout: "連線超時，PeerJS 伺服器可能被封鎖。請嘗試開啟 VPN 或使用自建伺服器。",
     net_join_timeout: "連線超時：中繼伺服器連唔上，或者房主已離線。請確認房間碼，或者試下轉 Wi-Fi／流動數據。",
@@ -88,10 +89,8 @@ god_gacha_ctrl: "🎰 抽獎控制",
     mp_reconnecting: "📡 連線中斷，自動重連中…（對戰喺伺服器繼續）", mp_reconnected: "✅ 已重連，同步緊狀態…",
     mp_reconnect_fail: "❌ 重連失敗，已離開房間", mp_disconnected: "斷線·保留席位",
     mp_not_owner: "只有房主可以咁做",
-    diy_tab_buttons: "⬢ 按鍵佈局", diy_sub2: "自訂彈幕外觀與戰鬥按鍵，聯機同步顯示",
-    diy_bullet_shape: "彈幕形狀", diy_bullet_color: "彈幕顏色（跟隨機體）", diy_bullet_color_follow: "跟隨機體顏色", diy_bullet_traj: "彈道軌跡", diy_bullet_size: "彈體大小",
-    diy_preview: "彈幕即時預覽", diy_mp_note: "聯機同步外觀 · 判定統一", diy_color_custom: "自訂 HEX",
-    diy_save: "💾 儲存並套用 DIY",
+    diy_tab_buttons: "⬢ 按鍵佈局", diy_sub2: "只限戰前調整按鍵佈局 · 彈幕固定跟隨機體",
+    diy_save: "💾 儲存按鍵佈局", msg_diy_battle_locked: "🔒 戰鬥中唔可以改按鍵佈局，戰前先嚟 DIY 啦", cons_bullet: "固定彈幕",
     opt_energy_ball: "能量球", opt_shuriken: "手裏劍", opt_heart: "霓虹心", opt_crystal: "晶體刃", opt_laser: "激光束",
     opt_straight: "直線直射", opt_wave: "正弦波浪", opt_spiral: "螺旋擴散",
     layout_title: "戰鬥按鍵自定義", layout_sub: "揀按鍵，調大小同位置，即時生效並自動儲存",
@@ -129,7 +128,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
 
   },
   en: {
-    sub_title: "2.5D NEON SURVIVOR × DIY HULLS × MULTIPLAYER PVP",
+    sub_title: "2.5D NEON SURVIVOR × FIXED BULLET IDENTITY × MULTIPLAYER PVP",
     btn_account: "[Save]", btn_ach: "Trophies", btn_settings: "Settings", btn_mp: "Online",
     lbl_best: "Best:",
     Select_hull: "SELECT HULL:",
@@ -138,8 +137,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     mode_classic_d: "Boss every 5 waves — survive the neon swarm",
     lbl_armory: "PERMANENT ARMORY:", btn_deploy: "DEPLOY", btn_ad_500: "CLAIM +500 ₵",
     hud_hull: "HP", hud_shield: "SHD", hud_lvl: "LV", hud_wave: "WAVE", hud_score: "SCORE", hud_pause: "⏸ PAUSE",
-    diy_title: "⬢ CYBER DIY WORKSHOP", diy_sub: "Customize bullet visuals & combat buttons",
-    diy_tab_wpn: "⬢ Bullets",
+    diy_title: "⬢ CYBER DIY WORKSHOP", diy_sub: "Pre-battle button layout only (bullets follow fixed hull identity)",
     set_title: "⚙️ SETTINGS", set_sub: "Audio, graphics & promo code",
     set_sfx: "🔊 Sound Effects", set_glow: "✨ Neon Halo", set_map: "🗺️ Radar Minimap",
     set_god_vis: "⚡ Show Perks Button",
@@ -170,12 +168,14 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     help_3: "◎ <strong>WARP:</strong> Tap WARP or Space, pick a grid sector to teleport with brief invincibility. Perfect parry refreshes its cooldown instantly.",
     help_4: "⛨ <strong>PARRY:</strong> Press J or PARRY. Hit inside the window = no damage + reflect + bullet-time + instant PARRY & WARP cooldown reset.",
     help_5: "✦ <strong>NOVA:</strong> Press E or NOVA for a shockwave that clears enemy bullets and heavily damages nearby enemies.",
-    help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; bring your own hull, host picks AI count and mode, then start. Disconnects hold your seat 60s for reconnect.",
+    help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; bring your own hull, host picks AI count and mode, and everyone must press Ready before the host can start. Disconnects hold your seat 60s. Rematches return to the lobby for a fresh ready-up.",
+    help_bullet: "⬢ <strong>Fixed bullet identity:</strong> Each hull has a fixed bullet shape, color, trajectory and size — not customizable. Hull info and the lobby plane picker show shape + trajectory + role. Hitboxes are unified.",
+    help_cancel: "◎ <strong>Bullet cancel:</strong> Opposing bullets cancel each other out; the stronger one survives with reduced damage, and piercing rounds also spend a pierce layer. Same-team bullets never cancel.",
     help_growth: "⬢ <strong>Growth:</strong> Pick a hull in the menu. Permanent armory upgrades have caps and can be bought ×1 or ×10 at once. Duplicate gacha hulls raise constellation C1–C6, unlocking new skills.",
     help_pick3: "✦ <strong>Pick 1 of 3:</strong> On level-up choose a skill card. They stack: multishot, pierce, ricochet, orbitals, drones, tesla, missiles, leech and more — effects show in battle at once. Turn on AUTO-PICK to skip the screen; AFK also auto-picks.",
     help_afk: "◐ <strong>AFK:</strong> Tap AUTO and your hull moves, aims, fires and uses skills by itself. Offline rewards cap at 12 hours; claim in the menu. Hosts can disable AFK for a whole match.",
     help_ach: "♛ <strong>Achievements:</strong> Coin rewards are paid automatically on unlock — no manual claim. The achievements page shows reward and paid status.",
-    help_diy: "⬢ <strong>DIY:</strong> Change bullet shape, trajectory and size; bullet color automatically follows your hull. Other online players see your bullet style (hitbox unchanged). Drag combat buttons and adjust size/opacity.",
+    help_diy: "⬢ <strong>DIY:</strong> Pre-battle only (menu / online lobby): drag combat buttons and adjust size/opacity. DIY is locked during battle. Bullet visuals are fixed to your hull.",
     btn_got_it: "Got It!",
     go_title: "SYSTEM OFFLINE", go_loot: "Coins Harvested",
     btn_revive: "Revive Full HP", btn_double: "Double Coins (2x)", btn_return: "Return to Base",
@@ -208,7 +208,7 @@ god_gacha_ctrl: "🎰 Gacha Control",
     mp_wait_next: "Waiting for host to start next match...", mp_player_left: "A player left. Waiting for players...",
     mp_conn_fail: "❌ Connection failed: ", mp_in_match: "Match in progress — join the next one", mp_room_full: "Room is full",
     mp_error_generic: "Error", mp_need_player: "At least 1 player required", mp_not_loaded: "Online module not loaded. Refresh the page or restart the app!",
-    mp_bots_fill: "🤖 AI fill (to 3v3)", mp_bots_note: "🤖 AI fills teams to 3v3 at start; real players replace AI", mp_rule: "⏱️ 5 min · most kills wins", mp_ai_count: "🤖 AI count", mp_mode: "⚔️ Mode", mp_mode_classic: "Classic (mobs+PvP)", mp_mode_pvp: "Pure PvP (no mobs, kills score)", mp_afk_disable: "🚫 Disable AFK whole match", mp_allow_god: "⚡ Allow client GOD (host decides)", mp_diag: "LINK", upgrade_select: "SELECT ➔", warp_cooldown: "WARP COOLDOWN", msg_hot_https: "Only https:// URLs are accepted.", msg_hot_warn: "Warning: JS from that server runs with full access and can read your save. Only save if you fully trust it. Continue?", god_all_upgrades: "✦ Grant ALL level-up upgrades", mp_ai_auto: "Auto (fill 3v3)", mp_ai_auto_short: "Auto", mp_match_settings: "⚔️ Match settings", mp_ai_note: "🤖 AI joining at start: ", mp_rematch: "🔄 Rematch", mp_mvp: "🏆 MVP", mp_kills: "Kills", mp_deaths: "Deaths", mp_time_up: "⏰ Time up!", mp_wait_rematch: "Waiting for host to rematch...", mp_update_needed: "⚠️ Host is on an old build — skills/AI may not work. Please update",
+    mp_bots_fill: "🤖 AI fill (to 3v3)", mp_bots_note: "🤖 AI fills teams to 3v3 at start; real players replace AI", mp_rule: "⏱️ 5 min · most kills wins", mp_ai_count: "🤖 AI count", mp_mode: "⚔️ Mode", mp_mode_classic: "Classic (mobs+PvP)", mp_mode_pvp: "Pure PvP (no mobs, kills score)", mp_afk_disable: "🚫 Disable AFK whole match", mp_allow_god: "⚡ Allow client GOD (host decides)", mp_diag: "LINK", upgrade_select: "SELECT ➔", warp_cooldown: "WARP COOLDOWN", msg_hot_https: "Only https:// URLs are accepted.", msg_hot_warn: "Warning: JS from that server runs with full access and can read your save. Only save if you fully trust it. Continue?", god_all_upgrades: "✦ Grant ALL level-up upgrades", mp_ai_auto: "Auto (fill 3v3)", mp_ai_auto_short: "Auto", mp_match_settings: "⚔️ Match settings", mp_ai_note: "🤖 AI joining at start: ", mp_rematch: "🔄 Lobby & Ready Up", mp_ready_btn: "✅ Ready", mp_unready_btn: "↩️ Unready", mp_not_ready: "Not ready", mp_wait_ready: "Waiting for everyone", mp_all_ready: "Everyone is ready!", mp_press_ready: "Press Ready to ready up", mp_not_ready_error: "⚠️ Someone is not ready yet", mp_rematch_first: "🔄 Reopen lobby & ready up first", mp_mvp: "🏆 MVP", mp_kills: "Kills", mp_deaths: "Deaths", mp_time_up: "⏰ Time up!", mp_wait_rematch: "Waiting for host to rematch...", mp_update_needed: "⚠️ Host is on an old build — skills/AI may not work. Please update",
     net_cdn_fail: "Online module failed to load. Check your connection.", net_host_fail: "Could not create room. Try again.",
     net_host_timeout: "Connection timed out; the PeerJS server may be blocked. Try a VPN or your own server.",
     net_join_timeout: "Connection timed out: relay server unreachable or host offline. Check the code or switch Wi-Fi/data.",
@@ -217,10 +217,8 @@ god_gacha_ctrl: "🎰 Gacha Control",
     mp_reconnecting: "📡 Connection lost — reconnecting… (match continues on server)", mp_reconnected: "✅ Reconnected — resyncing…",
     mp_reconnect_fail: "❌ Reconnect failed — left the room", mp_disconnected: "offline · seat held",
     mp_not_owner: "Only the room owner can do that",
-    diy_tab_buttons: "⬢ Buttons", diy_sub2: "Customize bullet visuals & combat buttons, synced online",
-    diy_bullet_shape: "Bullet Shape", diy_bullet_color: "Bullet Color (Hull)", diy_bullet_color_follow: "Follows hull color", diy_bullet_traj: "Trajectory", diy_bullet_size: "Bullet Size",
-    diy_preview: "LIVE BULLET PREVIEW", diy_mp_note: "Synced online · unified hitbox", diy_color_custom: "Custom HEX",
-    diy_save: "💾 Save & Apply DIY",
+    diy_tab_buttons: "⬢ Buttons", diy_sub2: "Pre-battle button layout only · bullets fixed to hull",
+    diy_save: "💾 Save Button Layout", msg_diy_battle_locked: "🔒 Button layout is locked during battle — use DIY before the fight", cons_bullet: "FIXED BULLET",
     opt_energy_ball: "Energy Orb", opt_shuriken: "Shuriken", opt_heart: "Neon Heart", opt_crystal: "Crystal Blade", opt_laser: "Laser",
     opt_straight: "Straight", opt_wave: "Sine Wave", opt_spiral: "Spiral",
     layout_title: "Combat Button Layout", layout_sub: "Pick a button, adjust size & position. Applies live and auto-saves.",
@@ -260,15 +258,15 @@ layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
 };
 
 const HULL_SKINS = [
-  { id: "vanguard",  nameZh: "🔹 先鋒號",       nameEn: "🔹 Vanguard",  color: "#00f3ff", spdBonus: 0.00, dmgBonus: 0.00, model: "vanguard",  rarity: "BASE" },
-  { id: "phantom",   nameZh: "🟣 幻影號 (+速)", nameEn: "🟣 Phantom",   color: "#b829ff", spdBonus: 0.15, dmgBonus: 0.00, model: "phantom",   rarity: "BASE" },
-  { id: "crimson",   nameZh: "🔴 緋紅號 (+傷)", nameEn: "🔴 Crimson",   color: "#ff0055", spdBonus: 0.00, dmgBonus: 0.20, model: "crimson",   rarity: "BASE" },
-  { id: "gold",      nameZh: "🟡 黃金號 (+全能)", nameEn: "🟡 Sovereign", color: "#ffee00", spdBonus: 0.12, dmgBonus: 0.15, model: "gold",      rarity: "BASE" },
-  { id: "emerald",   nameZh: "🟢 翡翠號 (+疾風)", nameEn: "🟢 Emerald",   color: "#00ff9d", spdBonus: 0.22, dmgBonus: 0.10, model: "emerald",   rarity: "BASE" },
-  { id: "starlight", nameZh: "✨ 星輝 (UR)",    nameEn: "✨ Starlight", color: "#ffdd00", spdBonus: 0.18, dmgBonus: 0.22, model: "starlight", rarity: "UR"   },
-  { id: "void",      nameZh: "🌑 虛空 (UR)",    nameEn: "🌑 Void",      color: "#b829ff", spdBonus: 0.25, dmgBonus: 0.18, model: "void",      rarity: "UR"   },
-  { id: "tempest",   nameZh: "⚡ 暴風 (SSR)",   nameEn: "⚡ Tempest",   color: "#00f3ff", spdBonus: 0.20, dmgBonus: 0.15, model: "tempest",   rarity: "SSR"  },
-  { id: "nova",      nameZh: "💫 新星 (SSR)",   nameEn: "💫 Nova",      color: "#ff80bf", spdBonus: 0.15, dmgBonus: 0.25, model: "nova",      rarity: "SSR"  }
+  { id: "vanguard",  nameZh: "🔹 先鋒號",       nameEn: "🔹 Vanguard",  color: "#00f3ff", spdBonus: 0.00, dmgBonus: 0.00, model: "vanguard",  rarity: "BASE" , bullet: { shape: "CIRCLE", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 1.10, speed: 1.00, dmg: 1.00, ttl: 150, roleZh: "均衡直射", roleEn: "Balanced straight" } },
+  { id: "phantom",   nameZh: "🟣 幻影號 (+速)", nameEn: "🟣 Phantom",   color: "#b829ff", spdBonus: 0.15, dmgBonus: 0.00, model: "phantom",   rarity: "BASE" , bullet: { shape: "STAR", traj: "WAVE", amp: 18, period: 36, phaseMode: "alt", scale: 0.90, speed: 1.12, dmg: 0.92, ttl: 120, roleZh: "波浪騷擾", roleEn: "Wave harasser" } },
+  { id: "crimson",   nameZh: "🔴 緋紅號 (+傷)", nameEn: "🔴 Crimson",   color: "#ff0055", spdBonus: 0.00, dmgBonus: 0.20, model: "crimson",   rarity: "BASE" , bullet: { shape: "LASER", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 1.20, speed: 0.92, dmg: 1.08, ttl: 135, roleZh: "重炮激光", roleEn: "Heavy laser" } },
+  { id: "gold",      nameZh: "🟡 黃金號 (+全能)", nameEn: "🟡 Sovereign", color: "#ffee00", spdBonus: 0.12, dmgBonus: 0.15, model: "gold",      rarity: "BASE" , bullet: { shape: "DIAMOND", traj: "WAVE", amp: 36, period: 52, phaseMode: "sync", scale: 1.05, speed: 0.88, dmg: 0.95, ttl: 140, roleZh: "寬幅壓制", roleEn: "Wide suppression" } },
+  { id: "emerald",   nameZh: "🟢 翡翠號 (+疾風)", nameEn: "🟢 Emerald",   color: "#00ff9d", spdBonus: 0.22, dmgBonus: 0.10, model: "emerald",   rarity: "BASE" , bullet: { shape: "DIAMOND", traj: "SPIRAL", amp: 26, period: 24, phaseMode: "sync", scale: 0.92, speed: 1.02, dmg: 0.90, ttl: 115, roleZh: "疾風螺旋", roleEn: "Swift spiral" } },
+  { id: "starlight", nameZh: "✨ 星輝 (UR)",    nameEn: "✨ Starlight", color: "#ffdd00", spdBonus: 0.18, dmgBonus: 0.22, model: "starlight", rarity: "UR"   , bullet: { shape: "STAR", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 0.95, speed: 1.08, dmg: 0.96, ttl: 155, roleZh: "長射程星芒", roleEn: "Long-range star" } },
+  { id: "void",      nameZh: "🌑 虛空 (UR)",    nameEn: "🌑 Void",      color: "#b829ff", spdBonus: 0.25, dmgBonus: 0.18, model: "void",      rarity: "UR"   , bullet: { shape: "CIRCLE", traj: "SPIRAL", amp: 48, period: 34, phaseMode: "alt", scale: 1.25, speed: 0.80, dmg: 1.02, ttl: 125, roleZh: "大幅螺旋重壓", roleEn: "Huge spiral pressure" } },
+  { id: "tempest",   nameZh: "⚡ 暴風 (SSR)",   nameEn: "⚡ Tempest",   color: "#00f3ff", spdBonus: 0.20, dmgBonus: 0.15, model: "tempest",   rarity: "SSR"  , bullet: { shape: "LASER", traj: "WAVE", amp: 28, period: 38, phaseMode: "tri", scale: 0.95, speed: 1.10, dmg: 0.94, ttl: 125, roleZh: "三相波浪激光", roleEn: "Tri-phase wave laser" } },
+  { id: "nova",      nameZh: "💫 新星 (SSR)",   nameEn: "💫 Nova",      color: "#ff80bf", spdBonus: 0.15, dmgBonus: 0.25, model: "nova",      rarity: "SSR"  , bullet: { shape: "HEART", traj: "SPIRAL", amp: 38, period: 30, phaseMode: "alt", scale: 1.15, speed: 0.90, dmg: 1.05, ttl: 120, roleZh: "心形螺旋爆發", roleEn: "Heart spiral burst" } }
 ];
 
 const DEFAULT_SKIN = "vanguard";
@@ -288,6 +286,192 @@ function planePalette(skinId) {
   const primary = planeBulletColor(skinId);
   return { primary, light: "#ffffff", deep: "#02040a", glow: primary, faint: primary, core: "#ffffff" };
 }
+// ---- Fixed bullet identity (per hull, never player-chosen) ----
+// Shape/colour/trajectory/scale are derived from the owner's plane
+// only; legacy diy bullet fields in saves/payloads are ignored.
+const BULLET_SHAPE_NORM = { CIRCLE: 1.10, STAR: 0.92, HEART: 0.95, DIAMOND: 1.00, LASER: 0.80 };
+function planeBulletIdentity(skinId) {
+  const skin = HULL_SKINS.find(s => s.id === skinId) || HULL_SKINS[0];
+  return skin.bullet;
+}
+function bulletPhaseFor(identity, seq) {
+  const n = Math.abs(Math.floor(Number(seq) || 0));
+  if (identity.phaseMode === "alt") return (n % 2) * Math.PI;
+  if (identity.phaseMode === "tri") return (n % 3) * (Math.PI * 2 / 3);
+  return 0;
+}
+function bulletIdentityLabel(skinId, lang) {
+  const idn = planeBulletIdentity(skinId);
+  const shapeKey = { CIRCLE: "opt_energy_ball", STAR: "opt_shuriken", HEART: "opt_heart",
+    DIAMOND: "opt_crystal", LASER: "opt_laser" }[idn.shape];
+  const trajKey = { STRAIGHT: "opt_straight", WAVE: "opt_wave", SPIRAL: "opt_spiral" }[idn.traj];
+  const dict = (typeof I18N !== "undefined" && I18N[lang === "en" ? "en" : "zh"]) || {};
+  const shape = dict[shapeKey] || idn.shape;
+  const traj = dict[trajKey] || idn.traj;
+  const role = lang === "en" ? idn.roleEn : idn.roleZh;
+  return `${shape} · ${traj} · ${role}`;
+}
+function bulletVisualR(identity, kind) {
+  const base = 5 * identity.scale * (BULLET_SHAPE_NORM[identity.shape] || 1);
+  if (kind === "drone") return 3.8 * identity.scale;
+  if (kind === "missile") return 5.2 * identity.scale;
+  if (kind === "periodic" || kind === "split") return base * 0.8; // inherit shape, one size down
+  return base;
+}
+
+let _bulletSeq = 0;
+const BulletSys = {
+  CANCEL_R: { main: 9, drone: 6, periodic: 8, split: 7, missile: 11, reflect: 9, enemy: 8, boss: 8 },
+  POWER_KIND: { drone: 0.45, split: 0.60, periodic: 1.25, missile: 2.40, reflect: 1.50 },
+  powerFor(b) {
+    if (b.kind === "enemy") return 1.00;
+    if (b.kind === "boss") return 1.30;
+    const dm = Number.isFinite(b.dmgMult) ? b.dmgMult : 1;
+    if (b.kind === "main" || !b.kind) {
+      return Math.min(2.6, dm * (1 + 0.5 * Math.max(0, (b.pierce0 || 1) - 1)));
+    }
+    return (this.POWER_KIND[b.kind] ?? 1) * dm;
+  },
+  // Normalise a freshly spawned bullet: anchor/traj/power fields.
+  // opts: { identity, seq, straight (sub-bullets), shape }
+  init(b, opts = {}) {
+    const idn = opts.identity || planeBulletIdentity(b.skinId);
+    b.id = ++_bulletSeq;
+    b.kind = b.kind || "main";
+    b.shape = opts.shape || idn.shape;
+    b.traj = opts.straight ? "STRAIGHT" : idn.traj;
+    b.amp = b.traj === "STRAIGHT" ? 0 : idn.amp;
+    b.period = b.traj === "STRAIGHT" ? 0 : idn.period;
+    b.phase = b.traj === "STRAIGHT" ? 0 : bulletPhaseFor(idn, opts.seq || 0);
+    b.phase0 = b.phase;
+    b.baseAngle = Number.isFinite(b.baseAngle) ? b.baseAngle : Math.atan2(b.vy || 0, b.vx || 1);
+    b.speed = Number.isFinite(b.speed) && b.speed > 0 ? b.speed : Math.hypot(b.vx || 0, b.vy || 0) || 11;
+    b.anchorX = b.x; b.anchorY = b.y; b.anchorAge = 0;
+    b.age = 0; b.trajAge = 0; b.tick = 0;
+    b.ttl = Number.isFinite(b.ttl) ? b.ttl : idn.ttl;
+    b.pierce0 = b.pierce0 ?? b.pierce ?? 1;
+    b.power0 = this.powerFor(b);
+    b.cancelHp = b.power0;
+    const off = this._perpOffset(b, 0);
+    b.x += off.x; b.y += off.y;
+    b.px = b.x; b.py = b.y;
+    b.vx = Math.cos(b.baseAngle) * b.speed;
+    b.vy = Math.sin(b.baseAngle) * b.speed;
+    return b;
+  },
+  _perpOffset(b, trajAge) {
+    if (!b.amp || !b.period) return { x: 0, y: 0 };
+    const s = b.amp * Math.sin((Math.PI * 2 * trajAge) / b.period + (b.phase || 0));
+    return { x: -Math.sin(b.baseAngle) * s, y: Math.cos(b.baseAngle) * s };
+  },
+  // One tick: forward anchor + perpendicular sine; vx,vy = actual
+  // displacement this tick (rendering / swept cancel read them).
+  step(b, scale = 1) {
+    b.px = b.x; b.py = b.y;
+    b.age = (b.age || 0) + 1;
+    b.trajAge = (b.trajAge || 0) + 1;
+    b.tick = b.age;
+    if (b.traj === "STRAIGHT" || !b.amp) {
+      b.x += Math.cos(b.baseAngle) * b.speed * scale;
+      b.y += Math.sin(b.baseAngle) * b.speed * scale;
+    } else {
+      const fwd = (b.trajAge - (b.anchorAge || 0)) * b.speed;
+      const off = this._perpOffset(b, b.trajAge);
+      b.x = b.anchorX + Math.cos(b.baseAngle) * fwd + off.x;
+      b.y = b.anchorY + Math.sin(b.baseAngle) * fwd + off.y;
+    }
+    b.vx = b.x - b.px; b.vy = b.y - b.py;
+    return b;
+  },
+  // Re-aim (homing keeps forward speed + traj age; ricochet resets
+  // traj age/phase). Position stays continuous either way.
+  reanchor(b, angle, resetTraj) {
+    b.baseAngle = angle;
+    if (resetTraj) {
+      b.trajAge = 0;
+      b.phase = b.phase0 || 0;
+    }
+    const off = this._perpOffset(b, b.trajAge || 0);
+    b.anchorX = b.x - off.x; b.anchorY = b.y - off.y;
+    b.anchorAge = b.trajAge || 0;
+    return b;
+  },
+  _segDist(a, b) {
+    // Segment-segment distance via closest points (2D).
+    const p1 = { x: a.px ?? a.x, y: a.py ?? a.y }, p2 = { x: a.x, y: a.y };
+    const p3 = { x: b.px ?? b.x, y: b.py ?? b.y }, p4 = { x: b.x, y: b.y };
+    const ptSeg = (p, s, e) => {
+      const dx = e.x - s.x, dy = e.y - s.y;
+      const len2 = dx * dx + dy * dy;
+      let t = len2 ? ((p.x - s.x) * dx + (p.y - s.y) * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(p.x - (s.x + dx * t), p.y - (s.y + dy * t));
+    };
+    // Intersecting segments: distance 0.
+    const d1 = (p4.x - p3.x) * (p1.y - p3.y) - (p4.y - p3.y) * (p1.x - p3.x);
+    const d2 = (p4.x - p3.x) * (p2.y - p3.y) - (p4.y - p3.y) * (p2.x - p3.x);
+    const d3 = (p2.x - p1.x) * (p3.y - p1.y) - (p2.y - p1.y) * (p3.x - p1.x);
+    const d4 = (p2.x - p1.x) * (p4.y - p1.y) - (p2.y - p1.y) * (p4.x - p1.x);
+    if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) return 0;
+    return Math.min(ptSeg(p1, p3, p4), ptSeg(p2, p3, p4),
+                    ptSeg(p3, p1, p2), ptSeg(p4, p1, p2));
+  },
+  // Bullet cancel between two opposing lists (grid cell 64, insert
+  // B, query A 3x3, pairs sorted by distance + id). Marks dead
+  // bullets _cancelDead; caller filters. onClash(x, y, a, b).
+  cancel(listA, listB, onClash) {
+    if (!listA.length || !listB.length) return 0;
+    const CELL = 64;
+    const grid = new Map();
+    for (const b of listB) {
+      if (b._cancelDead) continue;
+      const k = Math.floor(b.x / CELL) + "," + Math.floor(b.y / CELL);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(b);
+    }
+    const pairs = [];
+    for (const a of listA) {
+      if (a._cancelDead) continue;
+      const cx = Math.floor(a.x / CELL), cy = Math.floor(a.y / CELL);
+      for (let gx = cx - 1; gx <= cx + 1; gx++)
+        for (let gy = cy - 1; gy <= cy + 1; gy++) {
+          const cell = grid.get(gx + "," + gy);
+          if (!cell) continue;
+          for (const b of cell) {
+            if (a === b) continue;
+            if (a.team && b.team && a.team === b.team) continue;
+            if (a.ownerId && b.ownerId && a.ownerId === b.ownerId) continue;
+            if ((a.age || 0) < 3 || (b.age || 0) < 3) continue; // grace
+            const dist = this._segDist(a, b);
+            const rr = (this.CANCEL_R[a.kind] ?? 9) + (this.CANCEL_R[b.kind] ?? 9);
+            if (dist <= rr) pairs.push({ a, b, dist });
+          }
+        }
+    }
+    pairs.sort((p, q) => p.dist - q.dist ||
+      (p.a.id || 0) - (q.a.id || 0) || (p.b.id || 0) - (q.b.id || 0));
+    let clashes = 0;
+    for (const { a, b } of pairs) {
+      if (a._cancelDead || b._cancelDead) continue;
+      for (const x of [a, b]) {
+        if (x.power0 === undefined) { x.power0 = this.powerFor(x); x.cancelHp = x.power0; }
+      }
+      const ex = Math.min(a.cancelHp, b.cancelHp);
+      a.cancelHp -= ex; b.cancelHp -= ex;
+      clashes++;
+      if (onClash) onClash((a.x + b.x) / 2, (a.y + b.y) / 2, a, b);
+      for (const x of [a, b]) {
+        if (x.cancelHp <= 0.001) { x._cancelDead = true; x.alive = false; }
+        else {
+          const frac = Math.max(0.4, Math.min(1, x.cancelHp / x.power0));
+          if (Number.isFinite(x.dmg)) x.dmg *= frac;
+          if ((x.pierce || 0) > 1) x.pierce--; // survivor spends a pierce layer
+        }
+      }
+    }
+    return clashes;
+  }
+};
 const BASE_UNLOCKED_SKINS = ["vanguard", "phantom", "crimson", "gold", "emerald"];
 
 const ACHIEVEMENTS_LIST = [
@@ -296,7 +480,7 @@ const ACHIEVEMENTS_LIST = [
   { id: "wave_10",        icon: "🔥", zh: "霓虹傳奇",     en: "Wave 10 Legend", descZh: "存活達到第 10 波",      descEn: "Reach Wave 10",                reward: 800  },
   { id: "boss_slayer",    icon: "💀", zh: "無畏艦殺手",   en: "Boss Slayer",    descZh: "擊破任意首領級敵機",    descEn: "Defeat a Boss",                reward: 500  },
   { id: "cons_c6", icon: "⬢", zh: "滿命星輝", en: "Full Constellation", descZh: "任意機體命座達到 C6", descEn: "Reach C6 on any hull", reward: 1200  },
-  { id: "diy_creator",    icon: "🎨", zh: "首席設計師",   en: "Chief Designer", descZh: "儲存一次 DIY 設計",     descEn: "Save a DIY design",            reward: 250  },
+  { id: "diy_creator",    icon: "🎨", zh: "首席設計師",   en: "Chief Designer", descZh: "儲存一次按鍵佈局",     descEn: "Save a button layout",            reward: 250  },
   { id: "rich_commander", icon: "💎", zh: "星際大亨",     en: "Space Tycoon",   descZh: "單局累積獲得 3000 星幣", descEn: "Earn 3000 coins in 1 run",     reward: 600  },
   { id: "gacha_ur",       icon: "🌟", zh: "歐皇降臨",     en: "Gacha Luck",     descZh: "抽中任意 UR 機體",      descEn: "Roll any UR hull",             reward: 1000 },
   { id: "parry_master",   icon: "🛡️", zh: "完美格擋大師", en: "Parry Master",   descZh: "累計觸發 20 次完美格擋", descEn: "Trigger 20 perfect parries",   reward: 700  },
@@ -407,13 +591,15 @@ function ensureAuxSkillsLoop() {
           for (let m = 0; m < player.missileLvl; m++) {
             const spread = (m - (player.missileLvl - 1) / 2) * 0.22;
             const ang = Math.atan2(target.y - player.y, target.x - player.x) + spread;
-            bullets.push({
+            const midn = planeBulletIdentity(player.skinId);
+            bullets.push(BulletSys.init({
               x: player.x, y: player.y,
               vx: Math.cos(ang) * 13, vy: Math.sin(ang) * 13,
-              baseAngle: ang, speed: 13, r: 7, dmg: effDmg * 1.45,
+              baseAngle: ang, speed: 13, r: 5, visualR: bulletVisualR(midn, "missile"),
+              dmg: effDmg * 1.45, dmgMult: midn.dmg * (player.dmg / 22),
               pierce: 1, ricochet: 1, color: planePalette(player.skinId).primary, homing: 0.12, kind: "missile",
-              shape: "DIAMOND", traj: "STRAIGHT", tick: 0
-            });
+              team: "player", ownerId: "player", skinId: player.skinId, ttl: 180
+            }, { identity: midn, straight: true }));
           }
         }
       }

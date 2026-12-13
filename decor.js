@@ -224,7 +224,7 @@
     maxDpr: 2.5,
     bgColor: "#04060c",
 
-    renderPlayerShip(ctx, player, skin, diy, lowGlow, isInvincible) {
+    renderPlayerShip(ctx, player, skin, _legacy, lowGlow, isInvincible) {
       drawGroundShadow(ctx, player.x, player.y, player.r || 16, 0.32);
       ctx.save();
       ctx.translate(player.x, player.y);

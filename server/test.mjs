@@ -1,7 +1,8 @@
 // Server-authoritative sim + Room tests. Run: node server/test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Sim, CONFIG, SKILL, constellationEffects, sanitizeDiy, SKIN_COLORS } from "./sim.js";
+import { Sim, CONFIG, SKILL, constellationEffects, SKIN_BULLET,
+  bulletIdentity, initBullet, stepBullet, cancelBullets, bulletPower } from "./sim.js";
 import { Room } from "./src/index.js";
 
 // Deterministic rng (LCG) so crits/obstacles/bots are stable.
@@ -21,6 +22,7 @@ function duel(opts = {}) {
   const b = sim.addHuman({ id: "b", name: "Bob", skin: opts.skinB || "vanguard", cons: opts.consB || 0 });
   sim.setSettings("a", { aiCount: 0, mode: opts.mode || "pvp",
     afkDisabled: !!opts.afkDisabled, allowGod: !!opts.allowGod });
+  sim.setReady("a", true); sim.setReady("b", true);
   const now = 1000;
   assert.ok(sim.startMatch("a", now), "match starts");
   return { sim, a, b, now };
@@ -106,6 +108,7 @@ test("skills: parry window+cd, nova damage+cd, warp distance+cd", () => {
 test("bots fill and team balance", () => {
   const sim = makeSim();
   sim.addHuman({ id: "a", name: "Alice", skin: "vanguard", cons: 0 });
+  sim.setReady("a", true);
   sim.startMatch("a", 1000); // aiCount auto
   assert.equal(sim.players.size, 6, "auto fills to 6");
   assert.equal(sim.teamCount("red"), 3);
@@ -117,6 +120,7 @@ test("bots fill and team balance", () => {
   sim2.addHuman({ id: "b", name: "B", skin: "vanguard", cons: 0 });
   sim2.addHuman({ id: "c", name: "C", skin: "vanguard", cons: 0 });
   sim2.setSettings("a", { aiCount: 2 });
+  ["a", "b", "c"].forEach(id => sim2.setReady(id, true));
   sim2.startMatch("a", 1000);
   assert.equal(sim2.players.size, 5, "aiCount=2 adds exactly 2");
   assert.ok(Math.abs(sim2.teamCount("red") - sim2.teamCount("blue")) <= 1, "balanced");
@@ -124,6 +128,7 @@ test("bots fill and team balance", () => {
   const sim3 = makeSim();
   sim3.addHuman({ id: "a", name: "A", skin: "vanguard", cons: 0 });
   sim3.setSettings("a", { aiCount: 0 });
+  sim3.setReady("a", true);
   sim3.startMatch("a", 1000);
   assert.equal(sim3.players.size, 1, "aiCount=0 solo");
 });
@@ -205,8 +210,16 @@ test("timer finish, result/MVP, rematch reset", () => {
   // No scoring after time.
   sim.now = now;
   assert.equal(sim.damagePlayer("b", 100, "a"), "none");
-  // Rematch by non-owner rejected, owner resets everything.
-  assert.equal(sim.startMatch("b", now), null);
+  // Two-stage rematch: start from finished rejected, owner reopens
+  // lobby, everyone readies again, then start resets everything.
+  assert.equal(sim.canStart("a").error, "wrong-phase");
+  assert.equal(sim.startMatch("a", now), null);
+  assert.equal(sim.reopenLobby("b").error, "not-owner", "non-owner reopen rejected");
+  assert.ok(sim.reopenLobby("a").ok);
+  assert.equal(sim.phase, "lobby");
+  assert.equal(a.ready, false); assert.equal(b.ready, false);
+  assert.equal(sim.canStart("a").error, "not-ready");
+  sim.setReady("a", true); sim.setReady("b", true);
   const msg = sim.startMatch("a", now);
   assert.ok(msg && msg.type === "start");
   assert.equal(sim.phase, "active");
@@ -299,6 +312,8 @@ test("room: create/join/start flow, code-taken, room-not-found", () => {
   // Owner settings + start.
   room.webSocketMessage(host, JSON.stringify(
     { type: "settings", mode: "pvp", aiCount: 0, afkDisabled: false, allowGod: false }));
+  room.webSocketMessage(host, JSON.stringify({ type: "ready", on: true }));
+  room.webSocketMessage(guest, JSON.stringify({ type: "ready", on: true }));
   room.webSocketMessage(host, JSON.stringify({ type: "start" }));
   assert.equal(room.sim.phase, "active");
   const start = guest.last("start");
@@ -317,6 +332,8 @@ test("room: owner leave transfers ownership, match continues", () => {
   const guest = connect(room, "client");
   const gw = joinAs(room, guest, "Guesty");
   room.webSocketMessage(host, JSON.stringify({ type: "settings", aiCount: 0, mode: "pvp" }));
+  room.webSocketMessage(host, JSON.stringify({ type: "ready", on: true }));
+  room.webSocketMessage(guest, JSON.stringify({ type: "ready", on: true }));
   room.webSocketMessage(host, JSON.stringify({ type: "start" }));
   assert.equal(room.sim.phase, "active");
   room.webSocketMessage(host, JSON.stringify({ type: "leave" }));
@@ -335,6 +352,8 @@ test("room: reconnect grace preserves id/team/hp/kd; duplicate socket replaced",
   const guest = connect(room, "client");
   const gw = joinAs(room, guest, "Guesty");
   room.webSocketMessage(host, JSON.stringify({ type: "settings", aiCount: 0, mode: "pvp" }));
+  room.webSocketMessage(host, JSON.stringify({ type: "ready", on: true }));
+  room.webSocketMessage(guest, JSON.stringify({ type: "ready", on: true }));
   room.webSocketMessage(host, JSON.stringify({ type: "start" }));
   const gp = room.sim.players.get(gw.yourId);
   gp.hp = 37; gp.kills = 2; gp.deaths = 1;
@@ -458,6 +477,8 @@ test("room: grace expiry removes slot; owner disconnect transfers at once", asyn
   const guest = connect(room, "client");
   const gw = joinAs(room, guest, "Guesty");
   room.webSocketMessage(host, JSON.stringify({ type: "settings", aiCount: 0, mode: "pvp" }));
+  room.webSocketMessage(host, JSON.stringify({ type: "ready", on: true }));
+  room.webSocketMessage(guest, JSON.stringify({ type: "ready", on: true }));
   room.webSocketMessage(host, JSON.stringify({ type: "start" }));
   // Owner socket drops: guest becomes owner immediately, match runs.
   room.webSocketClose(host);
@@ -481,6 +502,8 @@ test("room: finish -> rematch by new owner; join finished replaces bot", async (
   const host = connect(room, "host"); joinAs(room, host, "Hosty");
   const guest = connect(room, "client"); joinAs(room, guest, "Guesty");
   room.webSocketMessage(host, JSON.stringify({ type: "settings", mode: "pvp" })); // ai auto -> bots
+  room.webSocketMessage(host, JSON.stringify({ type: "ready", on: true }));
+  room.webSocketMessage(guest, JSON.stringify({ type: "ready", on: true }));
   room.webSocketMessage(host, JSON.stringify({ type: "start" }));
   assert.equal(room.sim.players.size, 6);
   room._tickOnce(Date.now() + 2000); // past matchEnd
@@ -494,12 +517,24 @@ test("room: finish -> rematch by new owner; join finished replaces bot", async (
   assert.ok(tw?.yourId, "joined finished room");
   assert.equal(room.sim.players.size, 6);
   assert.equal(room.sim.humans().length, 3);
-  // Non-owner rematch ignored; owner rematch resets.
+  // Non-owner rematch rejected; owner rematch reopens lobby only.
   room.webSocketMessage(guest, JSON.stringify({ type: "rematch" }));
   assert.equal(room.sim.phase, "finished");
+  assert.equal(guest.last("error")?.code, "not-owner");
   room.webSocketMessage(host, JSON.stringify({ type: "rematch" }));
-  assert.equal(room.sim.phase, "active");
+  assert.equal(room.sim.phase, "lobby", "rematch reopens, does not start");
   assert.deepEqual(room.sim.scores, { red: 0, blue: 0 });
+  assert.equal(room.sim.players.size, 3, "bots cleared on reopen");
+  assert.equal(guest.last("lobby")?.phase, "lobby");
+  // Start before ready -> error to requester only.
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  assert.equal(host.last("error")?.code, "not-ready");
+  assert.equal(room.sim.phase, "lobby");
+  for (const ws of [host, guest, third]) {
+    room.webSocketMessage(ws, JSON.stringify({ type: "ready", on: true }));
+  }
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  assert.equal(room.sim.phase, "active");
   assert.ok(guest.last("start"));
   room.dispose();
 });
@@ -572,6 +607,7 @@ test("loadout: lobby change validated, mid-match rejected, rematch preserves", (
   assert.equal(a.cons, 0);
   sim.setLoadout("a", "emerald", 2);
   sim.setSettings("a", { aiCount: 0, mode: "pvp" });
+  sim.setReady("a", true); sim.setReady("b", true);
   sim.startMatch("a", 1000);
   assert.equal(sim.setLoadout("a", "void", 6), false, "no mid-match swap");
   assert.equal(a.skin, "emerald");
@@ -581,6 +617,8 @@ test("loadout: lobby change validated, mid-match rejected, rematch preserves", (
   sim.durationMs = 1000; sim.matchEnd = 2000;
   ticks(sim, 1000, 70);
   assert.equal(sim.phase, "finished");
+  assert.ok(sim.reopenLobby("a").ok);
+  sim.setReady("a", true); sim.setReady("b", true);
   sim.startMatch("a", 5000);
   assert.equal(a.skin, "emerald"); assert.equal(a.cons, 2);
   assert.equal(b.skin, "nova"); assert.equal(b.cons, 5);
@@ -601,6 +639,8 @@ test("room: loadout message + legit 60Hz input accepted", async () => {
   assert.equal(hp.skin, "crimson"); assert.equal(hp.cons, 2);
   room.webSocketMessage(host, JSON.stringify(
     { type: "settings", aiCount: 0, mode: "pvp" }));
+  room.webSocketMessage(host, JSON.stringify({ type: "ready", on: true }));
+  room.webSocketMessage(guest, JSON.stringify({ type: "ready", on: true }));
   room.webSocketMessage(host, JSON.stringify({ type: "start" }));
   assert.equal(room.sim.phase, "active");
   for (let i = 0; i < 120; i++) {
@@ -615,50 +655,202 @@ test("room: loadout message + legit 60Hz input accepted", async () => {
 });
 
 
-test("diy: sanitize, loadout, lobby/start/result, serialize/restore, bots", () => {
-  // Client-sent bulletColor is ignored: color follows the hull.
-  assert.deepEqual(sanitizeDiy({ bulletShape: "HEART", bulletColor: "#12abEF",
-    bulletTraj: "WAVE", bulletScale: 9 }, "#ff0055"),
-    { bulletShape: "HEART", bulletColor: "#ff0055", bulletTraj: "WAVE", bulletScale: 2.2 });
-  assert.deepEqual(sanitizeDiy({ bulletShape: "NUKE", bulletColor: "red",
-    bulletTraj: "HOMING", bulletScale: "x" }, "#ff0055"),
-    { bulletShape: "CIRCLE", bulletColor: "#ff0055", bulletTraj: "STRAIGHT", bulletScale: 1 });
-  assert.equal(sanitizeDiy(null).bulletScale, 1);
-  assert.equal(sanitizeDiy({ bulletScale: 0.1 }).bulletScale, 0.6);
-
+test("bullet identity: 9 fixed hulls, legacy diy ignored everywhere", () => {
+  const table = {
+    vanguard: ["CIRCLE", "STRAIGHT", 0, 0, 1.10, 1.00, 1.00, 150],
+    phantom: ["STAR", "WAVE", 18, 36, 0.90, 1.12, 0.92, 120],
+    crimson: ["LASER", "STRAIGHT", 0, 0, 1.20, 0.92, 1.08, 135],
+    gold: ["DIAMOND", "WAVE", 36, 52, 1.05, 0.88, 0.95, 140],
+    emerald: ["DIAMOND", "SPIRAL", 26, 24, 0.92, 1.02, 0.90, 115],
+    starlight: ["STAR", "STRAIGHT", 0, 0, 0.95, 1.08, 0.96, 155],
+    void: ["CIRCLE", "SPIRAL", 48, 34, 1.25, 0.80, 1.02, 125],
+    tempest: ["LASER", "WAVE", 28, 38, 0.95, 1.10, 0.94, 125],
+    nova: ["HEART", "SPIRAL", 38, 30, 1.15, 0.90, 1.05, 120]
+  };
+  for (const [skin, [shape, traj, amp, period, scale, speed, dmg, ttl]] of Object.entries(table)) {
+    const idn = bulletIdentity(skin);
+    assert.deepEqual([idn.shape, idn.traj, idn.amp, idn.period, idn.scale, idn.speed, idn.dmg, idn.ttl],
+      [shape, traj, amp, period, scale, speed, dmg, ttl], skin);
+    assert.equal(SKIN_BULLET[skin], idn);
+  }
   const sim = makeSim();
   const a = sim.addHuman({ id: "a", name: "A", skin: "crimson", cons: 1,
-    diy: { bulletShape: "STAR", bulletColor: "#123456", bulletTraj: "SPIRAL", bulletScale: 1.5 } });
-  const b = sim.addHuman({ id: "b", name: "B", skin: "gold", cons: 0 });
-  assert.equal(a.diy.bulletShape, "STAR");
-  assert.equal(a.diy.bulletColor, "#ff0055", "crimson hull color, forged #123456 ignored");
-  assert.equal(b.diy.bulletColor, "#ffee00", "gold human default diy follows hull");
-  // Backward compatible setLoadout without diy keeps it; with diy replaces (sanitized).
-  assert.equal(sim.setLoadout("a", "phantom", 2), true);
-  assert.equal(a.diy.bulletShape, "STAR", "diy kept when omitted");
-  assert.equal(a.diy.bulletColor, "#b829ff", "color re-derived for phantom hull");
-  assert.equal(sim.setLoadout("a", "phantom", 2,
-    { bulletShape: "LASER", bulletColor: "bad", bulletTraj: "WAVE", bulletScale: 0.2 }), true);
-  assert.deepEqual(a.diy, { bulletShape: "LASER", bulletColor: "#b829ff",
-    bulletTraj: "WAVE", bulletScale: 0.6 }, "color derived from phantom hull");
+    diy: { bulletShape: "HEART", bulletColor: "#123456", bulletTraj: "SPIRAL", bulletScale: 1.5 } });
+  sim.addHuman({ id: "b", name: "B", skin: "gold", cons: 0 });
+  assert.equal(a.diy, undefined, "legacy diy not stored");
+  sim.setReady("a", true);
+  // Legacy diy-only loadout (same skin/cons) is a no-op: ready kept.
+  assert.equal(sim.setLoadout("a", "crimson", 1, { bulletShape: "STAR" }), true);
+  assert.equal(a.ready, true, "diy-only change does not reset ready");
   const lobby = sim.lobbyMessage(1000);
-  assert.equal(lobby.players.find(p => p.id === "a").diy.bulletShape, "LASER");
+  assert.ok(!JSON.stringify(lobby).includes("diy"), "no diy on lobby wire");
+  assert.equal(lobby.players.find(p => p.id === "a").ready, true);
   sim.setSettings("a", { aiCount: "auto", mode: "pvp" });
+  assert.equal(a.ready, false, "settings change resets ready");
+  sim.setReady("a", true); sim.setReady("b", true);
   const start = sim.startMatch("a", 1000);
-  assert.equal(start.players.find(p => p.id === "a").diy.bulletTraj, "WAVE");
+  assert.ok(!JSON.stringify(start).includes("diy"), "no diy on start wire");
   const bots = [...sim.players.values()].filter(p => p.bot);
-  assert.ok(bots.length > 0 && bots.every(p =>
-    p.diy.bulletColor === SKIN_COLORS[p.skin]), "bots get hull-color diy");
-  assert.equal(sim.setLoadout("a", "void", 6, { bulletShape: "HEART" }), false,
-    "no mid-match diy swap");
-  // Result + persistence carry diy.
-  sim.scores.red = 1;
+  assert.ok(bots.length > 0 && bots.every(p => p.ready === true && p.diy === undefined));
   const result = sim._buildResult();
-  assert.equal(result.players.find(p => p.id === "a").diy.bulletShape, "LASER");
+  assert.ok(!JSON.stringify(result).includes("diy"));
   const restored = makeSim();
   assert.equal(restored.restore(sim.serialize(), 2000), true);
-  assert.equal(restored.players.get("a").diy.bulletShape, "LASER");
-  assert.equal(restored.players.get("a").diy.bulletScale, 0.6);
+  assert.ok(!JSON.stringify(sim.serialize()).includes("diy"));
+  assert.equal(restored.players.get("a").ready, false, "restore non-lobby clears ready");
+});
+
+test("trajectory: anchor + perpendicular sine, vx/vy = actual displacement", () => {
+  const mk = (skin, seq) => initBullet({
+    x: 1000, y: 1000, vx: 10, vy: 0, baseAngle: 0, speed: 10,
+    skinId: skin, kind: "main", team: "red", ownerId: "a", r: 8, dmg: 15, dmgMult: 1
+  }, bulletIdentity(skin), { seq });
+  // phantom WAVE A18 P36 alt-phase: even seq phase0, odd seq phase pi.
+  const p1 = mk("phantom", 2), p2 = mk("phantom", 3);
+  for (let i = 0; i < 9; i++) { stepBullet(p1); stepBullet(p2); }
+  const off = 18 * Math.sin(2 * Math.PI * 9 / 36);
+  assert.ok(Math.abs(p1.y - (1000 + off)) < 1e-9, `wave y ${p1.y}`);
+  assert.ok(Math.abs(p2.y - (1000 - off)) < 1e-9, "alt phase mirrored");
+  assert.equal(p1.x, 1090, "forward anchor advances at speed");
+  const px = p1.x, py = p1.y;
+  stepBullet(p1);
+  assert.ok(Math.abs(p1.vx - (p1.x - px)) < 1e-9 && Math.abs(p1.vy - (p1.y - py)) < 1e-9,
+    "velocity equals displacement");
+  // tempest tri-phase: seq%3 phases 0, 120, 240 deg.
+  const t1 = mk("tempest", 3), t2 = mk("tempest", 4);
+  stepBullet(t1); stepBullet(t2);
+  assert.ok(Math.abs(t2.y - 1000 - 28 * Math.sin(2 * Math.PI / 38 + 2 * Math.PI / 3)) < 1e-9);
+  // Straight identity has zero perpendicular offset.
+  const v = mk("vanguard", 1);
+  for (let i = 0; i < 20; i++) stepBullet(v);
+  assert.equal(v.y, 1000);
+});
+
+test("bullet TTL: identity ttl expires main bullets", () => {
+  const { sim, a, b } = duel({ skinA: "emerald" }); // ttl 115
+  sim.obstacles = []; place(a, 500, 1800, 0); place(b, 3300, 1800, Math.PI);
+  sim.now = 1000;
+  sim._spawnBullet("a", a);
+  const bullet = sim.bullets.find(x => x.kind === "main");
+  assert.equal(bullet.ttl, 115);
+  assert.equal(bullet.r, 8, "unified MP hitbox");
+  ticks(sim, 1000, 114);
+  assert.ok(sim.bullets.includes(bullet), "alive before ttl");
+  ticks(sim, 1000 + 114 * 1000 / 60, 3);
+  assert.ok(!sim.bullets.includes(bullet), "expired after ttl");
+});
+
+function clashBullet(over = {}) {
+  const b = initBullet({
+    x: 1000, y: 1000, vx: 10, vy: 0, baseAngle: 0, speed: 10,
+    skinId: "vanguard", kind: "main", team: "red", ownerId: "a",
+    r: 8, dmg: 20, dmgMult: 1, pierce: 1, pierce0: 1, ...over
+  }, bulletIdentity(over.skinId || "vanguard"), { straight: true });
+  b.age = 10; b.px = b.x - b.vx; b.py = b.y - b.vy;
+  return b;
+}
+
+test("cancel: 1-for-1, pierce survivor, drone power, same-team, swept, grace", () => {
+  // Equal mains annihilate.
+  let a = clashBullet(), b = clashBullet({ team: "blue", ownerId: "b", vx: -10, baseAngle: Math.PI });
+  cancelBullets([a], [b]);
+  assert.ok(a._cancelDead && b._cancelDead, "1-for-1 both die");
+  // Pierce power: pierce0=3 -> power 2.0; survivor dmg scaled, pierce -1 extra.
+  a = clashBullet({ pierce: 3, pierce0: 3 });
+  b = clashBullet({ team: "blue", ownerId: "b", vx: -10, baseAngle: Math.PI });
+  assert.equal(bulletPower(a), 2);
+  cancelBullets([a], [b]);
+  assert.ok(!a._cancelDead && b._cancelDead, "pierce bullet survives");
+  assert.equal(a.pierce, 2, "extra pierce consumed");
+  assert.ok(Math.abs(a.dmg - 20 * 0.5) < 1e-9, "dmg scaled by hp/power0");
+  // Drone (0.45) vs main (1.0): drone dies, main weakened to 0.55 frac.
+  a = clashBullet();
+  b = clashBullet({ team: "blue", ownerId: "b", kind: "drone", vx: -10, baseAngle: Math.PI });
+  cancelBullets([a], [b]);
+  assert.ok(!a._cancelDead && b._cancelDead);
+  assert.ok(Math.abs(a.cancelHp - 0.55) < 1e-9);
+  assert.ok(Math.abs(a.dmg - 20 * 0.55) < 1e-9);
+  // Same team / same owner never cancel.
+  a = clashBullet(); b = clashBullet({ ownerId: "b" });
+  cancelBullets([a], [b]);
+  assert.ok(!a._cancelDead && !b._cancelDead, "same team safe");
+  a = clashBullet(); b = clashBullet({ team: "blue" }); // same owner "a"
+  cancelBullets([a], [b]);
+  assert.ok(!a._cancelDead && !b._cancelDead, "same owner safe");
+  // Swept: endpoints 30px apart but segments cross.
+  a = clashBullet({ x: 1015 }); a.px = 985; a.py = 1000;
+  b = clashBullet({ team: "blue", ownerId: "b", x: 985, vx: -10, baseAngle: Math.PI });
+  b.px = 1015; b.py = 1000;
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 18, "endpoints apart");
+  cancelBullets([a], [b]);
+  assert.ok(a._cancelDead && b._cancelDead, "swept crossing cancels");
+  // Grace age<3.
+  a = clashBullet(); a.age = 2;
+  b = clashBullet({ team: "blue", ownerId: "b", vx: -10, baseAngle: Math.PI });
+  cancelBullets([a], [b]);
+  assert.ok(!a._cancelDead && !b._cancelDead, "grace protects fresh bullets");
+});
+
+test("reflect: parry flips kind/team/owner/shape, straight, speed x1.25", () => {
+  const { sim, a, b } = duel({ skinA: "nova", skinB: "vanguard" });
+  sim.obstacles = []; place(a, 1000, 1800, 0); place(b, 1250, 1800, Math.PI);
+  sim.now = 1000;
+  b.parryUntil = 999999;
+  sim._spawnBullet("a", a);
+  const bullet = sim.bullets[0];
+  assert.equal(bullet.shape, "HEART");
+  ticks(sim, 1000, 26);
+  const refl = sim.bullets.find(x => x.kind === "reflect");
+  assert.ok(refl, "bullet reflected");
+  assert.equal(refl.team, "blue");
+  assert.equal(refl.ownerId, "b");
+  assert.equal(refl.shape, "CIRCLE", "defender vanguard shape");
+  assert.equal(refl.traj, "STRAIGHT");
+  assert.ok(Math.abs(refl.speed - CONFIG.BULLET_SPEED * 1.25) < 1e-9);
+  assert.equal(refl.ttl, 150, "defender identity ttl");
+  assert.ok(Math.abs(refl.power0 - 1.5 * (b.fx.dmgMult || 1) * 1.0) < 1e-9);
+});
+
+test("ready gate: forged start, resets, disconnect block, owner transfer", () => {
+  const sim = makeSim();
+  const a = sim.addHuman({ id: "a", name: "A", skin: "vanguard", cons: 0 });
+  const b = sim.addHuman({ id: "b", name: "B", skin: "vanguard", cons: 0 });
+  assert.equal(a.ready, false, "fresh join not ready");
+  assert.equal(sim.canStart("b").error, "not-owner", "forged guest start");
+  assert.equal(sim.canStart("a").error, "not-ready");
+  assert.equal(sim.startMatch("a", 1000), null);
+  sim.setReady("a", true);
+  assert.equal(sim.canStart("a").error, "not-ready", "b still not ready");
+  // No-op loadout keeps ready; effective change resets only self.
+  sim.setLoadout("a", "vanguard", 0);
+  assert.equal(a.ready, true, "no-op loadout keeps ready");
+  sim.setLoadout("a", "phantom", 0);
+  assert.equal(a.ready, false, "effective loadout resets self");
+  sim.setReady("a", true); sim.setReady("b", true);
+  // No-op settings keep ready; effective settings reset everyone.
+  sim.setSettings("a", { aiCount: sim.aiCount, mode: sim.mode, allowGod: sim.allowGod, afkDisabled: sim.afkDisabled });
+  assert.ok(a.ready && b.ready, "no-op settings keep ready");
+  sim.setSettings("a", { aiCount: 0 });
+  assert.ok(!a.ready && !b.ready, "settings change resets all");
+  sim.setReady("a", true); sim.setReady("b", true);
+  // Owner transfer does not reset.
+  sim.ownerId = "b"; // owner transfer (room layer) must not reset ready
+  assert.ok(a.ready && b.ready, "owner transfer keeps ready");
+  assert.equal(sim.canStart("b").ok, true);
+  // Disconnected grace player blocks start.
+  a.connected = false; a.ready = false;
+  assert.equal(sim.canStart("b").error, "not-ready", "disconnected blocks");
+  a.connected = true; sim.setReady("a", true);
+  assert.ok(sim.startMatch("b", 1000));
+  assert.equal(a.ready, false, "start resets ready");
+  assert.equal(sim.setReady("a", true), false, "no ready mid-match");
+  // Serialize/restore lobby keeps ready.
+  const sim2 = makeSim();
+  sim2.addHuman({ id: "a", name: "A", skin: "vanguard", cons: 0 });
+  sim2.setReady("a", true);
+  const restored = makeSim();
+  restored.restore(sim2.serialize(), 2000);
+  assert.equal(restored.players.get("a").ready, true, "lobby ready persisted");
 });
 
 test("state bullets: ownerIdx + kindCode appended, old fields unchanged", () => {
@@ -680,20 +872,21 @@ test("state bullets: ownerIdx + kindCode appended, old fields unchanged", () => 
   const rosterIds = state.players.map(e => e[0]);
   assert.deepEqual(rosterIds, ["a", "b"]);
   for (const entry of state.bullets) {
-    assert.equal(entry.length, 8, "bullet entry has ownerIdx+kindCode");
+    assert.equal(entry.length, 9, "bullet entry has ownerIdx+kindCode+powerFrac");
     assert.ok(entry[6] === 0 || entry[6] === 1, "ownerIdx in roster range");
-    assert.ok([0, 1, 2, 3].includes(entry[7]), "kindCode valid");
+    assert.ok([0, 1, 2, 3, 4, 5].includes(entry[7]), "kindCode valid");
+    assert.ok(entry[8] >= 0 && entry[8] <= 100, "powerFrac percent");
   }
   const byKind = k => state.bullets.filter(e => e[7] === k);
   assert.ok(byKind(0).length >= 1 && byKind(0).every(e => e[6] === 0), "main owner a");
   assert.ok(byKind(1).length >= 1, "drone kindCode 1");
   assert.ok(byKind(2).length >= 1, "periodic kindCode 2");
   assert.ok(byKind(3).length >= 1 && byKind(3).every(e => e[6] === 1), "split owner b");
-  // DIY never rides the 60Hz snapshot.
+  // Bullet identity never rides the 60Hz snapshot.
   assert.ok(!JSON.stringify(state).includes("bulletShape"));
 });
 
-test("room: join/loadout diy syncs; build types rejected by allowlist", () => {
+test("room: legacy diy ignored, ready protocol, build types rejected", () => {
   const { room } = makeRoom();
   const host = connect(room, "host");
   const hw = joinAs(room, host, "Hosty", { skin: "crimson", cons: 1,
@@ -701,18 +894,33 @@ test("room: join/loadout diy syncs; build types rejected by allowlist", () => {
   const guest = connect(room, "client");
   joinAs(room, guest, "Guesty");
   let lobby = guest.last("lobby");
-  assert.equal(lobby.players.find(p => p.id === hw.yourId).diy.bulletShape, "HEART");
-  assert.equal(host.deserializeAttachment().diy.bulletColor, "#ff0055",
-    "attachment color is crimson hull, forged #abcdef ignored");
+  assert.ok(!JSON.stringify(lobby).includes("diy"), "legacy diy not on wire");
+  assert.equal(lobby.players.find(p => p.id === hw.yourId).ready, false);
+  assert.equal(host.deserializeAttachment().diy, undefined);
+  // Forged guest start -> not-owner error to guest only.
+  room.webSocketMessage(guest, JSON.stringify({ type: "start" }));
+  assert.equal(guest.last("error")?.code, "not-owner");
+  // Host start before ready -> not-ready.
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  assert.equal(host.last("error")?.code, "not-ready");
+  assert.equal(room.sim.phase, "lobby");
+  // Ready broadcast + duplicate join on same socket keeps ready.
+  room.webSocketMessage(host, JSON.stringify({ type: "ready", on: true }));
+  lobby = guest.last("lobby");
+  assert.equal(lobby.players.find(p => p.id === hw.yourId).ready, true);
+  assert.equal(lobby.readyCount, 1);
+  room.webSocketMessage(host, JSON.stringify(
+    { type: "join", name: "Hosty", skin: "crimson", cons: 1 }));
+  assert.equal(room.sim.players.get(hw.yourId).ready, true, "duplicate join keeps ready");
+  // Loadout effective change resets; legacy diy field ignored.
   room.webSocketMessage(host, JSON.stringify({ type: "loadout", skin: "nova", cons: 3,
-    diy: { bulletShape: "DIAMOND", bulletColor: "#010203", bulletTraj: "SPIRAL", bulletScale: 1.2 } }));
+    diy: { bulletShape: "DIAMOND" } }));
   lobby = guest.last("lobby");
   const hp = lobby.players.find(p => p.id === hw.yourId);
-  assert.equal(hp.diy.bulletShape, "DIAMOND");
-  assert.equal(hp.diy.bulletTraj, "SPIRAL");
-  assert.equal(hp.diy.bulletColor, "#ff80bf", "nova hull color, forged #010203 ignored");
-  // Build-mode messages are not in CLIENT_TYPES: dropped as protocol
-  // violations, no state change, socket survives (<20 violations).
+  assert.equal(hp.skin, "nova");
+  assert.equal(hp.ready, false, "loadout change resets ready");
+  assert.ok(!JSON.stringify(lobby).includes("diy"));
+  // Build-mode messages dropped by allowlist.
   const before = JSON.stringify(room.sim.serialize());
   for (const type of ["build", "place-building", "build-place", "turret"]) {
     room.webSocketMessage(host, JSON.stringify({ type, x: 1, y: 2, building: "TURRET" }));

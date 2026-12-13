@@ -17,9 +17,10 @@
 //      resumeToken}   (token becomes yours once you join)
 //     {type:"__error", code:"code-taken"|"room-not-found"|"room-full"}
 //   Client -> server:
-//     {type:"join", name, skin, cons, diy?, team?, resume?}
+//     {type:"join", name, skin, cons, team?, resume?} (legacy diy ignored)
 //     {type:"settings", mode, aiCount, afkDisabled, allowGod} owner, lobby
-//     {type:"start"} owner, lobby    {type:"rematch"} owner, finished
+//     {type:"ready", on} lobby   {type:"start"} owner+lobby+all ready
+//     {type:"rematch"} owner, finished -> reopen lobby (ready again)
 //     {type:"input", seq, mx, my, angle, shoot, afk?, god?{inv,ohk,cd}}
 //     {type:"skill", skill:"parry"|"nova"|"warp", angle}
 //     {type:"afk", on}  {type:"god", inv, ohk, cd}  {type:"leave"}
@@ -47,7 +48,7 @@
 // (<=5s stale), then the tick loop resumes. Acceptable, not exact.
 // ============================================================
 
-import { Sim, CONFIG, sanitizeName, sanitizeSkin, clampCons, sanitizeDiy, SKIN_COLORS, newResumeToken, newPlayerId } from "../sim.js";
+import { Sim, CONFIG, sanitizeName, sanitizeSkin, clampCons, newResumeToken, newPlayerId } from "../sim.js";
 
 const MAX_MSG_BYTES = 4096;
 const MAX_SOCKETS = 12;               // pending + joined, anti-flood
@@ -59,7 +60,7 @@ const RATE = {
   other: { perSec: 10, burst: 20 }
 };
 const CLIENT_TYPES = new Set([
-  "join", "settings", "start", "rematch", "input", "skill", "afk", "god", "leave", "loadout"
+  "join", "settings", "start", "rematch", "ready", "input", "skill", "afk", "god", "leave", "loadout"
 ]);
 
 const unref = t => { try { t?.unref?.(); } catch (e) {} return t; };
@@ -135,7 +136,7 @@ export class Room {
         if (p) {
           try {
             ws.serializeAttachment({ ...m, name: p.name, skin: p.skin,
-              cons: p.cons, diy: p.diy, team: p.team, owner: p.id === this.sim.ownerId });
+              cons: p.cons, team: p.team, owner: p.id === this.sim.ownerId });
           } catch (e) {}
         }
       }
@@ -273,10 +274,24 @@ export class Room {
           this.broadcastLobby(); this._persist();
         }
         break;
-      case "start":
-      case "rematch": {
+      case "ready": {
         if (!me.joined) break;
-        if (msg.type === "rematch" && this.sim.phase !== "finished") break;
+        const p = this.sim.players.get(me.id);
+        const before = p?.ready;
+        if (this.sim.setReady(me.id, !!msg.on) && p.ready !== before) {
+          this.broadcastLobby(); this._persist();
+        }
+        break;
+      }
+      case "start": {
+        if (!me.joined) break;
+        const gate = this.sim.canStart(me.id);
+        if (!gate.ok) {
+          this.send(ws, { type: "error", code: gate.error, auth: 2,
+            msgKey: gate.error === "not-ready" ? "mp_not_ready_error"
+              : gate.error === "not-owner" ? "mp_not_owner" : "mp_rematch_first" });
+          break;
+        }
         const startMsg = this.sim.startMatch(me.id, now);
         if (startMsg) {
           this.broadcast(startMsg);
@@ -286,8 +301,21 @@ export class Room {
         }
         break;
       }
+      case "rematch": {
+        if (!me.joined) break;
+        const reopened = this.sim.reopenLobby(me.id);
+        if (!reopened.ok) {
+          this.send(ws, { type: "error", code: reopened.error, auth: 2,
+            msgKey: reopened.error === "not-owner" ? "mp_not_owner" : "mp_rematch_first" });
+          break;
+        }
+        this._stopTickLoop();
+        this.broadcastLobby();
+        this._persist();
+        break;
+      }
       case "loadout":
-        if (me.joined && this.sim.setLoadout(me.id, msg.skin, msg.cons, msg.diy)) {
+        if (me.joined && this.sim.setLoadout(me.id, msg.skin, msg.cons)) {
           const p = this.sim.players.get(me.id);
           if (p) this._bindSocket(ws, me, p);
           this.broadcastLobby(); this._persist();
@@ -346,14 +374,13 @@ export class Room {
       this._clearGrace(existing.id);
       existing.connected = true;
       existing.disconnectedAt = 0;
+      existing.ready = false; // resume must ready up again
       existing.afk = false; // present again; client may re-enable
       existing.name = sanitizeName(msg.name ?? existing.name);
       if (this.sim.phase !== "active") {
         // Loadout may change between matches, never mid-match.
         existing.skin = sanitizeSkin(msg.skin ?? existing.skin);
         existing.cons = clampCons(msg.cons ?? existing.cons);
-        if (msg.diy !== undefined)
-          existing.diy = sanitizeDiy(msg.diy, SKIN_COLORS[existing.skin]);
         this.sim._applyLoadout(existing);
       }
       this.sim.clearInput(existing.id);
@@ -369,7 +396,7 @@ export class Room {
     }
     // Fresh join.
     const p = this.sim.addHuman({
-      id: me.id, name: msg.name, skin: msg.skin, cons: msg.cons, diy: msg.diy,
+      id: me.id, name: msg.name, skin: msg.skin, cons: msg.cons,
       teamPref: msg.team, resumeToken: me.token
     });
     if (p.error) {
@@ -394,7 +421,7 @@ export class Room {
     if (timer) { clearTimeout(timer); this._joinTimers.delete(ws); }
     ws.serializeAttachment({
       id: p.id, role: me.role, token: p.resumeToken, joined: true,
-      name: p.name, skin: p.skin, cons: p.cons, diy: p.diy, team: p.team,
+      name: p.name, skin: p.skin, cons: p.cons, team: p.team,
       owner: p.id === this.sim.ownerId
     });
   }
@@ -453,6 +480,7 @@ export class Room {
       s !== ws && this.meta(s).joined && this.meta(s).id === me.id && !this.meta(s).closed);
     if (stillLive) return;
     p.connected = false;
+    p.ready = false; // disconnected grace blocks start
     p.disconnectedAt = Date.now();
     this.sim.clearInput(me.id);
     if (!this.sim.afkDisabled) p.afk = true; // AFK brain during grace

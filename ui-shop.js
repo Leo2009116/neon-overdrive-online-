@@ -7,13 +7,27 @@
 let _armoryBuying = false;
 
 function uiCollapsed(key) {
-  return !!(SaveSys?.data?.settings?.uiCollapsed?.[key]);
+  const v = SaveSys?.data?.settings?.uiCollapsed?.[key];
+  return typeof v === "boolean" ? v : true; // all collapsed by default
+}
+function syncArmorySummary() {
+  const el = document.getElementById("armory-summary");
+  if (!el || !SaveSys?.data) return;
+  const keys = ["dmgLvl", "hpLvl", "speedLvl", "greedLvl", "critLvl", "shieldLvl"];
+  let lv = 0, max = 0;
+  keys.forEach(k => {
+    const def = (typeof ArmorySys !== "undefined" && ArmorySys.def(k)) || { max: 15 };
+    max += def.max || 0;
+    lv += Math.max(0, Math.min(def.max || 0, Math.floor(Number(SaveSys.data[k]) || 0)));
+  });
+  el.textContent = `ΣLv ${lv}/${max} · ₵${Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0))}`;
 }
 function setUiCollapsed(key, collapsed) {
   if (!SaveSys.data.settings) SaveSys.data.settings = {};
   if (!SaveSys.data.settings.uiCollapsed || typeof SaveSys.data.settings.uiCollapsed !== "object") {
-    SaveSys.data.settings.uiCollapsed = { constellation: false, armory: false, mpPlane: true, mpAi: true, mpMatch: true };
+    SaveSys.data.settings.uiCollapsed = { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true };
   }
+  SaveSys.data.settings.uiCollapseVer = 1;
   SaveSys.data.settings.uiCollapsed[key] = !!collapsed;
   SaveSys.save();
 }
@@ -26,6 +40,7 @@ function syncArmoryCollapse() {
     btn.title = t(collapsed ? "section_expand" : "section_collapse");
   }
   if (body) body.classList.toggle("collapsed", collapsed);
+  syncArmorySummary();
 }
 function toggleArmoryCollapse() {
   setUiCollapsed("armory", !uiCollapsed("armory"));
@@ -176,6 +191,7 @@ function renderConstellationPanel(skinId) {
       <span class="collapse-chevron" aria-hidden="true">▾</span>
     </button>
     ${stats}
+    <div class="cons-bullet-line" style="font-family:var(--font-mono);font-size:.72rem;color:var(--accent);padding:2px 10px 6px">${t("cons_bullet")}: ${bulletIdentityLabel(skin.id, isEn ? "en" : "zh")}</div>
     <div class="collapsible-body${collapsed ? " collapsed" : ""}" id="cons-collapse-body"><div>
       ${hint}
       <div class="cons-nodes">${nodes}</div>
@@ -219,5 +235,4 @@ function renderSkins() {
     bar.appendChild(chip);
   });
   renderConstellationPanel(_consViewSkinId || SaveSys.data.selectedSkin);
-  if (typeof DiySys !== "undefined" && DiySys.syncBulletColorFollow) DiySys.syncBulletColorFollow();
 }

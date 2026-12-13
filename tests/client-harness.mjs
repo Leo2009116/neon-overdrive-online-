@@ -1,0 +1,227 @@
+// Client harness: loads data/save/diy/multiplayer in a vm with DOM
+// stubs and verifies fixed bullet identity, SP cancel, DIY layout-
+// only + battle lock, collapse migration, ready UI logic, i18n
+// parity. Run: node tests/client-harness.mjs
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const root = new URL("../", import.meta.url);
+const read = f => readFileSync(new URL(f, root), "utf8");
+
+// ---- index.html static checks (DIY overlay layout-only) ----
+const html = read("index.html");
+const diyStart = html.indexOf('id="diy-overlay"');
+const diyHtml = html.slice(diyStart, html.indexOf('id="settings-overlay"', diyStart));
+for (const banned of ["diy-panel-weapon", "diy-preview", "data-diytab",
+                      "bulletShape", "bulletTraj", "bulletScale", "diy-color-follow"]) {
+  assert.ok(!diyHtml.includes(banned), `DIY overlay must not contain ${banned}`);
+}
+for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-editor-btn",
+                      "diy-save-btn", "mp-ready-btn", "mp-lobby-diy-btn", "armory-summary"]) {
+  assert.ok(html.includes(needed), `index.html missing ${needed}`);
+}
+assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
+  "armory collapsed by default in markup");
+assert.ok(html.includes('20261213-bulletid1') && read("sw.js").includes('20261213-bulletid1'),
+  "VERSION bumped in index + sw");
+
+// ---- vm sandbox ----
+const elements = new Map();
+function makeEl(id = "") {
+  const el = {
+    id, children: [], style: { setProperty() {} }, dataset: {},
+    textContent: "", innerHTML: "", disabled: false, title: "",
+    className: "", value: "", checked: false,
+    classList: {
+      _s: new Set(),
+      add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); },
+      toggle(c, on) { if (on === undefined) on = !this._s.has(c); on ? this._s.add(c) : this._s.delete(c); return on; },
+      contains(c) { return this._s.has(c); }
+    },
+    setAttribute() {}, getAttribute() { return null; },
+    appendChild(c) { this.children.push(c); return c; },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    addEventListener() {}, removeEventListener() {}
+  };
+  return el;
+}
+const documentStub = {
+  body: makeEl("body"),
+  getElementById(id) {
+    if (!elements.has(id)) elements.set(id, makeEl(id));
+    return elements.get(id);
+  },
+  createElement() { return makeEl(); },
+  querySelector() { return null; },
+  querySelectorAll() { return []; },
+  addEventListener() {}
+};
+const sent = [];
+const sandbox = {
+  console, performance, setTimeout, clearTimeout, setInterval, clearInterval,
+  document: documentStub,
+  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  navigator: {},
+  AudioSys: { playHit() {}, playPowerup() {}, playClick() {} },
+  Net: { roomCode: "TEST", send(m) { sent.push(m); }, broadcast() {} },
+  ConstellationSys: { levelOf: () => 2, clampLevel: v => Math.max(0, Math.min(6, Math.floor(Number(v) || 0))) },
+  syncBodyStateAttr() {},
+  showToast() {},
+  requestAnimationFrame: () => 0,
+  cancelAnimationFrame() {}
+};
+sandbox.window = sandbox;
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+
+const prelude = `
+  let state = "MENU";
+  function t(key) {
+    const lang = (typeof SaveSys !== "undefined" && SaveSys.data?.lang) || "zh";
+    return (I18N[lang] && I18N[lang][key]) || I18N.zh[key] || key;
+  }
+`;
+const testCode = `
+;(function runClientTests() {
+  const assert = globalThis.__assert;
+  const sent = globalThis.__sent;
+  const elements = globalThis.__elements;
+
+  // --- 9 fixed identities ---
+  const table = {
+    vanguard: ["CIRCLE","STRAIGHT",0,0,1.10,1.00,1.00,150],
+    phantom: ["STAR","WAVE",18,36,0.90,1.12,0.92,120],
+    crimson: ["LASER","STRAIGHT",0,0,1.20,0.92,1.08,135],
+    gold: ["DIAMOND","WAVE",36,52,1.05,0.88,0.95,140],
+    emerald: ["DIAMOND","SPIRAL",26,24,0.92,1.02,0.90,115],
+    starlight: ["STAR","STRAIGHT",0,0,0.95,1.08,0.96,155],
+    void: ["CIRCLE","SPIRAL",48,34,1.25,0.80,1.02,125],
+    tempest: ["LASER","WAVE",28,38,0.95,1.10,0.94,125],
+    nova: ["HEART","SPIRAL",38,30,1.15,0.90,1.05,120]
+  };
+  assert.equal(HULL_SKINS.length, 9);
+  for (const [skin, exp] of Object.entries(table)) {
+    const i = planeBulletIdentity(skin);
+    assert.deepEqual([i.shape,i.traj,i.amp,i.period,i.scale,i.speed,i.dmg,i.ttl], exp, skin);
+    assert.ok(bulletIdentityLabel(skin, "zh").length > 3);
+    assert.ok(bulletIdentityLabel(skin, "en").length > 3);
+  }
+  // Shape-norm visual radius: scale pure visual, hitbox separate.
+  assert.ok(Math.abs(bulletVisualR(planeBulletIdentity("vanguard"), "main") - 5 * 1.10 * 1.10) < 1e-9);
+  assert.ok(bulletVisualR(planeBulletIdentity("nova"), "split") <
+            bulletVisualR(planeBulletIdentity("nova"), "main"), "split one size smaller");
+
+  // --- i18n parity ---
+  const zhKeys = Object.keys(I18N.zh).sort(), enKeys = Object.keys(I18N.en).sort();
+  assert.deepEqual(enKeys, zhKeys, "zh/en i18n parity");
+  for (const k of ["mp_ready_btn","mp_unready_btn","mp_not_ready","mp_wait_ready",
+                   "mp_all_ready","mp_press_ready","mp_not_ready_error","mp_rematch_first",
+                   "msg_diy_battle_locked","help_bullet","help_cancel","cons_bullet"]) {
+    assert.ok(I18N.zh[k] && I18N.en[k], "i18n " + k);
+  }
+
+  // --- SP cancel: main vs enemy, pierce survivor, grace ---
+  const mk = over => {
+    const b = BulletSys.init({
+      x: 500, y: 500, vx: 11, vy: 0, baseAngle: 0, speed: 11,
+      skinId: "vanguard", kind: "main", team: "player", ownerId: "player",
+      r: 5, dmg: 22, dmgMult: 1, pierce: 1, pierce0: 1, ...over
+    }, { identity: planeBulletIdentity(over?.skinId || "vanguard"), straight: true });
+    b.age = 10; b.px = b.x - b.vx; b.py = b.y - b.vy;
+    return b;
+  };
+  let a = mk(), e = mk({ team: "enemy", ownerId: "e1", kind: "enemy", vx: -11, baseAngle: Math.PI });
+  let clashes = 0;
+  BulletSys.cancel([a], [e], () => clashes++);
+  assert.ok(a._cancelDead && e._cancelDead && clashes === 1, "SP 1-for-1 cancel + clash fx");
+  a = mk({ pierce: 3, pierce0: 3 });
+  e = mk({ team: "enemy", ownerId: "e1", kind: "enemy", vx: -11, baseAngle: Math.PI });
+  BulletSys.cancel([a], [e]);
+  assert.ok(!a._cancelDead && e._cancelDead && a.pierce === 2 && a.dmg < 22, "pierce survivor weakened");
+  a = mk(); a.age = 1;
+  e = mk({ team: "enemy", ownerId: "e1", kind: "enemy", vx: -11, baseAngle: Math.PI });
+  BulletSys.cancel([a], [e]);
+  assert.ok(!a._cancelDead && !e._cancelDead, "grace age<3");
+
+  // --- collapse defaults / migration / persist ---
+  const fresh = SaveSys.sanitize({});
+  assert.deepEqual(fresh.settings.uiCollapsed,
+    { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true });
+  assert.equal(fresh.settings.uiCollapseVer, 1);
+  assert.equal(fresh.diy, undefined, "no diy in save");
+  const legacy = SaveSys.sanitize({
+    diy: { bulletShape: "HEART", bulletTraj: "SPIRAL", bulletScale: 2 },
+    settings: { uiCollapsed: { constellation: false, armory: false, mpPlane: false, mpAi: false, mpMatch: false } }
+  });
+  assert.equal(legacy.diy, undefined, "legacy diy ignored");
+  assert.ok(Object.values(legacy.settings.uiCollapsed).every(v => v === true),
+    "migration ver<1 resets all collapsed once");
+  const migrated = SaveSys.sanitize({
+    settings: { uiCollapseVer: 1,
+      uiCollapsed: { constellation: false, armory: true, mpPlane: false, mpAi: true, mpMatch: true } }
+  });
+  assert.equal(migrated.settings.uiCollapsed.constellation, false, "toggle persists after migration");
+  assert.equal(migrated.settings.uiCollapsed.mpPlane, false);
+
+  // --- DIY lock states ---
+  MP.active = false; state = "MENU";
+  assert.equal(DiySys.isBattleLocked(), false, "menu unlocked");
+  for (const st of ["PLAY", "PAUSE", "LEVEL_UP", "GAMEOVER"]) {
+    state = st;
+    assert.equal(DiySys.isBattleLocked(), true, st + " locked");
+    document.getElementById("diy-overlay")?.classList.add("hidden");
+    assert.equal(DiySys.open(), false, "open refused in " + st);
+    assert.ok(document.getElementById("diy-overlay").classList.contains("hidden"), "overlay stays hidden");
+  }
+  state = "MENU"; MP.active = true;
+  assert.equal(DiySys.isBattleLocked(), true, "MP active locked");
+  MP.active = false;
+  document.getElementById("diy-overlay")?.classList.remove("hidden");
+  DiySys.closeForBattle();
+  assert.ok(document.getElementById("diy-overlay").classList.contains("hidden"), "closeForBattle hides overlay");
+
+  // --- loadout wire: only {skin, cons} ---
+  const lo = MP.ownLoadout();
+  assert.deepEqual(Object.keys(lo).sort(), ["cons", "skin"]);
+
+  // --- ready UI logic ---
+  MP.myId = "me"; MP.ownerId = "me"; MP.isHost = true;
+  MP.phase = "lobby"; MP.active = false; MP.serverAuth = true;
+  MP.players = {
+    me: { name: "Me", team: "red", skin: "vanguard", cons: 0, ready: false, bot: false, connected: true, owner: true },
+    guest: { name: "G", team: "blue", skin: "nova", cons: 1, ready: false, bot: false, connected: true },
+    bot1: { name: "[AI]", team: "blue", skin: "gold", cons: 0, ready: true, bot: true, connected: true }
+  };
+  assert.deepEqual(MP._readySummary(), { ready: 0, total: 2, allReady: false });
+  MP.renderLobbyPlayers();
+  const startBtn = document.getElementById("mp-start-btn");
+  assert.equal(startBtn.disabled, true, "start disabled until all ready");
+  assert.ok(startBtn.textContent.includes("0/2"), "wait text r/n: " + startBtn.textContent);
+  assert.equal(MP.toggleReady(), true);
+  assert.equal(MP.players.me.ready, true, "optimistic ready");
+  assert.deepEqual(sent.at(-1), { type: "ready", on: true }, "ready sent");
+  MP.players.guest.ready = true;
+  MP.renderLobbyPlayers();
+  assert.equal(startBtn.disabled, false, "all ready enables start");
+  // Finished phase: start button becomes rematch-reopen.
+  MP.phase = "finished"; MP.finished = true;
+  MP.renderLobbyPlayers();
+  assert.equal(startBtn.textContent, t("mp_rematch_first"));
+  assert.equal(MP.toggleReady(), false, "no ready outside lobby phase");
+  // PeerJS host reopen clears bots + ready.
+  MP.serverAuth = false;
+  MP._reopenLobbyLocal();
+  assert.equal(MP.phase, "lobby");
+  assert.equal(MP.players.bot1, undefined, "bots cleared on reopen");
+  assert.equal(MP.players.me.ready, false, "ready reset on reopen");
+  assert.equal(state, "MENU");
+  console.log("client harness: all assertions passed");
+})();
+`;
+sandbox.__assert = assert;
+sandbox.__sent = sent;
+sandbox.__elements = elements;
+const code = prelude + read("data.js") + "\n" + read("save.js") + "\n" +
+  read("diy.js") + "\n" + read("multiplayer.js") + "\n" + testCode;
+vm.runInContext(code, sandbox, { filename: "client-harness-bundle.js" });
