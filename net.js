@@ -2,7 +2,10 @@
 // NEON OVERDRIVE ONLINE // net.js
 // PRIMARY transport: WebSocket to the Cloudflare Worker +
 // Durable Object room server in /server (one DO per room
-// code, host-authoritative relay — no NAT traversal).
+// code). Server-authoritative (auth:2): the DO simulates
+// the match, clients send input intent only, raw JSON with
+// no envelope. Legacy relay servers (no auth in __welcome)
+// keep the old {to,data} envelope + host simulation path.
 //
 // TODO: after `wrangler deploy` (see server/README.md),
 // replace <account> below with your workers.dev subdomain.
@@ -28,6 +31,9 @@ const Net = {
   handlers: {},
   PEER_PREFIX: "neonovd-online-",
   _ws: null,
+  auth: 0,             // 2 = server-authoritative DO simulation
+  ownerId: "",         // room owner (lobby UI authority only)
+  _role: "",           // last server role: "host" | "client"
   _transport: "",      // "server" | "peerjs"
   _closed: true,
   _gen: 0,
@@ -36,6 +42,7 @@ const Net = {
   _lastMsgAt: 0,
   diagnostics() {
     return { transport: this._transport || "none", roomCode: this.roomCode,
+      auth: this.auth, ownerId: this.ownerId,
       lastMsgAgeMs: this._lastMsgAt ? Math.round(performance.now() - this._lastMsgAt) : null };
   },
 
@@ -103,6 +110,7 @@ const Net = {
   // Connect to room server; resolves on __welcome, rejects on
   // __error / socket error / timeout. Wires message routing.
   _connectServer(code, role, gen, timeoutMs) {
+    this._role = role;
     return new Promise((resolve, reject) => {
       let settled = false;
       let welcomed = false; // per-socket: a failed socket must never
@@ -133,6 +141,8 @@ const Net = {
             this._lastMsgAt = performance.now();
             clearTimeout(timeout);
             this.myPeerId = msg.yourId;
+            this.auth = msg.auth === 2 ? 2 : 0;
+            if (typeof msg.ownerId === "string") this.ownerId = msg.ownerId;
             resolve(msg);
           } else if (msg.type === "__error") {
             const serverUnavailable = ["server-unavailable", "rate-limit", "daily-limit", "quota-exceeded"].includes(msg.code);
@@ -140,6 +150,8 @@ const Net = {
               ? (typeof t === "function" ? t("net_room_not_found") : "Room not found")
               : msg.code === "room-full"
               ? (typeof t === "function" ? t("mp_room_full") : "Room full")
+              : msg.code === "in-match"
+              ? (typeof t === "function" ? t("mp_in_match") : "Match in progress")
               : msg.code);
             if (!serverUnavailable) {
               err.type = msg.code === "room-not-found" ? "peer-unavailable"
@@ -163,6 +175,12 @@ const Net = {
         if (!this._alive(gen) || closeNotified || this._ws !== ws) return;
         closeNotified = true;
         this._closeNotified = true;
+        // Server-auth drop: match/lobby live on in the DO. MP
+        // reconnects with its resume token; never settle locally.
+        if (this.auth === 2 && this.handlers.onServerDrop) {
+          this.handlers.onServerDrop();
+          return;
+        }
         // Established socket dropped. Host has no hostConn, so
         // notify via onError or the lobby UI never learns.
         if (this.isHost) {
@@ -173,6 +191,12 @@ const Net = {
   },
 
   _onServerMessage(msg) {
+    if (this.auth === 2) {
+      // Raw JSON, no envelope: welcome/lobby/start/state/error.
+      if (typeof msg.ownerId === "string") this.ownerId = msg.ownerId;
+      if (this.handlers.onMessage) this.handlers.onMessage(msg, this.hostConn);
+      return;
+    }
     if (this.isHost) {
       if (msg.type === "__peer_join") {
         if (!this.conns.find(c => c.peer === msg.from)) {
@@ -395,6 +419,9 @@ const Net = {
     this.isHost = true;
     this._closed = false;
     this._transport = "";
+    this.auth = 0;
+    this.ownerId = "";
+    this.hostConn = null;
     this.conns = [];
     this._stage("connecting");
     let lastError = null;
@@ -408,6 +435,14 @@ const Net = {
         try {
           await this._connectServer(code, "host", gen, 6000);
           this._transport = "server";
+          if (this.auth === 2) {
+            const self = this;
+            this.hostConn = {
+              peer: "server", open: true, _closed: false, _transport: "server",
+              send(msg) { self.send(msg); },
+              close() { this._closed = true; this.open = false; try { self._ws && self._ws.close(); } catch (e) {} }
+            };
+          }
           if (this.handlers.onOpen) this.handlers.onOpen(code);
           return code;
         } catch (e) {
@@ -450,6 +485,8 @@ const Net = {
     this.isHost = false;
     this._closed = false;
     this._transport = "";
+    this.auth = 0;
+    this.ownerId = "";
     this.roomCode = String(code || "").toUpperCase().trim();
     this.hostConn = null;
     this._stage("connecting");
@@ -476,7 +513,7 @@ const Net = {
         lastError = e;
         if (e?.type === "server-unavailable") serverError = e;
         if (!this._alive(gen)) throw e;
-        if (e?.type === "room-full") throw e; // definitive: host is on server
+        if (e?.type === "room-full" || e?.type === "in-match") throw e; // definitive: room is on server
         // Server unreachable OR room not on server (host may be
         // on PeerJS fallback): try PeerJS before giving up.
         console.warn("[Net] server join failed, falling back to PeerJS:", e?.message || e);
@@ -508,10 +545,31 @@ const Net = {
     if (this.handlers.onOpen) this.handlers.onOpen(this.roomCode);
   },
 
+  // Reconnect to the same room after a server-auth socket drop.
+  // Same generation/handlers; MP re-sends join with resume token.
+  async reconnectServer(role, timeoutMs) {
+    if (!this.roomCode) throw new Error("no room");
+    const gen = this._gen;
+    this._closeNotified = false;
+    this._closed = false;
+    await this._connectServer(this.roomCode, role || "client", gen, timeoutMs || 6000);
+    if (!this._alive(gen)) throw new Error("cancelled");
+    this._transport = "server";
+    const self = this;
+    this.hostConn = {
+      peer: "server", open: true, _closed: false, _transport: "server",
+      send(msg) { self.send(msg); },
+      close() { this._closed = true; this.open = false; try { self._ws && self._ws.close(); } catch (e) {} }
+    };
+    return this.roomCode;
+  },
+
   broadcast(msg) {
     this.conns = this.conns.filter(c => c.open || !c._closed);
     let sent = 0;
     if (this._transport === "server") {
+      // Server-auth: DO owns state/lobby; client never broadcasts.
+      if (this.auth === 2) return 0;
       this._wsSend({ to: null, data: msg });
       return this.conns.length;
     }
@@ -528,7 +586,10 @@ const Net = {
   },
 
   send(msg) {
-    if (this._transport === "server") this._wsSend({ data: msg });
+    if (this._transport === "server") {
+      if (this.auth === 2) this._wsSend(msg); // raw intent JSON
+      else this._wsSend({ data: msg });      // legacy relay envelope
+    }
     else if (this.hostConn) this.hostConn.send(msg);
   },
 
@@ -550,6 +611,9 @@ const Net = {
     this.hostConn = null;
     this.isHost = false;
     this._transport = "";
+    this.auth = 0;
+    this.ownerId = "";
+    this._role = "";
     this.roomCode = "";
     this.myPeerId = "";
   }

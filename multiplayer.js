@@ -1,11 +1,27 @@
 // ============================================================
 // NEON OVERDRIVE ONLINE // multiplayer.js
 // PVE + PVP 混合大亂鬥版 (終極完美修復)
+// Server-authoritative (auth:2): DO simulates movement/bullets/
+// HP/skills/AI/score/timer; every client (owner included) sends
+// input intent only and renders interpolated snapshots + own
+// prediction. PeerJS fallback keeps host simulation (_simulates).
+// isHost == room owner (UI authority: start/settings/rematch);
+// in server mode isHost/isOwner must NEVER run hostTick.
 // ============================================================
 
 const MP = {
   active: false,
-  isHost: false,
+  isHost: false, // room owner (UI authority); sim only via _simulates()
+  isOwner: false,
+  serverAuth: false, // true: DO simulates, we send intent only
+  ownerId: "",
+  _resumeToken: "",
+  _inputSeq: 0,
+  _serverTick: null,
+  _snapshots: [], // interpolation buffer (remote players/bullets/enemies)
+  _reconnecting: false,
+  _reconnectTimer: null,
+  _needsResync: false,
   myId: "",
   myName: "",
   myTeam: "red",
@@ -49,6 +65,58 @@ const MP = {
     return { skin, cons };
   },
 
+  // Local host simulation runs ONLY on the PeerJS fallback (or a
+  // legacy relay server). Server-auth owner is lobby UI only.
+  _simulates() { return this.isHost && !this.serverAuth; },
+
+  _settingsPayload() {
+    return { type: "settings", mode: this.mode, aiCount: this.aiCount,
+             afkDisabled: !!this.afkDisabled, allowGod: !!this.allowGod };
+  },
+  _sendSettings() {
+    if (this.serverAuth && this.isOwner) Net.send(this._settingsPayload());
+  },
+  // Settings arrive nested (settings:{...}) or flat (legacy) in
+  // welcome/lobby/start; accept both.
+  _applySettings(src) {
+    if (!src || typeof src !== "object") return;
+    const s = (src.settings && typeof src.settings === "object") ? src.settings : src;
+    if (s.aiCount !== undefined) this._setAiCount(s.aiCount, false);
+    if (s.mode !== undefined || s.afkDisabled !== undefined) this._setMatchOpts(s.mode, s.afkDisabled, false);
+    else if (typeof s.botsEnabled === "boolean") this.botsEnabled = s.botsEnabled;
+    if (s.allowGod !== undefined) this._setAllowGod(!!s.allowGod, false);
+  },
+  _resumeKey(code) { return "neon_mp_resume_" + String(code || "").toUpperCase(); },
+  _storedResume(code) {
+    try { return sessionStorage.getItem(this._resumeKey(code)) || ""; } catch (e) { return ""; }
+  },
+  _storeResume(code, token) {
+    this._resumeToken = token || "";
+    try {
+      if (token) sessionStorage.setItem(this._resumeKey(code), token);
+      else sessionStorage.removeItem(this._resumeKey(code));
+    } catch (e) {}
+  },
+  _joinPayload(includeResume) {
+    const p = { type: "join", name: this.myName, ...this.ownLoadout() };
+    const tok = includeResume ? (this._resumeToken || this._storedResume(Net.roomCode)) : "";
+    if (tok) p.resume = tok;
+    return p;
+  },
+  // Owner transfer (incl. mid-match): new owner gains start/
+  // settings/rematch controls, ex-owner loses them. UI only.
+  _applyOwner(ownerId) {
+    if (this._safeId(ownerId)) this.ownerId = ownerId;
+    if (!this.serverAuth) return;
+    this.isOwner = !!this.ownerId && this.ownerId === this.myId;
+    this.isHost = this.isOwner;
+    const hc = document.getElementById("mp-host-controls");
+    if (hc && Net.roomCode) hc.classList.toggle("hidden", !this.isOwner);
+    const rb = document.getElementById("mp-result-rematch-btn");
+    if (rb) rb.classList.toggle("hidden", !this.isOwner);
+    this.renderLobbyPlayers();
+  },
+
   // ---- Client-side schema sanitisation (host data is untrusted:
   // version skew or a malicious host must not NaN/crash/freeze us) ----
   _safeId(id) {
@@ -78,6 +146,7 @@ const MP = {
       skin: typeof p.skin === "string" ? p.skin.slice(0, 32) : "vanguard",
       cons: Math.round(this._num(p.cons, 0, 0, 6)),
       bot: !!p.bot, afk: !!p.afk, god: !!p.god, alive: p.alive !== false,
+      owner: !!p.owner, connected: p.connected !== false,
       kills: Math.round(this._num(p.kills, 0, 0, 9999)),
       deaths: Math.round(this._num(p.deaths, 0, 0, 9999)),
       parry: !!p.parry,
@@ -144,7 +213,8 @@ const MP = {
   syncGod() {
     if (!this.active && !Net.roomCode) return;
     const me = this.players[this.myId];
-    if (this.isHost) { if (me) this._syncOwnGod(me); return; }
+    if (this._simulates()) { if (me) this._syncOwnGod(me); return; }
+    if (this.serverAuth && !this._welcomed) return; // join first
     const on = typeof GodMode !== "undefined" && GodMode.promoActive;
     Net.send({ type: "god", inv: !!(on && GodMode.invincible), ohk: !!(on && GodMode.oneHitKill), cd: !!(on && GodMode.zeroCooldown) });
   },
@@ -172,10 +242,31 @@ const MP = {
              mvpId: players.length ? players[0].id : null };
   },
 
+  // Start button: owner sends intent to DO; PeerJS host simulates.
+  requestStart() {
+    if (this.active) return;
+    if (this.serverAuth) {
+      if (!this.isOwner) { this.setStatus(t("mp_not_owner")); return; }
+      this.setStatus(t("mp_starting"));
+      const b = document.getElementById("mp-start-btn");
+      if (b) { b.disabled = true; b.textContent = t("mp_starting"); }
+      Net.send({ type: "start" });
+      return;
+    }
+    this.hostStartMatch();
+  },
+
   rematch() {
     if (!this.isHost || this.active) return;
     document.getElementById("mp-result-overlay")?.classList.add("hidden");
     this.finished = false;
+    if (this.serverAuth) {
+      // DO resets scores/K-D/timer/bots and broadcasts start.
+      document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
+      this.setStatus(t("mp_starting"));
+      Net.send({ type: "rematch" });
+      return;
+    }
     this.hostStartMatch(); // resets scores/K-D/timer, refills bots
   },
 
@@ -238,7 +329,8 @@ const MP = {
   setAfk(on) { if(this.afkDisabled) on=false;
     const me = this.players[this.myId];
     if (me) me.afk = !!on;
-    if (this.active && !this.isHost) Net.send({ type: "afk", on: !!on });
+    if ((this.active || Net.roomCode) && !this._simulates() && !(this.serverAuth && !this._welcomed))
+      Net.send({ type: "afk", on: !!on });
     this.updateMPHud();
   },
 
@@ -247,8 +339,8 @@ const MP = {
     const me = this.players[this.myId];
     if (!me || !me.alive) return false;
     const angle = Number.isFinite(this._mouseAngle) ? this._mouseAngle : me.angle;
-    if (this.isHost) return this.hostApplySkill(this.myId, skill, angle);
-    // Client: send intent only; host validates cooldown/effects.
+    if (this._simulates()) return this.hostApplySkill(this.myId, skill, angle);
+    // Intent only; server/host validates cooldown/effects.
     Net.send({ type: "skill", skill, angle });
     const now = performance.now();
     if (skill === "parry" && now >= (me.parryCdUntil || 0)) { me.parryUntil = now + this.SKILL.PARRY_WINDOW; me.parryCdUntil = now + this.SKILL.PARRY_CD; }
@@ -538,8 +630,8 @@ const MP = {
     const startBtn = document.getElementById("mp-start-btn");
     if (startBtn && !startBtn.dataset.pressBound) {
       startBtn.dataset.pressBound = "1";
-      if (typeof bindPress === "function") bindPress("mp-start-btn", () => this.hostStartMatch());
-      else startBtn.onclick = () => this.hostStartMatch();
+      if (typeof bindPress === "function") bindPress("mp-start-btn", () => this.requestStart());
+      else startBtn.onclick = () => this.requestStart();
     }
     bind("mp-result-return-btn", () => this.returnToLobby());
     bind("mp-result-rematch-btn", () => this.rematch());
@@ -562,7 +654,7 @@ const MP = {
       aiSelect.addEventListener("change", () => {
         if (!this.isHost) return;
         this._setAiCount(aiSelect.value === "auto" ? "auto" : Number(aiSelect.value), true);
-        this.broadcastLobbyState();
+        this.broadcastLobbyState(); this._sendSettings();
         this.renderLobbyPlayers();
       });
     }
@@ -570,7 +662,7 @@ const MP = {
     const modeSel=document.getElementById("mp-game-mode"), afkDis=document.getElementById("mp-afk-disable");
     if(modeSel && !modeSel.dataset.bound){ modeSel.dataset.bound="1"; this._loadMatchOpts(); modeSel.value=this.mode;
       if(afkDis) afkDis.checked=this.afkDisabled;
-      const apply=()=>{ if(!this.isHost) return; this._setMatchOpts(modeSel.value, afkDis&&afkDis.checked, true); this.broadcastLobbyState(); this.renderLobbyPlayers(); };
+      const apply=()=>{ if(!this.isHost) return; this._setMatchOpts(modeSel.value, afkDis&&afkDis.checked, true); this.broadcastLobbyState(); this._sendSettings(); this.renderLobbyPlayers(); };
       modeSel.addEventListener("change",apply); if(afkDis) afkDis.addEventListener("change",apply); }
     const godAllow = document.getElementById("mp-allow-god");
     if (godAllow && !godAllow.dataset.bound) {
@@ -580,7 +672,7 @@ const MP = {
       godAllow.addEventListener("change", () => {
         if (!this.isHost) return;
         this._setAllowGod(godAllow.checked, true);
-        this.broadcastLobbyState(); this.renderLobbyPlayers();
+        this.broadcastLobbyState(); this._sendSettings(); this.renderLobbyPlayers();
       });
     }
     bind("mp-hud-collapse-btn", () => {
@@ -613,6 +705,19 @@ const MP = {
     });
   },
 
+  _resetSessionFlags() {
+    this.serverAuth = false;
+    this.isOwner = false;
+    this.ownerId = "";
+    this._resumeToken = "";
+    this._inputSeq = 0;
+    this._serverTick = null;
+    this._snapshots = [];
+    this._reconnecting = false;
+    this._needsResync = false;
+    if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
+  },
+
   enterLobby() {
     this.injectLobbyUI();
     this.bindDynamicUI();
@@ -620,6 +725,8 @@ const MP = {
     this.resetInput();
     this.active = false;
     this.finished = false;
+    this.isHost = false;
+    this._resetSessionFlags();
     document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
     this.renderLobbyPlayers();
     this.setStatus("—");
@@ -630,14 +737,14 @@ const MP = {
   },
 
   returnToLobby() {
-    this._removeBots();
+    if (this._simulates()) this._removeBots(); // server bots are DO-owned
     document.body.classList.remove("mp-active");
     document.getElementById("active-skills-hud")?.classList.add("hidden");
     this.clearMatchTimers();
     this.resetInput();
     this.active = false;
     this.finished = false;
-    this.bullets = []; this.enemies = [];
+    this.bullets = []; this.enemies = []; this._snapshots = [];
     this.scores = { red: 0, blue: 0 };
     this.matchStart = 0; this.matchEnd = 0;
     document.getElementById("mp-result-overlay")?.classList.add("hidden");
@@ -645,12 +752,13 @@ const MP = {
     document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
     document.getElementById("mp-mode-select")?.classList.add("hidden");
     document.getElementById("mp-join-form")?.classList.add("hidden");
+    if (Net.roomCode) this.showRoomCode(Net.roomCode);
     if (this.isHost) {
-      document.getElementById("mp-room-code-box")?.classList.remove("hidden");
       document.getElementById("mp-host-controls")?.classList.remove("hidden");
-      this.broadcastLobbyState();
+      this.broadcastLobbyState(); // no-op in server mode (DO syncs)
       this.setStatus(t("mp_waiting"));
     } else {
+      document.getElementById("mp-host-controls")?.classList.add("hidden");
       this.setStatus(t("mp_wait_next"));
     }
     this.renderLobbyPlayers();
@@ -663,10 +771,14 @@ const MP = {
     this._sessionSeq++;
     this.clearMatchTimers();
     this.resetInput();
-    if (!this.isHost) Net.send({ type: "leave" });
+    // Explicit leave: server frees seat + invalidates resume token.
+    // (PeerJS host: Net.send is a no-op, clients see channel close.)
+    if (this.serverAuth || !this.isHost) Net.send({ type: "leave" });
+    if (Net.roomCode) this._storeResume(Net.roomCode, "");
     Net.disconnect();
     this.isHost = false;
     this._joinRejected = false;
+    this._resetSessionFlags();
     this.players = {}; this.bullets = []; this.obstacles = []; this.enemies = [];
     this.active = false;
     this.finished = false;
@@ -680,32 +792,93 @@ const MP = {
     state = "MENU"; syncBodyStateAttr();
   },
 
+  // Server socket dropped: match/lobby continue in the DO (owner
+  // leaving never ends it). Reconnect with resume token, backoff
+  // up to ~50s, before giving up visibly.
+  _onServerDrop(session) {
+    if (session !== this._sessionSeq || this._reconnecting || !this.serverAuth) return;
+    this._reconnecting = true;
+    this._needsResync = true;
+    this.setStatus(t("mp_reconnecting"));
+    this.updateMPHud();
+    const deadline = Date.now() + 50000;
+    let attempt = 0;
+    const tryOnce = async () => {
+      if (session !== this._sessionSeq) { this._reconnecting = false; return; }
+      try {
+        await Net.reconnectServer("client", 6000);
+        if (session !== this._sessionSeq) return;
+        this.serverAuth = Net._transport === "server" && Net.auth === 2;
+        Net.send(this._joinPayload(true)); // resume token restores seat/team/owner
+        this._reconnecting = false;
+        this.setStatus(t("mp_reconnected"));
+        this.syncGod();
+        if (this.active) this.clientSendInput();
+      } catch (e) {
+        if (session !== this._sessionSeq) { this._reconnecting = false; return; }
+        attempt++;
+        if (Date.now() >= deadline) {
+          this._reconnecting = false;
+          this.clearMatchTimers();
+          this.active = false;
+          document.getElementById("mp-hud")?.classList.add("hidden");
+          document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
+          this.setStatus(t("mp_reconnect_fail"));
+          setTimeout(() => { if (session === this._sessionSeq) this.exitLobby(); }, 2500);
+          return;
+        }
+        this._reconnectTimer = setTimeout(tryOnce, Math.min(8000, 1000 * Math.pow(2, attempt - 1)));
+      }
+    };
+    this._reconnectTimer = setTimeout(tryOnce, 800);
+  },
+
   async hostRoom() {
     const name = (SaveSys.data.commanderName || "Commander").slice(0, 12);
     this.myName = name;
     this.isHost = true;
     this._joinRejected = false;
+    this._welcomed = false;
+    this._resetSessionFlags();
+    this.players = {};
     // Reload MY prefs (a previous host's synced settings must not leak).
     this._loadAiCount(); this._loadMatchOpts(); this._loadAllowGod();
     this._sessionSeq++;
-    this.myTeam = "red"; // 房主固定紅隊
+    this.myTeam = "red"; // 房主固定紅隊 (server confirms via welcome)
     const session = this._sessionSeq;
     Net.disconnect();
 
     Net.init({
       onOpen: (code) => {
         this.myId = Net.myPeerId;
-        this.players[this.myId] = this._initCombat({
-          x: MAP_SIZE / 2, y: MAP_SIZE / 2,
-          hp: MP_CONFIG.PLAYER_HP, team: this.myTeam, ...this.ownLoadout(),
-          angle: 0, alive: true, name, lastUpdate: performance.now()
-        });
+        this.serverAuth = Net._transport === "server" && Net.auth === 2;
         this.showRoomCode(code);
-        this.setStatus(t("mp_waiting"));
+        if (this.serverAuth) {
+          // Owner = lobby UI only. Join like everyone else; DO
+          // replies welcome+lobby and simulates the match.
+          this._applyOwner(Net.ownerId || this.myId);
+          Net.send(this._joinPayload(false));
+          this._sendSettings(); // initial settings from my prefs
+          this.setStatus(t("mp_waiting"));
+        } else {
+          // PeerJS / legacy relay fallback: local host simulation.
+          this.isOwner = true;
+          this.ownerId = this.myId;
+          this.players[this.myId] = this._initCombat({
+            x: MAP_SIZE / 2, y: MAP_SIZE / 2,
+            hp: MP_CONFIG.PLAYER_HP, team: this.myTeam, ...this.ownLoadout(),
+            angle: 0, alive: true, name, lastUpdate: performance.now()
+          });
+          this.setStatus(t("mp_waiting"));
+        }
         this.renderLobbyPlayers();
       },
-      onMessage: (data, conn) => this.hostHandleMessage(data, conn),
+      onMessage: (data, conn) => this.serverAuth
+        ? this.clientHandleMessage(data)
+        : this.hostHandleMessage(data, conn),
+      onServerDrop: () => this._onServerDrop(session),
       onClose: (conn) => {
+        if (this.serverAuth) return; // drop path handles it
         const id = conn?.peer;
         if (id && this.players[id]) {
           delete this.players[id];
@@ -716,7 +889,7 @@ const MP = {
         }
       },
       onError: (e) => {
-        if (session !== this._sessionSeq) return;
+        if (session !== this._sessionSeq || this.serverAuth) return;
         if (this.active && !this.finished) {
           // Host socket died mid-match: clients are gone. Settle
           // visibly instead of simulating into a dead socket.
@@ -739,6 +912,8 @@ const MP = {
     this.myName = name;
     this.isHost = false;
     this._joinRejected = false;
+    this._resetSessionFlags();
+    this.players = {};
     const session = ++this._sessionSeq;
 
     this.setStatus(t("mp_connecting"));
@@ -747,14 +922,17 @@ const MP = {
     Net.init({
       onOpen: () => {
         this.myId = Net.myPeerId;
-        Net.send({ type: "join", name, ...this.ownLoadout() });
+        this.serverAuth = Net._transport === "server" && Net.auth === 2;
+        // Stored resume token (same tab/room) restores our seat.
+        Net.send(this._joinPayload(true));
+        if (Net.roomCode) this.showRoomCode(Net.roomCode);
         // Join ack watchdog: retry once, then fail visibly (was: wait forever).
         setTimeout(() => {
-          if (session === this._sessionSeq && !this._welcomed && !this.active)
-            Net.send({ type: "join", name, ...this.ownLoadout() });
+          if (session === this._sessionSeq && !this._welcomed && !this.active && !this._reconnecting)
+            Net.send(this._joinPayload(true));
         }, 3000);
         setTimeout(() => {
-          if (session === this._sessionSeq && !this._welcomed && !this.active && !this._joinRejected) {
+          if (session === this._sessionSeq && !this._welcomed && !this.active && !this._joinRejected && !this._reconnecting) {
             this.setStatus(t("mp_conn_fail") + t("net_join_timeout"));
             document.getElementById("mp-mode-select")?.classList.remove("hidden");
             Net.disconnect();
@@ -767,8 +945,9 @@ const MP = {
         if (key) this.setStatus(t(key));
       },
       onMessage: (data) => this.clientHandleMessage(data),
+      onServerDrop: () => this._onServerDrop(session),
       onClose: () => {
-        if (session !== this._sessionSeq) return;
+        if (session !== this._sessionSeq || this.serverAuth) return;
         this.clearMatchTimers();
         this.active = false;
         document.getElementById("mp-hud")?.classList.add("hidden");
@@ -777,7 +956,7 @@ const MP = {
         this.setStatus(t("mp_host_left"));
         setTimeout(() => { if (session === this._sessionSeq) this.exitLobby(); }, 2000);
       },
-      onError: (e) => { if (!this.active) this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
+      onError: (e) => { if (!this.active && !this.serverAuth) this.setStatus(t("mp_conn_fail") + (e?.message || e)); }
     });
 
     try { await Net.join(code); } catch (e) {
@@ -789,7 +968,8 @@ const MP = {
   showRoomCode(code) {
     const el = document.getElementById("mp-room-code-display"); if (el) el.textContent = code;
     const box = document.getElementById("mp-room-code-box"); if (box) box.classList.remove("hidden");
-    const hostBtns = document.getElementById("mp-host-controls"); if (hostBtns) hostBtns.classList.remove("hidden");
+    const hostBtns = document.getElementById("mp-host-controls");
+    if (hostBtns) hostBtns.classList.toggle("hidden", !this.isHost); // owner only
   },
 
   setStatus(msg) { const el = document.getElementById("mp-status"); if (el) el.textContent = msg; },
@@ -895,26 +1075,39 @@ const MP = {
         }
       }
     } else if (data.type === "input") {
+      // PeerJS fallback host only (server mode never reaches here).
       const p = this.players[conn.peer];
       if (p && this.active && p.alive && !p.afk) {
-        const x = Number(data.x), y = Number(data.y), angle = Number(data.angle);
-        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(angle)) return;
+        const angle = Number(data.angle);
+        if (!Number.isFinite(angle)) return;
         const now = performance.now();
-        const elapsed = Math.min(0.25, Math.max(0, (now - (p.lastUpdate || now)) / 1000));
-        // Movement budget: allowance accrues with REAL elapsed time
-        // (capped 0.25s), so packet flooding cannot buy extra speed
-        // and jitter bursts still reconcile. Slow debuff applies.
         const speedPx = MP_CONFIG.PLAYER_SPEED * 60 * (p.fx?.speedMult || 1) *
           (now < (p.slowUntil || 0) ? 0.55 : 1);
-        p._moveBudget = Math.min(speedPx * 0.25,
-          (p._moveBudget ?? speedPx * 0.1) + speedPx * elapsed * 1.15);
-        const dx = x - p.x, dy = y - p.y;
-        const dist = Math.hypot(dx, dy);
-        const allowed = Math.min(dist, p._moveBudget);
-        p._moveBudget -= allowed;
-        const scale = dist > 0 ? allowed / dist : 1;
-        p.x = Math.max(0, Math.min(MAP_SIZE, p.x + dx * scale));
-        p.y = Math.max(0, Math.min(MAP_SIZE, p.y + dy * scale));
+        const mx = Number(data.mx), my = Number(data.my);
+        if (Number.isFinite(mx) && Number.isFinite(my)) {
+          // Input intent: integrate velocity over real elapsed
+          // time (capped), vector clamped to unit magnitude.
+          const elapsed = Math.min(0.1, Math.max(0, (now - (p.lastUpdate || now)) / 1000));
+          const len = Math.hypot(mx, my), cl = len > 1 ? 1 / len : 1;
+          p.x += mx * cl * speedPx * elapsed;
+          p.y += my * cl * speedPx * elapsed;
+        } else {
+          // Legacy x/y clients: movement-budget reconciliation.
+          const x = Number(data.x), y = Number(data.y);
+          if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+          const elapsed = Math.min(0.25, Math.max(0, (now - (p.lastUpdate || now)) / 1000));
+          p._moveBudget = Math.min(speedPx * 0.25,
+            (p._moveBudget ?? speedPx * 0.1) + speedPx * elapsed * 1.15);
+          const dx = x - p.x, dy = y - p.y;
+          const dist = Math.hypot(dx, dy);
+          const allowed = Math.min(dist, p._moveBudget);
+          p._moveBudget -= allowed;
+          const scale = dist > 0 ? allowed / dist : 1;
+          p.x += dx * scale;
+          p.y += dy * scale;
+        }
+        p.x = Math.max(0, Math.min(MAP_SIZE, p.x));
+        p.y = Math.max(0, Math.min(MAP_SIZE, p.y));
         this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
         p.x = Math.max(0, Math.min(MAP_SIZE, p.x));
         p.y = Math.max(0, Math.min(MAP_SIZE, p.y));
@@ -931,6 +1124,7 @@ const MP = {
   },
 
   broadcastLobbyState() {
+    if (this.serverAuth) return; // DO broadcasts lobby; owner never does
     const list = Object.entries(this.players).map(([id, p]) => ({ id, name: p.name, team: p.team, hp: p.hp, maxHp: p.maxHp, skin: p.skin, cons: p.cons, bot: !!p.bot, afk: !!p.afk, god: !!p.god }));
     Net.broadcast({ type: "lobby", players: list, scores: this.scores, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
   },
@@ -941,36 +1135,50 @@ const MP = {
     if (data.type === "welcome") {
       this._joinRejected = false;
       this._welcomed = true;
+      if (data.auth === 2) this.serverAuth = true;
       if (this._safeId(data.yourId)) this.myId = data.yourId;
       this.myTeam = data.yourTeam === "red" ? "red" : "blue";
-      if (data.aiCount !== undefined) this._setAiCount(data.aiCount, false);
-      if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
-      else if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
-      if (data.allowGod !== undefined) this._setAllowGod(!!data.allowGod, false);
-      if (data.proto !== 2) this.setStatus(t("mp_update_needed"));
-      else this.setStatus(t("mp_ready") + " · " + t(this.myTeam === "red" ? "mp_team_red" : "mp_team_blue"));
-      this.syncGod(); // lobby GOD badge sync (host gates by allowGod)
+      this._applySettings(data);
+      if (typeof data.resumeToken === "string" && data.resumeToken)
+        this._storeResume(Net.roomCode, data.resumeToken);
+      if (data.ownerId) this._applyOwner(data.ownerId);
+      else if (this.serverAuth && Net.ownerId) this._applyOwner(Net.ownerId);
+      if (!this.serverAuth && data.proto !== 2) this.setStatus(t("mp_update_needed"));
+      else if (!this.active) this.setStatus(t("mp_ready") + " · " + t(this.myTeam === "red" ? "mp_team_red" : "mp_team_blue"));
+      this.syncGod(); // lobby GOD badge sync (owner/server gates by allowGod)
+      this.renderLobbyPlayers();
     } else if (data.type === "lobby") {
-      if (this.active) return;
+      if (data.auth === 2) this.serverAuth = true;
+      this._applySettings(data);
+      if (data.ownerId) this._applyOwner(data.ownerId);
+      if (this.active) {
+        // Mid-match lobby (owner transfer / disconnect grace):
+        // sync flags only — state snapshots own positions/HP.
+        (Array.isArray(data.players) ? data.players : []).forEach(sp => {
+          const p = sp && this.players[sp.id];
+          if (p) { p.connected = sp.connected !== false; p.owner = !!sp.owner || sp.id === this.ownerId; }
+        });
+        return;
+      }
       const map = {};
       this._sanitizePlayerList(data.players).forEach(sp => {
         const old = this.players[sp.id] || {};
         map[sp.id] = this._initCombat({ x: old.x ?? sp.x, y: old.y ?? sp.y, hp: sp.hp, team: sp.team, angle: old.angle || 0, skin: sp.skin, cons: sp.cons, alive: true, name: sp.name, bot: sp.bot, afk: sp.afk, lastUpdate: performance.now() });
         map[sp.id].god = sp.god;
+        map[sp.id].owner = sp.owner || sp.id === this.ownerId;
+        map[sp.id].connected = sp.connected;
       });
       this.players = map;
       this.scores = this._sanitizeScores(data.scores);
-      if (data.aiCount !== undefined) this._setAiCount(data.aiCount, false);
-      if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
-      else if (typeof data.botsEnabled === "boolean") this.botsEnabled = data.botsEnabled;
-      if (data.allowGod !== undefined) this._setAllowGod(!!data.allowGod, false);
       this.renderLobbyPlayers();
     } else if (data.type === "start") {
-      // Host resends start for reliability; ignore duplicates of the
-      // match already running instead of resetting it mid-game.
-      if (this.active && Number(data.matchStart) === this.matchStart) return;
-      if (data.mode !== undefined || data.afkDisabled !== undefined) this._setMatchOpts(data.mode, data.afkDisabled, false);
-      if (data.allowGod !== undefined) this._setAllowGod(!!data.allowGod, false);
+      if (data.auth === 2) this.serverAuth = true;
+      // Resends ignored mid-match — except after a reconnect, where
+      // the resent start is our resync snapshot.
+      if (this.active && Number(data.matchStart) === this.matchStart && !this._needsResync) return;
+      this._needsResync = false;
+      this._applySettings(data);
+      if (data.ownerId) this._applyOwner(data.ownerId);
       this.obstacles = (Array.isArray(data.obstacles) ? data.obstacles.slice(0, 80) : [])
         .filter(o => o && typeof o === "object")
         .map(o => ({ x: this._num(o.x, 0, 0, MAP_SIZE), y: this._num(o.y, 0, 0, MAP_SIZE),
@@ -980,6 +1188,8 @@ const MP = {
         this.players[sp.id] = this._initCombat({ x: sp.x, y: sp.y, hp: sp.hp, team: sp.team, angle: 0, skin: sp.skin, cons: sp.cons, alive: true, name: sp.name, bot: sp.bot, afk: sp.afk, kills: sp.kills, deaths: sp.deaths, lastUpdate: performance.now() });
         this.players[sp.id].shield = sp.shield;
         this.players[sp.id].god = sp.god;
+        this.players[sp.id].owner = sp.owner || sp.id === this.ownerId;
+        this.players[sp.id].connected = sp.connected;
       });
       const teamFromMsg = data.teams && typeof data.teams === "object" ? data.teams[this.myId] : null;
       this.myTeam = (teamFromMsg === "red" || teamFromMsg === "blue") ? teamFromMsg
@@ -995,14 +1205,19 @@ const MP = {
       this.beginMatch();
     } else if (data.type === "state") {
       if (!this.active) return; // 忽略上一場遲到嘅 state packet
+      if (data.auth === 2) this.serverAuth = true;
+      this._needsResync = false;
+      if (Number.isFinite(Number(data.tick))) this._serverTick = Number(data.tick);
+      if (data.ownerId && data.ownerId !== this.ownerId) this._applyOwner(data.ownerId);
       this._lastStateAt = performance.now();
       const seen = new Set();
-      this._sanitizePlayerList(data.players).forEach(upd => {
+      const sanitizedPlayers = this._sanitizePlayerList(data.players);
+      sanitizedPlayers.forEach(upd => {
         seen.add(upd.id);
         let pl = this.players[upd.id];
         if (!pl) {
           pl = this._initCombat({ x: upd.x, y: upd.y, hp: upd.hp, team: upd.team, angle: upd.angle, skin: upd.skin, cons: upd.cons, alive: upd.alive, name: upd.name, bot: upd.bot, afk: upd.afk, lastUpdate: performance.now() });
-          pl.god = upd.god;
+          pl.god = upd.god; pl.owner = upd.owner; pl.connected = upd.connected;
           this.players[upd.id] = pl;
           return;
         }
@@ -1010,6 +1225,7 @@ const MP = {
         pl.team = upd.team;
         pl.name = upd.name;
         pl.bot = upd.bot; pl.afk = upd.afk; pl.god = upd.god;
+        pl.owner = upd.owner || upd.id === this.ownerId; pl.connected = upd.connected;
         pl.kills = upd.kills; pl.deaths = upd.deaths;
         if (upd.skin !== pl.skin || upd.cons !== pl.cons) this._applyLoadout(pl, upd.skin, upd.cons);
         pl.maxHp = upd.maxHp;
@@ -1025,33 +1241,38 @@ const MP = {
           pl.hp = upd.hp;
           pl.alive = upd.alive;
           pl.slowUntil = performance.now() + upd.slowMs; // slow debuff sync
-          // Snap on respawn, death, AFK, or host displacement
-          // (warp/knockback/pull): threshold 80px so a 300px warp
-          // is never cancelled by our own stale input position.
-          if (!wasAlive && upd.alive) { pl.x = upd.x; pl.y = upd.y; }
-          else if (!pl.alive || pl.afk) { pl.x = upd.x; pl.y = upd.y; pl.angle = upd.angle; }
-          else if (Math.hypot(pl.x - upd.x, pl.y - upd.y) > 80) { pl.x = upd.x; pl.y = upd.y; }
-        } else {
-          if (!wasAlive && upd.alive) { pl.x = upd.x; pl.y = upd.y; }
-          else {
-            pl.x += (upd.x - pl.x) * 0.4;
-            pl.y += (upd.y - pl.y) * 0.4;
+          // Own prediction (stepLocal) + reconciliation: soft-pull
+          // toward server pos; snap only on respawn/death/AFK or
+          // >180px error (warp/teleport must never rubber-band).
+          const err = Math.hypot(pl.x - upd.x, pl.y - upd.y);
+          if ((!wasAlive && upd.alive) || !pl.alive || pl.afk || err > 180) {
+            pl.x = upd.x; pl.y = upd.y;
+            if (!pl.alive || pl.afk) pl.angle = upd.angle;
+          } else {
+            pl.x += (upd.x - pl.x) * 0.18;
+            pl.y += (upd.y - pl.y) * 0.18;
           }
+        } else {
+          // Remote position/angle come from the interpolation
+          // buffer (_applyInterpolation, ~100ms behind) in stepLocal.
+          if (!wasAlive && upd.alive) { pl.x = upd.x; pl.y = upd.y; }
           pl.hp = upd.hp; pl.alive = upd.alive; pl.angle = upd.angle;
         }
         pl.lastUpdate = performance.now();
       });
       Object.keys(this.players).forEach(id => { if (!seen.has(id)) delete this.players[id]; });
-      this.bullets = (Array.isArray(data.bullets) ? data.bullets.slice(0, 300) : [])
+      const snapBullets = (Array.isArray(data.bullets) ? data.bullets.slice(0, 300) : [])
         .filter(b => b && typeof b === "object")
         .map(b => ({ x: this._num(b.x, 0, -200, MAP_SIZE + 200), y: this._num(b.y, 0, -200, MAP_SIZE + 200),
                      vx: this._num(b.vx, 0, -60, 60), vy: this._num(b.vy, 0, -60, 60),
                      team: b.team === "red" ? "red" : "blue", r: this._num(b.r, 5, 1, 40) }));
-      this.enemies = (Array.isArray(data.enemies) ? data.enemies.slice(0, 64) : [])
+      const snapEnemies = (Array.isArray(data.enemies) ? data.enemies.slice(0, 64) : [])
         .filter(e => e && typeof e === "object")
         .map(e => ({ x: this._num(e.x, 0, 0, MAP_SIZE), y: this._num(e.y, 0, 0, MAP_SIZE),
                      hp: this._num(e.hp, 50, 0, 99999), maxHp: this._num(e.maxHp, 50, 1, 99999),
                      r: this._num(e.r, 18, 4, 80) }));
+      this._pushSnapshot(sanitizedPlayers, snapBullets, snapEnemies, this._serverTick);
+      this._applyInterpolation();
       (Array.isArray(data.fx) ? data.fx.slice(0, 40) : []).forEach(fx => {
         if (!fx || typeof fx !== "object") return;
         this._fxRender.push({ k: String(fx.k || "").slice(0, 16),
@@ -1075,12 +1296,21 @@ const MP = {
       }
       this.updateMPHud();
     } else if (data.type === "error") {
+      const codeKey = { "room-full": "mp_room_full", "in-match": "mp_in_match",
+        "room-not-found": "net_room_not_found", "not-owner": "mp_not_owner",
+        "server-unavailable": "net_server_unavailable" }[data.code];
+      this.setStatus(typeof data.msgKey === "string" ? t(data.msgKey)
+        : codeKey ? t(codeKey) : t("mp_error_generic"));
+      if (this._welcomed || this.active) {
+        // In-room error (e.g. rejected start/settings): stay put.
+        this.renderLobbyPlayers();
+        return;
+      }
       this._joinRejected = true;
       const session = this._sessionSeq;
-      this.setStatus(typeof data.msgKey === "string" ? t(data.msgKey) : t("mp_error_generic"));
       document.getElementById("mp-mode-select")?.classList.remove("hidden");
       document.getElementById("mp-join-form")?.classList.add("hidden");
-      // Rejected by host: leave the room for real (frees server slot).
+      // Rejected join: leave the room for real (frees server slot).
       // Session-bound: a stale timer must not kill a newer session.
       setTimeout(() => {
         if (session === this._sessionSeq && this._joinRejected && !this.active) Net.disconnect();
@@ -1295,7 +1525,7 @@ const MP = {
   },
 
   hostStartMatch() {
-    if (!this.isHost || this.active) return;
+    if (!this._simulates() || this.active) return; // server owner: requestStart()
     // Solo start allowed (host alone = 1 player) for testing.
     if (Object.keys(this.players).length < 1) { alert(t("mp_need_player")); return; }
     this.setStatus(t("mp_starting"));
@@ -1370,8 +1600,12 @@ const MP = {
     state = "PLAY"; syncBodyStateAttr();
     if (typeof OrientationMgr !== "undefined") OrientationMgr.apply({ toast: false });
 
-    if (this.isHost) this._tickTimer = setInterval(() => this.hostTick(), 1000 / MP_CONFIG.TICK_RATE);
-    if (!this.isHost) this._inputTimer = setInterval(() => this.clientSendInput(), 1000 / MP_CONFIG.INPUT_RATE);
+    this._snapshots = [];
+    this._serverTick = null;
+    // Server-auth: EVERYONE (owner included) sends input intent;
+    // only the PeerJS fallback host runs the simulation tick.
+    if (this._simulates()) this._tickTimer = setInterval(() => this.hostTick(), 1000 / MP_CONFIG.TICK_RATE);
+    else this._inputTimer = setInterval(() => this.clientSendInput(), 1000 / MP_CONFIG.INPUT_RATE);
 
     if (!this._visBound) {
       this._visBound = true;
@@ -1390,7 +1624,7 @@ const MP = {
   },
 
   hostTick() {
-    if (!this.active) return;
+    if (!this.active || !this._simulates()) return;
     const now = Date.now();
     if (this.matchEnd && now >= this.matchEnd && !this.finished) {
       // 5:00 — freeze combat first so nothing in flight can count.
@@ -1649,6 +1883,7 @@ const MP = {
   },
 
   broadcastState(winner, result) {
+    if (!this._simulates()) return; // DO broadcasts state in server mode
     const nowMs = performance.now();
     const playersUpd = Object.entries(this.players).map(([id, p]) => ({
       id, x: Math.round(p.x), y: Math.round(p.y), hp: Math.round(p.hp), alive: p.alive,
@@ -1672,11 +1907,108 @@ const MP = {
     this.updateMPHud();
   },
 
+  // ---- Snapshot interpolation (render ~100ms behind) ----
+  _pushSnapshot(players, bullets, enemies, tick) {
+    const snap = {
+      at: performance.now(), tick: tick ?? null,
+      players: new Map(players.map(p => [p.id, { x: p.x, y: p.y, angle: p.angle, alive: p.alive }])),
+      bullets: bullets.map(b => ({ ...b })),
+      enemies: enemies.map(e => ({ ...e }))
+    };
+    this._snapshots.push(snap);
+    const cutoff = snap.at - 600;
+    while (this._snapshots.length > 2 && this._snapshots[0].at < cutoff) this._snapshots.shift();
+    if (this._snapshots.length > 16) this._snapshots.splice(0, this._snapshots.length - 16);
+  },
+  _interpPair(renderAt) {
+    const s = this._snapshots;
+    if (!s.length) return null;
+    if (renderAt <= s[0].at) return { a: s[0], b: s[0], alpha: 0 };
+    for (let i = 1; i < s.length; i++) {
+      if (renderAt <= s[i].at) {
+        const span = Math.max(1, s[i].at - s[i - 1].at);
+        return { a: s[i - 1], b: s[i], alpha: Math.min(1, Math.max(0, (renderAt - s[i - 1].at) / span)) };
+      }
+    }
+    const last = s[s.length - 1];
+    return { a: last, b: last, alpha: 0 };
+  },
+  _lerpAngle(a, b, k) {
+    let d = b - a;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return a + d * k;
+  },
+  // Writes interpolated positions into players/bullets/enemies so
+  // the existing draw code renders them unchanged. Own player is
+  // excluded: prediction + reconciliation own that position.
+  _applyInterpolation(nowMs) {
+    if (this._simulates() || !this._snapshots.length) return;
+    const renderAt = (nowMs || performance.now()) - 100;
+    const pair = this._interpPair(renderAt);
+    if (!pair) return;
+    const { a, b, alpha } = pair;
+    Object.entries(this.players).forEach(([id, p]) => {
+      if (id === this.myId) return;
+      const pb = b.players.get(id);
+      if (!pb) return;
+      const pa = a.players.get(id) || pb;
+      if ((!pa.alive && pb.alive) || Math.hypot(pb.x - pa.x, pb.y - pa.y) > 240) {
+        p.x = pb.x; p.y = pb.y; // respawn/warp: snap, never slide
+      } else {
+        p.x = pa.x + (pb.x - pa.x) * alpha;
+        p.y = pa.y + (pb.y - pa.y) * alpha;
+      }
+      p.angle = this._lerpAngle(pa.angle, pb.angle, alpha);
+    });
+    // Bullets have no ids: extrapolate the latest snapshot by
+    // velocity to render time (vx/vy are px per 60fps frame).
+    const latest = this._snapshots[this._snapshots.length - 1];
+    const dtSec = Math.max(-0.15, Math.min(0.05, (renderAt - latest.at) / 1000));
+    this.bullets = latest.bullets.map(bl => ({
+      ...bl, x: bl.x + bl.vx * 60 * dtSec, y: bl.y + bl.vy * 60 * dtSec
+    }));
+    // Enemies: index-lerp when counts match, else latest snapshot.
+    if (b.enemies.length && a.enemies.length === b.enemies.length) {
+      this.enemies = b.enemies.map((e, i) => {
+        const ea = a.enemies[i];
+        const jump = Math.hypot(e.x - ea.x, e.y - ea.y) > 240;
+        return { ...e,
+          x: jump ? e.x : ea.x + (e.x - ea.x) * alpha,
+          y: jump ? e.y : ea.y + (e.y - ea.y) * alpha };
+      });
+    } else {
+      this.enemies = b.enemies.map(e => ({ ...e }));
+    }
+  },
+
+  _moveVector() {
+    let mx = 0, my = 0;
+    if (this._keys?.["KeyW"] || this._keys?.["ArrowUp"]) my -= 1;
+    if (this._keys?.["KeyS"] || this._keys?.["ArrowDown"]) my += 1;
+    if (this._keys?.["KeyA"] || this._keys?.["ArrowLeft"]) mx -= 1;
+    if (this._keys?.["KeyD"] || this._keys?.["ArrowRight"]) mx += 1;
+    if (this._touch?.active) { mx = this._touch.dx; my = this._touch.dy; }
+    const len = Math.hypot(mx, my);
+    if (len > 1) { mx /= len; my /= len; }
+    return { mx, my };
+  },
+
+  // Input intent only (<=30Hz via INPUT_RATE timer): movement
+  // vector + aim + shoot + seq. NEVER x/y/hp — server simulates.
   clientSendInput() {
-    if (!this.active || this.isHost) return;
+    if (!this.active || this._simulates()) return;
     const me = this.players[this.myId];
-    if (!me || !me.alive) return;
-    Net.send({ type: "input", x: me.x, y: me.y, angle: me.angle, shoot: this.input.shoot });
+    if (!me) return;
+    const v = (me.alive && !me.afk) ? this._moveVector() : { mx: 0, my: 0 };
+    const angle = Number.isFinite(this._mouseAngle) ? this._mouseAngle : (me.angle || 0);
+    Net.send({
+      type: "input", seq: ++this._inputSeq,
+      mx: Math.round(v.mx * 1000) / 1000,
+      my: Math.round(v.my * 1000) / 1000,
+      angle: Math.round(angle * 1000) / 1000,
+      shoot: !!(this.input.shoot && me.alive && !me.afk)
+    });
   },
 
   bindInput() {
@@ -1771,13 +2103,15 @@ const MP = {
 
   stepLocal() {
     if (!this.active) return;
-    // Client settlement fallback if finished packet never arrives.
-    if (!this.isHost && !this.finished && this.matchEnd && Date.now() > this.matchEnd + 4000) {
+    // Settlement fallback if finished packet never arrives
+    // (server owner included: DO normally sends finished state).
+    if (!this._simulates() && !this.finished && this.matchEnd && Date.now() > this.matchEnd + 4000) {
       const result = this._buildResult();
       this.finished = true;
       this.endMatch(result.winner, result);
       return;
     }
+    this._applyInterpolation(); // remote players/bullets/enemies
     const me = this.players[this.myId];
     if (!me || !me.alive) { this._lastStepAt = performance.now(); return; }
     if (me.afk) { this._lastStepAt = performance.now(); this.input.shoot = false; return; }
@@ -1786,12 +2120,9 @@ const MP = {
     const dt = Math.min(0.05, Math.max(0, (now - (this._lastStepAt || now)) / 1000));
     this._lastStepAt = now;
 
-    let mx = 0, my = 0;
-    if (this._keys?.["KeyW"] || this._keys?.["ArrowUp"]) my -= 1;
-    if (this._keys?.["KeyS"] || this._keys?.["ArrowDown"]) my += 1;
-    if (this._keys?.["KeyA"] || this._keys?.["ArrowLeft"]) mx -= 1;
-    if (this._keys?.["KeyD"] || this._keys?.["ArrowRight"]) mx += 1;
-    if (this._touch?.active) { mx = this._touch.dx; my = this._touch.dy; }
+    // Own-player prediction: same movement the server integrates
+    // from our input intent; state snapshots reconcile (soft/snap).
+    const { mx, my } = this._moveVector();
 
     const len = Math.hypot(mx, my);
     if (len > 0) {
@@ -1809,7 +2140,7 @@ const MP = {
     me.angle = this._mouseAngle;
     this.input.angle = me.angle;
     const cooldownMs = MP_CONFIG.FIRE_DELAY * (1000 / 60) * (me.fx?.fireDelayMult || 1);
-    if (this.isHost && this.input.shoot && now >= (this._fireReadyAt || 0)) {
+    if (this._simulates() && this.input.shoot && now >= (this._fireReadyAt || 0)) {
       this.spawnBulletFor(this.myId, me);
       this._fireReadyAt = now + cooldownMs;
     }
@@ -1905,9 +2236,13 @@ const MP = {
     if (diagEl && performance.now() - (this._diagAt || 0) > 500) {
       this._diagAt = performance.now();
       const d = (typeof Net !== "undefined" && Net.diagnostics) ? Net.diagnostics() : {};
-      const age = this.isHost ? (d.lastMsgAgeMs ?? "—")
+      const age = this._simulates() ? (d.lastMsgAgeMs ?? "—")
         : (this._lastStateAt ? Math.round(performance.now() - this._lastStateAt) : "—");
-      diagEl.textContent = `${t("mp_diag")} ${String(d.transport || "?").toUpperCase()} · ${age}ms · ${window.__neonFps || "—"}FPS`;
+      const label = this.serverAuth
+        ? `SERVER-AUTH · tick ${this._serverTick ?? "—"}`
+        : d.transport === "peerjs" ? "PEERJS-HOST"
+        : String(d.transport || "?").toUpperCase();
+      diagEl.textContent = `${t("mp_diag")} ${label} · ${age}ms · ${window.__neonFps || "—"}FPS${this._reconnecting ? " · 📡…" : ""}`;
     }
     const timerEl = document.getElementById("mp-timer");
     if (timerEl) {
@@ -1922,7 +2257,15 @@ const MP = {
   },
 
   renderLobbyPlayers() {
-    // Host start button: always enabled in lobby, even solo.
+    if (Net.roomCode) {
+      const hc = document.getElementById("mp-host-controls");
+      if (hc) hc.classList.toggle("hidden", !this.isHost);
+      const codeBox = document.getElementById("mp-room-code-box");
+      if (codeBox) codeBox.classList.remove("hidden");
+      const codeEl = document.getElementById("mp-room-code-display");
+      if (codeEl) codeEl.textContent = Net.roomCode;
+    }
+    // Owner start button: always enabled in lobby, even solo.
     const startBtn = document.getElementById("mp-start-btn");
     if (startBtn && this.isHost && !this.active) {
       startBtn.disabled = false;
@@ -1936,8 +2279,11 @@ const MP = {
       const div = document.createElement("div");
       div.style.cssText = `padding:8px;border-radius:8px;margin-bottom:6px;border:1.5px solid ${p.team === "red" ? "#ff0055" : "#00aaff"};background:rgba(12,18,34,.9);font-size:.82rem;display:flex;justify-content:space-between;`;
       // 玩家名係遠端輸入，唔可以用 innerHTML，否則可以注入 HTML。
+      if (p.connected === false) div.style.opacity = "0.55";
       const nameSpan = document.createElement("span");
-      nameSpan.textContent = `${p.team === "red" ? "🔴" : "🔵"} ${p.name || "Player"}${id === this.myId ? " " + t("mp_you") : ""} ⬢C${p.cons || 0}${p.god ? " ⚡GOD" : ""}${p.afk ? " ◈AFK" : ""}`;
+      const crown = (p.owner || id === this.ownerId) ? "👑 " : "";
+      const offline = p.connected === false ? " 📴 " + t("mp_disconnected") : "";
+      nameSpan.textContent = `${crown}${p.team === "red" ? "🔴" : "🔵"} ${p.name || "Player"}${id === this.myId ? " " + t("mp_you") : ""} ⬢C${p.cons || 0}${p.god ? " ⚡GOD" : ""}${p.afk ? " ◈AFK" : ""}${offline}`;
       const teamSpan = document.createElement("span");
       teamSpan.style.color = p.team === "red" ? "#ff0055" : "#00aaff";
       teamSpan.style.fontWeight = "800";

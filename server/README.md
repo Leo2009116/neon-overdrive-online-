@@ -1,42 +1,73 @@
-# Neon Overdrive Room Server
+# Neon Overdrive Room Server (server-authoritative)
 
-Cloudflare Worker + Durable Objects relay for Neon Overdrive multiplayer.
-One Durable Object per room code; the host player's device still runs the
-match, this server only relays messages and tracks presence (no NAT issues).
+Cloudflare Worker + Durable Objects. One DO per room code runs the
+whole match simulation (`sim.js`, 20Hz): movement, bullets,
+collisions, HP, PARRY/NOVA/WARP, AI bots, classic-mode mobs,
+AFK brain, GOD gates, constellation effects (derived server-side
+from skin id + level clamped 0-6), scoring, 5-minute timer,
+settlement and rematch. Clients only send input intent — forged
+position/HP fields are ignored.
 
-Free plan friendly: SQLite-backed DO class + WebSocket hibernation API.
+- Owner (room creator, `?role=host`) controls settings/start/rematch
+  and may always use own GOD; non-owner GOD only if `allowGod`.
+- Owner leaving does NOT end the match: ownership transfers to the
+  earliest connected human.
+- Disconnects get a 60s reconnect grace: reconnect with
+  `?role=client&resume=TOKEN` + `join{resume}` to rebind the same
+  id/team/HP/K-D. During grace the AFK brain drives the slot
+  (unless AFK is disabled for the match, then it idles).
+- No new joins mid-match except resume (`mp_in_match`).
+- Validation: 4KB message cap, input 40/s + other 10/s rate
+  buckets (flood closes 4008), type allowlist, name/skin/cons
+  sanitized, input magnitude clamped, stale seq dropped.
 
-## Deploy (one time)
+## Files
 
-1. Create a free Cloudflare account: https://dash.cloudflare.com/sign-up
-2. Install Node.js, then in this `server/` folder:
+- `src/index.js` — Worker entry + `Room` Durable Object (protocol,
+  sockets, rate limits, grace timers, persistence).
+- `sim.js` — pure simulation, no Cloudflare globals; deterministic
+  under a fake clock + seeded rng.
+- `test.mjs` — `node server/test.mjs` (18 tests: sim + Room).
 
-   ```sh
-   npm install
-   npx wrangler login
-   npx wrangler deploy
-   ```
+## Protocol (raw JSON, no envelope)
 
-3. Wrangler prints your worker URL, e.g.
-   `https://neon-overdrive.<your-account>.workers.dev`
-4. In `../net.js`, replace the placeholder:
+Connect `/room/<CODE>?role=host|client[&resume=TOKEN]`.
+Server sends `__welcome{yourId,role,ownerId,auth:2,resumeToken}`
+(provisional id; the token becomes yours on join) or
+`__error{code:code-taken|room-not-found|room-full}`.
 
-   ```js
-   SERVER_URL: "wss://neon-overdrive.<account>.workers.dev",
-   ```
+Client → server: `join{name,skin,cons,team?,resume?}`,
+`settings{mode,aiCount,afkDisabled,allowGod}` (owner, lobby),
+`start` (owner), `rematch` (owner, after finish),
+`input{seq,mx,my,angle,shoot,afk?,god?}`, `skill{skill,angle}`,
+`afk{on}`, `god{inv,ohk,cd}`, `leave`.
 
-   with your real subdomain, bump `VERSION` in `../index.html` and
-   `../sw.js`, and push. Until then the game falls back to PeerJS P2P.
+Server → client: `welcome{yourId,yourTeam,proto:3,auth:2,ownerId,
+resumeToken,...}`, `lobby{players,scores,...,phase}`,
+`start{seq,obstacles,players,teams,scores,matchStart,matchEnd,
+remainMs,...}`, `state{tick,serverNow,players,bullets,enemies,
+scores,finished,winner,result,remainMs,fx,auth:2}` at 20Hz,
+`error{msgKey,msg,code}` for rejected joins.
+Root `/` returns `Neon Overdrive room server OK auth2`.
 
-## Check it works
+## Hibernation / eviction
 
-Open `https://neon-overdrive.<your-account>.workers.dev/` in a browser —
-it should say `Neon Overdrive room server OK`.
+Idle lobby rooms run no timers and hibernate. Roster/settings/
+scores/obstacles persist to DO storage on join/settings/start/
+finish/leave and every ~5s during a match; socket attachments
+carry id/role/token/loadout. On wake the room is rebuilt and an
+active match resumes ticking — but bullets/enemies/cooldowns are
+not persisted and hp/pos restore as of the last persist (≤5s
+stale). A match whose clock ran out while evicted settles on wake.
 
-Game clients connect to `wss://.../room/<CODE>?role=host|client`.
+## Deploy
 
-## Limits (free plan, plenty for this game)
+```sh
+cd server
+npm install
+npx wrangler deploy
+```
 
-- 100k Worker requests/day; WebSocket messages inside a DO are cheap.
-- Room cap: 6 players (host + 5), enforced in `src/index.js`.
-- If the host disconnects, the room closes for everyone (host-authoritative).
+Free-plan note: a 5-minute 6-player match is roughly 54k inbound
+input frames + 36k outbound state frames (~2.9KB each) and 300s
+of DO wall time. Watch the Cloudflare dashboard for daily caps.

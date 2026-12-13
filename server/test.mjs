@@ -1,0 +1,514 @@
+// Server-authoritative sim + Room tests. Run: node server/test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Sim, CONFIG, SKILL, constellationEffects } from "./sim.js";
+import { Room } from "./src/index.js";
+
+// Deterministic rng (LCG) so crits/obstacles/bots are stable.
+function seeded(seed = 42) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+const noCrit = () => 0.99; // rng high: never crits (crit roll < 0.05+)
+
+function makeSim(opts = {}) {
+  return new Sim({ rng: seeded(opts.seed ?? 7), durationMs: opts.durationMs ?? 300000 });
+}
+// Two humans, no bots, started at t=1000. Returns {sim, a, b, now}
+function duel(opts = {}) {
+  const sim = makeSim(opts);
+  const a = sim.addHuman({ id: "a", name: "Alice", skin: opts.skinA || "vanguard", cons: opts.consA || 0 });
+  const b = sim.addHuman({ id: "b", name: "Bob", skin: opts.skinB || "vanguard", cons: opts.consB || 0 });
+  sim.setSettings("a", { aiCount: 0, mode: opts.mode || "pvp",
+    afkDisabled: !!opts.afkDisabled, allowGod: !!opts.allowGod });
+  const now = 1000;
+  assert.ok(sim.startMatch("a", now), "match starts");
+  return { sim, a, b, now };
+}
+function ticks(sim, now, n, stepMs = 50) {
+  for (let i = 0; i < n; i++) { now += stepMs; sim.tick(now); }
+  return now;
+}
+function place(p, x, y, angle = 0) { p.x = x; p.y = y; p.angle = angle; }
+
+test("movement clamp: input magnitude and speed capped", () => {
+  const { sim, a, now } = duel();
+  sim.obstacles = [];
+  place(a, 1800, 1800);
+  // Forged magnitude 10,10 must clamp to unit speed 258px/s.
+  sim.applyInput("a", { seq: 1, mx: 10, my: 10, angle: 0, shoot: false, x: 0, y: 0, hp: 9999 }, now);
+  sim.tick(now + 50);
+  const moved = Math.hypot(a.x - 1800, a.y - 1800);
+  const maxStep = CONFIG.PLAYER_SPEED * 60 / CONFIG.TICK_RATE + 0.01;
+  assert.ok(moved <= maxStep, `moved ${moved} <= ${maxStep}`);
+  assert.ok(moved > maxStep * 0.9, "still moves at full speed");
+  assert.equal(a.hp, a.maxHp, "forged hp ignored");
+  // Stale seq dropped.
+  assert.equal(sim.applyInput("a", { seq: 1, mx: -1, my: 0, angle: 0 }, now + 60), false);
+  // Held input expires.
+  const x0 = a.x;
+  sim.tick(now + 5000);
+  assert.equal(a.x, x0, "expired input does not keep moving");
+});
+
+test("fire / collision / damage / kill / score / respawn", () => {
+  const { sim, a, b } = duel();
+  sim.rng = noCrit;
+  sim.obstacles = [];
+  place(a, 1000, 1800, 0); place(b, 1250, 1800, Math.PI);
+  b.hp = 10; // one 15-dmg bullet kills
+  let now = 1000;
+  sim.applyInput("a", { seq: 1, mx: 0, my: 0, angle: 0, shoot: true }, now);
+  now = ticks(sim, now, 10);
+  assert.equal(b.alive, false, "bullet killed target");
+  assert.equal(a.kills, 1);
+  assert.equal(b.deaths, 1);
+  assert.equal(sim.scores.red, 1);
+  assert.equal(sim.scores.blue, 0);
+  // Respawn after 3s at full hp.
+  now = ticks(sim, now, 70);
+  assert.equal(b.alive, true, "respawned");
+  assert.equal(b.hp, b.maxHp);
+  // Obstacle blocks bullets.
+  place(a, 1000, 1800, 0); place(b, 1400, 1800, Math.PI);
+  b.hp = b.maxHp;
+  sim.obstacles = [{ x: 1200, y: 1800, r: 60 }];
+  sim.applyInput("a", { seq: 2, mx: 0, my: 0, angle: 0, shoot: true }, now);
+  ticks(sim, now, 12);
+  assert.equal(b.hp, b.maxHp, "obstacle absorbed the bullet");
+});
+
+test("skills: parry window+cd, nova damage+cd, warp distance+cd", () => {
+  const { sim, a, b } = duel();
+  sim.obstacles = [];
+  place(a, 1000, 1800, 0); place(b, 1200, 1800, Math.PI);
+  let now = 1000;
+  assert.equal(sim.applySkill("b", "parry", 0, now), true);
+  assert.equal(sim.applySkill("b", "parry", 0, now + 10), false, "parry on cd");
+  sim.now = now + 20;
+  assert.equal(sim.damagePlayer("b", 50, "a"), "parried");
+  assert.equal(b.hp, b.maxHp);
+  assert.equal(b.parryCdUntil, 0, "perfect parry refreshes parry cd");
+  assert.equal(b.warpCdUntil, 0, "perfect parry refreshes warp cd");
+  // Nova: 200px away, inside R=330.
+  assert.equal(sim.applySkill("a", "nova", 0, now + 100), true);
+  assert.ok(b.hp <= b.maxHp - SKILL.NOVA_DMG + 1, `nova dmg applied hp=${b.hp}`);
+  assert.equal(sim.applySkill("a", "nova", 0, now + 200), false, "nova on cd");
+  // Warp: 300px toward angle, dash invuln, cd enforced.
+  const x0 = a.x;
+  assert.equal(sim.applySkill("a", "warp", 0, now + 300), true);
+  assert.ok(Math.abs(a.x - (x0 + SKILL.WARP_DIST)) < 1, "warped 300px");
+  assert.equal(sim.applySkill("a", "warp", 0, now + 400), false, "warp on cd");
+  sim.now = now + 350;
+  assert.equal(sim.damagePlayer("a", 50, "b"), "blocked", "dash invuln");
+});
+
+test("bots fill and team balance", () => {
+  const sim = makeSim();
+  sim.addHuman({ id: "a", name: "Alice", skin: "vanguard", cons: 0 });
+  sim.startMatch("a", 1000); // aiCount auto
+  assert.equal(sim.players.size, 6, "auto fills to 6");
+  assert.equal(sim.teamCount("red"), 3);
+  assert.equal(sim.teamCount("blue"), 3);
+  assert.equal([...sim.players.values()].filter(p => p.bot).length, 5);
+
+  const sim2 = makeSim();
+  sim2.addHuman({ id: "a", name: "A", skin: "vanguard", cons: 0 });
+  sim2.addHuman({ id: "b", name: "B", skin: "vanguard", cons: 0 });
+  sim2.addHuman({ id: "c", name: "C", skin: "vanguard", cons: 0 });
+  sim2.setSettings("a", { aiCount: 2 });
+  sim2.startMatch("a", 1000);
+  assert.equal(sim2.players.size, 5, "aiCount=2 adds exactly 2");
+  assert.ok(Math.abs(sim2.teamCount("red") - sim2.teamCount("blue")) <= 1, "balanced");
+
+  const sim3 = makeSim();
+  sim3.addHuman({ id: "a", name: "A", skin: "vanguard", cons: 0 });
+  sim3.setSettings("a", { aiCount: 0 });
+  sim3.startMatch("a", 1000);
+  assert.equal(sim3.players.size, 1, "aiCount=0 solo");
+});
+
+test("classic spawns enemies, pure pvp does not; enemy contact hurts", () => {
+  const classic = duel({ mode: "classic" });
+  classic.sim.obstacles = [];
+  let now = ticks(classic.sim, classic.now, 45);
+  assert.ok(classic.sim.enemies.length >= 1, "classic enemy spawned");
+  // Contact: park an enemy on player a.
+  const e = classic.sim.enemies[0];
+  place(classic.a, 1800, 1800); e.x = 1800; e.y = 1800;
+  const hp0 = classic.a.hp;
+  ticks(classic.sim, now, 2);
+  assert.ok(classic.a.hp < hp0, "contact damage applied");
+
+  const pvp = duel({ mode: "pvp" });
+  ticks(pvp.sim, pvp.now, 120);
+  assert.equal(pvp.sim.enemies.length, 0, "pvp has no mobs");
+});
+
+test("afk brain drives player; afkDisabled blocks it", () => {
+  const { sim, a, b, now } = duel();
+  sim.obstacles = [];
+  place(a, 1000, 1800); place(b, 1400, 1800, Math.PI);
+  sim.setAfk("a", true);
+  assert.equal(a.afk, true);
+  const x0 = a.x;
+  ticks(sim, now, 20);
+  assert.ok(Math.abs(a.x - x0) > 5 || sim.bullets.length > 0, "afk brain moved/fired");
+
+  const dis = duel({ afkDisabled: true });
+  dis.sim.setAfk("a", true);
+  assert.equal(dis.a.afk, false, "afk rejected when disabled");
+  dis.sim.applyInput("a", { seq: 1, mx: 0, my: 0, angle: 0, afk: true }, dis.now);
+  assert.equal(dis.a.afk, false, "input-embedded afk also gated");
+});
+
+test("god gate: owner always, non-owner only with allowGod", () => {
+  const { sim, a, b } = duel({ allowGod: false });
+  sim.setGod("b", { inv: true, ohk: true, cd: true });
+  assert.equal(b.god, false, "non-owner god rejected");
+  sim.setGod("a", { inv: true, ohk: false, cd: true });
+  assert.equal(a.godInv, true, "owner god allowed");
+  sim.now = 2000;
+  assert.equal(sim.damagePlayer("a", 90, "b"), "blocked", "godInv blocks");
+  // Zero cooldown: nova reusable immediately.
+  sim.obstacles = []; place(a, 1000, 1800); place(b, 3000, 1800);
+  assert.equal(sim.applySkill("a", "nova", 0, 2000), true);
+  assert.equal(sim.applySkill("a", "nova", 0, 2100), true, "godCd zero cooldown");
+  // allowGod on -> non-owner accepted; turning off re-gates.
+  const g = duel({ allowGod: true });
+  g.sim.setGod("b", { inv: true });
+  assert.equal(g.b.godInv, true);
+  g.sim.phase = "lobby"; // settings are lobby-only
+  g.sim.setSettings("a", { allowGod: false });
+  assert.equal(g.b.god, false, "allowGod off clears non-owner god");
+  // OHK bullet kills full-hp player.
+  const ohk = duel();
+  ohk.sim.rng = noCrit; ohk.sim.obstacles = [];
+  place(ohk.a, 1000, 1800, 0); place(ohk.b, 1250, 1800, Math.PI);
+  ohk.sim.setGod("a", { ohk: true });
+  ohk.sim.applyInput("a", { seq: 1, mx: 0, my: 0, angle: 0, shoot: true }, ohk.now);
+  ticks(ohk.sim, ohk.now, 10);
+  assert.equal(ohk.b.alive, false, "ohk one-shot");
+});
+
+test("timer finish, result/MVP, rematch reset", () => {
+  const { sim, a, b } = duel({ durationMs: 2000 });
+  sim.scores.red = 3; sim.scores.blue = 1; a.kills = 3; b.kills = 1; b.deaths = 3;
+  let now = ticks(sim, 1000, 45); // past matchEnd=3000
+  assert.equal(sim.phase, "finished");
+  assert.equal(sim.winner, "red");
+  assert.equal(sim.result.mvpId, "a");
+  assert.equal(sim.result.players[0].kills, 3);
+  const state = sim.stateMessage(now);
+  assert.equal(state.finished, true);
+  assert.equal(state.remainMs, 0);
+  // No scoring after time.
+  sim.now = now;
+  assert.equal(sim.damagePlayer("b", 100, "a"), "none");
+  // Rematch by non-owner rejected, owner resets everything.
+  assert.equal(sim.startMatch("b", now), null);
+  const msg = sim.startMatch("a", now);
+  assert.ok(msg && msg.type === "start");
+  assert.equal(sim.phase, "active");
+  assert.deepEqual(sim.scores, { red: 0, blue: 0 });
+  assert.equal(a.kills, 0); assert.equal(b.deaths, 0);
+  assert.equal(b.hp, b.maxHp);
+});
+
+test("constellation effects derived server-side, cons clamped", () => {
+  const fx = constellationEffects("vanguard", 99);
+  assert.equal(fx.level, 6);
+  assert.equal(fx.shieldBonus, 25);
+  assert.equal(fx.aegis, true);
+  const { sim, a } = duel({ skinA: "vanguard", consA: 6 });
+  assert.equal(a.maxHp, 120, "C3 +20hp");
+  assert.equal(a.maxShield, 25);
+  assert.equal(a.shield, 25);
+  // Unknown skin falls back, bogus cons clamps to 0.
+  const sim2 = makeSim();
+  const p = sim2.addHuman({ id: "x", name: "X", skin: "hacked", cons: "999" });
+  assert.equal(p.skin, "vanguard");
+  assert.equal(p.cons, 6, "cons clamped to 6 not trusted raw");
+  const p2 = sim2.addHuman({ id: "y", name: "<script>", skin: "void", cons: -5 });
+  assert.equal(p2.cons, 0);
+  assert.ok(!p2.name.includes("<"), "name sanitized");
+});
+
+// ---------- Room level (fake sockets) ----------
+class FakeSocket {
+  constructor() { this.sent = []; this.closedWith = null; this._att = null; }
+  send(s) { this.sent.push(JSON.parse(s)); }
+  close(code, reason) { this.closedWith = { code, reason }; }
+  serializeAttachment(o) { this._att = o; }
+  deserializeAttachment() { return this._att; }
+  last(type) { return [...this.sent].reverse().find(m => m.type === type); }
+}
+function makeRoom() {
+  const sockets = [];
+  const store = new Map();
+  const ctx = {
+    acceptWebSocket(ws) { sockets.push(ws); },
+    getWebSockets() { return sockets.filter(s => !s.closedWith); },
+    storage: {
+      async get(k) { return store.get(k); },
+      async put(k, v) { store.set(k, v); },
+      async delete(k) { store.delete(k); }
+    },
+    blockConcurrencyWhile(fn) { return fn(); }
+  };
+  const room = new Room(ctx, {});
+  return { room, ctx, sockets, store };
+}
+function connect(room, role, resume) {
+  const ws = new FakeSocket();
+  room.handleConnect(ws, role, resume);
+  return ws;
+}
+function joinAs(room, ws, name, extra = {}) {
+  room.webSocketMessage(ws, JSON.stringify(
+    { type: "join", name, skin: "vanguard", cons: 0, ...extra }));
+  return ws.last("welcome");
+}
+
+test("room: create/join/start flow, code-taken, room-not-found", () => {
+  const { room } = makeRoom();
+  const stray = connect(room, "client");
+  assert.equal(stray.last("__error")?.code, "room-not-found");
+  const host = connect(room, "host");
+  const hw = host.last("__welcome");
+  assert.equal(hw.auth, 2);
+  assert.ok(hw.resumeToken, "token issued at connect");
+  const rival = connect(room, "host");
+  assert.equal(rival.last("__error")?.code, "code-taken");
+  const welcome = joinAs(room, host, "Hosty");
+  assert.equal(welcome.proto, 3);
+  assert.equal(welcome.auth, 2);
+  assert.equal(welcome.ownerId, welcome.yourId);
+  assert.equal(welcome.resumeToken, hw.resumeToken);
+  const guest = connect(room, "client");
+  const gw = joinAs(room, guest, "Guesty");
+  assert.notEqual(gw.yourTeam, welcome.yourTeam, "teams balanced");
+  const lobby = guest.last("lobby");
+  assert.equal(lobby.players.length, 2);
+  assert.equal(lobby.phase, "lobby");
+  // Non-owner cannot start or change settings.
+  room.webSocketMessage(guest, JSON.stringify({ type: "settings", mode: "pvp" }));
+  assert.equal(room.sim.mode, "classic");
+  room.webSocketMessage(guest, JSON.stringify({ type: "start" }));
+  assert.equal(room.sim.phase, "lobby");
+  // Owner settings + start.
+  room.webSocketMessage(host, JSON.stringify(
+    { type: "settings", mode: "pvp", aiCount: 0, afkDisabled: false, allowGod: false }));
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  assert.equal(room.sim.phase, "active");
+  const start = guest.last("start");
+  assert.equal(start.auth, 2);
+  assert.ok(Array.isArray(start.obstacles) && start.obstacles.length > 0);
+  assert.equal(start.players.length, 2);
+  const state = guest.last("state");
+  assert.equal(state.auth, 2);
+  assert.equal(state.players.length, 2);
+  room.dispose();
+});
+
+test("room: owner leave transfers ownership, match continues", () => {
+  const { room } = makeRoom();
+  const host = connect(room, "host"); joinAs(room, host, "Hosty");
+  const guest = connect(room, "client");
+  const gw = joinAs(room, guest, "Guesty");
+  room.webSocketMessage(host, JSON.stringify({ type: "settings", aiCount: 0, mode: "pvp" }));
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  assert.equal(room.sim.phase, "active");
+  room.webSocketMessage(host, JSON.stringify({ type: "leave" }));
+  assert.equal(room.sim.ownerId, gw.yourId, "ownership transferred");
+  assert.equal(room.sim.phase, "active", "match continues without owner");
+  const lobby = guest.last("lobby");
+  assert.equal(lobby.ownerId, gw.yourId);
+  room._tickOnce(Date.now());
+  assert.ok(guest.last("state"), "state still flowing to guest");
+  room.dispose();
+});
+
+test("room: reconnect grace preserves id/team/hp/kd; duplicate socket replaced", () => {
+  const { room } = makeRoom();
+  const host = connect(room, "host"); joinAs(room, host, "Hosty");
+  const guest = connect(room, "client");
+  const gw = joinAs(room, guest, "Guesty");
+  room.webSocketMessage(host, JSON.stringify({ type: "settings", aiCount: 0, mode: "pvp" }));
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  const gp = room.sim.players.get(gw.yourId);
+  gp.hp = 37; gp.kills = 2; gp.deaths = 1;
+  // Disconnect -> grace, slot preserved, afk brain on.
+  room.webSocketClose(guest);
+  assert.equal(gp.connected, false);
+  assert.equal(room.sim.players.has(gw.yourId), true, "slot preserved");
+  // Fresh join mid-match without resume is rejected.
+  const late = connect(room, "client");
+  room.webSocketMessage(late, JSON.stringify({ type: "join", name: "Late", skin: "void", cons: 0 }));
+  assert.equal(late.last("error")?.msgKey, "mp_in_match");
+  // Resume rebinds same identity.
+  const back = connect(room, "client", gw.resumeToken);
+  const bw = joinAs(room, back, "Guesty", { resume: gw.resumeToken });
+  assert.equal(bw.yourId, gw.yourId, "same id");
+  assert.equal(bw.yourTeam, gw.yourTeam, "same team");
+  assert.equal(gp.hp, 37, "hp preserved");
+  assert.equal(gp.kills, 2, "kd preserved");
+  assert.equal(gp.connected, true);
+  assert.ok(back.last("start"), "resync start sent");
+  // Second live socket with same token replaces the first.
+  const dup = connect(room, "client", gw.resumeToken);
+  joinAs(room, dup, "Guesty", { resume: gw.resumeToken });
+  assert.equal(back.closedWith?.code, 4006, "old socket replaced");
+  assert.equal(gp.connected, true);
+  room.dispose();
+});
+
+test("room: duplicate join idempotent; malformed dropped; flood closes 4008", () => {
+  const { room } = makeRoom();
+  const host = connect(room, "host"); joinAs(room, host, "Hosty");
+  joinAs(room, host, "Hosty");
+  joinAs(room, host, "Hosty");
+  assert.equal(room.sim.humans().length, 1, "duplicate join creates no extra player");
+  // Malformed / unknown / forged envelope junk: dropped, no crash.
+  room.webSocketMessage(host, "not json{{{");
+  room.webSocketMessage(host, JSON.stringify({ type: "teleport", x: 0, y: 0 }));
+  room.webSocketMessage(host, JSON.stringify({ data: { type: "state" } }));
+  room.webSocketMessage(host, JSON.stringify([1, 2, 3]));
+  assert.equal(room.sim.humans().length, 1);
+  assert.equal(host.closedWith, null, "few violations do not close");
+  // Oversize message closes 4009.
+  const big = connect(room, "client");
+  room.webSocketMessage(big, "x".repeat(5000));
+  assert.equal(big.closedWith?.code, 4009);
+  // Input flood closes 4008.
+  const guest = connect(room, "client"); joinAs(room, guest, "Guesty");
+  room.webSocketMessage(host, JSON.stringify({ type: "settings", aiCount: 0, mode: "pvp" }));
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  for (let i = 0; i < 200 && !guest.closedWith; i++) {
+    room.webSocketMessage(guest, JSON.stringify(
+      { type: "input", seq: i, mx: 1, my: 0, angle: 0, shoot: true }));
+  }
+  assert.equal(guest.closedWith?.code, 4008, "flood closed");
+  room.dispose();
+});
+
+test("room: room full at 6 humans; empty room resets for reuse", () => {
+  const { room } = makeRoom();
+  const host = connect(room, "host"); joinAs(room, host, "H");
+  const guests = [];
+  for (let i = 0; i < 5; i++) {
+    const g = connect(room, "client");
+    joinAs(room, g, "G" + i);
+    guests.push(g);
+  }
+  assert.equal(room.sim.humans().length, 6);
+  const seventh = connect(room, "client");
+  room.webSocketMessage(seventh, JSON.stringify({ type: "join", name: "Seven", skin: "void", cons: 0 }));
+  assert.equal(seventh.last("error")?.code, "room-full");
+  // Everyone leaves -> room reusable, client alone gets room-not-found.
+  room.webSocketMessage(host, JSON.stringify({ type: "leave" }));
+  for (const g of guests) room.webSocketMessage(g, JSON.stringify({ type: "leave" }));
+  assert.equal(room.sim.humans().length, 0);
+  const stray = connect(room, "client");
+  assert.equal(stray.last("__error")?.code, "room-not-found");
+  const host2 = connect(room, "host");
+  assert.ok(host2.last("__welcome"), "room code reusable");
+  room.dispose();
+});
+
+test("room: persisted snapshot restores lobby after eviction", async () => {
+  const { room, store } = makeRoom();
+  const host = connect(room, "host");
+  const hw = joinAs(room, host, "Hosty");
+  room.webSocketMessage(host, JSON.stringify(
+    { type: "settings", mode: "pvp", aiCount: 2, allowGod: true }));
+  await new Promise(r => setTimeout(r, 10)); // let persist flush
+  assert.ok(store.get("room"), "snapshot persisted");
+  room.dispose();
+  // New DO instance over same storage (hibernation wake).
+  const sockets = [];
+  const ctx2 = {
+    acceptWebSocket(ws) { sockets.push(ws); },
+    getWebSockets() { return sockets.filter(s => !s.closedWith); },
+    storage: {
+      async get(k) { return store.get(k); },
+      async put(k, v) { store.set(k, v); },
+      async delete(k) { store.delete(k); }
+    },
+    blockConcurrencyWhile(fn) { return fn(); }
+  };
+  const room2 = new Room(ctx2, {});
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(room2.sim.humans().length, 1, "roster restored");
+  assert.equal(room2.sim.mode, "pvp", "settings restored");
+  assert.equal(room2.sim.aiCount, 2);
+  assert.equal(room2.sim.ownerId, hw.yourId);
+  // Owner can resume into restored room.
+  const back = connect(room2, "client", hw.resumeToken);
+  const bw = joinAs(room2, back, "Hosty", { resume: hw.resumeToken });
+  assert.equal(bw.yourId, hw.yourId);
+  room2.dispose();
+});
+
+test("room: grace expiry removes slot; owner disconnect transfers at once", async () => {
+  const { room } = makeRoom();
+  room.graceMs = 30;
+  const host = connect(room, "host");
+  const hw = joinAs(room, host, "Hosty");
+  const guest = connect(room, "client");
+  const gw = joinAs(room, guest, "Guesty");
+  room.webSocketMessage(host, JSON.stringify({ type: "settings", aiCount: 0, mode: "pvp" }));
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  // Owner socket drops: guest becomes owner immediately, match runs.
+  room.webSocketClose(host);
+  assert.equal(room.sim.ownerId, gw.yourId);
+  assert.equal(room.sim.phase, "active");
+  assert.equal(room.sim.players.has(hw.yourId), true, "owner slot in grace");
+  await new Promise(r => setTimeout(r, 70));
+  assert.equal(room.sim.players.has(hw.yourId), false, "grace expiry removed slot");
+  assert.equal(room.sim.phase, "active", "match still running for guest");
+  // Stale resume token now treated as fresh join -> in-match error.
+  const back = connect(room, "client", hw.resumeToken);
+  room.webSocketMessage(back, JSON.stringify(
+    { type: "join", name: "Hosty", skin: "vanguard", cons: 0, resume: hw.resumeToken }));
+  assert.equal(back.last("error")?.msgKey, "mp_in_match");
+  room.dispose();
+});
+
+test("room: finish -> rematch by new owner; join finished replaces bot", async () => {
+  const { room } = makeRoom();
+  room.sim.durationMs = 1000;
+  const host = connect(room, "host"); joinAs(room, host, "Hosty");
+  const guest = connect(room, "client"); joinAs(room, guest, "Guesty");
+  room.webSocketMessage(host, JSON.stringify({ type: "settings", mode: "pvp" })); // ai auto -> bots
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  assert.equal(room.sim.players.size, 6);
+  room._tickOnce(Date.now() + 2000); // past matchEnd
+  assert.equal(room.sim.phase, "finished");
+  const final = guest.last("state");
+  assert.equal(final.finished, true);
+  assert.ok(final.result && final.result.mvpId);
+  // Fresh human can join the finished room, replacing a bot.
+  const third = connect(room, "client");
+  const tw = joinAs(room, third, "Thirdy");
+  assert.ok(tw?.yourId, "joined finished room");
+  assert.equal(room.sim.players.size, 6);
+  assert.equal(room.sim.humans().length, 3);
+  // Non-owner rematch ignored; owner rematch resets.
+  room.webSocketMessage(guest, JSON.stringify({ type: "rematch" }));
+  assert.equal(room.sim.phase, "finished");
+  room.webSocketMessage(host, JSON.stringify({ type: "rematch" }));
+  assert.equal(room.sim.phase, "active");
+  assert.deepEqual(room.sim.scores, { red: 0, blue: 0 });
+  assert.ok(guest.last("start"));
+  room.dispose();
+});
+
+test("worker root health carries auth2 marker", async () => {
+  const worker = (await import("./src/index.js")).default;
+  const res = await worker.fetch(new Request("https://x.example/"), {});
+  assert.equal(res.status, 200);
+  assert.ok((await res.text()).includes("auth2"));
+  const nf = await worker.fetch(new Request("https://x.example/nope"), {});
+  assert.equal(nf.status, 404);
+});

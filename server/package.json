@@ -1,1 +1,15 @@
-{"devDependencies":{"wrangler":"^3.0.0"},"name":"neon-overdrive-server","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev"},"type":"module","version":"1.0.0"}
+{
+  "devDependencies": {
+    "wrangler": "^3.0.0"
+  },
+  "name": "neon-overdrive-server",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "node test.mjs",
+    "check": "node --check sim.js && node --check src/index.js && node --check test.mjs"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

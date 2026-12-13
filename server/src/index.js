@@ -1,82 +1,154 @@
 // ============================================================
-// NEON OVERDRIVE ONLINE // room server
+// NEON OVERDRIVE ONLINE // room server (SERVER-AUTHORITATIVE)
 // Cloudflare Worker + Durable Object (one DO per room code).
-// The DO is a dumb relay + presence tracker: the host player's
-// device still runs the match (authoritative), clients talk to
-// the host through this server. No NAT traversal involved —
-// everyone dials OUT to wss://<worker>/room/<CODE>.
+// The DO runs the whole match simulation (server/sim.js) at
+// 20Hz; clients only send input intent. Host leaving no longer
+// ends the match — ownership transfers to the earliest connected
+// human. Disconnects get a 60s reconnect grace (resume token).
 //
-// Protocol (JSON text frames):
-//   Connect:  /room/<CODE>?role=host|client
-//   Server -> you:   {type:"__welcome", yourId, role, hostId}
-//                    {type:"__error", code:"code-taken"|"room-not-found"|"room-full"}
-//   Host   -> server:{to:<clientId>|null, data:<game msg>}  (null = all clients)
-//   Client -> server:{data:<game msg>}
-//   Server -> host:  {from:<clientId>, data:<game msg>}
-//                    {type:"__peer_join"|"__peer_close", from:<clientId>}
-//   Server -> client:{from:<hostId>, data:<game msg>}
-//                    {type:"__host_left"}
-// Free plan: SQLite-backed DO class + WebSocket hibernation,
-// so idle rooms cost ~nothing.
+// Protocol (RAW JSON text frames, no envelope):
+//   Connect: /room/<CODE>?role=host|client[&resume=TOKEN]
+//     host   = create room / claim ownership (code-taken if the
+//              room already has an owner, unless resume matches
+//              the owner). client = join existing room
+//              (room-not-found if none).
+//   Server -> you on connect:
+//     {type:"__welcome", yourId, role, ownerId, hostId, auth:2,
+//      resumeToken}   (token becomes yours once you join)
+//     {type:"__error", code:"code-taken"|"room-not-found"|"room-full"}
+//   Client -> server:
+//     {type:"join", name, skin, cons, team?, resume?}
+//     {type:"settings", mode, aiCount, afkDisabled, allowGod} owner, lobby
+//     {type:"start"} owner, lobby    {type:"rematch"} owner, finished
+//     {type:"input", seq, mx, my, angle, shoot, afk?, god?{inv,ohk,cd}}
+//     {type:"skill", skill:"parry"|"nova"|"warp", angle}
+//     {type:"afk", on}  {type:"god", inv, ohk, cd}  {type:"leave"}
+//   Server -> client:
+//     {type:"welcome", yourId, yourTeam, proto:3, auth:2, ownerId,
+//      resumeToken, mode, aiCount, afkDisabled, allowGod, phase}
+//     {type:"lobby", players, scores, aiCount, mode, afkDisabled,
+//      allowGod, ownerId, phase, auth:2}
+//     {type:"start", seq, obstacles, players, teams, scores,
+//      matchStart, matchEnd, remainMs, mode, afkDisabled, allowGod,
+//      ownerId, auth:2}
+//     {type:"state", tick, serverNow, players, bullets, enemies,
+//      scores, finished, winner, result, remainMs, fx, auth:2, ...}
+//     {type:"error", msgKey, msg, code}  (join rejected etc.)
+//   Root / -> "Neon Overdrive room server OK auth2"
+//
+// Hibernation: no timers run while the room is idle in lobby, so
+// the DO hibernates. Roster/settings/scores are persisted to DO
+// storage on join/settings/start/finish/leave and every 5s during
+// a match; socket attachments carry id/role/token/loadout. On
+// wake the room is rebuilt; a mid-match eviction loses bullets/
+// enemies/cooldowns and restores hp/pos as of the last persist
+// (<=5s stale), then the tick loop resumes. Acceptable, not exact.
 // ============================================================
 
-const MAX_PLAYERS = 6; // host + 5 clients
-// Abuse caps: protect the free daily quota + host CPU. Legit traffic
-// is host state 20Hz / client input 30Hz, so these have burst headroom.
-const MAX_MSG_BYTES = { host: 32768, client: 4096 };
-const RATE = { host: { perSec: 40, burst: 80 }, client: { perSec: 70, burst: 120 } };
-const ALLOWED_TYPES = {
-  host: new Set(["welcome", "lobby", "start", "state", "error"]),
-  client: new Set(["join", "input", "skill", "afk", "god", "leave"])
-};
+import { Sim, CONFIG, sanitizeName, sanitizeSkin, clampCons, newResumeToken, newPlayerId } from "../sim.js";
 
-function randId(prefix) {
-  return prefix + Math.random().toString(36).slice(2, 10) +
-    Date.now().toString(36).slice(-4);
-}
+const MAX_MSG_BYTES = 4096;
+const MAX_SOCKETS = 12;               // pending + joined, anti-flood
+const JOIN_TIMEOUT_MS = 15000;
+const GRACE_MS = 60000;               // reconnect grace
+const TICK_MS = 1000 / CONFIG.TICK_RATE;
+const RATE = {
+  input: { perSec: 40, burst: 60 },   // legit client sends 30Hz
+  other: { perSec: 10, burst: 20 }
+};
+const CLIENT_TYPES = new Set([
+  "join", "settings", "start", "rematch", "input", "skill", "afk", "god", "leave"
+]);
+
+const unref = t => { try { t?.unref?.(); } catch (e) {} return t; };
 
 export class Room {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
-    this._buckets = new Map(); // ws -> {tokens, at}; resets on hibernation (fine)
+    this.sim = new Sim();
+    this._buckets = new Map();     // ws -> {input:{}, other:{}, violations}
+    this._graceTimers = new Map(); // playerId -> timeout
+    this._joinTimers = new Map();  // ws -> timeout
+    this._tickTimer = null;
+    this._finalResend = null;
+    this._everCreated = false;     // a host has claimed this room
+    this.graceMs = GRACE_MS;       // injectable for tests
+    this._persistSeq = 0;
+    // Restore persisted room (hibernation wake / eviction). Guarded
+    // so plain-Node tests with a fake ctx work too.
+    if (ctx?.storage?.get && ctx?.blockConcurrencyWhile) {
+      ctx.blockConcurrencyWhile(async () => {
+        try {
+          const data = await ctx.storage.get("room");
+          if (data && this.sim.restore(data, Date.now())) {
+            this._everCreated = this.sim.humans().length > 0 || !!this.sim.ownerId;
+            this._reconcileSocketsAfterRestore();
+          }
+        } catch (e) { /* fresh room */ }
+      });
+    }
   }
 
-  _allowRate(ws, role) {
-    const cfg = RATE[role] || RATE.client;
+  // After restore, sockets that survived hibernation are connected;
+  // roster humans without a socket are in reconnect grace.
+  _reconcileSocketsAfterRestore() {
     const now = Date.now();
-    let b = this._buckets.get(ws);
-    if (!b) { b = { tokens: cfg.burst, at: now }; this._buckets.set(ws, b); }
-    b.tokens = Math.min(cfg.burst, b.tokens + ((now - b.at) / 1000) * cfg.perSec);
-    b.at = now;
-    if (b.tokens < 1) return false;
-    b.tokens -= 1;
-    return true;
+    const liveIds = new Set();
+    for (const ws of this.sockets()) {
+      const m = this.meta(ws);
+      if (m.joined && m.id && this.sim.players.has(m.id)) liveIds.add(m.id);
+    }
+    for (const p of this.sim.humans()) {
+      p.connected = liveIds.has(p.id);
+      if (!p.connected) {
+        p.disconnectedAt = now;
+        this._armGrace(p.id);
+      }
+    }
+    if (this.sim.ownerId && !this.sim.players.get(this.sim.ownerId)?.connected) {
+      const anyConnected = this.sim.humans().some(p => p.connected);
+      if (anyConnected) this.sim._transferOwner();
+    }
+    if (this.sim.phase === "active") this._startTickLoop();
   }
 
-  sockets() {
-    return this.ctx.getWebSockets();
+  sockets() { return this.ctx.getWebSockets(); }
+  meta(ws) { try { return ws.deserializeAttachment() || {}; } catch (e) { return {}; } }
+  send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch (e) {} }
+  broadcast(obj) {
+    const s = JSON.stringify(obj);
+    for (const ws of this.sockets()) {
+      if (this.meta(ws).joined) { try { ws.send(s); } catch (e) {} }
+    }
+  }
+  broadcastLobby() {
+    // Keep attachments truthful (owner flag) for hibernation wake.
+    for (const ws of this.sockets()) {
+      const m = this.meta(ws);
+      if (m.joined && m.id) {
+        const p = this.sim.players.get(m.id);
+        if (p) {
+          try {
+            ws.serializeAttachment({ ...m, name: p.name, skin: p.skin,
+              cons: p.cons, team: p.team, owner: p.id === this.sim.ownerId });
+          } catch (e) {}
+        }
+      }
+    }
+    this.broadcast(this.sim.lobbyMessage(Date.now()));
   }
 
-  meta(ws) {
-    return ws.deserializeAttachment() || {};
+  _persist() {
+    if (!this.ctx?.storage?.put) return;
+    const seq = ++this._persistSeq;
+    const data = this.sim.serialize();
+    Promise.resolve(this.ctx.storage.put("room", data)).catch(() => {});
+    void seq;
   }
-
-  hostSocket() {
-    return this.sockets().find(ws => this.meta(ws).role === "host") || null;
-  }
-
-  clientSockets() {
-    return this.sockets().filter(ws => this.meta(ws).role === "client");
-  }
-
-  send(ws, obj) {
-    try { ws.send(JSON.stringify(obj)); } catch (e) {}
-  }
-
-  fail(ws, code) {
-    this.send(ws, { type: "__error", code });
-    try { ws.close(4000, code); } catch (e) {}
+  _persistClear() {
+    if (!this.ctx?.storage?.delete) return;
+    Promise.resolve(this.ctx.storage.delete("room")).catch(() => {});
   }
 
   async fetch(request) {
@@ -85,98 +157,391 @@ export class Room {
     }
     const url = new URL(request.url);
     const role = url.searchParams.get("role") === "host" ? "host" : "client";
+    const resume = url.searchParams.get("resume") || null;
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    this.handleConnect(server, role);
+    this.handleConnect(server, role, resume);
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  _playerByToken(token) {
+    if (!token || typeof token !== "string" || token.length > 128) return null;
+    for (const p of this.sim.humans()) {
+      if (p.resumeToken && p.resumeToken === token) return p;
+    }
+    return null;
+  }
+
+  _fail(ws, code) {
+    this.send(ws, { type: "__error", code, auth: 2 });
+    try { ws.close(4000, code); } catch (e) {}
+  }
+
   // Split out from fetch() so tests can drive it with fake sockets.
-  handleConnect(ws, role) {
-    // Accept first: Cloudflare requires accept before send/close,
-    // otherwise __error may never reach the client. Unattached
-    // sockets are not counted by hostSocket()/clientSockets().
-    this.ctx.acceptWebSocket(ws);
-    const host = this.hostSocket();
-    if (role === "host" && host) return this.fail(ws, "code-taken");
-    if (role === "client" && !host) return this.fail(ws, "room-not-found");
-    if (role === "client" && this.clientSockets().length >= MAX_PLAYERS - 1) {
-      return this.fail(ws, "room-full");
+  handleConnect(ws, role, resume) {
+    this.ctx.acceptWebSocket(ws); // accept first so __error can be sent
+    if (this.sockets().length > MAX_SOCKETS) return this._fail(ws, "room-full");
+    const resumePlayer = this._playerByToken(resume);
+    if (role === "host") {
+      const ownerTaken = this._everCreated &&
+        (this.sim.ownerId || this.sim.humans().length > 0);
+      const isOwnerResume = resumePlayer && resumePlayer.id === this.sim.ownerId;
+      if (ownerTaken && !isOwnerResume) return this._fail(ws, "code-taken");
+    } else {
+      if (!this._everCreated && !resumePlayer) return this._fail(ws, "room-not-found");
     }
-    const id = randId(role === "host" ? "host-" : "c-");
-    ws.serializeAttachment({ id, role });
-    const hostId = role === "host" ? id : this.meta(host).id;
-    this.send(ws, { type: "__welcome", yourId: id, role, hostId });
-    if (role === "client" && host) {
-      this.send(host, { type: "__peer_join", from: id });
+    const id = newPlayerId(role === "host" ? "host-" : "c-");
+    const token = newResumeToken();
+    // Host claim reserves ownership immediately (before join), so a
+    // client who joins first does not steal the room.
+    if (role === "host" && !resumePlayer) {
+      this._everCreated = true;
+      if (!this.sim.ownerId) this.sim.ownerId = id;
     }
+    ws.serializeAttachment({ id, role, token, joined: false, resume: resume || null });
+    this.send(ws, {
+      type: "__welcome", yourId: id, role,
+      ownerId: this.sim.ownerId, hostId: this.sim.ownerId,
+      auth: 2, resumeToken: token
+    });
+    const timer = unref(setTimeout(() => {
+      this._joinTimers.delete(ws);
+      if (!this.meta(ws).joined) {
+        try { ws.close(4003, "join-timeout"); } catch (e) {}
+        this._onSocketGone(ws);
+      }
+    }, JOIN_TIMEOUT_MS));
+    this._joinTimers.set(ws, timer);
+  }
+
+  _allowRate(ws, kind) {
+    const cfg = RATE[kind];
+    const now = Date.now();
+    let b = this._buckets.get(ws);
+    if (!b) {
+      b = { input: { tokens: RATE.input.burst, at: now },
+            other: { tokens: RATE.other.burst, at: now }, violations: 0 };
+      this._buckets.set(ws, b);
+    }
+    const bucket = b[kind];
+    bucket.tokens = Math.min(cfg.burst, bucket.tokens + ((now - bucket.at) / 1000) * cfg.perSec);
+    bucket.at = now;
+    if (bucket.tokens < 1) return false;
+    bucket.tokens -= 1;
+    return true;
+  }
+
+  _violate(ws) {
+    const b = this._buckets.get(ws);
+    if (b && ++b.violations >= 20) {
+      try { ws.close(4008, "protocol-violations"); } catch (e) {}
+      this._onSocketGone(ws);
+      return true;
+    }
+    return false;
   }
 
   webSocketMessage(ws, message) {
     const me = this.meta(ws);
     if (!me.id || me.closed) return;
     const size = typeof message === "string" ? message.length : (message?.byteLength || 0);
-    if (size > (MAX_MSG_BYTES[me.role] || MAX_MSG_BYTES.client)) {
+    if (size > MAX_MSG_BYTES) {
       try { ws.close(4009, "message-too-large"); } catch (e) {}
-      return;
-    }
-    if (!this._allowRate(ws, me.role)) {
-      try { ws.close(4008, "rate-limit"); } catch (e) {}
+      this._onSocketGone(ws);
       return;
     }
     let msg;
-    try { msg = JSON.parse(message); } catch (e) { return; }
-    if (!msg || typeof msg !== "object") return;
-    if (me.role === "host" && msg.type === "__kick" && msg.to) {
-      // Host rejected this client (in-match / room full): really
-      // disconnect it so it stops occupying a slot / receiving.
-      this.clientSockets().filter(c => this.meta(c).id === msg.to)
-        .forEach(c => { try { c.close(4002, "kicked"); } catch (e) {} });
+    try { msg = JSON.parse(message); } catch (e) { this._violate(ws); return; }
+    if (!msg || typeof msg !== "object" || Array.isArray(msg)) { this._violate(ws); return; }
+    if (!CLIENT_TYPES.has(msg.type)) { this._violate(ws); return; }
+    const kind = msg.type === "input" ? "input" : "other";
+    if (!this._allowRate(ws, kind)) {
+      try { ws.close(4008, "rate-limit"); } catch (e) {}
+      this._onSocketGone(ws);
       return;
     }
-    if (!("data" in msg)) return;
-    const dtype = msg.data && typeof msg.data === "object" ? msg.data.type : null;
-    if (!ALLOWED_TYPES[me.role]?.has(dtype)) return; // drop junk/amplification types
-    if (me.role === "host") {
-      const targets = msg.to
-        ? this.clientSockets().filter(c => this.meta(c).id === msg.to)
-        : this.clientSockets();
-      targets.forEach(c => this.send(c, { from: me.id, data: msg.data }));
-    } else {
-      const host = this.hostSocket();
-      if (host) this.send(host, { from: me.id, data: msg.data });
+    const now = Date.now();
+    switch (msg.type) {
+      case "join": this._handleJoin(ws, me, msg, now); break;
+      case "leave": this._handleLeave(ws, me); break;
+      case "settings":
+        if (me.joined && this.sim.setSettings(me.id, msg)) {
+          this.broadcastLobby(); this._persist();
+        }
+        break;
+      case "start":
+      case "rematch": {
+        if (!me.joined) break;
+        if (msg.type === "rematch" && this.sim.phase !== "finished") break;
+        const startMsg = this.sim.startMatch(me.id, now);
+        if (startMsg) {
+          this.broadcast(startMsg);
+          this.broadcast(this.sim.stateMessage(now));
+          this._startTickLoop();
+          this._persist();
+        }
+        break;
+      }
+      case "input":
+        if (me.joined) this.sim.applyInput(me.id, msg, now);
+        break;
+      case "skill":
+        if (me.joined && (msg.skill === "parry" || msg.skill === "nova" || msg.skill === "warp")) {
+          this.sim.applySkill(me.id, msg.skill,
+            Number.isFinite(msg.angle) ? msg.angle : undefined, now);
+        }
+        break;
+      case "afk": {
+        if (!me.joined) break;
+        const p = this.sim.players.get(me.id);
+        const before = p?.afk;
+        this.sim.setAfk(me.id, msg.on);
+        if (p && p.afk !== before) this.broadcastLobby(); // no spam amplification
+        break;
+      }
+      case "god": {
+        if (!me.joined) break;
+        const p = this.sim.players.get(me.id);
+        const before = p ? `${p.godInv}/${p.godOhk}/${p.godCd}` : "";
+        this.sim.setGod(me.id, msg);
+        if (p && `${p.godInv}/${p.godOhk}/${p.godCd}` !== before) this.broadcastLobby();
+        break;
+      }
     }
   }
 
-  webSocketClose(ws) {
+  _handleJoin(ws, me, msg, now) {
+    // Duplicate join on the same socket: idempotent resync.
+    if (me.joined && this.sim.players.has(me.id)) {
+      const p = this.sim.players.get(me.id);
+      this._sendWelcome(ws, p);
+      this.send(ws, this.sim.lobbyMessage(now));
+      if (this.sim.phase === "active") {
+        this.send(ws, this.sim.startMessage(now));
+        this.send(ws, this.sim.stateMessage(now));
+      }
+      return;
+    }
+    const resumeToken = (typeof msg.resume === "string" && msg.resume) || me.resume || null;
+    const existing = this._playerByToken(resumeToken);
+    if (existing) {
+      // Rebind: same id/team/HP/K-D. Close any duplicate old socket.
+      for (const other of this.sockets()) {
+        if (other !== ws && this.meta(other).id === existing.id && this.meta(other).joined) {
+          try { other.serializeAttachment({ ...this.meta(other), closed: true }); } catch (e) {}
+          try { other.close(4006, "replaced"); } catch (e) {}
+        }
+      }
+      this._clearGrace(existing.id);
+      existing.connected = true;
+      existing.disconnectedAt = 0;
+      existing.afk = false; // present again; client may re-enable
+      existing.name = sanitizeName(msg.name ?? existing.name);
+      if (this.sim.phase !== "active") {
+        // Loadout may change between matches, never mid-match.
+        existing.skin = sanitizeSkin(msg.skin ?? existing.skin);
+        existing.cons = clampCons(msg.cons ?? existing.cons);
+        this.sim._applyLoadout(existing);
+      }
+      this.sim.clearInput(existing.id);
+      this._bindSocket(ws, me, existing);
+      this._sendWelcome(ws, existing);
+      this.broadcastLobby();
+      if (this.sim.phase === "active") {
+        this.send(ws, this.sim.startMessage(now));
+        this.send(ws, this.sim.stateMessage(now));
+      }
+      this._persist();
+      return;
+    }
+    // Fresh join.
+    const p = this.sim.addHuman({
+      id: me.id, name: msg.name, skin: msg.skin, cons: msg.cons,
+      teamPref: msg.team, resumeToken: me.token
+    });
+    if (p.error) {
+      const code = p.error;
+      this.send(ws, {
+        type: "error", code, auth: 2,
+        msgKey: code === "room-full" ? "mp_room_full" : code,
+        msg: code === "mp_in_match" ? "Match in progress" : "Room is full"
+      });
+      try { ws.close(4002, code); } catch (e) {}
+      this._onSocketGone(ws, { skipGrace: true });
+      return;
+    }
+    this._bindSocket(ws, me, p);
+    this._sendWelcome(ws, p);
+    this.broadcastLobby();
+    this._persist();
+  }
+
+  _bindSocket(ws, me, p) {
+    const timer = this._joinTimers.get(ws);
+    if (timer) { clearTimeout(timer); this._joinTimers.delete(ws); }
+    ws.serializeAttachment({
+      id: p.id, role: me.role, token: p.resumeToken, joined: true,
+      name: p.name, skin: p.skin, cons: p.cons, team: p.team,
+      owner: p.id === this.sim.ownerId
+    });
+  }
+
+  _sendWelcome(ws, p) {
+    this.send(ws, {
+      type: "welcome", yourId: p.id, yourTeam: p.team,
+      proto: 3, auth: 2, ownerId: this.sim.ownerId,
+      resumeToken: p.resumeToken,
+      mode: this.sim.mode, aiCount: this.sim.aiCount,
+      botsEnabled: this.sim.aiCount !== 0,
+      afkDisabled: this.sim.afkDisabled, allowGod: this.sim.allowGod,
+      phase: this.sim.phase
+    });
+  }
+
+  _handleLeave(ws, me) {
+    if (me.joined) {
+      this._clearGrace(me.id);
+      this.sim.removePlayer(me.id); // transfers ownership if needed
+      try { ws.serializeAttachment({ ...me, joined: false, closed: true }); } catch (e) {}
+      this._afterRosterChange();
+    }
+    try { ws.close(1000, "leave"); } catch (e) {}
+  }
+
+  webSocketClose(ws) { this._onSocketGone(ws); }
+  webSocketError(ws) { this._onSocketGone(ws); }
+
+  // Socket disconnected (or was closed by us). Joined humans enter
+  // 60s reconnect grace; the match keeps running without them.
+  _onSocketGone(ws, opts = {}) {
     const me = this.meta(ws);
     this._buckets.delete(ws);
-    if (me.closed) return; // error+close must not double-notify
+    const jt = this._joinTimers.get(ws);
+    if (jt) { clearTimeout(jt); this._joinTimers.delete(ws); }
+    if (!me.id || me.closed) return;
     try { ws.serializeAttachment({ ...me, closed: true }); } catch (e) {}
-    if (me.role === "host") {
-      // Host left: match is over for everyone.
-      this.clientSockets().forEach(c => {
-        this.send(c, { type: "__host_left" });
-        try { c.close(4001, "host-left"); } catch (e) {}
-      });
-    } else if (me.role === "client") {
-      const host = this.hostSocket();
-      if (host) this.send(host, { type: "__peer_close", from: me.id });
+    if (!me.joined) {
+      // Pending host claim abandoned before anyone joined: free room.
+      if (me.role === "host" && this.sim.ownerId === me.id &&
+          this.sim.humans().length === 0) {
+        this.sim.ownerId = null;
+        this._everCreated = false;
+        this._persistClear();
+      } else if (me.role === "host" && this.sim.ownerId === me.id) {
+        this.sim._transferOwner();
+        this.broadcastLobby();
+      }
+      return;
+    }
+    const p = this.sim.players.get(me.id);
+    if (!p) return;
+    // A replaced duplicate socket must not disconnect the new one.
+    const stillLive = this.sockets().some(s =>
+      s !== ws && this.meta(s).joined && this.meta(s).id === me.id && !this.meta(s).closed);
+    if (stillLive) return;
+    p.connected = false;
+    p.disconnectedAt = Date.now();
+    this.sim.clearInput(me.id);
+    if (!this.sim.afkDisabled) p.afk = true; // AFK brain during grace
+    // Owner disconnect: hand over at once if someone is connected;
+    // otherwise ownership waits with the grace slot for resume.
+    if (this.sim.ownerId === me.id &&
+        this.sim.humans().some(h => h.connected)) {
+      this.sim._transferOwner();
+    }
+    if (opts.skipGrace) {
+      this.sim.removePlayer(me.id);
+    } else {
+      this._armGrace(me.id);
+    }
+    this._afterRosterChange();
+  }
+
+  _armGrace(playerId) {
+    this._clearGrace(playerId);
+    const timer = unref(setTimeout(() => {
+      this._graceTimers.delete(playerId);
+      const p = this.sim.players.get(playerId);
+      if (p && !p.connected) {
+        this.sim.removePlayer(playerId);
+        this._afterRosterChange();
+      }
+    }, this.graceMs));
+    this._graceTimers.set(playerId, timer);
+  }
+  _clearGrace(playerId) {
+    const t = this._graceTimers.get(playerId);
+    if (t) { clearTimeout(t); this._graceTimers.delete(playerId); }
+  }
+
+  // After any roster change: broadcast, and clean up an empty room.
+  _afterRosterChange() {
+    if (this.sim.humans().length === 0) {
+      this._resetRoom();
+      return;
+    }
+    this.broadcastLobby();
+    this._persist();
+  }
+
+  _resetRoom() {
+    this._stopTickLoop();
+    for (const t of this._graceTimers.values()) clearTimeout(t);
+    this._graceTimers.clear();
+    if (this._finalResend) { clearTimeout(this._finalResend); this._finalResend = null; }
+    const durationMs = this.sim.durationMs;
+    this.sim = new Sim({ durationMs });
+    this._everCreated = false;
+    this._persistClear();
+  }
+
+  _startTickLoop() {
+    if (this._tickTimer) return;
+    this._tickTimer = unref(setInterval(() => this._tickOnce(Date.now()), TICK_MS));
+  }
+  _stopTickLoop() {
+    if (this._tickTimer) { clearInterval(this._tickTimer); this._tickTimer = null; }
+  }
+
+  _tickOnce(now) {
+    if (this.sim.phase !== "active") { this._stopTickLoop(); return; }
+    this.sim.tick(now);
+    this.broadcast(this.sim.stateMessage(now));
+    if (this.sim.tickCount % 100 === 0) this._persist(); // ~5s
+    if (this.sim.phase === "finished") {
+      this._stopTickLoop();
+      this._persist();
+      // One resend so a single lost frame cannot strand a client
+      // at 0:00 (clients dedupe via finished flag).
+      const startSeq = this.sim.startSeq;
+      this._finalResend = unref(setTimeout(() => {
+        this._finalResend = null;
+        if (this.sim.phase === "finished" && this.sim.startSeq === startSeq) {
+          this.broadcast(this.sim.stateMessage(Date.now()));
+          this.broadcastLobby();
+        }
+      }, 1000));
     }
   }
 
-  webSocketError(ws) {
-    this.webSocketClose(ws);
+  // Test/shutdown helper: clear every timer this room owns.
+  dispose() {
+    this._stopTickLoop();
+    for (const t of this._graceTimers.values()) clearTimeout(t);
+    this._graceTimers.clear();
+    for (const t of this._joinTimers.values()) clearTimeout(t);
+    this._joinTimers.clear();
+    if (this._finalResend) clearTimeout(this._finalResend);
   }
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const match = url.pathname.match(/^\/room\/([A-Za-z0-9]{4,10})$/);
-    if (url.pathname === "/") {
-      return new Response("Neon Overdrive room server OK", { status: 200 });
+    if (url.pathname === "/" || url.pathname === "/health") {
+      return new Response("Neon Overdrive room server OK auth2", { status: 200 });
     }
+    const match = url.pathname.match(/^\/room\/([A-Za-z0-9]{4,10})$/);
     if (!match) return new Response("not found", { status: 404 });
     const code = match[1].toUpperCase();
     const id = env.ROOMS.idFromName(code);

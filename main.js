@@ -97,7 +97,7 @@ function gameLoop(time) {
       _simLastAt = nowMs; _simAcc = 0;
       MP.stepLocal();
       MP.draw();
-      if (!MP.isHost) MP.updateMPHud();
+      if (!MP._simulates()) MP.updateMPHud();
       return;
     }
 
