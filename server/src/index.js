@@ -18,7 +18,8 @@
 //     {type:"__error", code:"code-taken"|"room-not-found"|"room-full"}
 //   Client -> server:
 //     {type:"join", name, skin, cons, team?, resume?} (legacy diy ignored)
-//     {type:"settings", mode, aiCount, afkDisabled, allowGod} owner, lobby
+//     {type:"settings", mode, aiCount, afkDisabled, allowGod,
+//      mapId} owner, lobby (mapId allowlisted server-side)
 //     {type:"ready", on} lobby   {type:"start"} owner+lobby+all ready
 //     {type:"rematch"} owner, finished -> reopen lobby (ready again)
 //     {type:"input", seq, mx, my, angle, shoot, afk?, god?{inv,ohk,cd}}
@@ -26,14 +27,15 @@
 //     {type:"afk", on}  {type:"god", inv, ohk, cd}  {type:"leave"}
 //   Server -> client:
 //     {type:"welcome", yourId, yourTeam, proto:3, auth:2, ownerId,
-//      resumeToken, mode, aiCount, afkDisabled, allowGod, phase}
-//     {type:"lobby", players, scores, aiCount, mode, afkDisabled,
-//      allowGod, ownerId, phase, auth:2}
+//      resumeToken, mode, mapId, aiCount, afkDisabled, allowGod, phase}
+//     {type:"lobby", players, scores, aiCount, mode, mapId,
+//      afkDisabled, allowGod, ownerId, phase, auth:2}
 //     {type:"start", seq, obstacles, players, teams, scores,
-//      matchStart, matchEnd, remainMs, mode, afkDisabled, allowGod,
-//      ownerId, auth:2}
+//      matchStart, matchEnd, remainMs, mode, mapId, mech, ev,
+//      afkDisabled, allowGod, ownerId, auth:2}
 //     {type:"state", tick, serverNow, players, bullets, enemies,
-//      scores, finished, winner, result, remainMs, fx, auth:2, ...}
+//      scores, finished, winner, result, remainMs, fx, mapId,
+//      mech (barrel tiers base-4), ev (event compact), auth:2, ...}
 //     {type:"error", msgKey, msg, code}  (join rejected etc.)
 //   Root / -> "Neon Overdrive room server OK auth2-60hz-screenshotfix1"
 //   CLIENT_TYPES is an allowlist: unknown/build types are protocol
@@ -431,7 +433,7 @@ export class Room {
       type: "welcome", yourId: p.id, yourTeam: p.team,
       proto: 3, auth: 2, hz: CONFIG.TICK_RATE, ownerId: this.sim.ownerId,
       resumeToken: p.resumeToken,
-      mode: this.sim.mode, aiCount: this.sim.aiCount,
+      mode: this.sim.mode, mapId: this.sim.mapId, aiCount: this.sim.aiCount,
       botsEnabled: this.sim.aiCount !== 0,
       afkDisabled: this.sim.afkDisabled, allowGod: this.sim.allowGod,
       phase: this.sim.phase

@@ -23,8 +23,17 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261213-glowoff1') && read("sw.js").includes('20261213-glowoff1'),
+assert.ok(html.includes('20261213-mega1') && read("sw.js").includes('20261213-mega1'),
   "VERSION bumped in index + sw");
+// Mega update markers: maps, fake RT, events, UI overhaul.
+for (const [f, marks] of Object.entries({
+  "data.js": ["neon-city","void-rift","solar-forge","MAPS"],
+  "engine-render.js": ["NeonRender","beginWorld","lighting"],
+  "engine.js": ["activeEvent","synerg"],
+  "multiplayer.js": ["_decodeMechEv","barrelTiers","NeonRender"],
+  "index.html": ["play-primary","menu-tabbar","quick-tile"],
+  "save.js": ["mapId","haptics"],
+})) for (const m of marks) assert.ok(read(f).includes(m), `${f} missing mega marker ${m}`);
 // Glow default OFF: body class, CSS override, toggle label/note.
 assert.ok(html.includes('<body data-state="MENU" class="no-glow">'), "body no-glow default");
 assert.ok(html.includes("body.no-glow *") && html.includes("text-shadow:none!important")

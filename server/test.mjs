@@ -578,7 +578,8 @@ test("60Hz: rates, speed equivalence, spawn/periodic/burn scaling", () => {
   assert.equal(state.hz, 60);
   assert.equal(state.compact, 1);
   const entry = state.players.find(e => e[0] === "a");
-  assert.equal(entry.length, 17);
+  assert.equal(entry.length, 18, "17 legacy fields + synergyMask appended");
+  assert.equal(entry[17], 0, "vanguard C0 has no synergy");
   assert.equal(entry[13], 0, "vanguard skin index");
   assert.equal(entry[15], 0, "red team flag");
   assert.ok(JSON.stringify(state).length < 1200, "compact snapshot small");
@@ -740,7 +741,8 @@ test("trajectory: anchor + perpendicular sine, vx/vy = actual displacement", () 
 
 test("bullet TTL: identity ttl expires main bullets", () => {
   const { sim, a, b } = duel({ skinA: "emerald" }); // ttl 115
-  sim.obstacles = []; place(a, 500, 1800, 0); place(b, 3300, 1800, Math.PI);
+  sim.obstacles = []; sim.barrels = []; // barrel at 1000,1800 would absorb it
+  place(a, 500, 1800, 0); place(b, 3300, 1800, Math.PI);
   sim.now = 1000;
   sim._spawnBullet("a", a);
   const bullet = sim.bullets.find(x => x.kind === "main");
@@ -869,7 +871,7 @@ test("state bullets: ownerIdx + kindCode appended, old fields unchanged", () => 
   const { sim, a, b, now } = duel({ skinA: "gold", consA: 6 });
   sim.obstacles = []; place(a, 1000, 1800, 0); place(b, 1400, 1800, Math.PI);
   sim.now = now;
-  a.shotCount = 2; // next shot is #3 -> drone wingmen fire too
+  a.shotCount = 3; // next shot #4 -> drones fire (escort-link: every 2nd)
   sim._spawnBullet("a", a);
   assert.ok(sim.bullets.some(x => x.kind === "main"));
   assert.ok(sim.bullets.some(x => x.kind === "drone"));
@@ -941,4 +943,275 @@ test("room: legacy diy ignored, ready protocol, build types rejected", () => {
   assert.equal(host.closedWith, null);
   assert.equal(room.sim.phase, "lobby");
   room.dispose();
+});
+
+// ---------- mega-update: maps / mechanisms / events / synergies ----------
+import { MAPS, MAP_IDS, MECH, EVENT_DEFS, SYNERGIES, normalizeMapId,
+  buildCountsForFx, synergyMaskForFx } from "./sim.js";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+test("maps: 3 authored layouts, symmetric, spawn/mech clear", () => {
+  assert.deepEqual(MAP_IDS.sort(), ["neon-city", "solar-forge", "void-rift"]);
+  assert.equal(normalizeMapId("void-rift"), "void-rift");
+  assert.equal(normalizeMapId("hacked"), "neon-city", "allowlist fallback");
+  assert.equal(normalizeMapId(42), "neon-city");
+  for (const id of MAP_IDS) {
+    const m = MAPS[id];
+    assert.ok(m.theme.accent && m.theme.bg, id + " theme");
+    assert.ok(m.barrels.length >= 6 && m.barrels.length <= 16, id + " barrels packable");
+    assert.ok(m.portals.length >= 2 && m.portals.length % 2 === 0, id + " portal pairs");
+    for (const p of m.portals) assert.ok(m.portals[p.to], id + " portal target exists");
+    assert.ok(m.boosts.length >= 2, id + " boost pads");
+    assert.ok(m.wells.length >= 1, id + " gravity wells");
+    const spawns = [[400,1640],[400,1800],[400,1960],[3200,1640],[3200,1800],[3200,1960]];
+    for (const [x, y] of spawns) {
+      for (const o of m.obstacles) {
+        assert.ok(Math.hypot(x - o.x, y - o.y) > o.r + 60, `${id} spawn clear`);
+      }
+    }
+    for (const mech of [...m.barrels, ...m.portals, ...m.boosts]) {
+      for (const o of m.obstacles) {
+        assert.ok(Math.hypot(mech.x - o.x, mech.y - o.y) > o.r + 20,
+          `${id} mech not inside obstacle`);
+      }
+    }
+    // 180-degree symmetry of obstacles.
+    const keys = new Set(m.obstacles.map(o => `${o.x},${o.y},${o.r}`));
+    for (const o of m.obstacles) {
+      assert.ok(keys.has(`${3600 - o.x},${3600 - o.y},${o.r}`), id + " symmetric");
+    }
+  }
+  assert.ok(MAPS["void-rift"].wells.length > MAPS["neon-city"].wells.length);
+  assert.ok(MAPS["solar-forge"].barrels.length > MAPS["neon-city"].barrels.length);
+  assert.ok(MAPS["solar-forge"].obstacles.length < MAPS["neon-city"].obstacles.length);
+});
+
+test("mapId: host settings sync, guest follows, ready resets, snapshot carries it", () => {
+  const sim = makeSim();
+  const a = sim.addHuman({ id: "a", name: "A", skin: "vanguard", cons: 0 });
+  const b = sim.addHuman({ id: "b", name: "B", skin: "vanguard", cons: 0 });
+  assert.equal(sim.lobbyMessage(0).mapId, "neon-city");
+  sim.setReady("a", true); sim.setReady("b", true);
+  // Non-owner cannot change the map.
+  assert.equal(sim.setSettings("b", { mapId: "void-rift" }), false);
+  assert.equal(sim.mapId, "neon-city");
+  assert.equal(sim.setSettings("a", { mapId: "void-rift", aiCount: 0, mode: "pvp" }), true);
+  assert.equal(sim.mapId, "void-rift");
+  assert.equal(a.ready, false, "map change resets ready");
+  assert.equal(sim.lobbyMessage(0).mapId, "void-rift");
+  // Forged map id falls back, never trusted.
+  sim.setSettings("a", { mapId: "../../etc" });
+  assert.equal(sim.mapId, "neon-city");
+  sim.setSettings("a", { mapId: "solar-forge" });
+  sim.setReady("a", true); sim.setReady("b", true);
+  const start = sim.startMatch("a", 1000);
+  assert.equal(start.mapId, "solar-forge");
+  assert.equal(start.obstacles.length, MAPS["solar-forge"].obstacles.length);
+  const state = sim.stateMessage(1000);
+  assert.equal(state.mapId, "solar-forge");
+  assert.equal(typeof state.mech, "number");
+  assert.equal(state.ev, null, "no event at match start");
+  // Serialize/restore keeps the map + authored obstacles.
+  const restored = makeSim();
+  assert.ok(restored.restore(sim.serialize(), 2000));
+  assert.equal(restored.mapId, "solar-forge");
+  assert.equal(restored.obstacles.length, MAPS["solar-forge"].obstacles.length);
+});
+
+test("mechanisms: barrel explode/respawn, portal pair+cooldown, boost, well pull", () => {
+  const { sim, a, b } = duel();
+  sim.rng = noCrit;
+  // Barrel: shoot the neon-city barrel at 1000,1800 from the west.
+  place(a, 820, 1800, 0); place(b, 3200, 600, Math.PI);
+  const barrel = sim.barrels[0];
+  assert.deepEqual([barrel.x, barrel.y], [1000, 1800]);
+  sim.now = 1000;
+  sim._damageBarrel(barrel, MECH.BARREL_HP, "a", "red");
+  assert.equal(barrel.alive, false);
+  assert.equal(sim._mechWire() % 4, 0, "tier 0 packed for dead barrel");
+  const fxKinds = sim.stateMessage(1000).fx.map(f => f[0]);
+  assert.ok(fxKinds.includes("barrel"), "barrel fx emitted");
+  // AOE hurt a bystander next to it.
+  place(b, 1060, 1800, Math.PI);
+  barrel.alive = true; barrel.hp = MECH.BARREL_HP;
+  const hp0 = b.hp;
+  sim._damageBarrel(barrel, 999, "a", "red");
+  assert.ok(b.hp < hp0, "barrel AOE damages players");
+  // Respawn after the timer.
+  sim.tick(1000 + MECH.BARREL_RESPAWN_TICKS * 1000 / 60 + 100);
+  assert.equal(barrel.alive, true, "barrel respawned");
+  // Portal: step into 520,520 -> exit at paired 3080,3080.
+  place(a, 520, 520, 0); a.portalCdUntil = 0;
+  sim._mechStep(sim.now);
+  assert.ok(Math.hypot(a.x - 3080, a.y - 3080) < 120, `teleported to ${a.x},${a.y}`);
+  const px = a.x, py = a.y;
+  sim._mechStep(sim.now); // cooldown: no bounce back
+  assert.ok(Math.hypot(a.x - px, a.y - py) < 30, "portal cooldown prevents loop");
+  // Boost pad at 1550,1800 pushes east.
+  place(a, 1550, 1800, 0); a.boostUntil = 0; a.portalCdUntil = sim.now + 99999;
+  const bx = a.x;
+  sim._mechStep(sim.now);
+  assert.ok(a.x > bx + 3, "boost pad surges east");
+  // Gravity well at map centre pulls a nearby player in.
+  place(a, 1800, 2050, 0); a.boostUntil = 0;
+  const wy = a.y;
+  sim._mechStep(sim.now);
+  assert.ok(a.y < wy, "well pulls toward centre");
+});
+
+test("events: schedule, meteor telegraph+impact, chest pickup, coin2x bonus, elite", () => {
+  const { sim, a, b } = duel({ mode: "classic" });
+  sim.rng = seeded(3);
+  place(a, 1800, 1800, 0); place(b, 3200, 600, Math.PI);
+  // Meteor: forced start, telegraph in wire, impact damages.
+  sim.now = 1000;
+  const ev = sim._startEvent(1000, "meteor");
+  assert.equal(ev.type, "meteor");
+  let now = ticks(sim, 1000, 40);
+  const wire = sim._eventWire(now);
+  assert.equal(wire[0], 0, "meteor code 0");
+  assert.ok(Array.isArray(wire[4]), "telegraphs in aux");
+  a.hp = a.maxHp;
+  ev.strikes = [{ x: a.x, y: a.y, at: now }];
+  sim._eventStep(now);
+  assert.ok(a.hp < a.maxHp, "meteor impact damages player in ring");
+  sim._endEvent();
+  // Chest: pickup heals + scores a point.
+  const chest = sim._startEvent(now, "chest");
+  a.hp = 40;
+  place(a, chest.x, chest.y, 0);
+  const score0 = sim.scores.red;
+  sim._eventStep(now);
+  assert.equal(a.hp, 80, "chest heals 40");
+  assert.equal(sim.scores.red, score0 + 1, "chest scores a point");
+  assert.equal(sim.event, null, "chest ends on pickup");
+  // Coin2x: kill scores double.
+  sim._startEvent(now, "coin2x");
+  const s0 = sim.scores.red, k0 = a.kills;
+  sim._creditKill("red", "a");
+  assert.equal(sim.scores.red, s0 + 2, "double-coin bonus point");
+  assert.equal(a.kills, k0 + 1, "kills stat stays single");
+  sim._endEvent();
+  // Elite raid spawns flagged elites; wire aux counts them.
+  sim._startEvent(now, "elite");
+  assert.equal(sim.enemies.filter(e => e.elite).length, 4);
+  assert.equal(sim._eventWire(now)[4], 4);
+  const state = sim.stateMessage(now);
+  assert.ok(state.enemies.some(e => e[6] === 1), "elite flag in snapshot");
+  sim.enemies = sim.enemies.filter(e => !e.elite);
+  sim._eventStep(now);
+  assert.equal(sim.event, null, "elite event ends when cleared");
+  // Black hole pulls players toward its centre.
+  const bh = sim._startEvent(now, "blackhole");
+  place(a, bh.x + 300, bh.y, 0);
+  sim._eventStep(now);
+  assert.ok(a.x < bh.x + 300, "black hole pull");
+  sim._endEvent();
+  // Pure PvP never rolls elite.
+  const pvp = duel({ mode: "pvp" });
+  for (let i = 0; i < 40; i++) {
+    pvp.sim._startEvent(1000 + i);
+    assert.notEqual(pvp.sim.event.type, "elite");
+    pvp.sim._endEvent();
+  }
+});
+
+test("synergies: derived from constellation only, effects applied", () => {
+  assert.equal(SYNERGIES.length, 4);
+  // Reachable combos at the documented constellation levels.
+  const { constellationEffects: fxOf } = { constellationEffects };
+  assert.ok(synergyMaskForFx(fxOf("starlight", 2)) & 1, "starlight C2 pierce-fan");
+  assert.ok(synergyMaskForFx(fxOf("tempest", 2)) & 2, "tempest C2 bounce-lightning");
+  assert.ok(synergyMaskForFx(fxOf("gold", 3)) & 4, "gold C3 escort-link");
+  assert.ok(synergyMaskForFx(fxOf("emerald", 3)) & 8, "emerald C3 vamp-rapid");
+  assert.equal(synergyMaskForFx(fxOf("vanguard", 6)), 0, "vanguard has none");
+  assert.equal(buildCountsForFx(fxOf("starlight", 6)).pierce, 2);
+  // Pierce-fan bullet: +1 pierce, +20% dmg vs no-synergy baseline.
+  const star = duel({ skinA: "starlight", consA: 2 });
+  assert.deepEqual(star.a.synergies, ["pierce-fan"]);
+  star.sim.now = 1000;
+  star.sim._spawnBullet("a", star.a);
+  const sb = star.sim.bullets.find(x => x.kind === "main");
+  assert.equal(sb.pierce0, 3, "C1 pierce + synergy pierce");
+  const plain = duel({ skinA: "starlight", consA: 1 });
+  plain.sim.now = 1000;
+  plain.sim._spawnBullet("a", plain.a);
+  const pb = plain.sim.bullets.find(x => x.kind === "main");
+  assert.equal(pb.pierce0, 2);
+  assert.ok(sb.dmg > pb.dmg * 1.15, "pierce-fan damage up");
+  // Lobby/state expose synergies.
+  const lobby = star.sim.lobbyMessage(1000);
+  assert.deepEqual(lobby.players.find(p => p.id === "a").synergies, ["pierce-fan"]);
+  const entry = star.sim.stateMessage(1000).players.find(e => e[0] === "a");
+  assert.equal(entry[17] & 1, 1, "synergyMask appended to snapshot");
+  // Bounce-lightning bullet carries zap; ricochet arcs.
+  const temp = duel({ skinA: "tempest", consA: 2, mode: "classic" });
+  temp.sim.now = 1000; temp.sim.obstacles = []; temp.sim.barrels = [];
+  place(temp.a, 1000, 1800, 0); place(temp.b, 3200, 600, Math.PI);
+  temp.sim._spawnBullet("a", temp.a);
+  const tb = temp.sim.bullets.find(x => x.kind === "main");
+  assert.equal(tb.zap, true);
+  temp.sim.enemies.push(
+    { x: 1300, y: 1800, hp: 500, maxHp: 500, r: 18, speed: 0, angle: 0, hitCooldown: 0 },
+    { x: 1450, y: 1900, hp: 500, maxHp: 500, r: 18, speed: 0, angle: 0, hitCooldown: 0 });
+  const hpBefore = temp.sim.enemies[1].hp;
+  ticks(temp.sim, 1000, 40);
+  assert.ok(temp.sim.enemies.length < 2 || temp.sim.enemies[1].hp < hpBefore,
+    "ricochet zap damaged the second mob");
+});
+
+test("enemy AI: flank approach, dodge when aimed at, cover retreat", () => {
+  const { sim, a, b } = duel({ mode: "classic" });
+  sim.obstacles = []; sim.barrels = [];
+  place(a, 1800, 1800, 0); place(b, 3200, 600, Math.PI);
+  const mk = (x, y, over = {}) => ({
+    x, y, hp: 500, maxHp: 500, r: 18, speed: 2.8, angle: 0,
+    hitCooldown: 0, slowUntil: 0, burnTick: 0, burnDmg: 0, elite: false,
+    contactDmg: 20, flank: 1, dodgeUntilTick: 0, dodgeCdTick: 0, dodgeDir: 1,
+    retreatUntilTick: 0, retreatCdTick: 0, ...over });
+  // Flank: mob east of player with flank=+1 veers off the direct line.
+  const flanker = mk(2600, 1800);
+  sim.enemies = [flanker];
+  ticks(sim, 1000, 30);
+  assert.ok(Math.abs(flanker.y - 1800) > 25, `flank offset y=${flanker.y}`);
+  assert.ok(flanker.x < 2600, "still closing in");
+  // Dodge: player aims straight at the mob -> sidestep triggers.
+  place(a, 1800, 1800, 0);
+  const dodger = mk(2250, 1800, { flank: 1 });
+  sim.enemies = [dodger];
+  let now = 1000 + 30 * 1000 / 60;
+  for (let i = 0; i < 24 && !(dodger.dodgeCdTick > sim.tickCount); i++) {
+    now += 1000 / 60; sim.tick(now);
+  }
+  assert.ok(dodger.dodgeCdTick > sim.tickCount, "dodge triggered + cooldown set");
+  // Cover: low-HP mob retreats away from the player.
+  const hurt = mk(2150, 1800, { hp: 60, maxHp: 500 });
+  sim.enemies = [hurt];
+  const d0 = Math.hypot(hurt.x - a.x, hurt.y - a.y);
+  ticks(sim, now, 40);
+  const d1 = Math.hypot(hurt.x - a.x, hurt.y - a.y);
+  assert.ok(d1 > d0 + 30, `retreated ${Math.round(d0)} -> ${Math.round(d1)}`);
+});
+
+test("parity: data.js MAPS/MECH/EVENT_DEFS/SYNERGIES mirror sim.js", () => {
+  const src = readFileSync(new URL("../data.js", import.meta.url), "utf8");
+  const sandbox = { console };
+  vm.createContext(sandbox);
+  vm.runInContext(src + `
+    ;globalThis.__x = { MAPS, MECH, EVENT_DEFS, SYNERGIES,
+      synergyMaskForCounts, buildCountsFromUpgrades, normalizeMapId };`, sandbox);
+  const client = sandbox.__x;
+  assert.deepEqual(JSON.parse(JSON.stringify(client.MAPS)),
+    JSON.parse(JSON.stringify(MAPS)), "MAPS identical");
+  assert.deepEqual({ ...client.MECH }, { ...MECH }, "MECH identical");
+  assert.deepEqual(JSON.parse(JSON.stringify(client.EVENT_DEFS)),
+    JSON.parse(JSON.stringify(EVENT_DEFS)), "EVENT_DEFS identical");
+  assert.deepEqual(JSON.parse(JSON.stringify(client.SYNERGIES)),
+    JSON.parse(JSON.stringify(SYNERGIES)), "SYNERGIES identical");
+  // SP pick-3 counts -> same synergy bits.
+  const counts = client.buildCountsFromUpgrades(
+    { multishot: 1, pierce: 2, ricochet: 1, tesla: 1, orbital: 1, drone: 1, vamp: 1, Attack_spd: 3 });
+  assert.equal(client.synergyMaskForCounts(counts), 15, "all four synergies from pick-3");
+  assert.equal(client.normalizeMapId("nope"), "neon-city");
 });

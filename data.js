@@ -125,6 +125,11 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     neon_confirm: "確定", neon_cancel: "取消", neon_ok: "明白", neon_close: "關閉",
     cons_stats_spd: "速度", cons_stats_dmg: "傷害", cons_next: "下一命座", cons_unlock_hint: "抽獎解鎖呢部機體",
     lvl_pending: "仲有升級次數", lvl_stack: "目前疊層", set_auto_pick: "✦ 三選一自動選擇", set_quality: "◈ 畫面清晰度", set_quality_hd: "清晰 HD", set_quality_auto: "平衡 Auto", set_quality_smooth: "流暢", set_quality_note: "平衡 Auto 預設；戰鬥中切換會喺暫停／下一局生效", lvl_auto_pick: "自動選擇", lvl_auto_picked: "系統自動選擇：", section_expand: "展開", section_collapse: "摺疊", set_group_general: "⚙ 一般", set_group_display: "◈ 畫面與方向", set_group_promo: "🎟 特權 / Promo", set_group_advanced: "📡 進階與存檔", set_hot_local: "只用本地", set_hot_custom: "自訂伺服器",
+    map_pick: "🗺️ 戰場地圖", map_neon_city: "霓虹都市", map_void_rift: "虛空裂隙", map_solar_forge: "太陽熔爐",
+    event_meteor: "☄️ 流星雨", event_blackhole: "🕳️ 黑洞", event_coin2x: "🪙 雙倍金幣", event_chest: "🎁 寶箱出現", event_elite: "👹 精英突襲",
+    map_neon_city_d: "均衡掩體 · 中央廣場", map_void_rift_d: "窄巷迷宮 · 重力井密佈", map_solar_forge_d: "開闊戰場 · 加速帶同油桶密佈",
+    map_host_pick: "房主揀地圖", map_guest_follow: "跟隨房主地圖",
+    synergy_unlocked: "✦ 組合技解鎖：", synergy_pierce_fan: "穿透扇射", synergy_bounce_lightning: "彈跳閃電", synergy_escort_link: "護衛聯動", synergy_vamp_rapid: "吸血加速",
 
   },
   en: {
@@ -253,6 +258,11 @@ layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     neon_confirm: "CONFIRM", neon_cancel: "CANCEL", neon_ok: "OK", neon_close: "CLOSE",
     cons_stats_spd: "SPD", cons_stats_dmg: "DMG", cons_next: "NEXT", cons_unlock_hint: "Unlock this hull in gacha",
     lvl_pending: "Upgrades left", lvl_stack: "Current stack", set_auto_pick: "✦ Auto-pick level-up", set_quality: "◈ Display Clarity", set_quality_hd: "HD", set_quality_auto: "Balanced Auto", set_quality_smooth: "Smooth", set_quality_note: "Balanced Auto is default; mid-battle changes apply on pause / next run", lvl_auto_pick: "AUTO-PICK", lvl_auto_picked: "Auto-picked: ", section_expand: "Expand", section_collapse: "Collapse", set_group_general: "⚙ General", set_group_display: "◈ Display & Orientation", set_group_promo: "🎟 Privileges / Promo", set_group_advanced: "📡 Advanced & Save", set_hot_local: "Local only", set_hot_custom: "Custom server",
+    map_pick: "🗺️ Battlefield Map", map_neon_city: "Neon City", map_void_rift: "Void Rift", map_solar_forge: "Solar Forge",
+    event_meteor: "☄️ Meteor Shower", event_blackhole: "🕳️ Black Hole", event_coin2x: "🪙 Double Coins", event_chest: "🎁 Treasure Chest", event_elite: "👹 Elite Raid",
+    map_neon_city_d: "Balanced cover, central plaza", map_void_rift_d: "Narrow alleys, gravity wells everywhere", map_solar_forge_d: "Open field, boost pads & barrels galore",
+    map_host_pick: "Host picks the map", map_guest_follow: "Following host map",
+    synergy_unlocked: "✦ Synergy unlocked: ", synergy_pierce_fan: "Pierce Fan", synergy_bounce_lightning: "Bounce Lightning", synergy_escort_link: "Escort Link", synergy_vamp_rapid: "Leech Surge",
 
   }
 };
@@ -618,3 +628,167 @@ const RUN_UPGRADES = [
   { id: "missile", accent: "#ff6a00", icon: 'M5 19c6-1 12-7 14-14l-4 1C9 8 5 13 5 19ZM5 19l-2 2M9 15l-4 1 1-4', zh: "🚀 追蹤飛彈", en: "🚀 Swarm Missiles", descZh: "週期發射自動導引高爆飛彈", descEn: "Homing missiles", apply: p => { p.missileLvl++; ensureAuxSkillsLoop(); } },
   { id: "vamp", accent: "#ff2e63", icon: 'M12 20s-7-4.3-9-9c-1.2-3 .6-6.5 3.8-6.5C9 4.5 11 6 12 7.5 13 6 15 4.5 17.2 4.5c3.2 0 5 3.5 3.8 6.5-2 4.7-9 9-9 9Z', zh: "🩸 納米吸血", en: "🩸 Nano Leech", descZh: "擊殺敵機時回復生命並提升上限", descEn: "Heal on kill & +30 Max HP", apply: p => { p.vampLvl++; p.maxHp += 30; p.hp = Math.min(p.maxHp, p.hp + 30); } }
 ];
+
+// ============================================================
+// Maps / mechanisms / random events / build synergies
+// (mega-update). MAPS is the single client-side source render/UI
+// read from; server/sim.js mirrors the same definitions and a
+// parity test (server/test.mjs) keeps the two in sync. Static
+// mechanism layout is derived from mapId on every client — the
+// wire only syncs dynamic state (barrel tiers, active event).
+// Obstacles are authored for one half and mirrored 180 degrees
+// (3600-x, 3600-y) so both team spawns get identical cover.
+// ============================================================
+const MECH = {
+  BARREL_R: 22, BARREL_HP: 34, BARREL_DMG: 46, BARREL_AOE: 190,
+  BARREL_RESPAWN_TICKS: 1200,          // 20s at 60Hz
+  PORTAL_R: 44, PORTAL_CD_TICKS: 90,   // 1.5s anti-loop cooldown
+  BOOST_R: 58, BOOST_TICKS: 36,        // 0.6s directional surge
+  WELL_BULLET_TURN: 0.035,             // rad/tick max bullet bend
+  EVENT_FIRST_TICKS: 2400,             // first event ~40s in
+  EVENT_GAP_MIN_TICKS: 2700, EVENT_GAP_MAX_TICKS: 4200
+};
+// Event wire codes (snapshot `ev` array, see server/sim.js):
+// [code, x, y, remainMs, aux]; aux per type is documented there.
+const EVENT_DEFS = [
+  { id: "meteor",    code: 0, durationSec: 14, nameZh: "☄️ 流星雨",   nameEn: "☄️ Meteor Shower" },
+  { id: "blackhole", code: 1, durationSec: 16, nameZh: "🕳️ 黑洞",     nameEn: "🕳️ Black Hole" },
+  { id: "coin2x",    code: 2, durationSec: 20, nameZh: "🪙 雙倍金幣", nameEn: "🪙 Double Coins" },
+  { id: "chest",     code: 3, durationSec: 30, nameZh: "🎁 寶箱",     nameEn: "🎁 Treasure Chest" },
+  { id: "elite",     code: 4, durationSec: 25, nameZh: "👹 精英突襲", nameEn: "👹 Elite Raid" }
+];
+const EVENT_BY_CODE = EVENT_DEFS.slice().sort((a, b) => a.code - b.code);
+
+// Build synergies: pick-3 upgrade combos. `needs` uses canonical
+// build-count keys (multishot/pierce/ricochet/orbital/drone/
+// tesla/missile/vamp/rapid); SP counts come from upgradeCounts
+// (Attack_spd -> rapid), MP counts are derived server-side from
+// constellation effects (see buildCountsForFx in server/sim.js).
+// Bit i of a synergy mask = SYNERGIES[i] active.
+const SYNERGIES = [
+  { id: "pierce-fan", needs: ["multishot", "pierce"],
+    nameZh: "穿透扇射", nameEn: "Pierce Fan",
+    descZh: "主彈穿透 +1、傷害 +20%", descEn: "Main shots +1 pierce, +20% DMG" },
+  { id: "bounce-lightning", needs: ["ricochet", "tesla"],
+    nameZh: "彈跳閃電", nameEn: "Bounce Lightning",
+    descZh: "彈射時對附近敵人放電", descEn: "Ricochets zap a nearby foe" },
+  { id: "escort-link", needs: ["orbital", "drone"],
+    nameZh: "護衛聯動", nameEn: "Escort Link",
+    descZh: "環繞刃同無人機傷害提升、無人機射速提升",
+    descEn: "Orbitals & drones hit harder, drones fire faster" },
+  { id: "vamp-rapid", needs: ["vamp", "rapid"],
+    nameZh: "吸血加速", nameEn: "Leech Surge",
+    descZh: "命中吸血 + 射速再提升", descEn: "Heal on hit + faster fire" }
+];
+function synergyMaskForCounts(counts) {
+  let mask = 0;
+  SYNERGIES.forEach((s, i) => {
+    if (s.needs.every(k => (counts?.[k] || 0) > 0)) mask |= (1 << i);
+  });
+  return mask;
+}
+function synergiesForCounts(counts) {
+  const mask = synergyMaskForCounts(counts);
+  return SYNERGIES.filter((s, i) => mask & (1 << i)).map(s => s.id);
+}
+// SP: canonical build counts from the run's pick-3 stacks.
+function buildCountsFromUpgrades(upgradeCounts) {
+  const c = upgradeCounts || {};
+  return {
+    multishot: c.multishot || 0, pierce: c.pierce || 0,
+    ricochet: c.ricochet || 0, orbital: c.orbital || 0,
+    drone: c.drone || 0, tesla: c.tesla || 0, missile: c.missile || 0,
+    vamp: c.vamp || 0, rapid: c.Attack_spd || 0
+  };
+}
+
+const MAP_DEFS = [
+  {
+    id: "neon-city",
+    nameZh: "霓虹都市", nameEn: "Neon City",
+    descZh: "均衡掩體 · 中央廣場", descEn: "Balanced cover, central plaza",
+    theme: { bg: "#050816", grid: "#12244d", accent: "#00f3ff", accent2: "#ff2e88",
+             obstacle: "#16264d", obstacleEdge: "#00f3ff", barrel: "#ff8a00",
+             portal: "#b829ff", boost: "#00ff9d", well: "#7c3aed" },
+    // [x, y, r] authored half, mirrored 180 degrees on expand.
+    obstacles: [
+      [1800,1380,70], [1380,1800,70], [900,900,90], [1280,680,58], [680,1280,58],
+      [900,2700,90], [1280,2920,58], [680,2320,58], [600,620,52], [600,860,52],
+      [600,2740,52], [600,2980,52], [1500,1080,60], [1500,2520,60], [1080,1500,60],
+      [1080,2100,60], [1800,760,64], [760,1800,64]
+    ],
+    barrels: [[1000,1800],[2600,1800],[1800,1000],[1800,2600],
+              [1180,1180],[2420,2420],[1180,2420],[2420,1180]],
+    portals: [[520,520,1],[3080,3080,0],[520,3080,3],[3080,520,2]],
+    boosts: [[1550,1800,0],[2050,1800,3.1416],[1800,1550,1.5708],[1800,2050,-1.5708]],
+    wells: [[1800,1800,240,0.8]]
+  },
+  {
+    id: "void-rift",
+    nameZh: "虛空裂隙", nameEn: "Void Rift",
+    descZh: "窄巷迷宮 · 重力井密佈", descEn: "Narrow alleys, gravity wells everywhere",
+    theme: { bg: "#0a0418", grid: "#2a1454", accent: "#b829ff", accent2: "#22d3ee",
+             obstacle: "#241047", obstacleEdge: "#b829ff", barrel: "#ff8a00",
+             portal: "#22d3ee", boost: "#00ff9d", well: "#b829ff" },
+    obstacles: [
+      [1150,420,55], [1150,520,55], [1150,620,55], [1150,720,55], [1150,820,55], [1150,1250,55],
+      [1150,1350,55], [1150,1450,55], [1150,1550,55], [1150,1980,55], [1150,2080,55], [1150,2180,55],
+      [1150,2280,55], [1150,2700,55], [1150,2800,55], [1150,2900,55], [1150,3000,55], [1150,3100,55],
+      [420,1150,55], [515,1150,55], [610,1150,55], [705,1150,55], [800,1150,55], [420,2450,55],
+      [515,2450,55], [610,2450,55], [705,2450,55], [800,2450,55], [1800,1320,66], [1450,1500,60],
+      [1450,2100,60], [760,1800,58], [900,900,54], [900,2700,54]
+    ],
+    barrels: [[1350,1800],[2250,1800],[900,1800],[2700,1800],[1800,760],[1800,2840]],
+    portals: [[520,900,1],[3080,2700,0],[520,2700,3],[3080,900,2]],
+    boosts: [[1550,1800,0],[2050,1800,3.1416]],
+    wells: [[1800,1800,300,1.15],[900,900,240,1],[2700,2700,240,1],
+            [900,2700,240,1],[2700,900,240,1]]
+  },
+  {
+    id: "solar-forge",
+    nameZh: "太陽熔爐", nameEn: "Solar Forge",
+    descZh: "開闊戰場 · 加速帶同油桶密佈", descEn: "Open field, boost pads & barrels galore",
+    theme: { bg: "#140a02", grid: "#4d2a08", accent: "#ff8a00", accent2: "#ffee00",
+             obstacle: "#3d2008", obstacleEdge: "#ff8a00", barrel: "#ff3d00",
+             portal: "#ffee00", boost: "#00ff9d", well: "#ff8a00" },
+    obstacles: [
+      [1050,1050,125], [1050,2550,125], [1800,900,105], [760,1800,95],
+      [1450,1800,72], [1800,1450,72], [620,620,70], [620,2980,70]
+    ],
+    barrels: [[900,1800],[2700,1800],[1800,1250],[1800,2350],
+              [1250,1250],[2350,2350],[1250,2350],[2350,1250],
+              [700,1050],[2900,2550],[700,2550],[2900,1050],
+              [1650,1950],[1950,1650],[1500,700],[2100,2900]],
+    portals: [[520,520,1],[3080,3080,0]],
+    boosts: [[1200,1800,0],[2400,1800,3.1416],[1800,1050,1.5708],[1800,2550,-1.5708],
+             [900,900,0.7854],[2700,2700,-2.3562]],
+    wells: [[1800,1800,220,0.7]]
+  }
+];
+const MAPS = {};
+for (const def of MAP_DEFS) {
+  const seen = new Set();
+  const obstacles = [];
+  for (const [x, y, r] of def.obstacles) {
+    for (const o of [{ x, y, r }, { x: MAP_SIZE - x, y: MAP_SIZE - y, r }]) {
+      const k = o.x + "," + o.y + "," + o.r;
+      if (!seen.has(k)) { seen.add(k); obstacles.push(o); }
+    }
+  }
+  MAPS[def.id] = {
+    id: def.id, nameZh: def.nameZh, nameEn: def.nameEn,
+    descZh: def.descZh, descEn: def.descEn, theme: def.theme,
+    obstacles,
+    barrels: def.barrels.map(([x, y]) => ({ x, y, r: MECH.BARREL_R })),
+    portals: def.portals.map(([x, y, to]) => ({ x, y, r: MECH.PORTAL_R, to })),
+    boosts: def.boosts.map(([x, y, angle]) => ({ x, y, r: MECH.BOOST_R, angle })),
+    wells: def.wells.map(([x, y, r, strength]) => ({ x, y, r, strength }))
+  };
+}
+const MAP_IDS = Object.keys(MAPS);
+const DEFAULT_MAP_ID = "neon-city";
+function normalizeMapId(v) {
+  return (typeof v === "string" && Object.prototype.hasOwnProperty.call(MAPS, v))
+    ? v : DEFAULT_MAP_ID;
+}
+function mapDef(id) { return MAPS[normalizeMapId(id)]; }

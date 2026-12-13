@@ -271,9 +271,71 @@
     ctx.restore();
   }
 
+  // Enemy hull silhouette path (shared by renderEnemy + cast shadow).
+  function enemyHullPath(ctx, e) {
+    ctx.beginPath();
+    if (e.type === "BOSS") {
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        const rad = k % 2 === 0 ? e.r : e.r * 0.65;
+        if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+    } else if (e.type === "SPEEDER") {
+      ctx.moveTo(e.r * 1.15, 0); ctx.lineTo(-e.r, -e.r * 0.8);
+      ctx.lineTo(-e.r * 0.45, 0); ctx.lineTo(-e.r, e.r * 0.8);
+      ctx.closePath();
+    } else if (e.type === "TANK") {
+      drawPoly(ctx, 6, e.r, 0);
+    } else if (e.type === "SNIPER") {
+      drawPoly(ctx, 4, e.r * 1.1, 0);
+    } else {
+      // Default grunt: dart hull with swept wings.
+      ctx.moveTo(e.r * 1.25, 0);
+      ctx.lineTo(-e.r * 0.35, -e.r * 0.55);
+      ctx.lineTo(-e.r * 1.05, -e.r * 1.05);
+      ctx.lineTo(-e.r * 0.7, 0);
+      ctx.lineTo(-e.r * 1.05, e.r * 1.05);
+      ctx.lineTo(-e.r * 0.35, e.r * 0.55);
+      ctx.closePath();
+    }
+  }
+
+  // Directional cast shadow for the fake-lighting layer: the hull
+  // silhouette offset away from the map's key light, squashed onto
+  // the ground plane. Two flat layers fake the penumbra — no blur,
+  // no shadowBlur. kind: "ship" (model/skin) | "enemy" | "obstacle"
+  // | "round" (barrels/chests). Caller gates on glow/quality.
+  function drawCastShadow(ctx, kind, ent, dx, dy, alpha = 0.34) {
+    if (!ent || !Number.isFinite(ent.x) || !Number.isFinite(ent.y)) return;
+    const r = ent.r || ent.radius || 16;
+    const path = scale => {
+      if (kind === "ship") drawShipModel(ctx, ent.model || ent.skin || ent.skinId || "vanguard", "#000", r * scale);
+      else if (kind === "enemy") enemyHullPath(ctx, { ...ent, r: r * scale });
+      else if (kind === "obstacle") drawPoly(ctx, 6, r * scale, Math.PI / 6);
+      else { ctx.beginPath(); ctx.arc(0, 0, r * scale, 0, Math.PI * 2); }
+    };
+    ctx.save();
+    ctx.fillStyle = "#01030a";
+    // Penumbra: larger, further, fainter.
+    ctx.save();
+    ctx.translate(ent.x + dx * 1.7, ent.y + dy * 1.7 + r * 0.34);
+    ctx.rotate(ent.angle || 0); ctx.scale(1.08, 0.8);
+    ctx.globalAlpha = alpha * 0.38;
+    path(1.06); ctx.fill();
+    ctx.restore();
+    // Umbra: tight hull shape.
+    ctx.translate(ent.x + dx, ent.y + dy + r * 0.3);
+    ctx.rotate(ent.angle || 0); ctx.scale(1, 0.84);
+    ctx.globalAlpha = alpha;
+    path(1); ctx.fill();
+    ctx.restore();
+  }
+
   window.NeonDecor = {
     growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, paletteFor, paletteFromColor, mixColor, withAlpha,
-    drawShieldOutline, drawPlaneCore, drawShipModel,
+    drawShieldOutline, drawPlaneCore, drawShipModel, enemyHullPath, drawCastShadow,
     maxDpr: 2.5,
     bgColor: "#04060c",
 
@@ -310,34 +372,7 @@
       ctx.scale(1, 0.88);
       ctx.lineJoin = "round";
       const eCol = e.stunTick > 0 ? "#64748b" : (e.color || "#ff0055");
-      ctx.beginPath();
-      if (e.type === "BOSS") {
-        for (let k = 0; k < 8; k++) {
-          const a = (k * Math.PI) / 4;
-          const rad = k % 2 === 0 ? e.r : e.r * 0.65;
-          if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-        }
-        ctx.closePath();
-      } else if (e.type === "SPEEDER") {
-        ctx.moveTo(e.r * 1.15, 0); ctx.lineTo(-e.r, -e.r * 0.8);
-        ctx.lineTo(-e.r * 0.45, 0); ctx.lineTo(-e.r, e.r * 0.8);
-        ctx.closePath();
-      } else if (e.type === "TANK") {
-        drawPoly(ctx, 6, e.r, 0);
-      } else if (e.type === "SNIPER") {
-        drawPoly(ctx, 4, e.r * 1.1, 0);
-      } else {
-        // Default grunt: dart hull with swept wings (was a plain
-        // circle that read as a spawn marker, not a ship).
-        ctx.moveTo(e.r * 1.25, 0);
-        ctx.lineTo(-e.r * 0.35, -e.r * 0.55);
-        ctx.lineTo(-e.r * 1.05, -e.r * 1.05);
-        ctx.lineTo(-e.r * 0.7, 0);
-        ctx.lineTo(-e.r * 1.05, e.r * 1.05);
-        ctx.lineTo(-e.r * 0.35, e.r * 0.55);
-        ctx.closePath();
-      }
+      enemyHullPath(ctx, e);
       ctx.fillStyle = "#060a14"; ctx.fill();
       drawGlowStroke(ctx, eCol, 2, 5, lowGlow);
       // Cockpit core so heading reads at a glance.
@@ -391,17 +426,18 @@
       ctx.restore();
     },
 
-    renderObstacle(ctx, o, lowGlow) {
+    renderObstacle(ctx, o, lowGlow, accent, fill) {
+      const col = accent || "#ff80ff";
       drawGroundShadow(ctx, o.x, o.y, o.r, 0.4);
       ctx.save();
       ctx.translate(o.x, o.y);
       ctx.scale(1, 0.9);
       drawPoly(ctx, 6, o.r, Math.PI / 6);
-      ctx.fillStyle = "#0a1220";
+      ctx.fillStyle = fill || "#0a1220";
       ctx.fill();
-      drawGlowStroke(ctx, "#ff80ff", 2.5, 8, lowGlow);
+      drawGlowStroke(ctx, col, 2.5, 8, lowGlow);
       drawPoly(ctx, 6, o.r * 0.6, Math.PI / 6);
-      ctx.strokeStyle = "rgba(255,128,255,.35)";
+      ctx.strokeStyle = withAlpha(col, 0.35);
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.restore();

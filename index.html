@@ -723,6 +723,158 @@
   body.no-glow [class*="icon"],body.no-glow .skin-card,body.no-glow .mode-card,
   body.no-glow .upgrade-card{filter:none!important}
   body.no-glow #scanlines{opacity:0!important}
+
+  /* ===== MEGA-UPDATE UI P0+P1 (menu/HUD/thumb/safe-area) ===== */
+  :root{--text-muted:#a5d8f5;--safe-t:env(safe-area-inset-top);--safe-r:env(safe-area-inset-right);
+    --safe-b:env(safe-area-inset-bottom);--safe-l:env(safe-area-inset-left)}
+  html,body{height:100dvh}
+  body{font-variant-numeric:tabular-nums}
+  .stat-pill,.fps-pill,#mp-timer,#mp-diag,.menu-coins,.layout-val,.neon-chip,
+  .mp-ready-badge,.skill-cd-sec,.hud-badge,.quick-tile-state,.map-card{
+    font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+  .sub,.card p,.shop-desc,.help-list{color:#b9e2f7}
+  /* safe-area anchors: interactive chrome >=16px from edges */
+  .overlay{padding:calc(16px + var(--safe-t)) calc(16px + var(--safe-r))
+    calc(16px + var(--safe-b)) calc(16px + var(--safe-l))}
+  #hud{padding:calc(10px + var(--safe-t)) calc(16px + var(--safe-r)) 6px calc(16px + var(--safe-l))}
+  #mp-hud{padding:calc(8px + var(--safe-t)) calc(16px + var(--safe-r)) 6px calc(16px + var(--safe-l))}
+  #god-panel{left:calc(16px + var(--safe-l));top:calc(68px + var(--safe-t))}
+  #boss-hud{top:calc(68px + var(--safe-t))}
+  /* thumb targets >=44px */
+  .icon-btn{min-height:44px;min-width:44px;justify-content:center}
+  button.action-btn{min-height:48px}
+  .neon-chip{min-height:44px}
+  .armory-buy-btn{min-height:44px}
+  .skin-chip{min-height:44px}
+  .god-toggle{min-height:44px;min-width:56px}
+  .neon-toggle{height:44px;width:64px}
+  .neon-toggle-knob{top:10px}
+  .neon-toggle.on .neon-toggle-knob,.neon-toggle[data-checked="1"] .neon-toggle-knob{left:36px}
+  .neon-step{min-width:44px;min-height:44px}
+  #mp-hud-btns .icon-btn{min-height:44px;min-width:44px;padding:6px 8px;font-size:.66rem}
+  .hud-top-right .icon-btn{min-height:44px}
+  /* ---- main menu: coins top, one huge PLAY, MP second, tab bar ---- */
+  .menu-top-coins{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .menu-coins{font-size:1.35rem}
+  .play-primary{width:100%;min-height:76px;font-size:clamp(1.25rem,5.5vw,1.7rem);
+    letter-spacing:.18em;margin-top:10px;border-width:2.5px}
+  .mp-secondary{width:100%;min-height:56px;font-size:1.05rem;margin-top:8px}
+  .menu-tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;
+    margin:12px 0 4px;position:sticky;bottom:0;z-index:3;padding:8px 0;
+    background:linear-gradient(180deg,rgba(6,10,20,.55),rgba(6,10,20,.97))}
+  .menu-tab{min-height:56px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:2px;padding:6px 2px;background:rgba(12,18,34,.94);
+    border:1.5px solid var(--border-subtle);color:#eafcff;font-family:var(--font-cyber);
+    font-weight:900;font-size:.72rem;letter-spacing:.04em;cursor:pointer;
+    clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+  .menu-tab .tab-ico{font-size:1.05rem;line-height:1}
+  .menu-tab:active,.menu-tab.tab-active{border-color:var(--accent);color:#fff;
+    background:rgba(0,243,255,.18)}
+  /* ---- map picker (menu + lobby) ---- */
+  .map-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+  .map-card{min-height:64px;padding:8px 6px;text-align:center;cursor:pointer;
+    background:rgba(12,18,34,.94);border:2px solid var(--border-subtle);color:#eafcff;
+    font-family:var(--font-cyber);font-weight:900;font-size:.8rem;line-height:1.25;
+    clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
+  .map-card small{display:block;margin-top:3px;font-family:var(--font-ui);font-weight:700;
+    font-size:.66rem;color:#b9e2f7;letter-spacing:.02em}
+  .map-card.selected{border-color:var(--map-accent,var(--accent));color:#fff;
+    background:linear-gradient(160deg,var(--map-accent,var(--accent)) 0%,rgba(6,10,20,.96) 62%)}
+  .map-card:disabled{cursor:default;opacity:.75}
+  .map-card.selected:disabled{opacity:1}
+  /* ---- HUD minimal ---- */
+  .hud-group{gap:4px;padding:6px 10px}
+  .vital-track{display:flex;width:168px;max-width:42vw;height:14px;overflow:hidden;
+    background:rgba(255,255,255,.10);border:1.5px solid rgba(0,243,255,.45)}
+  .vital-track .bar-fill{height:100%;transition:width .12s linear}
+  #hp-bar{background:var(--success)}
+  #shield-bar{background:#38bdf8}
+  body.low-hp #hp-bar{background:var(--danger)}
+  .vital-nums{display:flex;gap:10px;align-items:baseline}
+  .vital-nums .stat-pill{font-size:.82rem}
+  .xp-track{width:168px;max-width:42vw;height:5px}
+  .hud-wave{font-size:1rem}
+  .hud-badge{font-size:.7rem;font-weight:800;color:#d9f6ff;background:rgba(0,243,255,.10);
+    border:1px solid rgba(0,243,255,.35);padding:2px 8px;font-family:var(--font-mono)}
+  .hud-badge.gold-text{color:var(--warning)}
+  .fps-pill{font-size:.6rem;opacity:.72;padding:2px 6px}
+  #mp-diag{font-size:.58rem!important;opacity:.75}
+  #low-hp-vignette{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;
+    transition:opacity .25s ease;
+    background:radial-gradient(ellipse at center,transparent 52%,rgba(255,0,85,.55) 100%)}
+  body.low-hp #low-hp-vignette{opacity:1;animation:lowHpPulse 1s ease-in-out infinite alternate}
+  @keyframes lowHpPulse{from{opacity:.55}to{opacity:1}}
+  /* ---- skill arc bottom-right (DIY transform still applies) ---- */
+  #active-skills-hud{bottom:calc(16px + var(--safe-b));right:calc(16px + var(--safe-r));
+    flex-direction:column;align-items:flex-end;gap:10px}
+  .skill-btn{width:60px;height:60px;font-size:.6rem}
+  #parry-btn{width:68px;height:68px}
+  #nova-btn{margin-right:34px}
+  #dash-btn{margin-right:72px}
+  .skill-btn.afk-active{width:48px;height:48px;margin-right:104px;align-self:flex-end}
+  .skill-cd-overlay{display:none}
+  .skill-btn::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+    background:conic-gradient(rgba(2,6,14,.78) var(--cd-deg,0deg),transparent var(--cd-deg,0deg))}
+  .skill-btn>*{position:relative;z-index:3}
+  .skill-cd-sec{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    z-index:4;font-family:var(--font-mono);font-size:1rem;font-weight:900;color:#fff;
+    pointer-events:none}
+  .skill-btn.on-cd{opacity:calc(var(--diy-opacity,1)*.82)}
+  @keyframes skillReadyPop{0%{scale:1}35%{scale:1.22}100%{scale:1}}
+  .skill-btn.skill-ready-pop{animation:skillReadyPop .45s cubic-bezier(.2,1.6,.4,1);
+    border-color:#fff;filter:brightness(1.45)}
+  /* toast stack: top-centre, max 3, never over skill buttons */
+  #neon-toast-stack{position:fixed;left:50%;top:calc(56px + var(--safe-t));
+    transform:translateX(-50%);z-index:400;display:flex;flex-direction:column;gap:6px;
+    align-items:center;pointer-events:none;width:max-content;max-width:min(92vw,520px)}
+  #neon-toast-stack .neon-toast-item{position:static;transform:none;opacity:0;
+    transition:opacity .2s ease,translate .2s ease;translate:0 -8px}
+  #neon-toast-stack .neon-toast-item.show{opacity:1;translate:0 0}
+  #neon-toast-stack #neon-toast{transform:none;left:auto;top:auto}
+  /* ---- lobby ready badges + dynamic sticky main button ---- */
+  .mp-ready-badge{padding:4px 10px;border:1.5px solid var(--warning);color:var(--warning);
+    font-family:var(--font-cyber);font-size:.72rem;letter-spacing:.06em;background:rgba(255,238,0,.10)}
+  .mp-ready-badge.on{border-color:var(--success);color:#04150c;background:var(--success)}
+  .mp-ready-badge:not(.on){animation:readyPulse 1.1s ease-in-out infinite alternate}
+  @keyframes readyPulse{from{opacity:.55}to{opacity:1}}
+  #mp-start-btn.mp-start-pulse{animation:deployPulse .8s ease-in-out infinite;
+    border-color:#fff;filter:brightness(1.15)}
+  #mp-ready-btn.mp-ready-pulse{animation:readyPulse .7s ease-in-out infinite alternate;
+    border-color:var(--warning);color:var(--warning)}
+  #mp-ready-btn.mp-ready-on{border-color:var(--success);color:#04150c;background:var(--success)}
+  .mp-waiting-names{color:var(--warning);font-weight:900}
+  /* ---- three-choice cards: whole card hit, core gain biggest ---- */
+  #upgrade-choices .upgrade-card{min-height:132px;cursor:pointer;text-align:left}
+  .upgrade-card .upgrade-rarity{position:absolute;top:8px;left:8px;z-index:2;
+    padding:2px 8px;font-family:var(--font-cyber);font-size:.66rem;font-weight:900;
+    letter-spacing:.1em;color:#04150c;background:var(--rarity-color,var(--accent))}
+  .upgrade-card .shop-desc{font-size:clamp(1rem,4.4vw,1.22rem)!important;font-weight:900;
+    color:#fff;line-height:1.3}
+  .upgrade-card .shop-title{font-size:.82rem!important;color:#b9e2f7}
+  .upgrade-card .price{font-size:.72rem;color:#b9e2f7}
+  .levelup-auto-row .auto-state{font-family:var(--font-mono);font-weight:900;color:var(--warning)}
+  /* ---- settings quick tiles (first screen) ---- */
+  .quick-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 12px}
+  .quick-tile{min-height:64px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:3px;background:rgba(12,18,34,.95);border:1.5px solid var(--border-subtle);
+    color:#eafcff;font-family:var(--font-cyber);font-weight:900;font-size:.7rem;cursor:pointer;
+    clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+  .quick-tile .quick-tile-state{font-family:var(--font-mono);font-size:.8rem;color:#b9e2f7}
+  .quick-tile.qt-on{border-color:var(--success)}
+  .quick-tile.qt-on .quick-tile-state{color:var(--success)}
+  @media (max-width:560px){
+    .skill-btn{width:56px;height:56px}
+    #parry-btn{width:64px;height:64px}
+    #nova-btn{margin-right:26px}
+    #dash-btn{margin-right:56px}
+    .skill-btn.afk-active{width:48px;height:48px;margin-right:82px}
+    #active-skills-hud{flex-direction:column;gap:8px;
+      bottom:calc(16px + var(--safe-b));right:calc(16px + var(--safe-r))}
+    .quick-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .map-picker{gap:6px}
+    .menu-tab{font-size:.66rem}
+    .vital-track,.xp-track{width:132px}
+  }
 </style>
 </head>
 <body data-state="MENU" class="no-glow">
@@ -730,6 +882,7 @@
 <canvas id="gameCanvas" role="img" aria-label="Neon Overdrive game canvas"></canvas>
 <div id="scanlines"></div>
 <div id="vignette"></div>
+<div id="low-hp-vignette" aria-hidden="true"></div>
 
 <div id="ach-toast">
   <div class="ach-icon" id="ach-toast-icon">🏆</div>
@@ -745,12 +898,13 @@
 
 <div id="hud" class="hidden">
   <div class="hud-group">
-    <div class="stat-pill"><span data-i18n="hud_hull">HP</span> <span id="hp-text">100/100</span></div>
-    <div class="bar-wrap"><div id="hp-bar" class="bar-fill"></div></div>
-    <div class="stat-pill" style="color:#38bdf8;"><span data-i18n="hud_shield">SHD</span> <span id="shield-text">0/0</span></div>
-    <div class="bar-wrap"><div id="shield-bar" class="bar-fill" style="width:0%;"></div></div>
-    <div class="stat-pill"><span data-i18n="hud_lvl">LV</span> <span id="lvl-text">1</span></div>
-    <div class="bar-wrap"><div id="xp-bar" class="bar-fill" style="width:0%;"></div></div>
+    <div class="vital-nums">
+      <span class="stat-pill"><span data-i18n="hud_hull">HP</span> <span id="hp-text">100/100</span></span>
+      <span class="stat-pill" style="color:#7dd3fc;"><span data-i18n="hud_shield">SHD</span> <span id="shield-text">0/0</span></span>
+      <span class="stat-pill"><span data-i18n="hud_lvl">LV</span> <span id="lvl-text">1</span></span>
+    </div>
+    <div class="vital-track" role="meter" aria-label="HP + shield"><div id="hp-bar" class="bar-fill"></div><div id="shield-bar" class="bar-fill" style="width:0%;"></div></div>
+    <div class="bar-wrap xp-track"><div id="xp-bar" class="bar-fill" style="width:0%;"></div></div>
   </div>
   <div class="hud-group" style="align-items:flex-end;">
     <div class="hud-top-right">
@@ -762,9 +916,11 @@
       <button type="button" class="icon-btn" id="hud-settings-btn" title="設置" data-i18n-title="hud_settings_title">⚙️</button>
       <button type="button" class="icon-btn" id="hud-exit-btn" style="border-color:rgba(255,0,85,.6);color:#ff4d88;" data-i18n="hud_pause">⏸ 暫停</button>
     </div>
-    <div class="stat-pill" style="margin-top:2px;"><span data-i18n="hud_wave">WAVE</span> <span id="wave-text" style="color:var(--accent);">1</span></div>
-    <div class="stat-pill"><span data-i18n="hud_score">SCORE</span> <span id="score-text">0</span></div>
-    <div class="stat-pill gold-text">₵ <span id="coin-text">0</span></div>
+    <div class="stat-pill hud-wave" style="margin-top:2px;"><span data-i18n="hud_wave">WAVE</span> <span id="wave-text" style="color:var(--accent);">1</span> <span id="wave-timer-text" style="color:#b9e2f7;font-family:var(--font-mono);font-size:.78rem;"></span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+      <span class="hud-badge"><span data-i18n="hud_score">SCORE</span> <span id="score-text">0</span></span>
+      <span class="hud-badge gold-text">₵ <span id="coin-text">0</span></span>
+    </div>
   </div>
 </div>
 
@@ -829,9 +985,9 @@
 
 <div id="active-skills-hud" class="hidden">
   <button type="button" class="skill-btn afk-active" id="afk-Quick-btn"><svg class="neon-icon" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11"/><path d="M12 8V4M8 4h8M9 13h.01M15 13h.01M9 17h6"/></svg><span style="font-size:.5rem;">AUTO</span></button>
-  <button type="button" class="skill-btn parry" id="parry-btn"><div class="skill-cd-overlay" id="parry-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>PARRY</span></button>
-  <button type="button" class="skill-btn nova" id="nova-btn"><div class="skill-cd-overlay" id="nova-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/><circle cx="12" cy="12" r="3"/></svg><span>NOVA</span></button>
-  <button type="button" class="skill-btn" id="dash-btn"><div class="skill-cd-overlay" id="dash-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 2a10 10 0 0 1 10 10M12 6a6 6 0 0 1 6 6M12 22A10 10 0 0 1 2 12M12 18a6 6 0 0 1-6-6"/></svg><span>WARP</span></button>
+  <button type="button" class="skill-btn" id="dash-btn"><div class="skill-cd-overlay" id="dash-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 2a10 10 0 0 1 10 10M12 6a6 6 0 0 1 6 6M12 22A10 10 0 0 1 2 12M12 18a6 6 0 0 1-6-6"/></svg><span>WARP</span><span class="skill-cd-sec" aria-hidden="true"></span></button>
+  <button type="button" class="skill-btn nova" id="nova-btn"><div class="skill-cd-overlay" id="nova-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/><circle cx="12" cy="12" r="3"/></svg><span>NOVA</span><span class="skill-cd-sec" aria-hidden="true"></span></button>
+  <button type="button" class="skill-btn parry" id="parry-btn"><div class="skill-cd-overlay" id="parry-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>PARRY</span><span class="skill-cd-sec" aria-hidden="true"></span></button>
 </div>
 
 <div id="teleport-overlay" class="hidden">
@@ -852,21 +1008,20 @@
       </div>
       <div class="top-bar-actions">
         <button type="button" class="icon-btn" id="account-btn"><span id="account-name-txt" data-i18n="btn_account">[存檔]</span></button>
-        <button type="button" class="icon-btn" id="open-diy-btn" style="border-color:var(--accent);color:var(--accent);">DIY</button>
         <button type="button" class="icon-btn" id="open-afk-btn" style="border-color:var(--success);color:var(--success);">AFK (<span id="afk-menu-badge">0</span>)</button>
-        <button type="button" class="icon-btn" id="open-gacha-btn" style="border-color:var(--neon-pink);color:#ff80bf;" data-i18n="btn_gacha">抽獎</button>
-        <button type="button" class="icon-btn" id="open-mp-btn" style="border-color:var(--purple);color:#d8b4fe;" data-i18n="btn_mp">聯機</button>
-        <button type="button" class="icon-btn" id="ach-btn"><span data-i18n="btn_ach">成就</span></button>
         <button type="button" class="icon-btn" id="open-settings-btn"><span data-i18n="btn_settings">設置</span></button>
         <button type="button" class="icon-btn" id="help-btn">?</button>
         <button type="button" class="icon-btn" id="lang-switch-btn">中/EN</button>
       </div>
     </div>
 
-    <div class="menu-stats">
+    <div class="menu-stats menu-top-coins">
       <div class="stat-pill gold-text menu-coins">₵ <span id="bank-coins">0</span></div>
       <div class="stat-pill menu-best"><span data-i18n="lbl_best">最高紀錄:</span> WAVE <span id="best-wave-txt" style="color:var(--accent);">1</span></div>
     </div>
+
+    <div class="section-label" data-i18n="map_pick">選擇地圖 (MAP):</div>
+    <div class="map-picker" id="menu-map-select" data-map-picker data-map-source="menu" role="group" aria-label="Map select"></div>
 
     <div class="section-label" data-i18n="Select_hull">選擇機體 (HULL):</div>
     <div class="skin-bar" id="skin-selector-bar"></div>
@@ -877,15 +1032,21 @@
       <div class="mode-desc" data-i18n="mode_classic_d">每 5 波必出首領，考驗你嘅防線同走位</div>
     </div>
 
+    <button type="button" class="action-btn deploy-btn play-primary" id="start-btn" data-i18n="btn_play">出擊 PLAY</button>
+    <div id="deploy-hint" class="hidden" data-i18n="deploy_hint">▶ 對戰已開始 — 按 DEPLOY 出擊！</div>
+    <button type="button" class="action-btn btn-pink mp-btn mp-secondary" id="open-mp-btn-2" data-i18n="btn_mp">聯機</button>
+    <button type="button" class="hidden" id="open-mp-btn" data-i18n="btn_mp">聯機</button>
+
+    <nav class="menu-tabbar" aria-label="Menu">
+      <button type="button" class="menu-tab" id="open-gacha-btn"><span class="tab-ico">⬢</span><span data-i18n="btn_gacha">抽獎</span></button>
+      <button type="button" class="menu-tab" id="tab-armory-btn"><span class="tab-ico">⚔</span><span data-i18n="tab_armory">強化</span></button>
+      <button type="button" class="menu-tab" id="tab-cons-btn"><span class="tab-ico">✦</span><span data-i18n="tab_cons">命座</span></button>
+      <button type="button" class="menu-tab" id="open-diy-btn"><span class="tab-ico">⬡</span><span>DIY</span></button>
+      <button type="button" class="menu-tab" id="ach-btn"><span class="tab-ico">♛</span><span data-i18n="btn_ach">成就</span></button>
+    </nav>
+
     <button type="button" class="section-label section-collapse-btn" id="armory-collapse-btn" aria-expanded="false" aria-controls="armory-collapse-body"><span data-i18n="lbl_armory">永久強化 (ARMORY):</span><span class="armory-summary" id="armory-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
     <div class="collapsible-body collapsed" id="armory-collapse-body"><div class="grid" id="shop-container"></div></div>
-
-    <div class="btn-row">
-      <button type="button" class="action-btn deploy-btn" id="start-btn" data-i18n="btn_deploy">投放作戰單元</button>
-      <div id="deploy-hint" class="hidden" data-i18n="deploy_hint">▶ 對戰已開始 — 按 DEPLOY 出擊！</div>
-      <!-- 已經刪除 onclick 屬性，防止衝突 -->
-      <button type="button" class="action-btn btn-pink mp-btn" id="open-mp-btn-2" data-i18n="btn_mp">聯機</button>
-    </div>
   </div>
 </div>
 
@@ -932,6 +1093,11 @@
           <div class="mp-control-row mp-mode-row">
             <span data-i18n="mp_mode">⚔️ 模式</span>
             <div id="mp-game-mode" class="neon-segmented mp-segmented" data-value="classic" role="group" aria-label="Game mode"></div>
+          </div>
+          <div class="mp-control-row mp-map-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <span data-i18n="map_pick">選擇地圖 (MAP):</span>
+            <div class="map-picker" id="mp-map-select" data-map-picker data-map-source="lobby" role="group" aria-label="Lobby map select"></div>
+            <div id="mp-map-note" style="font-size:.7rem;color:#b9e2f7;"></div>
           </div>
           <div class="mp-control-row mp-toggle-row">
             <span data-i18n="mp_afk_disable">🚫 整局禁用 AFK</span>
@@ -1035,10 +1201,17 @@
       <p class="sub" data-i18n="set_sub">調整音效、畫質與語言</p>
     </div>
     <div class="settings-scroll" id="settings-scroll">
+      <div class="quick-tiles" role="group" aria-label="Quick settings">
+        <button type="button" class="quick-tile" id="qt-glow-btn" aria-pressed="false"><span data-i18n="qt_glow">✨ 光效</span><span class="quick-tile-state">OFF</span></button>
+        <button type="button" class="quick-tile" id="qt-sfx-btn" aria-pressed="true"><span data-i18n="qt_sfx">🔊 音效</span><span class="quick-tile-state">ON</span></button>
+        <button type="button" class="quick-tile" id="qt-haptics-btn" aria-pressed="true"><span data-i18n="qt_haptics">📳 震動</span><span class="quick-tile-state">ON</span></button>
+        <button type="button" class="quick-tile" id="qt-quality-btn"><span data-i18n="qt_quality">◈ 清晰度</span><span class="quick-tile-state">AUTO</span></button>
+      </div>
       <div class="settings-section">
         <button type="button" class="section-collapse-btn settings-section-btn" id="set-general-collapse-btn" aria-expanded="false" aria-controls="set-general-collapse-body"><span class="settings-section-title" data-i18n="set_group_general">⚙ 一般</span><span class="settings-section-summary" id="set-general-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
         <div class="collapsible-body collapsed" id="set-general-collapse-body"><div class="settings-section-inner">
     <div class="setting-row"><span data-i18n="set_sfx">🔊 遊戲音效</span><button type="button" class="icon-btn" id="set-sfx-btn">ON</button></div>
+    <div class="setting-row"><span data-i18n="set_haptics">📳 震動回饋</span><button type="button" class="icon-btn" id="set-haptics-btn" aria-pressed="true">ON</button></div>
     <div class="setting-row"><span data-i18n="set_auto_pick">✦ 三選一自動選擇</span><button type="button" class="icon-btn" id="set-auto-pick-btn" aria-pressed="false">OFF</button></div>
     <div class="setting-row"><span data-i18n="set_lang">🌐 介面語言</span><button type="button" class="icon-btn" id="set-lang-btn">繁體中文 / EN</button></div>
         </div></div>
@@ -1130,7 +1303,7 @@
     <button type="button" class="close-x-btn levelup-auto-pick" id="levelup-skip-x" title="Auto-pick first upgrade / 自動揀第一個" aria-label="Auto-pick first upgrade / 自動揀第一個" data-auto-pick="1">⬢</button>
     <h2 style="color:var(--purple);text-align:center;" data-i18n="lvl_title">⚡ 系統升級</h2>
     <p class="sub" style="text-align:center;" data-i18n="lvl_sub">三選一戰術模組強化</p>
-    <div class="levelup-auto-row"><span data-i18n="lvl_auto_pick">自動選擇</span><div id="levelup-auto-toggle" class="neon-toggle" data-checked="" role="switch" aria-checked="false" aria-label="Auto-pick level-up"></div></div>
+    <div class="levelup-auto-row"><span data-i18n="lvl_auto_pick">自動選擇</span><span class="auto-state" id="levelup-auto-state">OFF</span><div id="levelup-auto-toggle" class="neon-toggle" data-checked="" role="switch" aria-checked="false" aria-label="Auto-pick level-up"></div></div>
     <div class="grid" id="upgrade-choices"></div>
   </div>
 </div>
@@ -1246,7 +1419,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-glowoff1"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261213-mega1"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {

@@ -55,6 +55,7 @@ const MP = {
   mode: "classic", // classic=PvE+PvP, pvp=no mobs, kills only
   afkDisabled: false, // host: whole match no AFK
   allowGod: false, // host: may clients use GOD? default NO (self-reported flags)
+  mapId: "neon-city", // host-picked map (UI/sync only; gameplay elsewhere)
   _lastStateAt: 0,
   _welcomed: false,
   aiCount: "auto", // "auto" = fill to 3v3, or 0-5 chosen by host
@@ -203,7 +204,8 @@ const MP = {
     if (matchEl && typeof t === "function") {
       const mode = t(this.mode === "pvp" ? "mp_mode_pvp" : "mp_mode_classic")
         .split(/[（(]/)[0].trim();
-      matchEl.textContent = mode +
+      matchEl.textContent = mode + " · " +
+        (typeof NeonMaps !== "undefined" ? NeonMaps.name(this.mapId) : this.mapId) +
         (this.afkDisabled ? " · " + t("mp_afk_disable").replace(/^\S+\s*/, "") : "") +
         (this.allowGod ? " · GOD" : "");
     }
@@ -262,7 +264,8 @@ const MP = {
 
   _settingsPayload() {
     return { type: "settings", mode: this.mode, aiCount: this.aiCount,
-             afkDisabled: !!this.afkDisabled, allowGod: !!this.allowGod };
+             afkDisabled: !!this.afkDisabled, allowGod: !!this.allowGod,
+             mapId: this.mapId };
   },
   _sendSettings() {
     if (this.serverAuth && this.isOwner) Net.send(this._settingsPayload());
@@ -276,6 +279,43 @@ const MP = {
     if (s.mode !== undefined || s.afkDisabled !== undefined) this._setMatchOpts(s.mode, s.afkDisabled, false);
     else if (typeof s.botsEnabled === "boolean") this.botsEnabled = s.botsEnabled;
     if (s.allowGod !== undefined) this._setAllowGod(!!s.allowGod, false);
+    if (s.mapId !== undefined) this._setMapId(s.mapId, false);
+  },
+  _normalizeMapId(v) {
+    return ["neon-city", "void-rift", "solar-forge"].includes(v) ? v : "neon-city";
+  },
+  _loadMapId() {
+    const stored = (typeof NeonMaps !== "undefined")
+      ? NeonMaps.stored()
+      : this._normalizeMapId(typeof SaveSys !== "undefined"
+          ? SaveSys.data?.settings?.mapId : null);
+    this.mapId = stored;
+    if (typeof window !== "undefined") window.__selectedMapId = stored;
+    return this.mapId;
+  },
+  // persist=true: host picking -> store + broadcast + settings
+  // (ready reset mirrors other host settings). persist=false:
+  // applying host pick as guest -> global only, own pref kept.
+  _setMapId(id, persist) {
+    const next = this._normalizeMapId(id);
+    const changed = next !== this.mapId;
+    if (persist && !this.isHost) { this._syncHostControls(); return this.mapId; }
+    if (persist && changed && this._simulates()) this._resetReadyAll();
+    this.mapId = next;
+    if (typeof NeonMaps !== "undefined") {
+      NeonMaps.set(next, { persist: !!persist, source: persist ? "lobby-host" : "lobby-guest" });
+    } else if (typeof window !== "undefined") {
+      window.__selectedMapId = next;
+    }
+    if (persist && changed) {
+      this.broadcastLobbyState();
+      this._sendSettings();
+      this.renderLobbyPlayers();
+    } else {
+      this._syncHostControls();
+      this._syncLobbySummaries();
+    }
+    return this.mapId;
   },
   _resumeKey(code) { return "neon_mp_resume_" + String(code || "").toUpperCase(); },
   _storedResume(code) {
@@ -545,6 +585,11 @@ const MP = {
   _resetReadyAll() {
     Object.values(this.players).forEach(p => { p.ready = !!p.bot; });
   },
+  _notReadyNames() {
+    return Object.values(this.players)
+      .filter(p => !p.bot && !(p.connected !== false && p.ready))
+      .map(p => String(p.name || "Player").slice(0, 12));
+  },
   toggleReady() {
     if (this.active || this.phase !== "lobby") {
       this._toast(t("mp_rematch_first"), "gold");
@@ -569,7 +614,9 @@ const MP = {
     if (this.phase === "finished") { this.rematch(); return; }
     if (!this.isHost) { this.setStatus(t("mp_not_owner")); return; }
     if (!this._readySummary().allReady) {
-      this._toast(t("mp_not_ready_error"), "gold");
+      const names = this._notReadyNames();
+      this._toast(t("mp_not_ready_error") +
+        (names.length ? " · " + t("mp_waiting_names") + names.join(", ") : ""), "gold");
       this.renderLobbyPlayers();
       return;
     }
@@ -753,6 +800,12 @@ const MP = {
       this.broadcastLobbyState(); this._sendSettings();
       this.renderLobbyPlayers();
     });
+    const mapBox = document.getElementById("mp-map-select");
+    if (mapBox && mapBox.dataset.mapDisabled !== (hostOnly ? "1" : "")) {
+      mapBox.dataset.mapDisabled = hostOnly ? "1" : "";
+      delete mapBox.dataset.mapSig;
+    }
+    if (typeof NeonMaps !== "undefined") NeonMaps.syncPickers();
     this._syncLobbySummaries();
   },
   setAfk(on) { if(this.afkDisabled) on=false;
@@ -1077,7 +1130,7 @@ const MP = {
     bind("mp-leave-match-btn", () => this.exitLobby());
     if (!this._hostPrefsLoaded) {
       this._hostPrefsLoaded = true;
-      this._loadAiCount(); this._loadMatchOpts(); this._loadAllowGod();
+      this._loadAiCount(); this._loadMatchOpts(); this._loadAllowGod(); this._loadMapId();
     }
     this._syncHostControls();
     bind("mp-hud-collapse-btn", () => {
@@ -1269,7 +1322,7 @@ const MP = {
     this._resetSessionFlags();
     this.players = {};
     // Reload MY prefs (a previous host's synced settings must not leak).
-    this._loadAiCount(); this._loadMatchOpts(); this._loadAllowGod();
+    this._loadAiCount(); this._loadMatchOpts(); this._loadAllowGod(); this._loadMapId();
     this._sessionSeq++;
     this.myTeam = "red"; // 房主固定紅隊 (server confirms via welcome)
     const session = this._sessionSeq;
@@ -1409,14 +1462,14 @@ const MP = {
         // Duplicate join (retry/ack watchdog): resend snapshot only.
         // Never reset HP/K-D/team/position (was a full heal exploit).
         const existing = this.players[id];
-        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: existing.team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
+        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: existing.team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod, mapId: this.mapId });
         if (this.active) {
           const teams = {}; const playerList = [];
           Object.entries(this.players).forEach(([pid, pl]) => {
             teams[pid] = pl.team;
             playerList.push({ id: pid, x: pl.x, y: pl.y, hp: pl.hp, maxHp: pl.maxHp, shield: pl.shield, skin: pl.skin, cons: pl.cons, ready: !!pl.ready, team: pl.team, name: pl.name, bot: !!pl.bot, afk: !!pl.afk, god: !!pl.god, kills: pl.kills || 0, deaths: pl.deaths || 0 });
           });
-          Net.sendTo(conn, { type: "start", seq: this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: this.scores, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: Math.max(0, this.matchEnd - Date.now()), mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
+          Net.sendTo(conn, { type: "start", seq: this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: this.scores, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: Math.max(0, this.matchEnd - Date.now()), mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod, mapId: this.mapId });
         } else this.broadcastLobbyState();
         return;
       }
@@ -1451,7 +1504,7 @@ const MP = {
           alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now()
         });
         this.players[id].hp = this.players[id].maxHp;
-        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
+        Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod, mapId: this.mapId });
         const teams = {}; const playerList = [];
         Object.entries(this.players).forEach(([pid, p]) => {
           teams[pid] = p.team;
@@ -1475,7 +1528,7 @@ const MP = {
 
       this.players[id] = this._initCombat({ x: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, y: MAP_SIZE / 2 + (Math.random() - 0.5) * 400, hp: MP_CONFIG.PLAYER_HP, team, angle: 0, skin: data.skin, cons: data.cons, ready: false, alive: true, name: String(data.name || "Player").slice(0, 12), lastUpdate: performance.now() });
       this.players[id].hp = this.players[id].maxHp;
-      Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
+      Net.sendTo(conn, { type: "welcome", yourId: id, yourTeam: team, proto: 2, botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod, mapId: this.mapId });
       this.broadcastLobbyState(); this.renderLobbyPlayers();
     } else if (data.type === "loadout") {
       const p = this.players[conn.peer];
@@ -1573,7 +1626,7 @@ const MP = {
     const rs = this._readySummary();
     Net.broadcast({ type: "lobby", phase: this.phase, players: list, scores: this.scores,
       readyCount: rs.ready, readyTotal: rs.total, allReady: rs.allReady,
-      botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod });
+      botsEnabled: this.botsEnabled, aiCount: this.aiCount, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod, mapId: this.mapId });
   },
 
   clientHandleMessage(data) {
@@ -1657,6 +1710,7 @@ const MP = {
       this.matchEnd = Number.isFinite(data.remainMs)
         ? Date.now() + Math.max(0, Math.min(MP_CONFIG.MATCH_DURATION, data.remainMs))
         : (Number(data.matchEnd) || (this.matchStart + MP_CONFIG.MATCH_DURATION));
+      this._decodeMechEv(data);
       this.beginMatch();
     } else if (data.type === "state") {
       if (!this.active) return; // 忽略上一場遲到嘅 state packet
@@ -1665,6 +1719,7 @@ const MP = {
       if (Number.isFinite(Number(data.tick))) this._serverTick = Number(data.tick);
       if (data.ownerId && data.ownerId !== this.ownerId) this._applyOwner(data.ownerId);
       this._lastStateAt = performance.now();
+      this._decodeMechEv(data);
       const seen = new Set();
       const sanitizedPlayers = this._decodeStatePlayers(data.players);
       sanitizedPlayers.forEach(upd => {
@@ -1779,6 +1834,31 @@ const MP = {
       }, 300);
     }
     } catch (e) { console.warn("[MP] client message dropped:", e); }
+  },
+
+  _decodeMechEv(data) {
+    if (typeof data.mapId === "string") this._setMapId(data.mapId, false);
+    if (Number.isFinite(data.mech)) {
+      const tiers = []; let v = Math.floor(data.mech);
+      const n = (typeof MAPS !== "undefined" && MAPS[this.mapId]?.barrels?.length) || 16;
+      for (let i = 0; i < n; i++) { const t = v % 4; v = Math.floor(v / 4);
+        tiers.push(t === 0 ? 3 : t === 3 ? 0 : t === 2 ? 1 : 2); }
+      this.barrelTiers = tiers;
+    }
+    if (data.ev === null) this.event = null;
+    else if (Array.isArray(data.ev)) {
+      const types = ["meteor", "blackhole", "coin2x", "chest", "elite"];
+      const [code, x, y, remainMs, aux] = data.ev;
+      this.event = { type: types[code] || "meteor", code,
+        x: this._num(x, 0, 0, MAP_SIZE), y: this._num(y, 0, 0, MAP_SIZE),
+        remainMs: Math.max(0, Number(remainMs) || 0),
+        remainingSec: Math.max(0, (Number(remainMs) || 0) / 1000),
+        r: code === 1 ? (Number(aux) || 520) : 120,
+        pullRadius: code === 1 ? (Number(aux) || 520) : undefined,
+        targets: (code === 0 && Array.isArray(aux)) ? aux.slice(0, 24).map(a =>
+          Array.isArray(a) ? { x: this._num(a[0],0,0,MAP_SIZE), y: this._num(a[1],0,0,MAP_SIZE),
+            etaSec: Math.max(0,(Number(a[2])||0)/1000), r: 90 } : null).filter(Boolean) : undefined };
+    }
   },
 
   spawnBulletFor(ownerId, p) {
@@ -2050,7 +2130,7 @@ const MP = {
     this.enemies = [];
     this._enemySpawnTimer = 0;
 
-    const startMsg = { type: "start", seq: ++this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: { red: 0, blue: 0 }, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: MP_CONFIG.MATCH_DURATION, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod };
+    const startMsg = { type: "start", seq: ++this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: { red: 0, blue: 0 }, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: MP_CONFIG.MATCH_DURATION, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod, mapId: this.mapId };
     this._lastStartMatchStart = this.matchStart;
     Net.broadcast(startMsg);
     this.beginMatch();
@@ -2812,11 +2892,15 @@ const MP = {
       readyBtn.disabled = !inRoom || this.active || this.phase !== "lobby" || !me;
       readyBtn.textContent = me?.ready ? t("mp_unready_btn") : t("mp_ready_btn");
       readyBtn.classList.toggle("mp-ready-on", !!me?.ready);
+      readyBtn.classList.toggle("mp-ready-pulse",
+        !!(inRoom && me && !me.ready && !this.active && this.phase === "lobby"));
     }
     // Owner start: disabled until everyone ready; finished phase
     // turns it into the rematch-reopen button.
     const startBtn = document.getElementById("mp-start-btn");
     if (startBtn && this.isHost && !this.active) {
+      startBtn.classList.toggle("mp-start-pulse",
+        !!(rs.allReady && this.phase === "lobby"));
       if (this.phase === "finished") {
         startBtn.disabled = false;
         startBtn.textContent = t("mp_rematch_first");
@@ -2826,7 +2910,9 @@ const MP = {
         startBtn.textContent = n <= 1 ? t("mp_start_solo") : t("mp_start");
       } else {
         startBtn.disabled = true;
-        startBtn.textContent = `${t("mp_wait_ready")} ${rs.ready}/${rs.total}`;
+        const names = this._notReadyNames();
+        startBtn.textContent = `${t("mp_wait_ready")} ${rs.ready}/${rs.total}` +
+          (names.length ? ` · ${t("mp_waiting_names")}${names.join(", ")}` : "");
       }
     }
     this.renderLoadoutSelector();
@@ -2853,9 +2939,9 @@ const MP = {
       teamSpan.style.flex = "0 0 auto";
       teamSpan.textContent = p.team === "red" ? "RED" : "BLUE";
       const readySpan = document.createElement("span");
-      readySpan.className = "mp-ready-badge" + (p.ready ? " on" : "");
-      readySpan.textContent = p.bot ? "🤖 " + t("mp_ready")
-        : p.ready ? "✅ " + t("mp_ready") : "○ " + t("mp_not_ready");
+      readySpan.className = "mp-ready-badge" + (p.ready ? " on" : " off");
+      readySpan.textContent = p.bot ? "🤖 READY"
+        : p.ready ? "READY" : t("mp_not_ready");
       div.appendChild(nameSpan);
       div.appendChild(readySpan);
       div.appendChild(teamSpan);
@@ -2874,9 +2960,13 @@ const MP = {
       readyNote.className = "mp-ready-count";
       readyNote.style.cssText = "padding:6px 8px;font-size:.78rem;font-weight:800;color:var(--warning);text-align:center;";
       const rs2 = this._readySummary();
+      const waitNames = this._notReadyNames();
       readyNote.textContent = rs2.allReady
         ? `✅ ${t("mp_all_ready")} ${rs2.ready}/${rs2.total}`
-        : `${t("mp_wait_ready")} ${rs2.ready}/${rs2.total} · ${t("mp_press_ready")}`;
+        : `${t("mp_wait_ready")} ${rs2.ready}/${rs2.total} · ` +
+          (waitNames.length
+            ? `${t("mp_waiting_names")}${waitNames.join(", ")}`
+            : t("mp_press_ready"));
       box.appendChild(readyNote);
     }
   },
@@ -2896,13 +2986,11 @@ const MP = {
     const glowOn = !!(SaveSys.data?.settings?.neonGlow) && vfxTier === 0;
     const view = { x0: camX - 90, y0: camY - 90, x1: camX + W + 90, y1: camY + H + 90 };
     const inView = (x, y) => x >= view.x0 && x <= view.x1 && y >= view.y0 && y <= view.y1;
-    ctx.strokeStyle = glowOn ? "rgba(0,243,255,.05)" : "rgba(0,243,255,.03)"; ctx.lineWidth = 1; ctx.beginPath();
-    for (let x = Math.floor(view.x0 / 100) * 100; x <= view.x1; x += 100) { ctx.moveTo(x, view.y0); ctx.lineTo(x, view.y1); }
-    for (let y = Math.floor(view.y0 / 100) * 100; y <= view.y1; y += 100) { ctx.moveTo(view.x0, y); ctx.lineTo(view.x1, y); }
-    ctx.stroke();
-    ctx.strokeStyle = "#ff0055"; ctx.lineWidth = 4; ctx.strokeRect(0, 0, MAP_SIZE, MAP_SIZE);
+    if (window.NeonRender?.beginWorld) window.NeonRender.beginWorld(ctx, view);
+    else { ctx.strokeStyle = "#ff0055"; ctx.lineWidth = 4; ctx.strokeRect(0, 0, MAP_SIZE, MAP_SIZE); }
 
     this.obstacles.forEach(o => { if (inView(o.x, o.y) && window.NeonDecor?.renderObstacle) window.NeonDecor.renderObstacle(ctx, o, !glowOn); });
+    if (window.NeonRender?.drawWorldProps) window.NeonRender.drawWorldProps(ctx, view);
 
     this.enemies.forEach(e => {
       if (!inView(e.x, e.y)) return;
@@ -2999,6 +3087,7 @@ const MP = {
       ctx.restore();
     }
 
+    if (window.NeonRender?.drawWorldOverlays) window.NeonRender.drawWorldOverlays(ctx, view);
     // Player bullets: fixed identity from the owner's plane
     // (shape/scale/colour), sub-bullets straight with kind
     // silhouettes. Snapshot positions already carry the real
@@ -3039,6 +3128,7 @@ const MP = {
     });
 
     ctx.restore();
+    if (window.NeonRender?.drawEventBanner) window.NeonRender.drawEventBanner(ctx);
     this.drawMPMinimap();
   },
 
@@ -3048,7 +3138,8 @@ const MP = {
     ctx.strokeStyle = "rgba(0,243,255,.6)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0, y0, size, size);
 
     this.obstacles.forEach(o => { ctx.fillStyle = "rgba(255,128,255,.3)"; ctx.beginPath(); ctx.arc(x0 + o.x * k, y0 + o.y * k, Math.max(1, o.r * k), 0, Math.PI * 2); ctx.fill(); });
-    this.enemies.forEach(e => { ctx.fillStyle = "#ff00aa"; ctx.beginPath(); ctx.arc(x0 + e.x * k, y0 + e.y * k, 2, 0, Math.PI * 2); ctx.fill(); });
+    if (window.NeonRender?.drawMinimapDots) window.NeonRender.drawMinimapDots(ctx, x0, y0, size);
+    this.enemies.forEach(e => { ctx.fillStyle = e.elite ? "#ffd700" : "#ff00aa"; ctx.beginPath(); ctx.arc(x0 + e.x * k, y0 + e.y * k, 2, 0, Math.PI * 2); ctx.fill(); });
 
     Object.entries(this.players).forEach(([id, p]) => {
       if (!p.alive) return; ctx.fillStyle = id === this.myId ? "#ffee00" : (p.team === "red" ? "#ff0055" : "#00aaff");

@@ -33,6 +33,7 @@ const Net = {
   _ws: null,
   auth: 0,             // 2 = server-authoritative DO simulation
   ownerId: "",         // room owner (lobby UI authority only)
+  mapId: "neon-city",  // host-chosen map, synced via welcome/lobby/start/state
   _role: "",           // last server role: "host" | "client"
   _transport: "",      // "server" | "peerjs"
   _closed: true,
@@ -194,6 +195,10 @@ const Net = {
     if (this.auth === 2) {
       // Raw JSON, no envelope: welcome/lobby/start/state/error.
       if (typeof msg.ownerId === "string") this.ownerId = msg.ownerId;
+      if (typeof msg.mapId === "string" &&
+          (typeof normalizeMapId !== "function" || normalizeMapId(msg.mapId) === msg.mapId)) {
+        this.mapId = msg.mapId; // guest follows host's map
+      }
       if (this.handlers.onMessage) this.handlers.onMessage(msg, this.hostConn);
       return;
     }
@@ -586,6 +591,13 @@ const Net = {
   },
 
   send(msg) {
+    // Settings carry the host's map choice; normalize client-side
+    // too (server allowlists again, forged ids fall back).
+    if (msg && msg.type === "settings" && msg.mapId !== undefined &&
+        typeof normalizeMapId === "function") {
+      msg = { ...msg, mapId: normalizeMapId(msg.mapId) };
+      this.mapId = msg.mapId;
+    }
     if (this._transport === "server") {
       if (this.auth === 2) this._wsSend(msg); // raw intent JSON
       else this._wsSend({ data: msg });      // legacy relay envelope

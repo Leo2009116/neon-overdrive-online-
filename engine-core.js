@@ -87,6 +87,35 @@ function applyPendingQualityMode() {
   applyQualityMode(pendingQualityMode);
   return true;
 }
+// Fake ray-tracing lighting budget (render-only; consumed by
+// engine-render.js NeonRender). Hard rules:
+//   - Neon Glow OFF  -> level 0, zero lighting cost.
+//   - Smooth （流暢）   -> level 0 even with Glow ON.
+//   - HD full / Auto moderate; as the governor raises the VFX
+//     tier, bullet light pools shed FIRST, then reflections,
+//     then event lights; cheap directional wash + cast shadows
+//     survive longest; tier 3 sheds everything.
+function lightingProfile() {
+  const off = { level: 0, pools: 0, eventLights: 0, reflections: false,
+    shadows: false, directional: 0, poolAlpha: 0 };
+  const glow = typeof SaveSys !== "undefined" && !!(SaveSys.data?.settings?.neonGlow);
+  if (!glow || qualityMode === "smooth") return off;
+  const tier = window.__neonVfxTier || 0;
+  if (tier >= 3) return off;
+  if (qualityMode === "hd") {
+    return [
+      { level: 3, pools: 48, eventLights: 16, reflections: true,  shadows: true, directional: 1,    poolAlpha: 0.16 },
+      { level: 2, pools: 24, eventLights: 10, reflections: true,  shadows: true, directional: 0.8,  poolAlpha: 0.14 },
+      { level: 1, pools: 8,  eventLights: 4,  reflections: false, shadows: true, directional: 0.55, poolAlpha: 0.12 }
+    ][tier];
+  }
+  // Auto （平衡）: moderate ceiling.
+  return [
+    { level: 2, pools: 24, eventLights: 10, reflections: true,  shadows: true, directional: 0.8,  poolAlpha: 0.14 },
+    { level: 1, pools: 10, eventLights: 5,  reflections: false, shadows: true, directional: 0.55, poolAlpha: 0.12 },
+    { level: 1, pools: 0,  eventLights: 0,  reflections: false, shadows: true, directional: 0.35, poolAlpha: 0 }
+  ][tier];
+}
 window.NeonQuality = {
   modes: QUALITY_MODES,
   mode: () => qualityMode,
@@ -95,6 +124,7 @@ window.NeonQuality = {
   applyPending: applyPendingQualityMode,
   tier: () => window.__neonVfxTier || 0,
   setTier: setVfxTier,
+  lighting: lightingProfile,
   dpr: () => dpr,
   dprCap: () => dprCap,
   floor: () => QUALITY_MODES[qualityMode].floor,

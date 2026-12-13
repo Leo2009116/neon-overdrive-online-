@@ -52,6 +52,7 @@ document.querySelectorAll("[data-close]").forEach(btn => {
 // DIY = pre-battle button layout only. Menu entry opens it; HUD /
 // pause entries are battle-locked (toast, no state change).
 bindClick("open-diy-btn", () => {
+  if (typeof _menuTabFlash === "function") _menuTabFlash("open-diy-btn");
   returnToPause = false; resumePlayOnClose = false;
   DiySys.open();
 });
@@ -63,6 +64,7 @@ function openSettingsModal() {
   const scroller = document.getElementById("settings-scroll");
   if (scroller) scroller.scrollTop = 0;
   SettingsSys.syncUI();
+  if (typeof syncQuickTiles === "function") syncQuickTiles();
   const passInput = document.getElementById("set-god-pass-input");
   const passMsg = document.getElementById("set-pass-msg");
   if (GodMode.isPromoActive()) {
@@ -82,13 +84,14 @@ bindClick("pause-settings-btn", () => {
   openSettingsModal();
 });
 
-bindClick("ach-btn", () => { document.getElementById("ach-overlay")?.classList.remove("hidden"); AchievementSys.render(); });
+bindClick("ach-btn", () => { if (typeof _menuTabFlash === "function") _menuTabFlash("ach-btn"); document.getElementById("ach-overlay")?.classList.remove("hidden"); AchievementSys.render(); });
 bindClick("help-btn", () => { document.getElementById("help-overlay")?.classList.remove("hidden"); });
 
 bindClick("open-gacha-btn", () => {
+  if (typeof _menuTabFlash === "function") _menuTabFlash("open-gacha-btn");
   document.getElementById("gacha-overlay")?.classList.remove("hidden");
   const bankTxt = document.getElementById("gacha-bank-txt");
-  if (bankTxt) bankTxt.textContent = SaveSys.data.coins;
+  if (bankTxt) bankTxt.textContent = (typeof fmtCompact === "function" ? fmtCompact(SaveSys.data.coins) : SaveSys.data.coins);
   const resBox = document.getElementById("gacha-results");
   if (resBox) resBox.innerHTML = `<div style="grid-column:1/-1;color:var(--text-muted);padding:16px 0;" data-i18n="gacha_empty">${t("gacha_empty")}</div>`;
 });
@@ -98,7 +101,7 @@ bindClick("gacha-1-btn", () => {
   if (resBox) resBox.innerHTML = "";
   const r = GachaSys.roll();
   if (r) showGachaResult(r);
-  const bankTxt = document.getElementById("gacha-bank-txt"); if (bankTxt) bankTxt.textContent = SaveSys.data.coins;
+  const bankTxt = document.getElementById("gacha-bank-txt"); if (bankTxt) bankTxt.textContent = (typeof fmtCompact === "function" ? fmtCompact(SaveSys.data.coins) : SaveSys.data.coins);
   updateMenuText(); renderSkins();
 });
 
@@ -107,7 +110,7 @@ bindClick("gacha-10-btn", () => {
   if (resBox) resBox.innerHTML = "";
   const rs = GachaSys.rollTen();
   if (rs) rs.forEach(showGachaResult);
-  const bankTxt = document.getElementById("gacha-bank-txt"); if (bankTxt) bankTxt.textContent = SaveSys.data.coins;
+  const bankTxt = document.getElementById("gacha-bank-txt"); if (bankTxt) bankTxt.textContent = (typeof fmtCompact === "function" ? fmtCompact(SaveSys.data.coins) : SaveSys.data.coins);
   updateMenuText(); renderSkins();
 });
 
@@ -124,8 +127,8 @@ bindClick("levelup-skip-x", () => {
   }
 });
 
-bindClick("set-sfx-btn", () => { SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx; SaveSys.save(); SettingsSys.syncUI(); });
-bindClick("set-glow-btn", () => { SaveSys.data.settings.neonGlow = !SaveSys.data.settings.neonGlow; SaveSys.save(); SettingsSys.syncUI(); });
+bindClick("set-sfx-btn", () => { SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx; SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles(); });
+bindClick("set-glow-btn", () => { SaveSys.data.settings.neonGlow = !SaveSys.data.settings.neonGlow; SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles(); });
 bindClick("set-map-btn", () => { SaveSys.data.settings.showMinimap = !SaveSys.data.settings.showMinimap; SaveSys.save(); SettingsSys.syncUI(); });
 bindClick("levelup-auto-toggle", () => {
   SaveSys.data.settings.autoPickUpgrade = !SaveSys.data.settings.autoPickUpgrade;
@@ -368,3 +371,50 @@ bindClick("open-mp-btn-2", () => {
     MP.enterLobby();
   }
 });
+
+// ===== MEGA-UPDATE UI: menu tab bar + settings quick tiles =====
+function _menuTabFlash(id) {
+  document.querySelectorAll(".menu-tab").forEach(el =>
+    el.classList.toggle("tab-active", el.id === id));
+}
+bindClick("tab-armory-btn", () => {
+  _menuTabFlash("tab-armory-btn");
+  if (typeof setUiCollapsed === "function") setUiCollapsed("armory", false);
+  if (typeof syncArmoryCollapse === "function") syncArmoryCollapse();
+  document.getElementById("armory-collapse-btn")
+    ?.scrollIntoView({ block: "start", behavior: "smooth" });
+});
+bindClick("tab-cons-btn", () => {
+  _menuTabFlash("tab-cons-btn");
+  if (typeof setUiCollapsed === "function") setUiCollapsed("constellation", false);
+  if (typeof renderSkins === "function") renderSkins();
+  document.getElementById("constellation-panel")
+    ?.scrollIntoView({ block: "start", behavior: "smooth" });
+});
+function _toggleHaptics() {
+  NeonHaptics.set(!NeonHaptics.enabled());
+  syncQuickTiles();
+}
+bindClick("set-haptics-btn", _toggleHaptics);
+bindClick("qt-haptics-btn", _toggleHaptics);
+bindClick("qt-glow-btn", () => {
+  SaveSys.data.settings.neonGlow = !SaveSys.data.settings.neonGlow;
+  SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles();
+});
+bindClick("qt-sfx-btn", () => {
+  SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx;
+  SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles();
+});
+bindClick("qt-quality-btn", () => {
+  const order = ["auto", "hd", "smooth"];
+  const cur = SaveSys.data.settings.qualityMode || "auto";
+  const next = order[(order.indexOf(cur) + 1) % order.length];
+  if (typeof setQualityMode === "function") setQualityMode(next);
+  else { SaveSys.data.settings.qualityMode = next; SaveSys.save(); }
+  SettingsSys.syncUI(); syncQuickTiles();
+  NeonHaptics.pulse(12);
+});
+
+// Map pickers + quick tiles initial paint (menu visible at boot).
+if (typeof NeonMaps !== "undefined") NeonMaps.syncPickers();
+syncQuickTiles();
