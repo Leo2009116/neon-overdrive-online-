@@ -83,6 +83,21 @@ const OrientationMgr = {
 
 // ==================== 設置同步 ====================
 const SettingsSys = {
+  // Battlefield map (SP reads settings.mapId at initRun; MP host
+  // sends it in settings and the server allowlists it). UI marks
+  // choices with [data-map="<mapId>"] buttons.
+  mapId() {
+    const v = SaveSys?.data?.settings?.mapId;
+    return (typeof normalizeMapId === "function") ? normalizeMapId(v) : "neon-city";
+  },
+  setMapId(id) {
+    const next = (typeof normalizeMapId === "function") ? normalizeMapId(id) : "neon-city";
+    if (!SaveSys.data.settings) SaveSys.data.settings = {};
+    SaveSys.data.settings.mapId = next;
+    SaveSys.save();
+    this.syncUI();
+    return next;
+  },
   syncUI() {
     const setBtn = (id, on) => {
       const el = document.getElementById(id);
@@ -104,6 +119,12 @@ const SettingsSys = {
     const quality = (typeof SaveSys !== "undefined" && SaveSys.data.settings.qualityMode) || "auto";
     document.querySelectorAll("[data-quality]").forEach(btn => {
       const on = btn.getAttribute("data-quality") === quality;
+      btn.classList.toggle("selected", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const mapId = this.mapId();
+    document.querySelectorAll("[data-map]").forEach(btn => {
+      const on = btn.getAttribute("data-map") === mapId;
       btn.classList.toggle("selected", on);
       btn.setAttribute("aria-pressed", on ? "true" : "false");
     });

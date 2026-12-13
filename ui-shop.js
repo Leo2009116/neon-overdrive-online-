@@ -20,7 +20,7 @@ function syncArmorySummary() {
     max += def.max || 0;
     lv += Math.max(0, Math.min(def.max || 0, Math.floor(Number(SaveSys.data[k]) || 0)));
   });
-  el.textContent = `ΣLv ${lv}/${max} · ₵${Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0))}`;
+  el.textContent = `ΣLv ${lv}/${max} · ₵${typeof fmtCompact === "function" ? fmtCompact(SaveSys.data.coins) : Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0))}`;
 }
 function setUiCollapsed(key, collapsed) {
   if (!SaveSys.data.settings) SaveSys.data.settings = {};

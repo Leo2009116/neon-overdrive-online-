@@ -37,14 +37,14 @@ Object.assign(DiySys, {
   // Natural (unscaled) size estimate when the real button is hidden
   // or layout is unavailable. Matches index.html CSS sizes.
   _editorFallbackSize(id, vw) {
-    const small = vw <= 520;
-    const skill = small ? 48 : 56;
+    const small = vw <= 560;
+    const skill = small ? 56 : 60;
     const S = {
-      "parry-btn": [skill, skill], "nova-btn": [skill, skill],
-      "dash-btn": [skill, skill], "afk-Quick-btn": [small ? 40 : 48, small ? 40 : 48],
-      "hud-afk-btn": [96, 32], "hud-diy-btn": [68, 32],
-      "hud-god-btn": [76, 32], "hud-fullscreen-btn": [38, 32],
-      "hud-settings-btn": [38, 32], "hud-exit-btn": [80, 32]
+      "parry-btn": [small ? 64 : 68, small ? 64 : 68], "nova-btn": [skill, skill],
+      "dash-btn": [skill, skill], "afk-Quick-btn": [48, 48],
+      "hud-afk-btn": [96, 44], "hud-diy-btn": [68, 44],
+      "hud-god-btn": [76, 44], "hud-fullscreen-btn": [44, 44],
+      "hud-settings-btn": [44, 44], "hud-exit-btn": [80, 44]
     };
     const [w, h] = S[id] || [64, 64];
     return { w, h };
@@ -62,8 +62,8 @@ Object.assign(DiySys, {
       "dash-btn": [a.right - w - skill - 10, a.bottom - h],
       "afk-Quick-btn": [a.right - w - skill - 10, a.bottom - h - skill - 10],
       "hud-afk-btn": [a.left, a.top],
-      "hud-diy-btn": [a.left, a.top + 40],
-      "hud-god-btn": [a.left, a.top + 80],
+      "hud-diy-btn": [a.left, a.top + 52],
+      "hud-god-btn": [a.left, a.top + 104],
       "hud-exit-btn": [a.right - w, a.top],
       "hud-settings-btn": [a.right - 88 - w, a.top],
       "hud-fullscreen-btn": [a.right - 134 - w, a.top]
@@ -103,8 +103,10 @@ Object.assign(DiySys, {
     // and this overlay (top layer) blocks all background input.
     ov.style.cssText = "position:fixed;inset:0;z-index:300;overflow:hidden;touch-action:none;" +
       "background:radial-gradient(ellipse at 50% 40%,rgba(16,8,42,.93),rgba(2,4,10,.97))," +
-      "repeating-linear-gradient(0deg,rgba(0,243,255,.06) 0 1px,transparent 1px 40px)," +
-      "repeating-linear-gradient(90deg,rgba(0,243,255,.06) 0 1px,transparent 1px 40px);";
+      "repeating-linear-gradient(0deg,rgba(0,243,255,.10) 0 1px,transparent 1px 40px)," +
+      "repeating-linear-gradient(90deg,rgba(0,243,255,.10) 0 1px,transparent 1px 40px)," +
+      "repeating-linear-gradient(0deg,rgba(0,243,255,.035) 0 1px,transparent 1px 8px)," +
+      "repeating-linear-gradient(90deg,rgba(0,243,255,.035) 0 1px,transparent 1px 8px);";
     ov.addEventListener("pointerdown", e => { e.stopPropagation(); });
 
     const hint = document.createElement("div");
@@ -167,7 +169,7 @@ Object.assign(DiySys, {
     btnRow.style.cssText = "display:flex;gap:8px;grid-column:1/-1;";
     const btn = (label, bg) => { const x = document.createElement("button"); x.type = "button";
       x.textContent = label;
-      x.style.cssText = `flex:1 1 0;min-height:40px;background:${bg};color:#fff;` +
+      x.style.cssText = `flex:1 1 0;min-height:48px;background:${bg};color:#fff;` +
         "border:1px solid rgba(0,243,255,.7);padding:8px 4px;white-space:nowrap;" +
         "font:800 .8rem Orbitron,'Noto Sans TC',sans-serif;cursor:pointer;" +
         "clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);";
@@ -248,6 +250,7 @@ Object.assign(DiySys, {
     });
     this._editorProxies = proxies;
     this._editorLastSize = { vw, vh };
+    this._editorCheckOverlap();
 
     // Rotate / resize mid-editor: rescale base positions, repaint
     // (paint clamps everything back inside the new safe area).
@@ -287,15 +290,14 @@ Object.assign(DiySys, {
       sizeCtl.val.textContent = v.scale.toFixed(2) + "x";
       opCtl.val.textContent = Math.round(v.opacity * 100) + "%";
       Object.entries(proxies).forEach(([id, p]) => {
-        const sel = id === this._editorSelected;
-        p.style.outline = sel ? "2px solid #ff007f" : "1px dashed rgba(0,243,255,.45)";
-        p.style.zIndex = sel ? "2" : "1";
+        p.style.zIndex = id === this._editorSelected ? "2" : "1";
       });
+      this._editorCheckOverlap();
     };
     this._editorSyncBar = syncBar;
     if (typeof NeonUI !== "undefined") {
       NeonUI.slider(sizeEl, {
-        min: 0.7, max: 1.6, step: 0.05,
+        min: 0.8, max: 1.6, step: 0.05,
         value: this._editorDraft[this._editorSelected].scale,
         onInput: val => {
           this._editorDraft[this._editorSelected].scale = val;
@@ -355,6 +357,53 @@ Object.assign(DiySys, {
     proxy.style.transform =
       `translate(${v.x + corrX}px, ${v.y + corrY}px) scale(${v.scale})`;
     proxy.style.opacity = String(v.opacity);
+    this._editorCheckOverlap();
+  },
+
+  // Red-frame preview for overlapping buttons (visual only;
+  // saving an overlapping layout is still allowed).
+  _editorCheckOverlap() {
+    const proxies = this._editorProxies;
+    if (!proxies) return [];
+    const entries = Object.entries(proxies)
+      .filter(([, p]) => p._visualRect);
+    const bad = new Set();
+    for (let i = 0; i < entries.length; i++) {
+      for (let j = i + 1; j < entries.length; j++) {
+        const a = entries[i][1]._visualRect, b = entries[j][1]._visualRect;
+        const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (overlapX > 4 && overlapY > 4) { bad.add(entries[i][0]); bad.add(entries[j][0]); }
+      }
+    }
+    entries.forEach(([id, p]) => {
+      const isBad = bad.has(id);
+      p.dataset.overlap = isBad ? "1" : "";
+      if (isBad) {
+        p.style.outline = "3px solid #ff0055";
+        p.style.outlineOffset = "2px";
+      } else if (id === this._editorSelected) {
+        p.style.outline = "2px solid #ff007f";
+        p.style.outlineOffset = "3px";
+      } else {
+        p.style.outline = "1px dashed rgba(0,243,255,.45)";
+        p.style.outlineOffset = "3px";
+      }
+    });
+    const hint = this._editorBanner;
+    if (hint) {
+      const tr = k => (typeof t === "function") ? t(k) : k;
+      const names = [...bad].map(id => {
+        const def = this.LAYOUT_BUTTONS.find(b => b.id === id);
+        return def ? tr(def.key) : id;
+      });
+      hint.textContent = bad.size
+        ? tr("layout_overlap") + names.join(" / ")
+        : tr("layout_editor_hint") + " · " + tr("layout_overlap_ok");
+      hint.style.borderColor = bad.size ? "#ff0055" : "rgba(0,243,255,.5)";
+      hint.style.color = bad.size ? "#ffb3c8" : "#a5fbff";
+    }
+    return [...bad];
   },
 
   _editorBindDrag(proxy, id, proxies) {

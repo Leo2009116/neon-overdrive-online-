@@ -7,6 +7,17 @@ let player = null;
 let bullets = [], enemyBullets = [], missiles = [], enemies = [], gems = [];
 let supplyCrates = [], blackHoles = [], particles = [], floatTexts = [], shockwaves = [], lightningBolts = [], afterimages = [];
 let obstacles = [];
+// Mega-update map/mechanism/event state (render reads these):
+// currentMapId -> MAPS[currentMapId] static layout + theme;
+// mapBarrels dynamic barrel hp/alive; activeEvent null or
+// {type, code, x, y, remainTicks, strikes:[{x,y,impactTick}]};
+// coinMult 2 during the coin2x event, else 1.
+let currentMapId = (typeof DEFAULT_MAP_ID !== "undefined") ? DEFAULT_MAP_ID : "neon-city";
+let mapBarrels = [];
+let barrels = mapBarrels; // alias: render reads dynamic barrels by this name
+let activeEvent = null;
+let eventTick = 0, nextEventTick = 2400;
+let coinMult = 1;
 let score = 0, runCoins = 0, bankedCoins = 0, wave = 1, waveTimer = 0, spawnTimer = 0, crateTimer = 0;
 let screenShake = 0, revivedThisRun = false, doubledThisRun = false;
 let slowmoTick = 0;
@@ -82,7 +93,7 @@ function initRun() {
   const d = SaveSys.data;
   const skin = getSelectedSkinObj();
 
-  obstacles = [];
+  setupMapForRun();
 
   const consLvl = typeof ConstellationSys !== "undefined" ? ConstellationSys.levelOf(skin.id, d) : 0;
   const fx = typeof ConstellationSys !== "undefined" ? ConstellationSys.effects(skin.id, consLvl)
@@ -107,7 +118,8 @@ function initRun() {
     burstCd: 0, burstMaxCd: Math.round(420 * fx.novaCdMult),
     afterWarpTick: 0, aegisUsed: false, constTick: 0,
     overdriveBuffTick: 0, magnetRadius: 150 + fx.magnetAdd, xp: 0, nextXp: 10, lvl: 1, pendingUpgrades: 0,
-    upgradeCounts: {}, _heat: 0, _vampFloatAcc: 0, _vampFloatTick: 0, _orbitalSparkCd: []
+    upgradeCounts: {}, _heat: 0, _vampFloatAcc: 0, _vampFloatTick: 0, _orbitalSparkCd: [],
+    portalCdTick: 0, boostTick: 0, boostAngle: 0, synergyMask: 0, synergies: []
   };
 
   bullets = []; enemyBullets = []; missiles = []; enemies = []; gems = [];
@@ -210,7 +222,7 @@ function constAoe(x, y, radius, dmg, color, opts = {}) {
   }
 }
 
-function spawnEnemy(forceBoss = false) {
+function spawnEnemy(forceBoss = false, opts = {}) {
   if (enemies.length >= 140) return; // entity cap
   // Rejection sampling: clamping a spawn near a wall used to drop
   // enemies ~28px from the player for instant contact damage.
@@ -229,7 +241,7 @@ function spawnEnemy(forceBoss = false) {
 
   if (forceBoss) {
     const hp = 700 + wave * 300;
-    enemies.push({ x, y, r: 36, hp, maxHp: hp, speed: 1.15, color: "#ff0055", type: "BOSS", xpVal: 50, shootTick: 0, stunTick: 0, angle: 0 });
+    enemies.push({ x, y, r: 36, hp, maxHp: hp, speed: 1.15, color: "#ff0055", type: "BOSS", xpVal: 50, shootTick: 0, stunTick: 0, angle: 0, elite: false, flank: 0, dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0 });
     return;
   }
 
@@ -242,7 +254,18 @@ function spawnEnemy(forceBoss = false) {
   else if (wave >= 4 && roll >= 0.4 && roll < 0.54) { type = "SNIPER"; r = 14; hp = 32 + wave * 13; speed = 1.35; color = "#00f3ff"; xpVal = 6; }
   else if (wave >= 3 && roll > 0.84) { type = "TANK"; r = 24; hp = 100 + wave * 48; speed = 1.05; color = "#b829ff"; xpVal = 10; }
 
-  enemies.push({ x, y, r, hp, maxHp: hp, speed, color, type, xpVal, shootTick: Math.floor(Math.random() * 60), stunTick: 0, angle: 0 });
+  const enemy = { x, y, r, hp, maxHp: hp, speed, color, type, xpVal,
+    shootTick: Math.floor(Math.random() * 60), stunTick: 0, angle: 0,
+    elite: !!opts.elite, flank: Math.random() < 0.5 ? -1 : 1,
+    dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0 };
+  if (opts.elite) { // elite raid variant: tanky, fast, rich
+    enemy.hp = enemy.maxHp = Math.round(hp * 4.5);
+    enemy.r = r + 7;
+    enemy.speed = speed * 1.18;
+    enemy.xpVal = xpVal * 5;
+    enemy.color = "#ff3d00";
+  }
+  enemies.push(enemy);
 }
 
 function addParticles(x, y, color, count = 6) {
@@ -362,6 +385,7 @@ function applyUpgradeCore(u) {
   }
   if (!player.upgradeCounts) player.upgradeCounts = {};
   player.upgradeCounts[u.id] = (player.upgradeCounts[u.id] || 0) + 1;
+  refreshSynergies(true);
   const isEn = SaveSys.data.lang === "en";
   const title = (isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
   shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 96, color: accent, alpha: 0.95 });
@@ -621,7 +645,7 @@ function handleEnemyDeath(e, index) {
   }
 
   const greedMult = 1 + (SaveSys.data.greedLvl || 0) * 0.2;
-  const coinDrop = Math.max(1, Math.round((e.type === "BOSS" ? 45 : 3) * greedMult * (player.fx?.coinMult || 1)));
+  const coinDrop = Math.max(1, Math.round((e.type === "BOSS" ? 45 : e.elite ? 18 : 3) * greedMult * (player.fx?.coinMult || 1)));
 
   const gx = clampToMap(e.x, 8);
   const gy = clampToMap(e.y, 8);
@@ -640,10 +664,332 @@ function handleEnemyDeath(e, index) {
         y: clampToMap(e.y, 9),
         r: 9,
         hp: 15 + wave * 6, maxHp: 15 + wave * 6, speed: 2.5,
-        color: "#00ff9d", type: "MINI", xpVal: 2, shootTick: 0, stunTick: 0, angle: 0
+        color: "#00ff9d", type: "MINI", xpVal: 2, shootTick: 0, stunTick: 0, angle: 0,
+        elite: false, flank: Math.random() < 0.5 ? -1 : 1,
+        dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0
       });
     }
   }
+}
+
+// ============================================================
+// Maps / mechanisms / events / synergies (SP side; MP mirrors
+// this in server/sim.js). Static layout from MAPS[currentMapId].
+// ============================================================
+function setupMapForRun() {
+  currentMapId = normalizeMapId(SaveSys?.data?.settings?.mapId);
+  const def = mapDef(currentMapId);
+  obstacles = def.obstacles.map(o => ({ ...o }));
+  mapBarrels = def.barrels.map(b => ({
+    x: b.x, y: b.y, r: b.r, hp: MECH.BARREL_HP, maxHp: MECH.BARREL_HP,
+    alive: true, respawnTick: 0
+  }));
+  barrels = mapBarrels;
+  activeEvent = null;
+  coinMult = 1;
+  eventTick = 0;
+  nextEventTick = MECH.EVENT_FIRST_TICKS;
+}
+// Recompute synergy mask from pick-3 stacks; announce new ones.
+function refreshSynergies(announce) {
+  if (!player) return 0;
+  const counts = buildCountsFromUpgrades(player.upgradeCounts);
+  const mask = synergyMaskForCounts(counts);
+  const fresh = mask & ~(player.synergyMask || 0);
+  player.synergyMask = mask;
+  player.synergies = SYNERGIES.filter((sg, i) => mask & (1 << i)).map(sg => sg.id);
+  if (announce && fresh) {
+    const isEn = SaveSys.data.lang === "en";
+    SYNERGIES.forEach((sg, i) => {
+      if (!(fresh & (1 << i))) return;
+      const name = isEn ? sg.nameEn : sg.nameZh;
+      addFloatText(player.x, player.y - 52, "✦ " + name, currentPlanePalette().light);
+      if (typeof NeonUI !== "undefined" && NeonUI.toast) {
+        NeonUI.toast(t("synergy_unlocked") + name, "gold");
+      }
+    });
+    AudioSys.playPowerup();
+  }
+  return mask;
+}
+// Bounce-lightning: arc from a ricochet point to nearest other foe.
+function zapFromSP(x, y, exclude, dmg) {
+  const next = findNearestEnemy(x, y, 300, exclude);
+  if (!next || next.hp <= 0) return;
+  const pal = currentPlanePalette();
+  if (lightningBolts.length > 16) lightningBolts.splice(0, lightningBolts.length - 16);
+  const pts = [];
+  for (let sIdx = 0; sIdx <= 6; sIdx++) {
+    const f = sIdx / 6;
+    const j = (sIdx === 0 || sIdx === 6) ? 0 : (Math.random() - 0.5) * 30;
+    pts.push({ x: x + (next.x - x) * f + j, y: y + (next.y - y) * f + j });
+  }
+  lightningBolts.push({ pts, life: 8, color: pal.primary });
+  addFloatText(next.x, next.y - 14, "⚡" + Math.round(dmg), pal.light);
+  next.hp -= dmg;
+  if (next.hp <= 0) handleEnemyDeath(next, enemies.indexOf(next));
+}
+function explodeBarrelSP(barrel, depth = 0) {
+  if (!barrel.alive) return;
+  barrel.alive = false; barrel.hp = 0;
+  barrel.respawnTick = MECH.BARREL_RESPAWN_TICKS;
+  screenShake = Math.max(screenShake, 8);
+  AudioSys.playExplosion();
+  shockwaves.push({ x: barrel.x, y: barrel.y, r: 10, maxR: MECH.BARREL_AOE, color: "#ff8a00", alpha: 0.95 });
+  addParticles(barrel.x, barrel.y, "#ff8a00", 16);
+  addParticles(barrel.x, barrel.y, "#ffee00", 8);
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (Math.hypot(e.x - barrel.x, e.y - barrel.y) <= MECH.BARREL_AOE + e.r) {
+      e.hp -= 90;
+      if (e.hp <= 0) handleEnemyDeath(e, i);
+    }
+  }
+  if (player && Math.hypot(player.x - barrel.x, player.y - barrel.y) <= MECH.BARREL_AOE) {
+    damagePlayer(30); // parry/dash/hurtCd still apply
+  }
+  if (depth < 4) {
+    for (const other of mapBarrels) {
+      if (other.alive && other !== barrel &&
+          Math.hypot(other.x - barrel.x, other.y - barrel.y) <= MECH.BARREL_AOE) {
+        explodeBarrelSP(other, depth + 1);
+      }
+    }
+  }
+}
+function damageBarrelSP(barrel, dmg) {
+  if (!barrel.alive) return;
+  barrel.hp -= dmg;
+  addParticles(barrel.x, barrel.y, "#ff8a00", 3);
+  if (barrel.hp <= 0) explodeBarrelSP(barrel);
+}
+// Gravity wells (+ black-hole event) bend bullets, capped turn.
+function bendBulletByWells(b) {
+  const wells = mapDef(currentMapId).wells;
+  for (const w of wells) {
+    const dx = w.x - b.x, dy = w.y - b.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < w.r * w.r && d2 > 900) {
+      const d = Math.sqrt(d2);
+      let diff = Math.atan2(dy, dx) - b.baseAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const maxTurn = MECH.WELL_BULLET_TURN * w.strength * (1.25 - d / w.r);
+      BulletSys.reanchor(b, b.baseAngle +
+        Math.max(-maxTurn, Math.min(maxTurn, diff)), false);
+    }
+  }
+  if (activeEvent?.type === "blackhole") {
+    const dx = activeEvent.x - b.x, dy = activeEvent.y - b.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 520 && d > 30) {
+      let diff = Math.atan2(dy, dx) - b.baseAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const maxTurn = 0.05 * (1.25 - d / 520);
+      BulletSys.reanchor(b, b.baseAngle +
+        Math.max(-maxTurn, Math.min(maxTurn, diff)), false);
+    }
+  }
+}
+// Portals / boost pads / wells act on the player; barrel respawn.
+function mechStepSP() {
+  const def = mapDef(currentMapId);
+  for (const barrel of mapBarrels) {
+    if (!barrel.alive && barrel.respawnTick > 0 && --barrel.respawnTick <= 0) {
+      barrel.alive = true; barrel.hp = MECH.BARREL_HP;
+      addParticles(barrel.x, barrel.y, def.theme.barrel, 6);
+    }
+  }
+  if (!player || player.hp <= 0) return;
+  for (const w of def.wells) {
+    const dx = w.x - player.x, dy = w.y - player.y;
+    const d = Math.hypot(dx, dy);
+    if (d < w.r && d > 24) {
+      const pull = 1.55 * w.strength * (1 - d / w.r);
+      player.x = clampToMap(player.x + (dx / d) * pull, player.r);
+      player.y = clampToMap(player.y + (dy / d) * pull, player.r);
+    }
+  }
+  for (const pad of def.boosts) {
+    if (Math.hypot(player.x - pad.x, player.y - pad.y) < pad.r) {
+      if (!(player.boostTick > 0)) {
+        addParticles(player.x, player.y, def.theme.boost, 8);
+        AudioSys.playDash();
+      }
+      player.boostTick = MECH.BOOST_TICKS;
+      player.boostAngle = pad.angle;
+      break;
+    }
+  }
+  if (player.boostTick > 0) {
+    player.boostTick--;
+    player.x = clampToMap(player.x + Math.cos(player.boostAngle) * 5.2, player.r);
+    player.y = clampToMap(player.y + Math.sin(player.boostAngle) * 5.2, player.r);
+    collideObstacles(player, player.r);
+    if (player.boostTick % 3 === 0) {
+      afterimages.push({ x: player.x, y: player.y, angle: player.boostAngle, alpha: 0.5 });
+    }
+  }
+  if (player.portalCdTick > 0) player.portalCdTick--;
+  if (!(player.portalCdTick > 0)) {
+    for (const portal of def.portals) {
+      const dx = player.x - portal.x, dy = player.y - portal.y;
+      if (dx * dx + dy * dy < portal.r * portal.r) {
+        const dest = def.portals[portal.to];
+        if (!dest) break;
+        const d = Math.hypot(dx, dy);
+        const ux = d > 1 ? dx / d : Math.cos(player.angle);
+        const uy = d > 1 ? dy / d : Math.sin(player.angle);
+        addParticles(portal.x, portal.y, def.theme.portal, 12);
+        shockwaves.push({ x: portal.x, y: portal.y, r: 8, maxR: 90, color: def.theme.portal, alpha: 0.9 });
+        player.x = clampToMap(dest.x + ux * (dest.r + 26), player.r);
+        player.y = clampToMap(dest.y + uy * (dest.r + 26), player.r);
+        player.portalCdTick = MECH.PORTAL_CD_TICKS;
+        addParticles(dest.x, dest.y, def.theme.portal, 12);
+        shockwaves.push({ x: dest.x, y: dest.y, r: 8, maxR: 90, color: def.theme.portal, alpha: 0.9 });
+        AudioSys.playDash();
+        collideObstacles(player, player.r);
+        break;
+      }
+    }
+  }
+}
+function freeSpotSP(minC, maxC) {
+  for (let tries = 0; tries < 14; tries++) {
+    const x = minC + Math.random() * (maxC - minC);
+    const y = minC + Math.random() * (maxC - minC);
+    if (!obstacles.some(o => Math.hypot(x - o.x, y - o.y) < o.r + 70)) return { x, y };
+  }
+  return { x: MAP_SIZE / 2, y: MAP_SIZE / 2 };
+}
+function startEventSP(forceType) {
+  const def = forceType
+    ? EVENT_DEFS.find(d => d.id === forceType)
+    : EVENT_DEFS[Math.floor(Math.random() * EVENT_DEFS.length)];
+  if (!def) return null;
+  const ev = { type: def.id, code: def.code, x: 0, y: 0,
+               remainTicks: def.durationSec * 60,
+               strikes: [], nextStrikeTick: eventTick + 30, nextDmgTick: 0 };
+  if (def.id === "blackhole" || def.id === "chest") {
+    const spot = freeSpotSP(700, MAP_SIZE - 700);
+    ev.x = Math.round(spot.x); ev.y = Math.round(spot.y);
+  }
+  if (def.id === "elite") {
+    for (let i = 0; i < 4; i++) spawnEnemy(false, { elite: true });
+  }
+  activeEvent = ev;
+  coinMult = def.id === "coin2x" ? 2 : 1;
+  const isEn = SaveSys.data.lang === "en";
+  const name = isEn ? def.nameEn : def.nameZh;
+  addFloatText(player.x, player.y - 64, name, "#ffee00");
+  if (typeof NeonUI !== "undefined" && NeonUI.toast) NeonUI.toast(name, "gold");
+  AudioSys.playPowerup();
+  return ev;
+}
+function endEventSP() {
+  activeEvent = null;
+  coinMult = 1;
+  nextEventTick = eventTick + MECH.EVENT_GAP_MIN_TICKS +
+    Math.floor(Math.random() * (MECH.EVENT_GAP_MAX_TICKS - MECH.EVENT_GAP_MIN_TICKS));
+}
+function eventStepSP() {
+  eventTick++;
+  if (!activeEvent) {
+    if (eventTick >= nextEventTick) startEventSP();
+    return;
+  }
+  const ev = activeEvent;
+  if (--ev.remainTicks <= 0) { endEventSP(); return; }
+  ev.remainingSec = ev.remainTicks / 60;
+  if (ev.type === "meteor") {
+    if (eventTick >= ev.nextStrikeTick && ev.strikes.length < 3) {
+      ev.nextStrikeTick = eventTick + 57;
+      ev.strikes.push({
+        x: Math.round(Math.max(80, Math.min(MAP_SIZE - 80,
+          player.x + (Math.random() - 0.5) * 340))),
+        y: Math.round(Math.max(80, Math.min(MAP_SIZE - 80,
+          player.y + (Math.random() - 0.5) * 340))),
+        r: 175, progress: 0,
+        impactTick: eventTick + 57
+      });
+    }
+    for (let i = ev.strikes.length - 1; i >= 0; i--) {
+      const st = ev.strikes[i];
+      st.progress = Math.max(0, Math.min(1, 1 - (st.impactTick - eventTick) / 57));
+      if (eventTick < st.impactTick) continue;
+      ev.strikes.splice(i, 1);
+      screenShake = Math.max(screenShake, 7);
+      AudioSys.playExplosion();
+      shockwaves.push({ x: st.x, y: st.y, r: 12, maxR: 175, color: "#ff8a00", alpha: 0.95 });
+      addParticles(st.x, st.y, "#ff8a00", 14);
+      if (Math.hypot(player.x - st.x, player.y - st.y) <= 175) damagePlayer(30);
+      for (let j = enemies.length - 1; j >= 0; j--) {
+        const e = enemies[j];
+        if (Math.hypot(e.x - st.x, e.y - st.y) <= 175 + e.r) {
+          e.hp -= 90;
+          if (e.hp <= 0) handleEnemyDeath(e, j);
+        }
+      }
+      for (const barrel of mapBarrels) {
+        if (barrel.alive && Math.hypot(barrel.x - st.x, barrel.y - st.y) <= 175) {
+          explodeBarrelSP(barrel);
+        }
+      }
+    }
+  } else if (ev.type === "blackhole") {
+    const R = 520;
+    const dx = ev.x - player.x, dy = ev.y - player.y;
+    const d = Math.hypot(dx, dy);
+    if (d < R && d > 20) {
+      const pull = 2.6 * (1 - d / R) + 0.5;
+      player.x = clampToMap(player.x + (dx / d) * pull, player.r);
+      player.y = clampToMap(player.y + (dy / d) * pull, player.r);
+      collideObstacles(player, player.r);
+    }
+    for (const e of enemies) {
+      const ex = ev.x - e.x, ey = ev.y - e.y;
+      const ed = Math.hypot(ex, ey);
+      if (ed < R && ed > 20) {
+        const pull = 2.2 * (1 - ed / R) + 0.4;
+        e.x = clampToMap(e.x + (ex / ed) * pull, e.r);
+        e.y = clampToMap(e.y + (ey / ed) * pull, e.r);
+      }
+    }
+    if (eventTick >= ev.nextDmgTick) {
+      ev.nextDmgTick = eventTick + 30;
+      if (d <= 160) damagePlayer(9);
+      for (let j = enemies.length - 1; j >= 0; j--) {
+        const e = enemies[j];
+        if (Math.hypot(e.x - ev.x, e.y - ev.y) <= 160 + e.r) {
+          e.hp -= 40;
+          if (e.hp <= 0) handleEnemyDeath(e, j);
+        }
+      }
+    }
+  } else if (ev.type === "chest") {
+    if (Math.hypot(player.x - ev.x, player.y - ev.y) < 58) {
+      player.hp = Math.min(player.maxHp, player.hp + 40);
+      const greedMult = 1 + (SaveSys.data.greedLvl || 0) * 0.2;
+      for (let i = 0; i < 5; i++) {
+        gems.push({ x: clampToMap(ev.x + (Math.random() - 0.5) * 90, 8),
+                    y: clampToMap(ev.y + (Math.random() - 0.5) * 90, 8),
+                    r: 6, type: "COIN", val: Math.round(24 * greedMult) });
+      }
+      for (let i = 0; i < 3; i++) {
+        gems.push({ x: clampToMap(ev.x + (Math.random() - 0.5) * 90, 8),
+                    y: clampToMap(ev.y + (Math.random() - 0.5) * 90, 8),
+                    r: 5.5, type: "XP", val: 8 });
+      }
+      addFloatText(ev.x, ev.y - 30, "🎁 +40 HP", "#ffee00");
+      addParticles(ev.x, ev.y, "#ffee00", 16);
+      AudioSys.playPowerup();
+      endEventSP();
+    }
+  } else if (ev.type === "elite") {
+    if (!enemies.some(e => e.elite)) endEventSP();
+  }
+  // coin2x passive via coinMult at gem pickup.
 }
 
 function stepSimulation() {
@@ -694,6 +1040,10 @@ function stepSimulation() {
 
   player.x = clampToMap(player.x, player.r);
   player.y = clampToMap(player.y, player.r);
+  refreshSynergies(false);
+  mechStepSP();
+  eventStepSP();
+  if (state !== "PLAY") { updateHUD(); return; } // event/barrel killed mid-step
 
   if (player.dashActive > 0) {
     player.dashActive--;
@@ -759,7 +1109,8 @@ function stepSimulation() {
     else { firing = false; if (len > 0) player.angle = Math.atan2(player.lastDirY, player.lastDirX); }
   }
 
-  const effDelay = player.overdriveBuffTick > 0 ? player.fireDelay * 0.55 : player.fireDelay;
+  const effDelay = (player.overdriveBuffTick > 0 ? player.fireDelay * 0.55 : player.fireDelay) *
+    ((player.synergyMask & 8) ? 0.92 : 1);
   if (!firing) player.fireTick = Math.min(player.fireTick + 1, effDelay);
   else player.fireTick++;
   if (firing && player.fireTick >= effDelay) {
@@ -786,9 +1137,10 @@ function stepSimulation() {
         vx: Math.cos(a) * 11 * idn.speed, vy: Math.sin(a) * 11 * idn.speed,
         baseAngle: a, speed: 11 * idn.speed,
         r: 5, visualR: bulletVisualR(idn, "main"),
-        dmg: getEffectivePlayerDmg() * idn.dmg, dmgMult: idn.dmg * (player.dmg / 22),
-        pierce: player.pierce, ricochet: player.ricochet,
-        pierce0: player.pierce, ricochet0: player.ricochet,
+        dmg: getEffectivePlayerDmg() * idn.dmg * ((player.synergyMask & 1) ? 1.2 : 1),
+        dmgMult: idn.dmg * (player.dmg / 22),
+        pierce: player.pierce + ((player.synergyMask & 1) ? 1 : 0), ricochet: player.ricochet,
+        pierce0: player.pierce + ((player.synergyMask & 1) ? 1 : 0), ricochet0: player.ricochet,
         kind: "main", heat: player._heat || 0,
         color: player.skinColor || "#00f3ff",
         team: "player", ownerId: "player", skinId: player.skinId,
@@ -808,7 +1160,7 @@ function stepSimulation() {
       if (player._orbitalSparkCd[i] > 0) player._orbitalSparkCd[i]--;
       for (const e of enemies) {
         if (Math.hypot(e.x - ox, e.y - oy) < e.r + 12) {
-          e.hp -= effDmg * 0.22;
+          e.hp -= effDmg * ((player.synergyMask & 4) ? 0.35 : 0.22);
           if (!(player._orbitalSparkCd[i] > 0)) {
             player._orbitalSparkCd[i] = 10; // spark throttle per blade
             if (i < 8) addParticles(ox, oy, currentPlanePalette().light, 1);
@@ -821,7 +1173,7 @@ function stepSimulation() {
   if (player.droneLvl > 0) {
     player.droneAngle += 0.05;
     player.droneTick++;
-    if (player.droneTick > 25 && target && (AfkSys.autoBattle || firing)) {
+    if (player.droneTick > ((player.synergyMask & 4) ? 16 : 25) && target && (AfkSys.autoBattle || firing)) {
       player.droneTick = 0;
       const droneCount = Math.min(4, player.droneLvl); // C4 = really 2 drones
       for (let dn = 0; dn < droneCount; dn++) {
@@ -833,7 +1185,7 @@ function stepSimulation() {
         bullets.push(BulletSys.init({
           x: dx, y: dy, vx: Math.cos(ang) * 12, vy: Math.sin(ang) * 12,
           baseAngle: ang, speed: 12, r: 5, visualR: bulletVisualR(didn, "drone"),
-          dmg: effDmg * 0.4, dmgMult: didn.dmg * (player.dmg / 22),
+          dmg: effDmg * ((player.synergyMask & 4) ? 0.6 : 0.4), dmgMult: didn.dmg * (player.dmg / 22),
           pierce: 1, ricochet: 0, pierce0: 1, ricochet0: 0,
           kind: "drone", heat: 0, ttl: 100,
           color: currentPlanePalette().primary,
@@ -859,7 +1211,19 @@ function stepSimulation() {
           b.baseAngle + Math.max(-b.homing, Math.min(b.homing, diff)), false);
       }
     }
+    bendBulletByWells(b);
     BulletSys.step(b);
+    let barrelHit = false;
+    for (const barrel of mapBarrels) {
+      if (!barrel.alive) continue;
+      const dx = b.x - barrel.x, dy = b.y - barrel.y, rr = barrel.r + b.r;
+      if (dx * dx + dy * dy < rr * rr) {
+        damageBarrelSP(barrel, b.dmg);
+        barrelHit = true;
+        break;
+      }
+    }
+    if (barrelHit) { bullets.splice(i, 1); continue; }
     if (b.kind === "missile" && b.tick % 4 === 0 && (window.__neonVfxTier || 0) < 2 && particles.length < 120) {
       particles.push({
         x: b.x - b.vx * 0.6, y: b.y - b.vy * 0.6,
@@ -875,7 +1239,19 @@ function stepSimulation() {
   }
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
     const b = enemyBullets[i];
+    bendBulletByWells(b);
     BulletSys.step(b, ts);
+    let barrelHit = false;
+    for (const barrel of mapBarrels) {
+      if (!barrel.alive) continue;
+      const dx = b.x - barrel.x, dy = b.y - barrel.y, rr = barrel.r + b.r;
+      if (dx * dx + dy * dy < rr * rr) {
+        damageBarrelSP(barrel, Number.isFinite(b.dmg) ? b.dmg : 8);
+        barrelHit = true;
+        break;
+      }
+    }
+    if (barrelHit) { enemyBullets.splice(i, 1); continue; }
     if (b.age > (b.ttl || 420) || pointInObstacle(b.x, b.y) ||
         b.x < 0 || b.x > MAP_SIZE || b.y < 0 || b.y > MAP_SIZE) {
       enemyBullets.splice(i, 1);
@@ -912,8 +1288,13 @@ function stepSimulation() {
         addParticles(b.x, b.y, b.color, 7);
         if (isCrit) addCritText(b.x, b.y);
         if (player.fx?.slowOnHit) e.slowUntil = performance.now() + 1600;
-        if (player.fx?.lifestealHit > 0) {
-          player.hp = Math.min(player.maxHp, player.hp + finalDmg * player.fx.lifestealHit);
+        const leechRate = (player.fx?.lifestealHit || 0) + ((player.synergyMask & 8) ? 0.02 : 0);
+        if (leechRate > 0 && player.hp < player.maxHp) {
+          const healed = Math.min(player.maxHp - player.hp, finalDmg * leechRate);
+          if (healed > 0) {
+            player.hp += healed;
+            spawnVampMotes(e.x, e.y, healed);
+          }
         }
         if (isCrit && player.fx?.critBoom > 0) {
           const boomX = e.x, boomY = e.y;
@@ -951,6 +1332,7 @@ function stepSimulation() {
         }
         if (b.ricochet > 0) {
           b.ricochet--;
+          if (player.synergyMask & 2) zapFromSP(b.x, b.y, e, finalDmg * 0.5);
           const nextE = findNearestEnemy(b.x, b.y, 300, e);
           if (nextE) {
             const a = Math.atan2(nextE.y - b.y, nextE.x - b.x);
@@ -981,8 +1363,78 @@ function stepSimulation() {
     }
     const a = Math.atan2(player.y - e.y, player.x - e.x);
     e.angle = a;
-    e.x = clampToMap(e.x + Math.cos(a) * e.speed * ts * slowFactor, e.r);
-    e.y = clampToMap(e.y + Math.sin(a) * e.speed * ts * slowFactor, e.r);
+    const distP = Math.hypot(player.x - e.x, player.y - e.y);
+    if (e.dodgeCdTick > 0) e.dodgeCdTick--;
+    if (e.retreatCdTick > 0) e.retreatCdTick--;
+    // Dodge: staggered aim check — sidestep when the player is
+    // firing straight at this enemy (cooldown-gated).
+    if ((eventTick + i) % 6 === 0 && !(e.dodgeCdTick > 0) && e.type !== "BOSS" &&
+        firing && distP > 170 && distP < 640) {
+      let diff = Math.atan2(e.y - player.y, e.x - player.x) - player.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) < 0.13) {
+        e.dodgeDir = (e.flank || 1) * (Math.random() < 0.5 ? 1 : -1);
+        e.dodgeTick = 14;
+        e.dodgeCdTick = e.type === "SPEEDER" ? 80 : 110 + Math.floor(Math.random() * 70);
+      }
+    }
+    // Cover: badly hurt enemies break off to an obstacle's far
+    // side (boss/tank keep pushing).
+    if (e.hp < e.maxHp * 0.3 && e.type !== "BOSS" && e.type !== "TANK" &&
+        !(e.retreatCdTick > 0) && !(e.retreatTick > 0)) {
+      e.retreatTick = 150;
+      e.retreatCdTick = 600;
+    }
+    let moveA = a;
+    if (e.retreatTick > 0) {
+      e.retreatTick--;
+      let cover = null, coverD = 520;
+      for (const o of obstacles) {
+        const d = Math.hypot(e.x - o.x, e.y - o.y);
+        if (d < coverD) { coverD = d; cover = o; }
+      }
+      if (cover) {
+        const away = Math.atan2(cover.y - player.y, cover.x - player.x);
+        moveA = Math.atan2(cover.y + Math.sin(away) * (cover.r + 36) - e.y,
+                           cover.x + Math.cos(away) * (cover.r + 36) - e.x);
+      } else moveA = a + Math.PI;
+    } else if (e.type === "SNIPER") {
+      // Keep firing band: back off close, strafe at range.
+      if (distP < 360) moveA = a + Math.PI + (e.flank || 1) * 0.5;
+      else if (distP > 560) moveA = a + (e.flank || 1) * 0.4;
+      else moveA = a + (e.flank || 1) * Math.PI / 2;
+    } else {
+      // Flank: wing approach that converges as it closes in.
+      const wingAmt = Math.max(0, Math.min(1, (distP - 240) / 520));
+      moveA = a + (e.flank || 0) * 0.65 * wingAmt;
+    }
+    let mvx = Math.cos(moveA), mvy = Math.sin(moveA);
+    if (e.retreatTick > 0) {
+      // Steer tangentially around the cover obstacle instead of
+      // grinding into its near face on the way to the far side.
+      for (const o of obstacles) {
+        const dx = e.x - o.x, dy = e.y - o.y;
+        const d = Math.hypot(dx, dy);
+        if (d < o.r + 70 && d > 0.01) {
+          let txv = -dy / d, tyv = dx / d;
+          if (txv * mvx + tyv * mvy < 0) { txv = -txv; tyv = -tyv; }
+          mvx += txv * 1.3; mvy += tyv * 1.3;
+        }
+      }
+      const ml = Math.hypot(mvx, mvy) || 1;
+      mvx /= ml; mvy /= ml;
+    }
+    let vx = mvx * e.speed * slowFactor;
+    let vy = mvy * e.speed * slowFactor;
+    if (e.dodgeTick > 0) {
+      e.dodgeTick--;
+      const pa = a + Math.PI / 2;
+      vx += Math.cos(pa) * 3.4 * (e.dodgeDir || 1);
+      vy += Math.sin(pa) * 3.4 * (e.dodgeDir || 1);
+    }
+    e.x = clampToMap(e.x + vx * ts, e.r);
+    e.y = clampToMap(e.y + vy * ts, e.r);
     collideObstacles(e, e.r);
 
     // Only ranged archetypes shoot; boss gets a 3-way spread.
@@ -1005,7 +1457,7 @@ function stepSimulation() {
     if (e.contactCd > 0) e.contactCd--;
     if (Math.hypot(player.x - e.x, player.y - e.y) < e.r + player.r && !(e.contactCd > 0)) {
       e.contactCd = 45;
-      const outcome = damagePlayer(e.type === "BOSS" ? 40 : 10);
+      const outcome = damagePlayer(e.type === "BOSS" ? 40 : e.elite ? 22 : 10);
       if (enemies.indexOf(e) < 0) continue;
       // Contact trade only when the hit actually landed.
       if (outcome === "hit" || outcome === "dead") {
@@ -1047,7 +1499,7 @@ function stepSimulation() {
           }
           if (player.pendingUpgrades > 0 && state === "PLAY") triggerLevelUp();
         } else {
-          runCoins += g.val;
+          runCoins += g.val * coinMult;
           if (runCoins >= 3000) AchievementSys.unlock("rich_commander");
           AudioSys.playCoin();
         }

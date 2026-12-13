@@ -26,7 +26,7 @@ const DiySys = {
       return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt;
     };
     v = (v && typeof v === "object") ? v : {};
-    return { scale: num(v.scale, 0.7, 1.6, 1), x: num(v.x, -900, 900, 0), y: num(v.y, -900, 900, 0), opacity: num(v.opacity, 0.25, 1, 1) };
+    return { scale: num(v.scale, 0.8, 1.6, 1), x: num(v.x, -900, 900, 0), y: num(v.y, -900, 900, 0), opacity: num(v.opacity, 0.25, 1, 1) };
   },
 
   getLayout(id) {
@@ -35,7 +35,7 @@ const DiySys = {
   },
 
   applyLayout() {
-    const vw = window.innerWidth, vh = window.innerHeight, M = 4;
+    const vw = window.innerWidth, vh = window.innerHeight, M = 16; // safe edge >=16px
     this.LAYOUT_BUTTONS.forEach(b => {
       const el = document.getElementById(b.id);
       if (!el) return;
@@ -116,7 +116,7 @@ const DiySys = {
         }
       });
     };
-    bindSlider("layout-size-slider", "scale", 0.7, 1.6, 0.05, x => x.toFixed(2) + "x");
+    bindSlider("layout-size-slider", "scale", 0.8, 1.6, 0.05, x => x.toFixed(2) + "x");
     bindSlider("layout-x-slider", "x", -900, 900, 2, x => String(Math.round(x)));
     bindSlider("layout-y-slider", "y", -900, 900, 2, x => String(Math.round(x)));
     bindSlider("layout-opacity-slider", "opacity", 0.25, 1, 0.05,
