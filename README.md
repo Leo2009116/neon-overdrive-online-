@@ -51,7 +51,7 @@ GitHub Actions 自動打包 → Actions → 最新 Run → Artifacts → `NeonOv
 - NOVA：E
 - AFK 託管：AUTO 按鈕（房主可整局禁用）
 
-## ✨ Quality Pack (20261214-quality1)
+## ✨ Quality Pack (20261214-quality2)
 - Frame diagnostics: FPS pill shows p95 frame time; governor samples only in play, p95-aware, 2.5s tier-change cooldown (no flap).
 - Game feel: hit-stop (≤120ms, reduced-motion off), hurt edge-flash, shield-break feedback, layered throttled audio, haptics.
 - Readability: enemy bullets are dark-outlined white-core diamonds drawn last; sniper/boss dashed telegraph; glow-OFF keeps short direction trails; enemy hit-flash + scaled HP bars.
@@ -61,7 +61,7 @@ GitHub Actions 自動打包 → Actions → 最新 Run → Artifacts → `NeonOv
 - Local-only playtest telemetry (aggregate, on-device, never uploaded) shown in Help.
 
 ### Real-device test script (2 phones, different networks if possible)
-1. Open the live URL, confirm build stamp `20261214-quality1` bottom-right.
+1. Open the live URL, confirm build stamp `20261214-quality2` bottom-right.
 2. Solo: play to wave 5 boss; note FPS/p95 pill, hurt flash, sniper telegraph, boss TTK feel.
 3. Online: phone A creates room, phone B joins with code, both pick hull + Ready, host starts.
 4. Both move/fire manually 1 minute; check LINK diag jitter/interp, rubber-banding, bullet readability.

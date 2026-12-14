@@ -108,12 +108,18 @@ assert.ok(store.has("neon_quality_telemetry_v1"), "persisted locally");
 
 // Static integration markers.
 const html = read("index.html");
-assert.ok(html.includes("20261214-quality1") && read("sw.js").includes("20261214-quality1"), "version bumped");
+assert.ok(html.includes("20261214-quality2") && read("sw.js").includes("20261214-quality2"), "version bumped");
 assert.ok(html.includes('"quality.js"') && read("sw.js").includes('"quality.js"'), "quality.js in loader+sw");
 assert.ok(html.includes('id="tutorial-overlay"') && html.includes('id="tutorial-replay-btn"'), "tutorial UI");
 assert.ok(read("main.js").includes("recordFrame") && read("main.js").includes("consumeHitStop"), "governor+hitstop wired");
 assert.ok(read("multiplayer.js").includes("interpDelayMs") && read("multiplayer.js").includes("recordSnapshot"), "adaptive interp wired");
 assert.ok(read("engine-render.js").includes("telegraph") && read("engine-render.js").includes("hurtFlashAlpha"), "readability wired");
 assert.ok(!read("quality.js").includes("fetch("), "no external tracking");
+// Quality2 audit fixes.
+assert.ok(read("multiplayer.js").includes("Half-open watchdog"), "state watchdog");
+assert.ok(read("multiplayer.js").includes("[4006, 4008, 4009]"), "definitive close codes stop reconnect");
+assert.ok(read("net.js").includes("bufferedAmount > 16384"), "stale input drop");
+assert.ok(read("engine.js").includes("_orbitalCd = 18"), "orbital ICD");
+assert.ok(read("engine.js").includes("enemyBullets.filter"), "nova radius-only clear");
 
 console.log("quality-sim: all assertions passed");

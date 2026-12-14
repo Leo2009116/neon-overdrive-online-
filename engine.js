@@ -167,7 +167,9 @@ function triggerOverdriveBurst() {
   screenShake = 12;
   const radius = 330 * (fx.novaRadiusMult || 1);
   shockwaves.push({ x: player.x, y: player.y, r: 15, maxR: radius, color: currentPlanePalette().primary, alpha: 0.95 });
-  enemyBullets = [];
+  if (window.NeonQualityPack) NeonQualityPack.feel("nova");
+  // NOVA clears only inside its radius (was: whole map).
+  enemyBullets = enemyBullets.filter(b => Math.hypot(b.x - player.x, b.y - player.y) > radius);
   const burstDmg = getEffectivePlayerDmg() * 3.8 * (fx.novaDmgMult || 1);
   const doBlast = (dmg, rad) => constAoe(player.x, player.y, rad, dmg, currentPlanePalette().primary,
     { pull: !!fx.novaPull, slow: !!fx.novaSlow, burn: !!fx.novaBurn });
@@ -1186,8 +1188,13 @@ function stepSimulation() {
       const ox = player.x + Math.cos(ang) * 62, oy = player.y + Math.sin(ang) * 62;
       if (player._orbitalSparkCd[i] > 0) player._orbitalSparkCd[i]--;
       for (const e of enemies) {
-        if (Math.hypot(e.x - ox, e.y - oy) < e.r + 12) {
-          e.hp -= effDmg * ((player.synergyMask & 4) ? 0.35 : 0.22);
+        // Per-enemy ICD: blades were ~290 DPS/target with no ICD
+        // (4.6x main cannon). 18-tick ICD, bigger per-hit.
+        if (Math.hypot(e.x - ox, e.y - oy) < e.r + 12 && !(e._orbitalCd > 0)) {
+          e._orbitalCd = 18;
+          e.flashTick = 5;
+          e.hp -= effDmg * ((player.synergyMask & 4) ? 2.2 : 1.4);
+          if (e.hp <= 0) { handleEnemyDeath(e, enemies.indexOf(e)); continue; }
           if (!(player._orbitalSparkCd[i] > 0)) {
             player._orbitalSparkCd[i] = 10; // spark throttle per blade
             if (i < 8) addParticles(ox, oy, currentPlanePalette().light, 1);
@@ -1462,6 +1469,7 @@ function stepSimulation() {
       vy += Math.sin(pa) * 3.4 * (e.dodgeDir || 1);
     }
     if (e.flashTick > 0) e.flashTick--;
+    if (e._orbitalCd > 0) e._orbitalCd--;
     e.x = clampToMap(e.x + vx * ts, e.r);
     e.y = clampToMap(e.y + vy * ts, e.r);
     collideObstacles(e, e.r);
@@ -1486,11 +1494,12 @@ function stepSimulation() {
     if (e.contactCd > 0) e.contactCd--;
     if (Math.hypot(player.x - e.x, player.y - e.y) < e.r + player.r && !(e.contactCd > 0)) {
       e.contactCd = 45;
-      const outcome = damagePlayer(e.type === "BOSS" ? 40 : e.elite ? 22 : 10);
+      const outcome = damagePlayer(e.type === "BOSS" ? 40 : e.elite ? 22 : 10 + Math.min(10, wave));
       if (enemies.indexOf(e) < 0) continue;
-      // Contact trade only when the hit actually landed.
+      // Contact trade only when the hit actually landed. Self-
+      // damage 15 (was 50: ramming one-shot wave-1 chasers).
       if (outcome === "hit" || outcome === "dead") {
-        e.hp -= 50;
+        e.hp -= 15;
         if (e.hp <= 0) handleEnemyDeath(e, i);
       }
     }
