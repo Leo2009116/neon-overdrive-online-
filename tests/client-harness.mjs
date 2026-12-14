@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261214-quality2') && read("sw.js").includes('20261214-quality2'),
+assert.ok(html.includes('20261214-chaos1') && read("sw.js").includes('20261214-chaos1'),
   "VERSION bumped in index + sw");
 // NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
 assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
@@ -34,7 +34,8 @@ assert.ok(!read("server/sim.js").includes("msg.afk !== undefined"), "no input af
 for (const [f, marks] of Object.entries({
   "data.js": ["neon-city","void-rift","solar-forge","MAPS"],
   "engine-render.js": ["NeonRender","beginWorld","lighting"],
-  "engine.js": ["activeEvent","synerg"],
+  "engine.js": ["activeEvent","synerg","NeonChaos"],
+  "chaos.js": ["NeonChaos","chaosCashoutBonus","chaosDecodeBuild","mpStep"],
   "multiplayer.js": ["_decodeMechEv","barrelTiers","NeonRender"],
   "index.html": ["play-primary","menu-tabbar","quick-tile"],
   "save.js": ["mapId","haptics"],

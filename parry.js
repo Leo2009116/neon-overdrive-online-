@@ -20,6 +20,7 @@ const ParrySys = {
   start() {
     if (!this.canStart()) { AudioSys.playHit(); return false; }
     this.active = Math.round(this.WINDOW * (player.fx?.parryWindowMult || 1));
+    if (typeof NeonChaos !== "undefined") NeonChaos.onParryStart();
     this.cd = (typeof GodMode !== "undefined" && GodMode.zeroCooldown) ? 0 : this.CD;
     if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
     AudioSys.playParry();

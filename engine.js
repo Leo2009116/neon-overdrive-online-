@@ -146,6 +146,7 @@ function initRun() {
 
   GodMode.syncUI();
   updateHUD();
+  if (typeof NeonChaos !== "undefined") NeonChaos.onRunStart();
 }
 
 function bankUnbankedCoins() {
@@ -201,6 +202,7 @@ function getEffectivePlayerDmg() {
   const fx = player.fx || {};
   if (fx.shieldDmg > 1 && player.shield > 0) m *= fx.shieldDmg;
   if (player.afterWarpTick > 0 && fx.afterWarpDmg > 1) m *= fx.afterWarpDmg;
+  if (typeof NeonChaos !== "undefined") m *= NeonChaos.dmgMult();
   return player.dmg * m;
 }
 
@@ -247,11 +249,13 @@ function spawnEnemy(forceBoss = false, opts = {}) {
     // meant ~35s at wave 5 before upgrades. -22% HP keeps the
     // fight long but not a wall. See tests/quality-sim.mjs.
     const hp = 620 + wave * 220;
-    enemies.push({ x, y, r: 36, hp, maxHp: hp, speed: 1.15, color: "#ff0055", type: "BOSS", xpVal: 50, shootTick: 0, stunTick: 0, angle: 0, elite: false, flank: 0, dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0 });
+    const boss = { x, y, r: 36, hp, maxHp: hp, speed: 1.15, color: "#ff0055", type: "BOSS", xpVal: 50, shootTick: 0, stunTick: 0, angle: 0, elite: false, flank: 0, dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0 };
+    enemies.push(boss);
+    if (typeof NeonChaos !== "undefined") NeonChaos.decorateBoss(boss, opts);
     return;
   }
 
-  const roll = Math.random();
+  const roll = (typeof NeonChaos !== "undefined" && (NeonChaos.mode === "daily" || NeonChaos.mode === "build")) ? NeonChaos.rng() : Math.random();
   let type = "CHASER", r = 14, hp = 30 + wave * 15,
       speed = 1.7 + Math.min(wave * 0.08, 1.8), color = "#ff0055", xpVal = 3;
 
@@ -379,7 +383,7 @@ function pickAutoUpgrade(choices) {
                     "orbital", "drone", "tesla", "missile", "vamp"]) {
     if (byId(id)) return byId(id);
   }
-  return choices[0];
+  return choices.find(u => !String(u.id).startsWith("devil-")) || choices[0];
 }
 function applyUpgradeCore(u) {
   const pal = currentPlanePalette();
@@ -392,6 +396,7 @@ function applyUpgradeCore(u) {
   if (!player.upgradeCounts) player.upgradeCounts = {};
   player.upgradeCounts[u.id] = (player.upgradeCounts[u.id] || 0) + 1;
   refreshSynergies(true);
+  if (typeof NeonChaos !== "undefined") NeonChaos.checkFusions(false);
   const isEn = SaveSys.data.lang === "en";
   const title = (isEn ? u.en : u.zh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
   shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 96, color: accent, alpha: 0.95 });
@@ -446,7 +451,7 @@ function rollUpgradeChoices() {
   box.innerHTML = "";
   const isEn = SaveSys.data.lang === "en";
   if (!player.upgradeCounts) player.upgradeCounts = {};
-  currentChoices = rollThreeUpgrades();
+  currentChoices = (typeof NeonChaos !== "undefined") ? NeonChaos.maybeDevil(rollThreeUpgrades()) : rollThreeUpgrades();
   // Pending count badge above the cards (created once, reused).
   let pendingEl = document.getElementById("upgrade-pending-count");
   if (!pendingEl && box.parentElement) {
@@ -599,6 +604,7 @@ function damagePlayer(amount) {
   if (player.dashActive > 0) return "blocked";
   if (player.hurtCd > 0) return "blocked";
   player.hurtCd = 24;
+  if (typeof NeonChaos !== "undefined") amount *= NeonChaos.vulnMult();
 
   player.shieldRegenTick = 0;
   const shieldBefore = player.shield;
@@ -629,7 +635,7 @@ function damagePlayer(amount) {
     AudioSys.playPowerup();
   }
   updateHUD(true);
-  if (player.hp <= 0) { player.hp = 0; triggerGameOver(); return "dead"; }
+  if (player.hp <= 0) { player.hp = 0; if (typeof NeonChaos !== "undefined" && NeonChaos.tryRewind()) return "rewound"; triggerGameOver(); return "dead"; }
   return "hit";
 }
 
@@ -651,6 +657,7 @@ function triggerGameOver() {
 }
 
 function handleEnemyDeath(e, index) {
+  if (typeof NeonChaos !== "undefined") NeonChaos.onKill(e);
   const realIdx = enemies.indexOf(e);
   if (realIdx >= 0) enemies.splice(realIdx, 1);
 
@@ -1460,8 +1467,9 @@ function stepSimulation() {
       const ml = Math.hypot(mvx, mvy) || 1;
       mvx /= ml; mvy /= ml;
     }
-    let vx = mvx * e.speed * slowFactor;
-    let vy = mvy * e.speed * slowFactor;
+    const chaosSpd = (typeof NeonChaos !== "undefined" && e.type !== "WEAKPOINT") ? NeonChaos.enemySpeedMult() : 1;
+    let vx = mvx * e.speed * slowFactor * chaosSpd;
+    let vy = mvy * e.speed * slowFactor * chaosSpd;
     if (e.dodgeTick > 0) {
       e.dodgeTick--;
       const pa = a + Math.PI / 2;
@@ -1494,7 +1502,7 @@ function stepSimulation() {
     if (e.contactCd > 0) e.contactCd--;
     if (Math.hypot(player.x - e.x, player.y - e.y) < e.r + player.r && !(e.contactCd > 0)) {
       e.contactCd = 45;
-      const outcome = damagePlayer(e.type === "BOSS" ? 40 : e.elite ? 22 : 10 + Math.min(10, wave));
+      const outcome = e.type === "WEAKPOINT" ? "blocked" : damagePlayer(e.type === "BOSS" ? 40 : e.elite ? 22 : 10 + Math.min(10, wave));
       if (enemies.indexOf(e) < 0) continue;
       // Contact trade only when the hit actually landed. Self-
       // damage 15 (was 50: ramming one-shot wave-1 chasers).
@@ -1537,7 +1545,7 @@ function stepSimulation() {
           }
           if (player.pendingUpgrades > 0 && state === "PLAY") triggerLevelUp();
         } else {
-          runCoins += g.val * coinMult;
+          runCoins += Math.round(g.val * Math.min(10, coinMult * (typeof NeonChaos !== "undefined" ? NeonChaos.coinMult() : 1))); // chaos: total coin mult capped x10
           if (runCoins >= 3000) AchievementSys.unlock("rich_commander");
           AudioSys.playCoin();
         }
@@ -1605,5 +1613,6 @@ function stepSimulation() {
     if (afterimages[i].alpha <= 0) afterimages.splice(i, 1);
   }
 
+  if (typeof NeonChaos !== "undefined") NeonChaos.step();
   updateHUD();
 }

@@ -1,0 +1,79 @@
+// Chaos pack pure-logic tests. Run: node tests/chaos-test.mjs
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const root = new URL("../", import.meta.url);
+const src = readFileSync(new URL("chaos.js", root), "utf8");
+const ctx = vm.createContext({ console, performance, setTimeout, Buffer });
+vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosCashoutBonus, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, NeonChaos };", ctx);
+const C = ctx.__chaos;
+
+// Seeded RNG deterministic + daily seed stable
+const r1 = C.chaosMulberry32(42), r2 = C.chaosMulberry32(42);
+assert.deepEqual([r1(), r1(), r1()], [r2(), r2(), r2()], "mulberry32 deterministic");
+assert.equal(C.chaosDailySeed("2026-12-14"), C.chaosDailySeed("2026-12-14"));
+assert.notEqual(C.chaosDailySeed("2026-12-14"), C.chaosDailySeed("2026-12-15"));
+
+// Heat tiers / mods / cashout
+assert.equal(C.chaosHeatTier(0), 0);
+assert.equal(C.chaosHeatTier(24), 0);
+assert.equal(C.chaosHeatTier(25), 1);
+assert.equal(C.chaosHeatTier(100), 4);
+assert.equal(C.chaosHeatTier(999), 4);
+const m4 = C.chaosHeatMods(100);
+assert.ok(Math.abs(m4.dmgMult - 1.48) < 1e-9, "heat dmg x1.48");
+assert.equal(m4.coinMult, 3);
+assert.ok(Math.abs(m4.enemySpeedMult - 1.24) < 1e-9);
+assert.ok(Math.abs(m4.vulnMult - 1.4) < 1e-9);
+assert.equal(C.chaosCashoutBonus(10), 0, "no cashout below T1");
+assert.equal(C.chaosCashoutBonus(100), 800);
+assert.equal(C.chaosCashoutBonus(50), 200);
+
+// Fusions need both halves
+assert.deepEqual([...C.chaosFusionsForCounts({ tesla: 1 })], []);
+assert.deepEqual([...C.chaosFusionsForCounts({ tesla: 1, missile: 2 })], ["storm-missiles"]);
+assert.deepEqual(
+  [...C.chaosFusionsForCounts({ orbital: 1, vamp: 1, pierce: 1, ricochet: 1 })].sort(),
+  ["blood-saw", "refraction"]);
+
+// Beat judge: 128bpm -> beat every 468.75ms
+assert.equal(C.chaosBeatJudge(1000, 1000).onBeat, true);
+assert.equal(C.chaosBeatJudge(1000 + 469, 1000).onBeat, true);
+assert.equal(C.chaosBeatJudge(1000 + 234, 1000).onBeat, false, "offbeat rejected");
+assert.ok(C.chaosBeatJudge(1000 + 50, 1000).onBeat, "within 60ms window");
+assert.equal(C.chaosBeatJudge(1000 + 80, 1000).onBeat, false, "outside 60ms window");
+
+// Bounty leader: needs >=3 and strict top
+assert.equal(C.chaosBountyLeader({ a: { kills: 2 }, b: { kills: 1 } }), null);
+assert.equal(C.chaosBountyLeader({ a: { kills: 5 }, b: { kills: 5 } }), null, "tie = no bounty");
+const lead = C.chaosBountyLeader({ a: { kills: 6, name: "A" }, b: { kills: 3 } });
+assert.equal(lead.id, "a");
+assert.equal(lead.pool, 250);
+
+// Build code roundtrip + tamper rejection
+const code = C.chaosEncodeBuild({ seed: 12345, skin: "phantom", map: "void-rift",
+  counts: { multishot: 2, tesla: 1, missile: 1, bogus: 9, vamp: 99 } });
+assert.ok(code.startsWith("NEON1."));
+const back = C.chaosDecodeBuild(code);
+assert.equal(back.seed, 12345);
+assert.equal(back.skin, "phantom");
+assert.deepEqual({ ...back.counts }, { multishot: 2, tesla: 1, missile: 1, vamp: 20 });
+assert.equal(C.chaosDecodeBuild(code.slice(0, -1) + "x"), null, "bad checksum rejected");
+assert.equal(C.chaosDecodeBuild("hello"), null);
+assert.equal(C.chaosDecodeBuild(""), null);
+assert.equal(C.chaosDecodeBuild(null), null);
+
+// Boss phases + mirror scaling fairness
+assert.equal(C.chaosBossPhase(90, 100), 1);
+assert.equal(C.chaosBossPhase(50, 100), 2);
+assert.equal(C.chaosBossPhase(10, 100), 3);
+const mir = C.chaosMirrorScale(220, 9);
+assert.equal(mir.shots, 5, "mirror shots capped");
+assert.ok(mir.hpMult <= 2.5, "mirror hp capped");
+assert.ok(mir.dmg < 60, "mirror dmg sqrt-scaled, not linear");
+
+// Devil deals exist and legendary costs half HP
+assert.ok(src.includes("devil-legendary") && src.includes("devil-greed") && src.includes("devil-glass"));
+
+console.log("chaos-test: all assertions passed");

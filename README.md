@@ -68,3 +68,20 @@ GitHub Actions 自動打包 → Actions → 最新 Run → Artifacts → `NeonOv
 5. Phone B locks screen 20s mid-match, unlocks: seat should resume (60s grace), no settlement loss.
 6. Finish or wait out timer: settlement shows winner/MVP/K-D; host rematches via lobby ready-up.
 7. Report: build stamp screenshot + LINK diag line + any stage that failed.
+
+## 🔥 Chaos Pack (20261214-chaos1)
+13 個新系統（`chaos.js`，SP 為主，懸賞喺 MP）：
+- **OVERDRIVE 狂熱值**：連殺儲 heat（T0–T4），傷害/星幣倍率升，敵人更快、你更脆；撳 C 或 CASH OUT 鎖定獎勵。
+- **地圖事件**（約每45秒輪換，3秒預警）：霓虹風暴縮圈、旋轉雷射格、金色小偷（追殺攞 loot）、黑洞。
+- **Co-op Boss / 鏡像 Boss**（主選單）：弱點（x3傷害）、階段轉換、全屏雷射可完美格擋反射；鏡像複製你嘅機體彈幕同 build（sqrt 縮放）。Co-op 目前係單人 encounter + 可序列化狀態，MP 未做 server sim。
+- **武器進化**：閃電+飛彈=風暴飛彈、環繞+吸血=血色鋸輪、穿透+彈射=滿屏折射。
+- **90秒每日挑戰**：日期種子鎖定敵人類型/事件，完局即刻 rematch。
+- **偷精英武器**：殺精英偷狙擊/散射/雷射 30秒。
+- **死亡倒流**：每局一次，倒流5秒 + ghost replay，星幣回復到快照（防複製）。
+- **魔鬼交易**：升級三選一有機會出現詛咒卡（扣半血換傳說 / 敵快25%星幣x5 / 玻璃大炮）。
+- **節拍 BGM**：128 BPM beat clock，layer 跟狂熱值升；啱 beat 格擋 +傷害 buff。
+- **Warp 賭博房**：紫色「?」傳送門，入去 50% 寶藏 / 50% 陷阱。
+- **MP 懸賞領先者**：最高擊殺者（≥3、無並列）被標記，懸賞池隨時間增長；你殺到佢有星幣獎勵（由同步 kills/deaths 推導，各 client 一致）。
+- **Build Code**：主選單 🔗 複製/貼上 `NEON1....` code，重現 build+種子 90秒挑戰，壞 code 會拒絕。
+
+Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs`
