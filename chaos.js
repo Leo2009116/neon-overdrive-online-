@@ -1,5 +1,5 @@
 // ============================================================
-// NEON OVERDRIVE ONLINE // chaos.js  (20261214-chaos1)
+// NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
 // tests/chaos-test.mjs via vm), integration below hooks the
 // existing SP sim / parry / MP HUD. No parallel systems:
@@ -1077,3 +1077,958 @@ if (typeof window !== "undefined") {
     NeonChaos.ensureRematchBtn();
   });
 }
+
+
+// ============================================================
+// chaos2 pack (20261215-chaos2): Alarm Barrage, Soul Swap (SP
+// mirror/elite variant; MP swap lives in multiplayer.js +
+// server/sim.js), Bullet Gene Splice, Neon Graffiti, Time
+// Auction, Ghost Fleet, Viral Infection, Dimension Anchor.
+// NVIDIA Ultra directives adopted: atomic swap, infection hop
+// cap, gene validation/clamp, anchor state snapshot. Deviated:
+// no lockstep/ECS rewrite (conflicts global-script codebase).
+// ============================================================
+
+// ---------- chaos2 pure logic ----------
+const CHAOS_GENES = [
+  { id: "homing", zh: "🎯 追蹤", en: "🎯 Homing", needs: "missile" },
+  { id: "split", zh: "🔱 分裂", en: "🔱 Split", needs: null },
+  { id: "pierce", zh: "🗡️ 穿透", en: "🗡️ Pierce", needs: null },
+  { id: "bounce", zh: "🪃 彈射", en: "🪃 Bounce", needs: "ricochet" },
+  { id: "chain", zh: "🌩️ 連鎖", en: "🌩️ Chain", needs: "tesla" },
+  { id: "leech", zh: "🩸 吸血", en: "🩸 Leech", needs: "vamp" },
+  { id: "orbital", zh: "🛰️ 環繞", en: "🛰️ Orbital", needs: "orbital" },
+  { id: "drone", zh: "🤖 無人機", en: "🤖 Drone", needs: "drone" }
+];
+function chaosOwnedGenes(counts) {
+  const c = counts || {};
+  return CHAOS_GENES.filter(g => !g.needs || (c[g.needs] || 0) > 0).map(g => g.id);
+}
+const CHAOS_GENE_COMBOS = {
+  "homing+split": { zh: "🧬 追蹤分裂彈", en: "🧬 Homing Splitter", homing: 0.13, splitAt: 24 },
+  "bounce+pierce": { zh: "🧬 折射穿心彈", en: "🧬 Refract Piercer", pierce: 2, ricochet: 2, dmg: 1.2 },
+  "chain+leech": { zh: "🧬 血電鏈", en: "🧬 Blood Chain", zap: 1, leech: 1 },
+  "homing+pierce": { zh: "🧬 鎖定穿心彈", en: "🧬 Lock-on Piercer", homing: 0.11, pierce: 3 },
+  "bounce+split": { zh: "🧬 彈射分裂彈", en: "🧬 Bounce Splitter", splitAt: 20, ricochet: 2 },
+  "chain+split": { zh: "🧬 連鎖分裂彈", en: "🧬 Chain Splitter", splitAt: 22, zap: 1 },
+  "chain+homing": { zh: "🧬 追蹤電鏈", en: "🧬 Homing Chain", homing: 0.12, zap: 1 },
+  "leech+pierce": { zh: "🧬 吸血穿心彈", en: "🧬 Leech Piercer", pierce: 2, leech: 1 },
+  "drone+homing": { zh: "🧬 蜂群導引彈", en: "🧬 Swarm Guide", homing: 0.16, splitAt: 30 },
+  "orbital+split": { zh: "🧬 環繞分裂彈", en: "🧬 Orbital Splitter", splitAt: 16, ricochet: 1 }
+};
+function chaosGeneSplice(a, b) {
+  if (!a || !b || a === b) return null;
+  const key = [a, b].sort().join("+");
+  const combo = CHAOS_GENE_COMBOS[key];
+  if (combo) return { id: key, ...combo };
+  // Generic third-gen: blend flags of both parents.
+  const flags = { homing: 0.1, split: 0, pierce: 1, bounce: 1, chain: 0, leech: 0, orbital: 0, drone: 0 };
+  const out = { id: key, zh: "🧬 基因混合彈", en: "🧬 Gene Hybrid", dmg: 1.15 };
+  for (const g of [a, b]) {
+    if (g === "homing" || g === "drone") out.homing = Math.max(out.homing || 0, flags.homing);
+    if (g === "split" || g === "orbital") out.splitAt = 22;
+    if (g === "pierce") out.pierce = (out.pierce || 0) + 1;
+    if (g === "bounce") out.ricochet = (out.ricochet || 0) + 1;
+    if (g === "chain") out.zap = 1;
+    if (g === "leech") out.leech = 1;
+  }
+  return out;
+}
+function chaosAlarmScale(phase, beatInBurst) {
+  if (phase === "freeze") return 0;
+  if (phase === "burst") return beatInBurst % 2 === 0 ? 1.8 : 0.55;
+  return 1;
+}
+function chaosGraffitiCharge(add, charge) {
+  return Math.max(0, Math.min(100, (charge || 0) + (add || 0)));
+}
+const CHAOS_AUCTION_LOTS = [
+  { id: "boss-laser-off", zh: "👹 下隻 Boss 冇雷射", en: "👹 Next boss: no laser", cost: 30, pay: "heat" },
+  { id: "boss-weak-big", zh: "🎯 下隻 Boss 弱點變大", en: "🎯 Next boss: big weak point", cost: 25, pay: "heat" },
+  { id: "gold-bullets", zh: "🟡 金彈：傷害+15% 一波", en: "🟡 Gold bullets +15% DMG 1 wave", cost: 20, pay: "hp" },
+  { id: "safe-zone", zh: "🛡️ 安全區回血圈一波", en: "🛡️ Safe heal zone 1 wave", cost: 25, pay: "heat" },
+  { id: "danger-coins", zh: "💰 危險金圈：企入去賺星幣", en: "💰 Danger coin zone", cost: 15, pay: "hp" },
+  { id: "boss-slow", zh: "🐌 下隻 Boss 慢30%", en: "🐌 Next boss -30% speed", cost: 35, pay: "heat" }
+];
+function chaosAuctionLots(rng, n) {
+  const pool = [...CHAOS_AUCTION_LOTS];
+  const out = [];
+  while (out.length < Math.min(n || 3, pool.length)) {
+    out.push(pool.splice(Math.floor((rng || Math.random)() * pool.length), 1)[0]);
+  }
+  return out;
+}
+function chaosInfectionNext(hops) {
+  // Hop cap (Ultra directive): after 3 passes it must explode/cure.
+  return (hops || 0) >= 3 ? "explode" : "pass";
+}
+
+// ---------- chaos2 runtime ----------
+Object.assign(NeonChaos, {
+  alarm: null, nextAlarmTick: 1800,
+  graffiti: [], graffitiCharge: 0, graffitiBuffTick: 0,
+  splice: null, spliceCdTick: 0, _spliceSel: [],
+  auction: null, lastWaveSeen: 1, auctionFx: {},
+  ghostFleet: [], fragments: 0,
+  infection: null, nextVirusTick: 2100,
+  anchor: null, anchorCdTick: 0,
+  soulSwapCdTick: 0, invulnTick: 0,
+
+  alarmBulletScale() {
+    if (!this.alarm) return 1;
+    return chaosAlarmScale(this.alarm.phase, this.alarm.beat || 0);
+  },
+  onWarpBeat() {
+    const j = chaosBeatJudge(performance.now(), this.beatStart);
+    if (j.onBeat && player) {
+      this.beatBuffTick = Math.max(this.beatBuffTick, 120);
+      this.addHeat(6);
+      addFloatText(player.x, player.y - 50, "🎵 WARP ON BEAT!", "#00ff9d");
+      this.addGraffiti(player.x, player.y, 8);
+    }
+    return j;
+  },
+  onPerfectParry() {
+    if (!player) return;
+    this.addGraffiti(player.x, player.y, 14);
+    if (this.alarm && this.alarm.phase === "freeze") {
+      // On-beat parry during freeze shatters frozen bullets.
+      const j = chaosBeatJudge(performance.now(), this.beatStart);
+      if (j.onBeat && enemyBullets.length) {
+        const n = enemyBullets.length;
+        enemyBullets = [];
+        runCoins += n * 3;
+        addFloatText(player.x, player.y - 64, "⏰ ALARM SHATTER +" + (n * 3), "#ffee00");
+      }
+    }
+  },
+
+  // ----- 1. Alarm Barrage -----
+  alarmStep() {
+    if (!this.alarm) {
+      if (this.tick >= this.nextAlarmTick && wave >= 2) {
+        this.alarm = { phase: "warn", ticks: 84, beat: 0 };
+        this.toast("⏰ 鬧鐘彈幕 incoming——跟拍 Parry/Warp！",
+          "⏰ Alarm Barrage incoming — parry/warp on beat!");
+        AudioSys.playPowerup();
+      }
+      return;
+    }
+    const a = this.alarm;
+    if (--a.ticks > 0) return;
+    if (a.phase === "warn") {
+      a.phase = "freeze"; a.ticks = 28; // ~1 beat frozen
+      addFloatText(player.x, player.y - 70, "⏰ FREEZE!", "#00f3ff");
+    } else if (a.phase === "freeze") {
+      a.phase = "burst"; a.ticks = 28; a.beat = 0;
+      this.alarmBurstWave();
+    } else if (a.phase === "burst") {
+      a.beat++;
+      if (a.beat >= 4) {
+        this.alarm = null;
+        this.nextAlarmTick = this.tick + 1800; // every ~30s
+        return;
+      }
+      a.ticks = 28;
+      this.alarmBurstWave();
+    }
+  },
+  alarmBurstWave() {
+    // Rhythm wave: nearest enemies emit a ring on the beat.
+    const sorted = [...enemies]
+      .filter(e => e.hp > 0 && e.type !== "WEAKPOINT" && e.type !== "THIEF")
+      .sort((x, y) => Math.hypot(x.x - player.x, x.y - player.y) -
+                      Math.hypot(y.x - player.x, y.y - player.y))
+      .slice(0, 3);
+    for (const e of sorted) {
+      const n = 8;
+      const off = (this.alarm?.beat || 0) * (Math.PI / n);
+      for (let i = 0; i < n; i++) {
+        const ang = off + (i / n) * Math.PI * 2;
+        enemyBullets.push(BulletSys.init({
+          x: e.x, y: e.y, vx: Math.cos(ang) * 3.4, vy: Math.sin(ang) * 3.4,
+          baseAngle: ang, speed: 3.4, r: 5, visualR: 5, dmg: 8,
+          kind: "enemy", team: "enemy", ownerId: e, color: "#ffee00",
+          ttl: 300, pierce: 1
+        }, { straight: true, shape: "CIRCLE" }));
+      }
+    }
+    if (SaveSys?.data?.settings?.sfx) AudioSys.playTone(880, 0.12, "square", 0.05);
+  },
+
+  // ----- 4. Neon Graffiti -----
+  addGraffiti(x, y, charge) {
+    const colors = ["#ff00aa", "#00f3ff", "#ffee00", "#00ff9d", "#b829ff"];
+    for (let i = 0; i < 5; i++) {
+      this.graffiti.push({
+        x: x + (Math.random() - 0.5) * 70, y: y + (Math.random() - 0.5) * 70,
+        r: 16 + Math.random() * 22, life: 900,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    }
+    if (this.graffiti.length > 220) this.graffiti.splice(0, this.graffiti.length - 220);
+    this.graffitiCharge = chaosGraffitiCharge(charge, this.graffitiCharge);
+    if (this.graffitiCharge >= 100) this.graffitiNova();
+  },
+  graffitiNova() {
+    this.graffitiCharge = 0;
+    const R = 460;
+    shockwaves.push({ x: player.x, y: player.y, r: 14, maxR: R, color: "#ff00aa", alpha: 0.95 });
+    enemyBullets = enemyBullets.filter(b => Math.hypot(b.x - player.x, b.y - player.y) > R);
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (e && e.hp > 0 && Math.hypot(e.x - player.x, e.y - player.y) <= R + e.r) {
+        e.hp -= getEffectivePlayerDmg() * 3;
+        addParticles(e.x, e.y, "#ff00aa", 4);
+        if (e.hp <= 0) handleEnemyDeath(e, i);
+      }
+    }
+    addFloatText(player.x, player.y - 72, "🎨 GRAFFITI NOVA!", "#ff00aa");
+    this.toast("🎨 塗鴉牆填滿——GRAFFITI NOVA！", "🎨 Graffiti wall full — NOVA!");
+    AudioSys.playNova();
+    if (this.infection) this.cureInfection("graffiti");
+  },
+  graffitiStep() {
+    for (let i = this.graffiti.length - 1; i >= 0; i--) {
+      if (--this.graffiti[i].life <= 0) this.graffiti.splice(i, 1);
+    }
+    // Standing on your graffiti: +DMG buff (teammate buff in SP
+    // applies to you; MP graffiti is local-only, see report).
+    const onTrail = this.graffiti.some(g =>
+      Math.hypot(g.x - player.x, g.y - player.y) < g.r + 14);
+    this.graffitiBuffTick = onTrail ? 30 : Math.max(0, this.graffitiBuffTick - 1);
+  },
+
+  // ----- 3. Bullet Gene Splice -----
+  openSplice() {
+    if (state !== "PLAY" || !player) return false;
+    if (this.spliceCdTick > 0) {
+      this.toast("🧬 基因編輯冷卻中", "🧬 Splice on cooldown");
+      return false;
+    }
+    const owned = chaosOwnedGenes(player.upgradeCounts);
+    this._spliceSel = [];
+    let ov = document.getElementById("chaos-splice-overlay");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "chaos-splice-overlay";
+      ov.style.cssText = "position:fixed;inset:0;z-index:30;background:rgba(3,4,10,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px";
+      document.body.appendChild(ov);
+    }
+    const isEn = this.isEn();
+    ov.innerHTML = "";
+    const title = document.createElement("div");
+    title.style.cssText = "color:#00ff9d;font-weight:900;font-size:20px;text-align:center";
+    title.textContent = isEn ? "🧬 Bullet Gene Splice — pick 2 genes (cost 15 heat)"
+      : "🧬 子彈基因編輯——揀2個基因（消耗15狂熱）";
+    ov.appendChild(title);
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:560px";
+    for (const gid of owned) {
+      const g = CHAOS_GENES.find(x => x.id === gid);
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "action-btn btn-secondary";
+      b.textContent = isEn ? g.en : g.zh;
+      b.onclick = () => {
+        if (this._spliceSel.includes(gid)) return;
+        this._spliceSel.push(gid);
+        b.style.outline = "3px solid #00ff9d";
+        if (this._spliceSel.length >= 2) {
+          ov.style.display = "none";
+          state = "PLAY"; syncBodyStateAttr();
+          this.applySplice(this._spliceSel[0], this._spliceSel[1]);
+        }
+      };
+      row.appendChild(b);
+    }
+    ov.appendChild(row);
+    const cancel = document.createElement("button");
+    cancel.type = "button"; cancel.className = "action-btn";
+    cancel.textContent = isEn ? "Cancel" : "取消";
+    cancel.onclick = () => { ov.style.display = "none"; state = "PLAY"; syncBodyStateAttr(); };
+    ov.appendChild(cancel);
+    ov.style.display = "flex";
+    state = "PAUSE"; syncBodyStateAttr();
+    return true;
+  },
+  applySplice(a, b) {
+    const combo = chaosGeneSplice(a, b);
+    if (!combo) return false;
+    if (this.heat < 15) {
+      this.toast("🧬 狂熱不足（要15）", "🧬 Need 15 heat to splice", "pink");
+      return false;
+    }
+    this.heat -= 15;
+    this.splice = combo;
+    this.spliceCdTick = 15 * 60;
+    this.toast("🧬 基因編輯完成：" + (this.isEn() ? combo.en : combo.zh),
+      "🧬 Spliced: " + combo.en);
+    addFloatText(player.x, player.y - 66, this.isEn() ? combo.en : combo.zh, "#00ff9d");
+    AudioSys.playPowerup();
+    return true;
+  },
+  spliceStep() {
+    if (this.spliceCdTick > 0) this.spliceCdTick--;
+    const s = this.splice;
+    const gold = this.auctionFx.goldUntilWave >= wave;
+    for (const b of [...bullets]) {
+      if (b.kind !== "main") continue;
+      if (!b._geneTagged) {
+        b._geneTagged = true;
+        if (gold) { b.color = "#ffee00"; b.dmg *= 1.15; }
+        if (s) {
+          if (s.homing) b.homing = Math.max(b.homing || 0, s.homing);
+          if (s.pierce) { b.pierce += s.pierce; b.pierce0 = (b.pierce0 || 1) + s.pierce; }
+          if (s.ricochet) { b.ricochet += s.ricochet; b.ricochet0 = (b.ricochet0 || 0) + s.ricochet; }
+          if (s.dmg) b.dmg *= s.dmg;
+          b._gene = s;
+        }
+      }
+      const g = b._gene;
+      if (!g) continue;
+      if (g.splitAt && !b._geneSplit && (b.age || 0) >= g.splitAt) {
+        b._geneSplit = true;
+        for (const off of [-0.42, 0.42]) {
+          const ang = b.baseAngle + off;
+          const idn = planeBulletIdentity(player.skinId);
+          bullets.push(BulletSys.init({
+            x: b.x, y: b.y, vx: Math.cos(ang) * b.speed, vy: Math.sin(ang) * b.speed,
+            baseAngle: ang, speed: b.speed, r: 4, visualR: bulletVisualR(idn, "split"),
+            dmg: b.dmg * 0.6, pierce: b.pierce, ricochet: b.ricochet,
+            kind: "split", team: "player", ownerId: "player",
+            skinId: player.skinId, color: "#00ff9d",
+            homing: g.homing || 0, _gene: g, _geneSplit: true, _geneTagged: true
+          }, { identity: idn, straight: true }));
+        }
+      }
+      if (g.zap && !b._geneZapped) {
+        const near = findNearestEnemy(b.x, b.y, 120);
+        if (near) {
+          b._geneZapped = true;
+          zapFromSP(b.x, b.y, near, getEffectivePlayerDmg() * 0.8);
+          if (g.leech && player.hp < player.maxHp) {
+            player.hp = Math.min(player.maxHp, player.hp + 1.5);
+          }
+        }
+      }
+      if (g.leech && !g.zap && !b._geneLeeched && (b.age || 0) > 30) {
+        const near = findNearestEnemy(b.x, b.y, 90);
+        if (near) {
+          b._geneLeeched = true;
+          if (player.hp < player.maxHp) player.hp = Math.min(player.maxHp, player.hp + 1);
+        }
+      }
+    }
+  },
+
+  // ----- 5. Time Auction -----
+  auctionCheck() {
+    if (wave === this.lastWaveSeen) return;
+    const prev = this.lastWaveSeen;
+    this.lastWaveSeen = wave;
+    if (wave % 2 !== 0 || this.mode === "coop" || this.mode === "mirror") return;
+    if (state !== "PLAY" || !player || player.hp <= 0) return;
+    if (typeof AfkSys !== "undefined" && AfkSys.autoBattle) return;
+    this.openAuction();
+  },
+  openAuction() {
+    const lots = chaosAuctionLots(this.rng, 3);
+    this.auction = { lots, wave };
+    let ov = document.getElementById("chaos-auction-overlay");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "chaos-auction-overlay";
+      ov.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 92px);z-index:30;background:rgba(3,4,10,.88);border:1px solid #ffee00;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;max-width:min(94vw,680px)";
+      document.body.appendChild(ov);
+    }
+    const isEn = this.isEn();
+    ov.innerHTML = "";
+    const title = document.createElement("div");
+    title.style.cssText = "color:#ffee00;font-weight:900;font-size:20px;text-align:center";
+    title.textContent = (isEn ? "⏳ Time Auction — Wave " : "⏳ 時空拍賣行——第") + wave +
+      (isEn ? " · bid heat/HP" : "波 · 用狂熱/HP競投");
+    ov.appendChild(title);
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:640px";
+    for (const lot of lots) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "action-btn btn-secondary";
+      b.style.cssText = "flex:1 1 160px;padding:14px 8px";
+      b.textContent = (isEn ? lot.en : lot.zh) + " · " +
+        (lot.pay === "heat" ? "🔥" + lot.cost : "❤️" + lot.cost);
+      b.onclick = () => {
+        if (this.payAuction(lot)) ov.style.display = "none";
+      };
+      row.appendChild(b);
+    }
+    ov.appendChild(row);
+    const skip = document.createElement("button");
+    skip.type = "button"; skip.className = "action-btn";
+    skip.textContent = isEn ? "Skip auction" : "唔拍，跳過";
+    skip.onclick = () => { ov.style.display = "none"; };
+    ov.appendChild(skip);
+    ov.style.display = "flex";
+    // Non-pausing 12s bidding window between waves.
+    const auctionWave = wave;
+    setTimeout(() => {
+      if (this.auction && this.auction.wave === auctionWave) {
+        ov.style.display = "none";
+        this.auction = null;
+      }
+    }, 12000);
+  },
+  payAuction(lot) {
+    if (lot.pay === "heat") {
+      if (this.heat < lot.cost) {
+        this.toast("⏳ 狂熱不足", "⏳ Not enough heat", "pink");
+        return false;
+      }
+      this.heat -= lot.cost;
+    } else {
+      if (player.hp <= lot.cost + 5) {
+        this.toast("⏳ HP 太低，唔可以咁賭", "⏳ HP too low to bid", "pink");
+        return false;
+      }
+      player.hp -= lot.cost;
+    }
+    this.applyAuctionLot(lot.id);
+    this.toast("⏳ 拍賣成交：" + (this.isEn() ? lot.en : lot.zh),
+      "⏳ Auction won: " + lot.en);
+    AudioSys.playCoin();
+    return true;
+  },
+  applyAuctionLot(id) {
+    if (id === "boss-laser-off") this.auctionFx.bossLaserOff = true;
+    else if (id === "boss-weak-big") this.auctionFx.bossWeakBig = true;
+    else if (id === "boss-slow") this.auctionFx.bossSlow = true;
+    else if (id === "gold-bullets") this.auctionFx.goldUntilWave = wave;
+    else if (id === "safe-zone") {
+      this.auctionFx.safeZone = { x: player.x, y: player.y, r: 190, untilWave: wave };
+    } else if (id === "danger-coins") {
+      const a = this.rng() * Math.PI * 2;
+      this.auctionFx.dangerZone = {
+        x: clampToMap(player.x + Math.cos(a) * 380, 80),
+        y: clampToMap(player.y + Math.sin(a) * 380, 80),
+        r: 150, untilWave: wave, tick: 0
+      };
+    }
+  },
+  auctionStep() {
+    const fx = this.auctionFx;
+    if (fx.safeZone) {
+      if (wave > fx.safeZone.untilWave) fx.safeZone = null;
+      else if (Math.hypot(player.x - fx.safeZone.x, player.y - fx.safeZone.y) < fx.safeZone.r &&
+               this.tick % 30 === 0 && player.hp < player.maxHp) {
+        player.hp = Math.min(player.maxHp, player.hp + 3);
+        addFloatText(player.x, player.y - 34, "🛡️ +3 HP", "#00ff9d");
+      }
+    }
+    if (fx.dangerZone) {
+      const z = fx.dangerZone;
+      if (wave > z.untilWave) fx.dangerZone = null;
+      else if (Math.hypot(player.x - z.x, player.y - z.y) < z.r) {
+        if (++z.tick % 30 === 0) {
+          runCoins += 18;
+          addFloatText(player.x, player.y - 34, "💰 +18", "#ffee00");
+          if (z.tick % 90 === 0) damagePlayer(6);
+        }
+      }
+    }
+  },
+
+  // ----- 6. Ghost Fleet -----
+  spawnGhost(build, label) {
+    const counts = (build && build.counts) || {};
+    const shots = Math.max(1, Math.min(5, 1 + (counts.multishot || 0)));
+    const hp = 420 + wave * 60 + Object.values(counts).reduce((s, n) => s + n, 0) * 35;
+    const a = this.rng() * Math.PI * 2;
+    const ghost = {
+      x: clampToMap(player.x + Math.cos(a) * 520, 30),
+      y: clampToMap(player.y + Math.sin(a) * 520, 30),
+      r: 20, hp, maxHp: hp, speed: 0, color: "#b8f4ff", type: "GHOST",
+      xpVal: 40, shootTick: 0, stunTick: 0, angle: 0, elite: true,
+      flank: 1, dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1,
+      retreatTick: 0, retreatCdTick: 0,
+      _ghostBuild: build || null, _ghostShots: shots,
+      _ghostSkin: (build && build.skin) || "vanguard",
+      _ghostLabel: label || "GHOST", _ghostTick: 0, _orbitA: a
+    };
+    enemies.push(ghost);
+    this.ghostFleet.push(ghost);
+    this.toast("👻 幽靈艦隊出現：" + ghost._ghostLabel,
+      "👻 Ghost Fleet: " + ghost._ghostLabel);
+    return ghost;
+  },
+  ghostStep() {
+    this.ghostFleet = this.ghostFleet.filter(g => enemies.includes(g) && g.hp > 0);
+    for (const g of this.ghostFleet) {
+      g._ghostTick++;
+      g._orbitA += 0.011;
+      const tx = player.x + Math.cos(g._orbitA) * 430;
+      const ty = player.y + Math.sin(g._orbitA) * 430;
+      g.x = clampToMap(g.x + (tx - g.x) * 0.02, g.r);
+      g.y = clampToMap(g.y + (ty - g.y) * 0.02, g.r);
+      g.angle = Math.atan2(player.y - g.y, player.x - g.x);
+      if (g._ghostTick % 105 === 0) {
+        const n = g._ghostShots || 1;
+        for (let i = 0; i < n; i++) {
+          const ang = g.angle + (i - (n - 1) / 2) * 0.15;
+          enemyBullets.push(BulletSys.init({
+            x: g.x, y: g.y, vx: Math.cos(ang) * 4.6, vy: Math.sin(ang) * 4.6,
+            baseAngle: ang, speed: 4.6, r: 5, visualR: 5, dmg: 10,
+            kind: "enemy", team: "enemy", ownerId: g, color: "#b8f4ff",
+            ttl: 330, pierce: 1
+          }, { straight: true, shape: "CIRCLE" }));
+        }
+      }
+    }
+    // Classic: a ghost fleet raids every 3 waves from wave 6.
+    if (this.mode === "classic" && wave >= 6 && wave % 3 === 0 &&
+        this._ghostWaveSeen !== wave && !this.ghostFleet.length) {
+      this._ghostWaveSeen = wave;
+      this.spawnGhost(this.currentBuild(), "你嘅幽靈 build");
+    }
+  },
+  async ghostFleetFlow() {
+    const input = await NeonUI.prompt(
+      this.isEn()
+        ? "Paste a Build Code to fight its ghost (blank = your own build):"
+        : "貼 Build Code 打佢嘅幽靈（留空 = 打自己個 build）：",
+      { placeholder: "NEON1...." });
+    let build = this.currentBuild();
+    if (input) {
+      build = chaosDecodeBuild(input);
+      if (!build) {
+        this.toast("❌ Build Code 無效", "❌ Invalid Build Code", "pink");
+        return;
+      }
+    }
+    this.startMode("ghost", build);
+  },
+
+  // ----- 7. Viral Infection -----
+  spawnVirus(hops, x, y) {
+    const a = this.rng() * Math.PI * 2;
+    const v = {
+      x: x !== undefined ? x : clampToMap(player.x + Math.cos(a) * 460, 24),
+      y: y !== undefined ? y : clampToMap(player.y + Math.sin(a) * 460, 24),
+      r: 16, hp: 130 + wave * 26, maxHp: 130 + wave * 26, speed: 2.9,
+      color: "#39ff14", type: "VIRUS", xpVal: 18, shootTick: 0,
+      stunTick: 0, angle: 0, elite: true, flank: 1, dodgeTick: 0,
+      dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0,
+      _hops: hops || 0
+    };
+    enemies.push(v);
+    return v;
+  },
+  infectPlayer(hops) {
+    if (this.infection) return;
+    this.infection = { ticksLeft: 15 * 60, hops: hops || 0 };
+    this.toast("🦠 你感染咗！15秒內殺敵傳染出去，唔係就爆",
+      "🦠 Infected! Kill to pass it on in 15s or explode", "pink");
+    addFloatText(player.x, player.y - 66, "🦠 INFECTED 15s", "#39ff14");
+    AudioSys.playHit();
+  },
+  cureInfection(how) {
+    if (!this.infection) return;
+    this.infection = null;
+    runCoins += 120;
+    this.addHeat(18);
+    this.toast("💊 感染解除 +120星幣", "💊 Cured +120 coins");
+    addFloatText(player.x, player.y - 60, "💊 CURED +120", "#39ff14");
+  },
+  infectionStep() {
+    if (!this.infection && this.tick >= this.nextVirusTick && wave >= 2 &&
+        !enemies.some(e => e.type === "VIRUS")) {
+      this.spawnVirus(0);
+      this.nextVirusTick = this.tick + 35 * 60;
+      this.toast("🦠 病毒載體接近中", "🦠 Virus carrier incoming");
+    }
+    if (!this.infection) return;
+    if (--this.infection.ticksLeft <= 0) {
+      const hops = this.infection.hops;
+      this.infection = null;
+      this.nextVirusTick = this.tick + 35 * 60;
+      shockwaves.push({ x: player.x, y: player.y, r: 12, maxR: 300, color: "#39ff14", alpha: 0.95 });
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        if (e && e.hp > 0 && Math.hypot(e.x - player.x, e.y - player.y) < 300) {
+          e.hp -= getEffectivePlayerDmg() * 2;
+          if (e.hp <= 0) handleEnemyDeath(e, i);
+        }
+      }
+      addFloatText(player.x, player.y - 66, "🦠💥 VIRAL EXPLOSION!", "#39ff14");
+      player.hurtCd = 0;
+      damagePlayer(26);
+      AudioSys.playNova();
+    }
+  },
+
+  // ----- 8. Dimension Anchor -----
+  anchorAction() {
+    if (state !== "PLAY" || !player || player.hp <= 0) return false;
+    if (!this.anchor) {
+      if (this.anchorCdTick > 0) {
+        this.toast("⚓ 維度錨點冷卻中 " + Math.ceil(this.anchorCdTick / 60) + "s",
+          "⚓ Anchor cooldown " + Math.ceil(this.anchorCdTick / 60) + "s");
+        return false;
+      }
+      this.anchor = {
+        x: player.x, y: player.y, hp: player.hp, shield: player.shield,
+        heat: this.heat, dashCd: player.dashCd, burstCd: player.burstCd,
+        parryCd: (typeof ParrySys !== "undefined" ? ParrySys.cd : 0),
+        untilTick: this.tick + 60 * 60
+      };
+      addFloatText(player.x, player.y - 58, "⚓ ANCHOR SET", "#00f3ff");
+      this.toast("⚓ 錨點已放——再撳 V/⚓ 傳送返嚟（連 HP/狂熱/冷卻）",
+        "⚓ Anchor set — press V/⚓ to return (HP/heat/cooldowns restored)");
+      AudioSys.playPowerup();
+      return true;
+    }
+    const a = this.anchor;
+    this.anchor = null;
+    this.anchorCdTick = 45 * 60;
+    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 160, color: "#00f3ff", alpha: 0.9 });
+    player.x = a.x; player.y = a.y;
+    player.hp = Math.min(player.maxHp, Math.max(player.hp, a.hp));
+    player.shield = Math.max(player.shield, a.shield);
+    this.heat = a.heat;
+    player.dashCd = a.dashCd; player.burstCd = a.burstCd;
+    if (typeof ParrySys !== "undefined") ParrySys.cd = a.parryCd;
+    player.hurtCd = Math.max(player.hurtCd, 60);
+    shockwaves.push({ x: a.x, y: a.y, r: 10, maxR: 200, color: "#00f3ff", alpha: 0.95 });
+    addFloatText(a.x, a.y - 58, "⚓ DIMENSION RETURN!", "#00f3ff");
+    AudioSys.playDash();
+    updateHUD(true);
+    return true;
+  },
+
+  // ----- 2. Soul Swap (SP variant) -----
+  soulSwapStep() {
+    if (this.soulSwapCdTick > 0) this.soulSwapCdTick--;
+    if (this.invulnTick > 0) {
+      this.invulnTick--;
+      player.hurtCd = Math.max(player.hurtCd, 2);
+    }
+  },
+  soulSwapWith(e) {
+    // SP: killing mirror boss / elite swaps hull identity + build
+    // counts + heat with the victim's stored build, 3s invuln.
+    // MP swap is host/server authoritative (see multiplayer.js).
+    if (this.soulSwapCdTick > 0) return false;
+    const victimCounts = e._mirrorCounts || { multishot: 1, pierce: 1 };
+    const victimSkin = e._mirrorSkin || player.skinId;
+    const myCounts = { ...(player.upgradeCounts || {}) };
+    const mySkin = player.skinId;
+    // Rebuild player stats from victim counts (clamped).
+    const base = { multishot: 1, pierce: 1, ricochet: 0, orbitals: 0,
+      droneLvl: 0, teslaLvl: 0, missileLvl: 0, vampLvl: 0 };
+    Object.assign(player, base);
+    player.upgradeCounts = {};
+    for (const [id, n] of Object.entries(victimCounts)) {
+      const u = RUN_UPGRADES.find(x => x.id === id);
+      if (!u) continue;
+      const stacks = Math.max(0, Math.min(10, Math.floor(n) || 0));
+      for (let i = 0; i < stacks; i++) {
+        try { u.apply(player); } catch (err) {}
+        player.upgradeCounts[id] = (player.upgradeCounts[id] || 0) + 1;
+      }
+    }
+    player.skinId = victimSkin;
+    if (typeof planePalette === "function") player.skinColor = planePalette(victimSkin).primary;
+    this.heat = Math.min(100, this.heat + 25);
+    this.invulnTick = 3 * 60;
+    player.hurtCd = Math.max(player.hurtCd, 180);
+    this.soulSwapCdTick = 20 * 60;
+    this.checkFusions(true);
+    addFloatText(player.x, player.y - 74, "👻 SOUL SWAP! 3s INVULN", "#b8f4ff");
+    this.toast("👻 靈魂互換：你而家用緊對方機體+build（3秒無敵）",
+      "👻 Soul Swap: you now fly their hull+build (3s invuln)");
+    AudioSys.playNova();
+    return true;
+  }
+});
+
+// Wrap chaos1 lifecycle/step/kill/draw/hud with chaos2 systems.
+(function () {
+  const _onRunStart = NeonChaos.onRunStart.bind(NeonChaos);
+  NeonChaos.onRunStart = function () {
+    _onRunStart();
+    this.alarm = null; this.nextAlarmTick = 1800;
+    this.graffiti = []; this.graffitiCharge = 0; this.graffitiBuffTick = 0;
+    this.splice = null; this.spliceCdTick = 0; this._spliceSel = [];
+    this.auction = null; this.lastWaveSeen = wave; this.auctionFx = {};
+    this.ghostFleet = []; this.fragments = 0; this._ghostWaveSeen = 0;
+    this.infection = null; this.nextVirusTick = 2100;
+    this.anchor = null; this.anchorCdTick = 0;
+    this.soulSwapCdTick = 0; this.invulnTick = 0;
+    if (this.mode === "ghost") {
+      this.modeTicksLeft = 90 * 60;
+      this.spawnGhost(this.pendingBuild || this.currentBuild(), "Build Code 幽靈");
+      this.toast("👻 幽靈艦隊：90秒內擊破佢拎 build 碎片",
+        "👻 Ghost Fleet: break it in 90s for build fragments");
+    }
+    this.ensureChaos2Hud();
+  };
+  const _dmgMult = NeonChaos.dmgMult.bind(NeonChaos);
+  NeonChaos.dmgMult = function () {
+    return _dmgMult() * (this.graffitiBuffTick > 0 ? 1.12 : 1);
+  };
+  const _onKill = NeonChaos.onKill.bind(NeonChaos);
+  NeonChaos.onKill = function (e) {
+    _onKill(e);
+    if (!e || !player) return;
+    this.addGraffiti(e.x, e.y, e.type === "BOSS" ? 30 : e.elite ? 10 : 4);
+    if (e.type === "GHOST") {
+      const frags = 3 + Math.floor(this.rng() * 3);
+      this.fragments += frags;
+      for (let i = 0; i < frags; i++) {
+        gems.push({ x: clampToMap(e.x + (Math.random() - 0.5) * 110, 8),
+          y: clampToMap(e.y + (Math.random() - 0.5) * 110, 8),
+          r: 7, type: "COIN", val: 60 });
+      }
+      player.pendingUpgrades++;
+      this.toast("👻 幽靈擊破！+" + frags + " build 碎片 +1升級",
+        "👻 Ghost broken! +" + frags + " fragments +1 upgrade");
+      if (this.mode === "ghost" && !this.won) {
+        this.won = true;
+        runCoins += 400;
+        setTimeout(() => this.endMode(true), 600);
+      } else if (state === "PLAY") triggerLevelUp();
+    }
+    if (e.type === "VIRUS") {
+      const d = Math.hypot(e.x - player.x, e.y - player.y);
+      if (!this.infection && d < 340) this.infectPlayer(e._hops || 0);
+      else if (!this.infection) {
+        runCoins += 80;
+        addFloatText(e.x, e.y - 30, "💊 CARRIER DOWN +80", "#39ff14");
+      }
+      this.nextVirusTick = this.tick + 35 * 60;
+    } else if (this.infection && e.type !== "WEAKPOINT") {
+      // Pass infection to a fresh carrier at the kill site.
+      const hops = this.infection.hops;
+      this.cureInfection("pass");
+      if (chaosInfectionNext(hops) === "pass") {
+        this.spawnVirus(hops + 1, e.x, e.y);
+        addFloatText(e.x, e.y - 36, "🦠 PASSED!", "#39ff14");
+      }
+    }
+    if ((e._mirror || (e.elite && e.type === "BOSS")) && this.mode !== "coop") {
+      this.soulSwapWith(e);
+    }
+  };
+  const _step = NeonChaos.step.bind(NeonChaos);
+  NeonChaos.step = function () {
+    _step();
+    if (!player || state !== "PLAY") return;
+    if (this.anchorCdTick > 0) this.anchorCdTick--;
+    if (this.anchor && this.tick > this.anchor.untilTick) {
+      this.anchor = null;
+      this.toast("⚓ 錨點過期", "⚓ Anchor expired");
+    }
+    this.alarmStep();
+    this.graffitiStep();
+    this.spliceStep();
+    this.auctionCheck();
+    if (state !== "PLAY") return;
+    this.auctionStep();
+    this.ghostStep();
+    this.infectionStep();
+    this.soulSwapStep();
+    // Virus carrier contact infects.
+    for (const e of enemies) {
+      if (e.type === "VIRUS" && e.hp > 0 &&
+          Math.hypot(e.x - player.x, e.y - player.y) < e.r + player.r + 6) {
+        if (!this.infection) this.infectPlayer(e._hops || 0);
+        e.hp = 0;
+        handleEnemyDeath(e, enemies.indexOf(e));
+        break;
+      }
+    }
+    this.updateChaos2Hud();
+  };
+  const _draw = NeonChaos.drawWorld.bind(NeonChaos);
+  NeonChaos.drawWorld = function (c) {
+    _draw(c);
+    if (!player) return;
+    // Graffiti trails
+    for (const g of this.graffiti) {
+      c.save();
+      c.globalAlpha = Math.min(0.5, g.life / 900);
+      c.fillStyle = g.color;
+      c.beginPath(); c.arc(g.x, g.y, g.r, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+    if (this.alarm) {
+      c.save();
+      c.font = "900 30px Orbitron, sans-serif";
+      c.textAlign = "center";
+      c.fillStyle = this.alarm.phase === "freeze" ? "#00f3ff" : "#ffee00";
+      c.fillText(this.alarm.phase === "warn" ? "⏰ ALARM!" :
+        this.alarm.phase === "freeze" ? "⏰ FREEZE — PARRY ON BEAT!" : "⏰ BURST!",
+        player.x, player.y - 110);
+      c.restore();
+    }
+    if (this.anchor) {
+      c.save();
+      c.strokeStyle = "#00f3ff"; c.lineWidth = 3;
+      c.setLineDash([10, 8]);
+      c.lineDashOffset = -performance.now() * 0.04;
+      c.beginPath(); c.arc(this.anchor.x, this.anchor.y, 34, 0, Math.PI * 2); c.stroke();
+      c.setLineDash([]);
+      c.font = "26px sans-serif"; c.textAlign = "center";
+      c.fillText("⚓", this.anchor.x, this.anchor.y + 8);
+      c.restore();
+    }
+    const fx = this.auctionFx;
+    if (fx.safeZone) {
+      c.save();
+      c.strokeStyle = "#00ff9d"; c.lineWidth = 3;
+      c.beginPath(); c.arc(fx.safeZone.x, fx.safeZone.y, fx.safeZone.r, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = "rgba(0,255,157,.07)"; c.fill();
+      c.restore();
+    }
+    if (fx.dangerZone) {
+      c.save();
+      c.strokeStyle = "#ffee00"; c.lineWidth = 3;
+      c.setLineDash([14, 10]);
+      c.beginPath(); c.arc(fx.dangerZone.x, fx.dangerZone.y, fx.dangerZone.r, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = "rgba(255,238,0,.08)"; c.fill();
+      c.restore();
+    }
+    for (const e of enemies) {
+      if (e.type === "GHOST") {
+        c.save();
+        c.globalAlpha = 0.75;
+        c.translate(e.x, e.y); c.rotate(e.angle || 0);
+        c.strokeStyle = "#b8f4ff"; c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(24, 0); c.lineTo(-16, 15); c.lineTo(-9, 0); c.lineTo(-16, -15);
+        c.closePath(); c.stroke();
+        c.restore();
+        c.save();
+        c.font = "20px sans-serif"; c.textAlign = "center";
+        c.fillText("👻", e.x, e.y - e.r - 10);
+        c.restore();
+      }
+      if (e.type === "VIRUS") {
+        c.save();
+        c.font = "22px sans-serif"; c.textAlign = "center";
+        c.fillText("🦠", e.x, e.y - e.r - 8);
+        c.restore();
+      }
+    }
+    if (this.infection) {
+      c.save();
+      c.strokeStyle = "#39ff14"; c.lineWidth = 3;
+      c.beginPath();
+      c.arc(player.x, player.y, 30,
+        -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (this.infection.ticksLeft / 900));
+      c.stroke();
+      c.restore();
+    }
+  };
+  NeonChaos.ensureChaos2Hud = function () {
+    this.ensureHud();
+    if (document.getElementById("chaos2-hud")) return;
+    const hud = document.createElement("div");
+    hud.id = "chaos2-hud";
+    hud.style.cssText = "position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:7;display:flex;flex-direction:column;gap:6px;pointer-events:none";
+    const mk = (id, label, fn) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.id = id;
+      b.style.cssText = "pointer-events:auto;background:rgba(4,6,12,.85);border:1px solid #00ff9d;border-radius:8px;padding:7px 10px;color:#00ff9d;font-weight:800;cursor:pointer;font-size:12px";
+      b.textContent = label;
+      b.addEventListener("pointerdown", ev => {
+        ev.preventDefault(); ev.stopPropagation(); fn();
+      });
+      hud.appendChild(b);
+      return b;
+    };
+    mk("chaos-splice-btn", "🧬 SPLICE (G)", () => this.openSplice());
+    mk("chaos-anchor-btn", "⚓ ANCHOR (V)", () => this.anchorAction());
+    document.body.appendChild(hud);
+    window.addEventListener("keydown", e => {
+      if (e.repeat || state !== "PLAY" ||
+          (typeof MP !== "undefined" && MP.active)) return;
+      if (e.code === "KeyG") this.openSplice();
+      if (e.code === "KeyV") this.anchorAction();
+    });
+  };
+  NeonChaos.updateChaos2Hud = function () {
+    const hud = document.getElementById("chaos2-hud");
+    if (!hud) return;
+    const inSp = state === "PLAY" && !(typeof MP !== "undefined" && MP.active);
+    hud.style.display = inSp ? "flex" : "none";
+    const st = document.getElementById("chaos-status");
+    if (st && inSp) {
+      const bits = [];
+      if (this.alarm) bits.push("⏰" + this.alarm.phase);
+      if (this.graffitiCharge > 0) bits.push("🎨" + Math.floor(this.graffitiCharge) + "%");
+      if (this.splice) bits.push("🧬" + this.splice.id);
+      if (this.infection) bits.push("🦠" + Math.ceil(this.infection.ticksLeft / 60) + "s");
+      if (this.anchor) bits.push("⚓set");
+      else if (this.anchorCdTick > 0) bits.push("⚓" + Math.ceil(this.anchorCdTick / 60) + "s");
+      if (this.fragments) bits.push("👻🧩" + this.fragments);
+      if (bits.length) {
+        st.textContent = (st.textContent ? st.textContent + " · " : "") + bits.join(" · ");
+        st.style.display = "";
+      }
+    }
+  };
+  const _menu = NeonChaos.ensureMenuButtons.bind(NeonChaos);
+  NeonChaos.ensureMenuButtons = function () {
+    _menu();
+    const row = document.getElementById("chaos-menu-row");
+    if (!row || document.getElementById("chaos-ghost-btn")) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.id = "chaos-ghost-btn";
+    b.className = "action-btn btn-secondary";
+    b.style.cssText = "flex:1 1 30%;min-width:104px;font-size:.8rem;padding:9px 4px";
+    b.textContent = "👻 幽靈艦隊";
+    b.onclick = () => this.ghostFleetFlow();
+    row.appendChild(b);
+  };
+  // Auction boss lots consumed at boss decoration.
+  const _decorate = NeonChaos.decorateBoss.bind(NeonChaos);
+  NeonChaos.decorateBoss = function (e, opts) {
+    const boss = _decorate(e, opts);
+    if (this.auctionFx.bossLaserOff) {
+      boss._laserTick = 999999;
+      this.auctionFx.bossLaserOff = false;
+      this.toast("⏳ 拍賣生效：Boss 雷射已封印", "⏳ Auction: boss laser sealed");
+    }
+    if (this.auctionFx.bossSlow) {
+      boss.speed *= 0.7;
+      this.auctionFx.bossSlow = false;
+    }
+    if (this.auctionFx.bossWeakBig && boss._weak) {
+      boss._weak.r = 26;
+      this.auctionFx.bossWeakBig = false;
+    }
+    return boss;
+  };
+})();
+
+// MP chaos2 derived toasts: soul swap / infection from snapshot.
+(function () {
+  const _mpStep = NeonChaos.mpStep.bind(NeonChaos);
+  NeonChaos.mpStep = function () {
+    _mpStep();
+    if (typeof MP === "undefined" || !MP.active) return;
+    const me = MP.players[MP.myId];
+    if (!me) return;
+    if (this._mpSkinSeen && me.skin && me.skin !== this._mpSkinSeen) {
+      this.toast("👻 SOUL SWAP：你而家用緊對方機體（3秒無敵）",
+        "👻 Soul Swap: you fly their hull now (3s invuln)", "pink");
+    }
+    if (me.skin) this._mpSkinSeen = me.skin;
+    const infected = (me.infectedMs || 0) > 0 ||
+      ((me.infectedUntil || 0) > performance.now());
+    if (infected && !this._mpInfectedSeen) {
+      this.toast("🦠 你感染咗！15秒內殺敵傳染/解毒，唔係就爆",
+        "🦠 Infected! Kill within 15s to pass/cure or explode", "pink");
+    }
+    this._mpInfectedSeen = infected;
+  };
+})();

@@ -402,7 +402,8 @@ const MP = {
     return list.slice(0, MP_CONFIG.MAX_PLAYERS).map(entry => {
       if (!Array.isArray(entry)) return this._sanitizePlayerEntry(entry);
       const [id, x, y, hp, shield, angle, flags, kills, deaths,
-        slowMs, parryCd, novaCd, warpCd, skinIdx, cons, teamFlag, maxHp] = entry;
+        slowMs, parryCd, novaCd, warpCd, skinIdx, cons, teamFlag, maxHp,
+        synergyMask, chaosHeat, infectedMs] = entry;
       if (!this._safeId(id)) return null;
       const old = this.players[id] || {};
       const f = Math.round(this._num(flags, 0, 0, 127));
@@ -429,6 +430,9 @@ const MP = {
         kills: Math.round(this._num(kills, 0, 0, 9999)),
         deaths: Math.round(this._num(deaths, 0, 0, 9999)),
         parry: !!(f & 32), slowMs: this._num(slowMs, 0, 0, 10000),
+        synergyMask: Math.round(this._num(synergyMask, 0, 0, 255)),
+        chaosHeat: this._num(chaosHeat, 0, 0, 100),
+        infectedMs: this._num(infectedMs, 0, 0, 20000),
         cd: { parry: this._num(parryCd, 0, 0, 60000),
               nova: this._num(novaCd, 0, 0, 60000),
               warp: this._num(warpCd, 0, 0, 60000) }
@@ -518,6 +522,7 @@ const MP = {
     p.stunUntil = 0; p.dashUntil = 0; p._fireReadyAt = p._fireReadyAt || 0;
     p._aimErr = 0; p._aimErrAt = 0; p._strafeSeed = Math.random() * 10;
     p.aegisUsed = false; p.afterWarpUntil = 0; p.slowUntil = 0; p.constTick = 0; p.shotCount = 0;
+    p.chaosHeat = 0; p.infectedUntil = 0; p.infectHops = 0; p.swapInvulnUntil = 0;
     p.kills = Number.isFinite(p.kills) ? p.kills : 0;
     p.deaths = Number.isFinite(p.deaths) ? p.deaths : 0;
     this._applyLoadout(p, p.skin, p.cons);
@@ -558,7 +563,7 @@ const MP = {
     if (this.scores[team] === undefined) return false;
     this.scores[team]++;
     const owner = ownerId && this.players[ownerId];
-    if (owner) owner.kills = (owner.kills || 0) + 1;
+    if (owner) { owner.kills = (owner.kills || 0) + 1; owner.chaosHeat = Math.min(100, (owner.chaosHeat || 0) + 25); }
     return true;
   },
 
@@ -977,6 +982,24 @@ const MP = {
     return false;
   },
 
+  // Soul Swap (chaos2, PeerJS host mirror of server/sim.js).
+  _soulSwap(atkId, atk, victimId, victim, now) {
+    const swap = (a, b, k) => { const tmp = a[k]; a[k] = b[k]; b[k] = tmp; };
+    swap(atk, victim, "skin"); swap(atk, victim, "cons");
+    swap(atk, victim, "chaosHeat");
+    swap(atk, victim, "parryCdUntil"); swap(atk, victim, "novaCdUntil");
+    swap(atk, victim, "warpCdUntil");
+    for (const b of this.bullets) {
+      if (b.ownerId === atkId) { b.ownerId = victimId; b.team = victim.team; }
+      else if (b.ownerId === victimId) { b.ownerId = atkId; b.team = atk.team; }
+    }
+    this._applyLoadout(atk, atk.skin, atk.cons);
+    this._applyLoadout(victim, victim.skin, victim.cons);
+    atk.hp = Math.min(atk.hp, atk.maxHp);
+    atk.swapInvulnUntil = now + 3000;
+    this._addFx("soulswap", atk.x, atk.y, atk.team, atkId);
+  },
+
   // Returns "parried" | "blocked" | "hit" | "dead" | "none".
   damagePlayer(id, dmg, attackerId) {
     const p = this.players[id];
@@ -1003,7 +1026,7 @@ const MP = {
       }
       return "parried";
     }
-    if (now < (p.dashUntil || 0)) return "blocked";
+    if (now < (p.dashUntil || 0) || now < (p.swapInvulnUntil || 0)) return "blocked";
     if (p.godInv) { this._addFx("godblock", p.x, p.y, p.team, id); return "blocked"; }
     let remaining = Math.max(0, Math.min(100, dmg));
     if (p.shield > 0) {
@@ -1022,7 +1045,25 @@ const MP = {
       p.hp = 0; p.alive = false;
       p.deaths = (p.deaths || 0) + 1;
       const atk = attackerId && this.players[attackerId];
-      if (atk && atk.team !== p.team) this._creditKill(atk.team, attackerId);
+      if (atk && atk.team !== p.team) {
+        this._creditKill(atk.team, attackerId);
+        this._soulSwap(attackerId, atk, id, p, now);
+        if ((p.infectedUntil || 0) > now && atk.alive) {
+          atk.infectedUntil = now + 15000;
+          atk.infectHops = Math.min(3, (p.infectHops || 0) + 1);
+          p.infectedUntil = 0;
+          this._addFx("virus", atk.x, atk.y, atk.team, attackerId);
+        } else if ((atk.infectedUntil || 0) > now) {
+          atk.infectedUntil = 0; atk.infectHops = 0;
+          atk.hp = Math.min(atk.maxHp, atk.hp + 25);
+          p.infectedUntil = now + 15000;
+          this._addFx("virus", p.x, p.y, p.team, id);
+        } else if (!this._virusSeeded) {
+          this._virusSeeded = true;
+          atk.infectedUntil = now + 15000; atk.infectHops = 0;
+          this._addFx("virus", atk.x, atk.y, atk.team, attackerId);
+        }
+      }
       this.scheduleRespawn(id);
       return "dead";
     }
@@ -2582,7 +2623,9 @@ const MP = {
       typeof HULL_SKINS !== "undefined"
         ? Math.max(0, HULL_SKINS.findIndex(h => h.id === p.skin)) : 0,
       p.cons || 0, p.team === "red" ? 0 : 1,
-      Math.round(p.maxHp || MP_CONFIG.PLAYER_HP)
+      Math.round(p.maxHp || MP_CONFIG.PLAYER_HP),
+      p.synergyMask || 0, Math.round(p.chaosHeat || 0),
+      Math.max(0, Math.round(((p.infectedUntil || 0) - nowMs) / 10) * 10)
     ]);
     const ownerIdx = new Map(playersUpd.map((e, i) => [e[0], i]));
     const kindCodes = { main: 0, drone: 1, periodic: 2, split: 3, reflect: 4, missile: 5 };

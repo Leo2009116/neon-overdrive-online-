@@ -578,7 +578,7 @@ test("60Hz: rates, speed equivalence, spawn/periodic/burn scaling", () => {
   assert.equal(state.hz, 60);
   assert.equal(state.compact, 1);
   const entry = state.players.find(e => e[0] === "a");
-  assert.equal(entry.length, 18, "17 legacy fields + synergyMask appended");
+  assert.equal(entry.length, 20, "17 legacy fields + synergyMask + chaosHeat + infectedMs appended");
   assert.equal(entry[17], 0, "vanguard C0 has no synergy");
   assert.equal(entry[13], 0, "vanguard skin index");
   assert.equal(entry[15], 0, "red team flag");
@@ -1214,4 +1214,35 @@ test("parity: data.js MAPS/MECH/EVENT_DEFS/SYNERGIES mirror sim.js", () => {
     { multishot: 1, pierce: 2, ricochet: 1, tesla: 1, orbital: 1, drone: 1, vamp: 1, Attack_spd: 3 });
   assert.equal(client.synergyMaskForCounts(counts), 15, "all four synergies from pick-3");
   assert.equal(client.normalizeMapId("nope"), "neon-city");
+});
+
+test("chaos2 soul swap + viral infection (server authoritative)", () => {
+  const { sim, a, b } = duel({ skinA: "vanguard", skinB: "phantom", consB: 2 });
+  sim.now = 5000;
+  a.chaosHeat = 75; b.chaosHeat = 10;
+  sim.bullets.push({ ownerId: "a", team: a.team, x: 0, y: 0, vx: 1, vy: 0 });
+  sim.bullets.push({ ownerId: "b", team: b.team, x: 0, y: 0, vx: 1, vy: 0 });
+  b.hp = 5; b.shield = 0;
+  assert.equal(sim.damagePlayer("b", 50, "a"), "dead");
+  assert.equal(a.skin, "phantom", "killer takes victim hull");
+  assert.equal(b.skin, "vanguard", "victim respawns in killer hull");
+  assert.equal(a.cons, 2, "cons swapped");
+  assert.equal(a.chaosHeat, 10, "heat swapped (victim heat to killer)");
+  assert.equal(b.chaosHeat, 100, "killer heat capped then swapped");
+  assert.equal(sim.bullets[0].ownerId, "b", "bullet ownership swapped");
+  assert.equal(sim.bullets[1].ownerId, "a");
+  assert.ok(a.swapInvulnUntil >= 8000, "3s swap invuln");
+  assert.equal(sim.damagePlayer("a", 50, "b"), "blocked", "invuln blocks");
+  assert.ok(a.infectedUntil > 5000, "first PvP kill seeds infection on killer");
+  // Snapshot carries heat + infectedMs.
+  const snap = sim.stateMessage(5000);
+  const entry = snap.players.find(p => p[0] === "a");
+  assert.equal(entry[18], 10, "snapshot heat index");
+  assert.ok(entry[19] > 0, "snapshot infectedMs index");
+  // Infection expiry explodes.
+  a.hp = a.maxHp; a.swapInvulnUntil = 0; a.dashUntil = 0; a.shield = 0;
+  const hpBefore = a.hp;
+  sim.tick(5000 + 16000);
+  assert.equal(a.infectedUntil, 0, "infection expired");
+  assert.ok(a.hp < hpBefore || !a.alive, "viral explosion damages carrier");
 });

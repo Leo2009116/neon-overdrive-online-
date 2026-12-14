@@ -586,6 +586,7 @@ export class Sim {
       fireReadyAt: 0, parryUntil: 0, parryCdUntil: 0, novaCdUntil: 0, warpCdUntil: 0,
       dashUntil: 0, slowUntil: 0, afterWarpUntil: 0, respawnAt: 0,
       aegisUsed: false, shotCount: 0, constTick: 0,
+      chaosHeat: 0, infectedUntil: 0, infectHops: 0, swapInvulnUntil: 0,
       portalCdUntil: 0, boostUntil: 0, boostAngle: 0, synergyMask: 0, synergies: [],
       aimErr: 0, aimErrAt: 0, strafeSeed: this.rng() * 10,
       joinedSeq: ++this._joinSeq, resumeToken: fields.resumeToken || null,
@@ -867,6 +868,7 @@ export class Sim {
       p.alive = true; p.kills = 0; p.deaths = 0;
       p.parryUntil = p.parryCdUntil = p.novaCdUntil = p.warpCdUntil = 0;
       p.dashUntil = p.slowUntil = p.afterWarpUntil = p.respawnAt = 0;
+      p.chaosHeat = 0; p.infectedUntil = 0; p.infectHops = 0; p.swapInvulnUntil = 0; this._virusSeeded = false;
       p.aegisUsed = false; p.shotCount = 0; p.constTick = 0; p.fireReadyAt = 0;
       p.portalCdUntil = 0; p.boostUntil = 0;
       if (this.afkDisabled) p.afk = false;
@@ -922,7 +924,7 @@ export class Sim {
     this.scores[team]++;
     if (this.event?.type === "coin2x") this.scores[team]++; // double-coin window
     const owner = ownerId && this.players.get(ownerId);
-    if (owner) owner.kills++;
+    if (owner) { owner.kills++; owner.chaosHeat = Math.min(100, (owner.chaosHeat || 0) + 25); }
     return true;
   }
 
@@ -1075,6 +1077,25 @@ export class Sim {
   }
 
   // Returns "parried" | "blocked" | "hit" | "dead" | "none".
+  // Soul Swap (chaos2): PvP kill atomically swaps hull/cons,
+  // heat, skill cooldowns and in-flight bullet ownership.
+  // Killer gets 3s invulnerability. Teams/names/scores stay.
+  _soulSwap(atk, victim, now) {
+    const swap = (a, b, k) => { const t = a[k]; a[k] = b[k]; b[k] = t; };
+    swap(atk, victim, "skin"); swap(atk, victim, "cons");
+    swap(atk, victim, "chaosHeat");
+    swap(atk, victim, "parryCdUntil"); swap(atk, victim, "novaCdUntil");
+    swap(atk, victim, "warpCdUntil");
+    for (const b of this.bullets) {
+      if (b.ownerId === atk.id) { b.ownerId = victim.id; b.team = victim.team; }
+      else if (b.ownerId === victim.id) { b.ownerId = atk.id; b.team = atk.team; }
+    }
+    this._applyLoadout(atk); this._applyLoadout(victim);
+    atk.hp = Math.min(atk.hp, atk.maxHp);
+    atk.swapInvulnUntil = now + 3000;
+    this._addFx("soulswap", atk.x, atk.y, atk.team, atk.id);
+  }
+
   damagePlayer(id, dmg, attackerId) {
     const p = this.players.get(id);
     if (!p || !p.alive || this.finished || this.phase !== "active") return "none";
@@ -1103,7 +1124,7 @@ export class Sim {
         }
         return "parried";
       }
-      if (now < p.dashUntil) return "blocked";
+      if (now < p.dashUntil || now < (p.swapInvulnUntil || 0)) return "blocked";
       if (p.godInv) { this._addFx("godblock", p.x, p.y, p.team, id); return "blocked"; }
       let remaining = Math.max(0, Math.min(100, dmg));
       if (p.shield > 0) {
@@ -1122,7 +1143,29 @@ export class Sim {
         p.hp = 0; p.alive = false;
         p.deaths++;
         const atk = attackerId && this.players.get(attackerId);
-        if (atk && atk.team !== p.team) this._creditKill(atk.team, attackerId);
+        if (atk && atk.team !== p.team) {
+          this._creditKill(atk.team, attackerId);
+          this._soulSwap(atk, p, now);
+          // Viral: infected victim passes infection to killer;
+          // infected killer cures by killing (pass to victim).
+          if (p.infectedUntil > now && atk.alive) {
+            atk.infectedUntil = now + 15000;
+            atk.infectHops = Math.min(3, (p.infectHops || 0) + 1);
+            p.infectedUntil = 0;
+            this._addFx("virus", atk.x, atk.y, atk.team, attackerId);
+          } else if (atk.infectedUntil > now) {
+            atk.infectedUntil = 0; atk.infectHops = 0;
+            atk.hp = Math.min(atk.maxHp, atk.hp + 25); // cure bonus
+            p.infectedUntil = now + 15000;
+            p.infectHops = Math.min(3, (atk.infectHops || 0) + 1);
+            this._addFx("virus", p.x, p.y, p.team, id);
+          } else if (!this._virusSeeded) {
+            // First PvP kill seeds the infection on the killer.
+            this._virusSeeded = true;
+            atk.infectedUntil = now + 15000; atk.infectHops = 0;
+            this._addFx("virus", atk.x, atk.y, atk.team, attackerId);
+          }
+        }
         p.respawnAt = now + CONFIG.RESPAWN_MS;
         p.input.shoot = false;
         return "dead";
@@ -1926,6 +1969,18 @@ export class Sim {
         p.shield = Math.min(p.maxShield, p.shield + dt * 2.5 * (fx.shieldRegenMult || 1));
       }
       this._periodic(id, p, now);
+      if (p.infectedUntil && now >= p.infectedUntil) {
+        p.infectedUntil = 0; p.infectHops = 0;
+        this._addFx("virus", p.x, p.y, p.team, id);
+        for (const [oid, o] of this.players) {
+          if (oid !== id && o.alive && o.team !== p.team &&
+              Math.hypot(o.x - p.x, o.y - p.y) <= 300) {
+            this.damagePlayer(oid, 30, id);
+          }
+        }
+        p.swapInvulnUntil = 0; p.dashUntil = 0;
+        this.damagePlayer(id, 35, null);
+      }
     }
 
     this._stepBullets(dt);
@@ -2160,7 +2215,8 @@ export class Sim {
         cdMs(p.parryCdUntil), cdMs(p.novaCdUntil), cdMs(p.warpCdUntil),
         Math.max(0, SKINS.indexOf(p.skin)), p.cons || 0,
         p.team === "red" ? 0 : 1, Math.round(p.maxHp),
-        p.synergyMask || 0
+        p.synergyMask || 0, Math.round(p.chaosHeat || 0),
+        Math.max(0, Math.round(((p.infectedUntil || 0) - now) / 10) * 10)
       ]),
       bullets: this.bullets.slice(0, 300).map(b => [
         Math.round(b.x), Math.round(b.y),

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const root = new URL("../", import.meta.url);
 const src = readFileSync(new URL("chaos.js", root), "utf8");
 const ctx = vm.createContext({ console, performance, setTimeout, Buffer });
-vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosCashoutBonus, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, NeonChaos };", ctx);
+vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosCashoutBonus, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosAuctionLots, chaosInfectionNext, NeonChaos };", ctx);
 const C = ctx.__chaos;
 
 // Seeded RNG deterministic + daily seed stable
@@ -75,5 +75,23 @@ assert.ok(mir.dmg < 60, "mirror dmg sqrt-scaled, not linear");
 
 // Devil deals exist and legendary costs half HP
 assert.ok(src.includes("devil-legendary") && src.includes("devil-greed") && src.includes("devil-glass"));
+
+
+// chaos2 pure logic
+assert.deepEqual([...C.chaosOwnedGenes({})].sort(), ["pierce", "split"], "starter genes");
+assert.ok(C.chaosOwnedGenes({ missile: 1, tesla: 1 }).includes("homing"));
+const splice = C.chaosGeneSplice("homing", "split");
+assert.equal(splice.id, "homing+split");
+assert.ok(splice.homing > 0 && splice.splitAt > 0, "homing x split third-gen");
+assert.equal(C.chaosGeneSplice("split", "split"), null, "same gene rejected");
+assert.ok(C.chaosGeneSplice("orbital", "drone").dmg > 1, "generic hybrid blends");
+assert.equal(C.chaosAlarmScale("freeze", 0), 0);
+assert.ok(C.chaosAlarmScale("burst", 0) > 1 && C.chaosAlarmScale("burst", 1) < 1, "rhythm burst");
+assert.equal(C.chaosGraffitiCharge(30, 90), 100, "graffiti charge capped");
+const lots = C.chaosAuctionLots(C.chaosMulberry32(9), 3);
+assert.equal(lots.length, 3);
+assert.equal(new Set(lots.map(l => l.id)).size, 3, "auction lots distinct");
+assert.equal(C.chaosInfectionNext(2), "pass");
+assert.equal(C.chaosInfectionNext(3), "explode", "infection hop cap");
 
 console.log("chaos-test: all assertions passed");

@@ -85,3 +85,16 @@ GitHub Actions 自動打包 → Actions → 最新 Run → Artifacts → `NeonOv
 - **Build Code**：主選單 🔗 複製/貼上 `NEON1....` code，重現 build+種子 90秒挑戰，壞 code 會拒絕。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs`
+
+## ⏰ Chaos Pack 2 (20261215-chaos2)
+8 個新系統（`chaos.js` chaos2 section + MP server/host）：
+- **鬧鐘彈幕 ALARM BARRAGE**：約每30秒（wave2+）敵彈凍結一拍，再跟 128 BPM 節奏波爆發；凍結時啱 beat 格擋可震碎全場敵彈換星幣，啱 beat Warp 有 buff。
+- **靈魂互換 SOUL SWAP**：MP PvP 擊殺即刻同對手交換機體/命座/狂熱/技能冷卻/飛行中子彈歸屬，殺手 3 秒無敵（server sim + PeerJS host 雙邊權威）。SP 殺鏡像 Boss 換佢個 build。
+- **子彈基因編輯 BULLET GENE SPLICE**：撳 G 或 🧬 揀 2 個已解鎖基因（追蹤/分裂/穿透/彈射/連鎖/吸血/環繞/無人機）合成第三代子彈行為，消耗 15 狂熱。
+- **霓虹塗鴉牆 NEON GRAFFITI**：擊殺/完美格擋留低發光塗鴉，企喺上面 +傷害；充能 100% 觸發 GRAFFITI NOVA。
+- **時空拍賣行 TIME AUCTION**：每逢雙數波出現 12 秒競投窗，用狂熱/HP 買 Boss 行為（封雷射/大弱點/減速）、金彈、安全回血圈或危險金圈。
+- **幽靈艦隊 GHOST FLEET**：主選單 👻 貼 Build Code 打佢嘅幽靈機體（90秒），擊破跌 build 碎片 + 升級；經典模式 wave6+ 每3波幽靈突襲。
+- **病毒感染戰 VIRAL INFECTION**：SP 病毒載體近距離擊殺/接觸令你感染，15秒內殺敵傳染出去兼解毒攞獎，唔係就爆。MP 首殺播毒，殺人傳染/解毒，過期爆炸（server/host 權威）。
+- **維度錨點 DIMENSION ANCHOR**：撳 V 或 ⚓ 放錨點，再撳傳送返去並回復放低嗰刻嘅 HP/護盾/狂熱/冷卻，冷卻 45 秒。
+
+Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node --test server/test.mjs`

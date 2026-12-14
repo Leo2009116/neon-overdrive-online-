@@ -172,6 +172,68 @@ assert.equal(run(`NeonChaos.seed`), 777);
 for (let i = 0; i < 120; i++) run(`stepSimulation()`);
 assert.equal(run(`state`), "PLAY", "build mode plays");
 
+
+// ---- chaos2: 8 features ----
+run(`NeonChaos.startMode("classic"); player.hp = player.maxHp;`);
+// Alarm barrage freeze/burst
+run(`NeonChaos.nextAlarmTick = NeonChaos.tick; wave = 3; NeonChaos.alarmStep();`);
+assert.equal(run(`NeonChaos.alarm.phase`), "warn");
+run(`NeonChaos.alarm.ticks = 1; NeonChaos.alarmStep();`);
+assert.equal(run(`NeonChaos.alarm.phase`), "freeze");
+assert.equal(run(`NeonChaos.alarmBulletScale()`), 0, "bullets frozen");
+run(`spawnEnemy(false, {}); spawnEnemy(false, {}); NeonChaos.alarm.ticks = 1; NeonChaos.alarmStep();`);
+assert.equal(run(`NeonChaos.alarm.phase`), "burst");
+assert.ok(run(`enemyBullets.length`) > 0, "burst wave emitted");
+run(`NeonChaos.alarm = null; NeonChaos.nextAlarmTick = NeonChaos.tick + 99999; enemyBullets = [];`);
+// Gene splice
+run(`player.upgradeCounts = { missile: 1, multishot: 1 }; NeonChaos.heat = 50;`);
+assert.equal(run(`NeonChaos.applySplice("homing", "split")`), true);
+assert.equal(run(`NeonChaos.splice.id`), "homing+split");
+assert.equal(run(`NeonChaos.heat`), 35, "splice costs heat");
+for (let i = 0; i < 90; i++) run(`stepSimulation()`);
+// Graffiti charge -> NOVA
+run(`NeonChaos.graffitiCharge = 95; NeonChaos.addGraffiti(player.x, player.y, 10);`);
+assert.equal(run(`NeonChaos.graffitiCharge`), 0, "graffiti nova fired + reset");
+assert.ok(run(`NeonChaos.graffiti.length`) > 0, "trails left");
+// Time auction lot payment + effect
+run(`NeonChaos.heat = 60;`);
+assert.equal(run(`NeonChaos.payAuction({ id: "boss-laser-off", zh: "x", en: "x", cost: 30, pay: "heat" })`), true);
+assert.equal(run(`NeonChaos.auctionFx.bossLaserOff`), true);
+assert.equal(run(`NeonChaos.heat`), 30);
+assert.equal(run(`NeonChaos.payAuction({ id: "boss-slow", zh: "x", en: "x", cost: 99, pay: "heat" })`), false, "cannot overbid");
+// Dimension anchor place/return restores state
+run(`player.x = 1000; player.y = 1000; player.hp = 80; NeonChaos.heat = 40;
+     NeonChaos.anchorCdTick = 0; NeonChaos.anchor = null;`);
+assert.equal(run(`NeonChaos.anchorAction()`), true);
+run(`player.x = 2000; player.y = 2000; player.hp = 30; NeonChaos.heat = 5;`);
+assert.equal(run(`NeonChaos.anchorAction()`), true);
+assert.equal(run(`player.x`), 1000, "anchor teleports back");
+assert.equal(run(`player.hp`), 80, "anchor restores HP snapshot");
+assert.equal(run(`NeonChaos.heat`), 40, "anchor restores heat");
+assert.ok(run(`NeonChaos.anchorCdTick`) > 0, "anchor long cooldown");
+// Viral infection: carrier kill near -> infected; kill passes + cures
+run(`NeonChaos.infection = null; const _v = NeonChaos.spawnVirus(0, player.x + 60, player.y);
+     handleEnemyDeath(_v, enemies.indexOf(_v));`);
+assert.ok(run(`!!NeonChaos.infection`), "carrier infects on close kill");
+run(`spawnEnemy(false, {}); const _e2 = enemies[enemies.length - 1];
+     handleEnemyDeath(_e2, enemies.length - 1);`);
+assert.equal(run(`NeonChaos.infection`), null, "kill passes infection + cures");
+assert.ok(run(`enemies.some(e => e.type === "VIRUS")`), "new carrier spawned");
+// Ghost fleet mode + fragments
+run(`NeonChaos.startMode("ghost", chaosDecodeBuild(chaosEncodeBuild(
+  { seed: 5, skin: "phantom", map: "neon-city", counts: { multishot: 2 } })));`);
+assert.ok(run(`enemies.some(e => e.type === "GHOST")`), "ghost hull spawned");
+for (let i = 0; i < 130; i++) run(`stepSimulation()`);
+run(`const _g = enemies.find(e => e.type === "GHOST");
+     if (_g) handleEnemyDeath(_g, enemies.indexOf(_g));`);
+assert.ok(run(`NeonChaos.fragments`) >= 3, "ghost drops build fragments");
+// Soul swap SP: mirror kill swaps build + invuln
+run(`NeonChaos.startMode("mirror"); NeonChaos.soulSwapCdTick = 0;`);
+for (let i = 0; i < 30; i++) run(`stepSimulation()`);
+run(`const _m = enemies.find(e => e.type === "BOSS" && e._mirror);
+     if (_m) handleEnemyDeath(_m, enemies.indexOf(_m));`);
+assert.ok(run(`NeonChaos.invulnTick`) > 0, "soul swap grants invuln");
+
 console.log("chaos-smoke: all assertions passed");
 
 process.exit(0);
