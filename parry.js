@@ -102,6 +102,7 @@ const ParrySys = {
       constAoe(player.x, player.y, 420, getEffectivePlayerDmg() * (player.fx.parryChain / 30), planePalette(player.skinId).primary);
     }
     if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
+    if (typeof NeonChaos !== "undefined") NeonChaos.onPerfectParry();
     SaveSys.data.parryCount = (SaveSys.data.parryCount || 0) + 1;
     if (SaveSys.data.parryCount >= 20) AchievementSys.unlock("parry_master");
     SaveSys.save();

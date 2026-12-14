@@ -79,6 +79,7 @@ function teleportTo(i, j) {
   addParticles(tx, ty, currentPlanePalette().light, 12);
   shockwaves.push({ x: tx, y: ty, r: 8, maxR: 145, color: currentPlanePalette().light, alpha: 0.9 });
   addFloatText(tx, ty - 32, `X${i}Z${j} WARP`, currentPlanePalette().light);
+  if (typeof NeonChaos !== "undefined") NeonChaos.onWarpBeat();
   return true;
 }
 
@@ -1281,7 +1282,7 @@ function stepSimulation() {
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
     const b = enemyBullets[i];
     bendBulletByWells(b);
-    BulletSys.step(b, ts);
+    BulletSys.step(b, ts * (typeof NeonChaos !== "undefined" ? NeonChaos.alarmBulletScale() : 1)); // chaos2 alarm freeze/burst
     let barrelHit = false;
     for (const barrel of mapBarrels) {
       if (!barrel.alive) continue;
