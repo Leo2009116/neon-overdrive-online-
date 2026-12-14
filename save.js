@@ -17,7 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: false, glowDefaultVer: 1, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", mapId: "neon-city", haptics: true, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
+    settings: { sfx: true, neonGlow: false, glowDefaultVer: 1, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", mapId: "neon-city", haptics: true, tutorialDone: false, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
     mpFirstWin: false,
     uiLayout: {}
   },
@@ -99,6 +99,9 @@ const SaveSys = {
       qualityMode: ["hd", "auto", "smooth"].includes(ps.qualityMode) ? ps.qualityMode : "auto",
       mapId: ["neon-city", "void-rift", "solar-forge"].includes(ps.mapId) ? ps.mapId : "neon-city",
       haptics: ps.haptics !== false,
+      // Existing players (bestWave>1, no flag) are not forced
+      // through onboarding; brand-new saves see it once.
+      tutorialDone: ps.tutorialDone === true || (ps.tutorialDone === undefined && out.bestWave > 1),
       // One-time migration (uiCollapseVer < 1): every collapsible
       // section resets to collapsed once; later toggles persist.
       uiCollapseVer: Math.max(1, Math.floor(num(ps.uiCollapseVer, 0, 0, 99))),

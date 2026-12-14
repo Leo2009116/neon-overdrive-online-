@@ -129,6 +129,13 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     event_meteor: "☄️ 流星雨", event_blackhole: "🕳️ 黑洞", event_coin2x: "🪙 雙倍金幣", event_chest: "🎁 寶箱出現", event_elite: "👹 精英突襲",
     map_neon_city_d: "均衡掩體 · 中央廣場", map_void_rift_d: "窄巷迷宮 · 重力井密佈", map_solar_forge_d: "開闊戰場 · 加速帶同油桶密佈",
     map_host_pick: "房主揀地圖", map_guest_follow: "跟隨房主地圖",
+    tut_title: "⬢ 30 秒新手訓練", tut_next: "下一步 ▸", tut_start: "出擊 PLAY ▸", tut_skip: "跳過 SKIP",
+    tut_1: "移動＋開火：第一指移動，第二指拖曳瞄準開火。自動瞄準只限 AFK，唔好等佢自己打。",
+    tut_2: "技能：WARP 瞬移避彈、NOVA 清走周圍敵彈、PARRY 格擋。冷卻好先再用，唔好亂撳。",
+    tut_3: "睇彈：敵彈係深色邊＋白芯菱形，永遠畫喺最上層。見到就走位，或者用自己子彈相殺。",
+    tut_4: "成長：升級揀三選一技能卡；每架機彈幕形狀／軌跡固定跟機，揀啱打法先最重要。",
+    tut_5: "聯機：入房後揀機、全員撳 Ready，房主先開到局。斷線會保留席位 60 秒俾你重連。",
+    tut_replay: "▶ 重播 30 秒教學", tel_local: "本機 playtest（唔會上傳）：",
     synergy_unlocked: "✦ 組合技解鎖：", synergy_pierce_fan: "穿透扇射", synergy_bounce_lightning: "彈跳閃電", synergy_escort_link: "護衛聯動", synergy_vamp_rapid: "吸血加速",
 
   },
@@ -262,6 +269,13 @@ layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     event_meteor: "☄️ Meteor Shower", event_blackhole: "🕳️ Black Hole", event_coin2x: "🪙 Double Coins", event_chest: "🎁 Treasure Chest", event_elite: "👹 Elite Raid",
     map_neon_city_d: "Balanced cover, central plaza", map_void_rift_d: "Narrow alleys, gravity wells everywhere", map_solar_forge_d: "Open field, boost pads & barrels galore",
     map_host_pick: "Host picks the map", map_guest_follow: "Following host map",
+    tut_title: "⬢ 30s TRAINING", tut_next: "NEXT ▸", tut_start: "PLAY ▸", tut_skip: "SKIP",
+    tut_1: "Move & fire: first finger moves, second finger drag-aims and fires. Auto-aim is AFK-only.",
+    tut_2: "Skills: WARP teleports, NOVA clears nearby enemy bullets, PARRY blocks. Wait for cooldowns.",
+    tut_3: "Read bullets: enemy rounds are dark-outlined white-core diamonds, always on top. Dodge or cancel them with your fire.",
+    tut_4: "Grow: pick 1-of-3 skill cards on level-up. Each hull's bullet shape/trajectory is fixed — pick your playstyle.",
+    tut_5: "Online: pick your hull, everyone presses Ready, then the host starts. Disconnects hold your seat 60s.",
+    tut_replay: "▶ Replay 30s tutorial", tel_local: "Local playtest (never uploaded): ",
     synergy_unlocked: "✦ Synergy unlocked: ", synergy_pierce_fan: "Pierce Fan", synergy_bounce_lightning: "Bounce Lightning", synergy_escort_link: "Escort Link", synergy_vamp_rapid: "Leech Surge",
 
   }

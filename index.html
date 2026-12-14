@@ -117,6 +117,10 @@
   .rarity-UR{border-color:var(--neon-pink);color:#ff80bf;box-shadow:0 0 14px rgba(255,0,127,.6)}
   .rarity-SR{border-color:var(--purple);color:#d8b4fe}
   .rarity-R{border-color:var(--accent);color:var(--text-muted)}
+  #tutorial-overlay{z-index:80}
+  .tutorial-panel{max-width:420px;text-align:center}
+  #tutorial-text{font-size:1rem;line-height:1.65;color:#e8fbff;min-height:84px;display:flex;align-items:center;justify-content:center}
+  #tutorial-dots{color:var(--accent);letter-spacing:.35em;margin:8px 0 14px}
   .help-list{text-align:left;font-size:.8rem;color:var(--text-muted);line-height:1.55;margin:8px 0 14px;display:flex;flex-direction:column;gap:6px}
   .setting-row{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:10px;margin-bottom:7px}
   .orient-group{display:flex;gap:6px;flex:1}
@@ -1421,7 +1425,23 @@
       <div class="help-item" data-i18n="help_ach">♛ <strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領。</div>
       <div class="help-item" data-i18n="help_diy">⬢ <strong>DIY：</strong>只限戰前調整按鍵佈局，戰鬥中鎖定；彈幕固定跟隨機體。</div>
     </div>
-    <div class="btn-row"><button type="button" class="action-btn" data-close="help-overlay" data-i18n="btn_got_it">明白！</button></div>
+    <p class="sub" id="telemetry-line" style="font-size:.72rem;"></p>
+    <div class="btn-row">
+      <button type="button" class="action-btn btn-secondary" id="tutorial-replay-btn" data-i18n="tut_replay">▶ 重播 30 秒教學</button>
+      <button type="button" class="action-btn" data-close="help-overlay" data-i18n="btn_got_it">明白！</button>
+    </div>
+  </div>
+</div>
+
+<div id="tutorial-overlay" class="overlay modal-overlay hidden" role="dialog" aria-modal="true">
+  <div class="panel tutorial-panel">
+    <h2 id="tutorial-title" style="color:var(--accent);margin-bottom:6px;">⬢ 30 秒新手訓練</h2>
+    <div id="tutorial-text"></div>
+    <div id="tutorial-dots" aria-hidden="true"></div>
+    <div class="btn-row">
+      <button type="button" class="action-btn btn-secondary" id="tutorial-skip-btn">跳過 SKIP</button>
+      <button type="button" class="action-btn" id="tutorial-next-btn">下一步 ▸</button>
+    </div>
   </div>
 </div>
 
@@ -1444,8 +1464,8 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261213-nvidiafix1"; // bump on every release: busts SW + CDN cache for all game JS
-  var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
+  var VERSION = "20261214-quality1"; // bump on every release: busts SW + CDN cache for all game JS
+  var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "main.js"];
 
   function loadScript(src, timeout) {
     return new Promise(function (res, rej) {

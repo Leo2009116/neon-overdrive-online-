@@ -1243,9 +1243,10 @@ function draw() {
   let camY = cam.y;
 
   if (screenShake > 0) {
-    camX += (Math.random() - 0.5) * screenShake;
-    camY += (Math.random() - 0.5) * screenShake;
-    screenShake--;
+    const shakeAmp = screenShake * (window.NeonQualityPack ? NeonQualityPack.shakeScale() : 1);
+    camX += (Math.random() - 0.5) * shakeAmp;
+    camY += (Math.random() - 0.5) * shakeAmp;
+    screenShake = Math.max(0, screenShake - 0.55); // dt-ish decay, capped feel
   }
   ctx.translate(-camX, -camY);
 
@@ -1296,17 +1297,36 @@ function draw() {
 
   enemies.forEach(e => {
     if (!inView(e.x, e.y)) return;
+    // Sniper/boss telegraph: dashed aim line ~0.4s before firing
+    // (static line under reduced motion, never a strobe).
+    if ((e.type === "SNIPER" || e.type === "BOSS") && e.shootTick !== undefined) {
+      const period = e.type === "BOSS" ? 140 : 110;
+      if (e.shootTick > period - 24 && Math.hypot(player.x - e.x, player.y - e.y) < 560) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255,0,85,.4)"; ctx.lineWidth = 1.4;
+        ctx.setLineDash([6, 7]);
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(player.x, player.y); ctx.stroke();
+        ctx.restore();
+      }
+    }
     if (window.NeonDecor && window.NeonDecor.renderEnemy) {
       window.NeonDecor.renderEnemy(ctx, e, !glowOn);
     } else {
       ctx.fillStyle = e.color;
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
     }
+    if (e.flashTick > 0) { // hit flash: white hull outline, render-only
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 2, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     if (e.hp < e.maxHp) {
-      ctx.fillStyle = "rgba(0,0,0,.5)";
-      ctx.fillRect(e.x - 10, e.y - e.r - 8, 20, 3);
+      const bw = Math.max(24, Math.min(64, e.r * 1.6));
+      ctx.fillStyle = "rgba(0,0,0,.65)";
+      ctx.fillRect(e.x - bw / 2 - 1, e.y - e.r - 9, bw + 2, 5);
       ctx.fillStyle = "#ff0055";
-      ctx.fillRect(e.x - 10, e.y - e.r - 8, 20 * Math.max(0, e.hp / e.maxHp), 3);
+      ctx.fillRect(e.x - bw / 2, e.y - e.r - 8, bw * Math.max(0, e.hp / e.maxHp), 3);
     }
   });
 
@@ -1344,7 +1364,7 @@ function draw() {
     const frac = b.power0 ? Math.max(0, Math.min(1, (b.cancelHp ?? b.power0) / b.power0)) : 1;
     ctx.save();
     ctx.globalAlpha = 0.45 + 0.55 * frac;
-    renderBulletShape(ctx, { ...b, r: (b.visualR || b.r) * (0.55 + 0.45 * frac) }, bulletOpts);
+    renderBulletShape(ctx, b, { ...bulletOpts, visualR: (b.visualR || b.r) * (0.55 + 0.45 * frac) });
     ctx.restore();
   });
 
@@ -1391,10 +1411,15 @@ function draw() {
       ctx.beginPath(); ctx.arc(b.x, b.y, er * 1.65, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
     }
+    // Diamond silhouette (shape, not just colour) so enemy rounds
+    // read instantly against round player/gem shapes.
     ctx.fillStyle = b.color || "#ff0055";
-    ctx.beginPath(); ctx.arc(b.x, b.y, er, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "rgba(4,6,12,.85)";
-    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y - er * 1.25); ctx.lineTo(b.x + er, b.y);
+    ctx.lineTo(b.x, b.y + er * 1.25); ctx.lineTo(b.x - er, b.y);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(4,6,12,.9)";
+    ctx.lineWidth = 1.6;
     ctx.stroke();
     ctx.fillStyle = "#fff";
     ctx.beginPath(); ctx.arc(b.x, b.y, er * 0.42, 0, Math.PI * 2); ctx.fill();
@@ -1423,6 +1448,17 @@ function draw() {
     ctx.restore();
   }
 
+  // Hurt flash (edge vignette, never full-screen white).
+  const hurtA = window.NeonQualityPack ? NeonQualityPack.hurtFlashAlpha(nowMs) : 0;
+  if (hurtA > 0) {
+    ctx.save();
+    const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72);
+    grad.addColorStop(0, "rgba(255,0,85,0)");
+    grad.addColorStop(1, `rgba(255,0,85,${hurtA})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
   NeonRender.drawEventBanner(ctx, world, { now: nowMs });
   drawMinimap(world);
 }

@@ -92,7 +92,15 @@ bindClick("pause-settings-btn", () => {
 });
 
 bindClick("ach-btn", () => { if (typeof _menuTabFlash === "function") _menuTabFlash("ach-btn"); document.getElementById("ach-overlay")?.classList.remove("hidden"); AchievementSys.render(); });
-bindClick("help-btn", () => { document.getElementById("help-overlay")?.classList.remove("hidden"); });
+bindClick("help-btn", () => {
+  document.getElementById("help-overlay")?.classList.remove("hidden");
+  const telEl = document.getElementById("telemetry-line");
+  if (telEl && window.NeonQualityPack) {
+    const sm = NeonQualityPack.telemetry.summary();
+    telEl.textContent = t("tel_local") +
+      `runs ${sm.runs} · avg wave ${sm.avgWave} · kills/run ${sm.killsPerRun} · MP ${sm.mpWins}/${sm.mpMatches}`;
+  }
+});
 
 bindClick("open-gacha-btn", () => {
   if (typeof _menuTabFlash === "function") _menuTabFlash("open-gacha-btn");

@@ -173,9 +173,13 @@
   // One identity palette per plane. The shield seed is distinct for
   // all nine hulls (unlike a few repeated hull colors), so every
   // skill can share the plane color and differ by shape/motion.
+  const _paletteCache = new Map(); // bounded: bullet render calls this per bullet/frame
   function paletteFromColor(seed) {
+    const key = String(seed || "");
+    const hit = _paletteCache.get(key);
+    if (hit) return hit;
     const primary = toHex(parseHex(seed));
-    return {
+    const pal = {
       primary,
       light: mixColor(primary, "#ffffff", 0.48),
       deep: mixColor(primary, "#02040a", 0.58),
@@ -183,6 +187,9 @@
       faint: withAlpha(primary, 0.13),
       core: "#ffffff"
     };
+    if (_paletteCache.size > 64) _paletteCache.clear();
+    _paletteCache.set(key, pal);
+    return pal;
   }
   function paletteFor(model) { return paletteFromColor(shieldColorFor(model)); }
 

@@ -135,6 +135,7 @@ function initRun() {
     GodMode.luckMult > 1 || GodMode.dmgMult > 1);
   ParrySys.active = 0; ParrySys.cd = 0;
   slowmoTick = 0; slowmoUntil = 0; timeScale = 1;
+  if (window.NeonQualityPack) NeonQualityPack.telemetry.runStart();
   resetJoystick();
   resetManualFire();
   if (typeof AfkSys !== "undefined" && AfkSys.autoBattle) AfkSys.setAutoBattle(false); // AFK never carries into a new run
@@ -240,7 +241,10 @@ function spawnEnemy(forceBoss = false, opts = {}) {
   }
 
   if (forceBoss) {
-    const hp = 700 + wave * 300;
+    // Balance (quality pack): boss was a sponge — base DPS ~63
+    // meant ~35s at wave 5 before upgrades. -22% HP keeps the
+    // fight long but not a wall. See tests/quality-sim.mjs.
+    const hp = 620 + wave * 220;
     enemies.push({ x, y, r: 36, hp, maxHp: hp, speed: 1.15, color: "#ff0055", type: "BOSS", xpVal: 50, shootTick: 0, stunTick: 0, angle: 0, elite: false, flank: 0, dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0 });
     return;
   }
@@ -518,10 +522,21 @@ function finishLevelUpStep() {
   updateHUD();
 }
 
-function updateHUD() {
+const _hudEls = {}, _hudVals = {};
+let _hudAt = 0;
+function updateHUD(force) {
   if (!player) return;
-  const setT = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-  const setW = (id, v) => { const e = document.getElementById(id); if (e) e.style.width = v; };
+  // 10Hz + change-only DOM writes (was: full DOM churn every
+  // 60Hz sim step). force=true for death/level-up immediacy.
+  const nowMs = performance.now();
+  if (!force && nowMs - _hudAt < 100) return;
+  _hudAt = nowMs;
+  const el = id => _hudEls[id] || (_hudEls[id] = document.getElementById(id));
+  const setT = (id, v) => { v = String(v); if (_hudVals[id] === v) return; _hudVals[id] = v;
+    const e = el(id); if (e) e.textContent = v; };
+  const setW = (id, v) => { const q = Math.round(parseFloat(v) * 2) / 2 + "%";
+    if (_hudVals[id] === q) return; _hudVals[id] = q;
+    const e = el(id); if (e) e.style.width = q; };
 
   setT("hp-text", `${Math.ceil(player.hp)}/${player.maxHp}`);
   setW("hp-bar", `${Math.max(0, (player.hp / player.maxHp) * 100)}%`);
@@ -536,11 +551,10 @@ function updateHUD() {
   updateSkillCdOverlays();
 
   const activeBoss = enemies.find(e => e.type === "BOSS");
-  const bossHud = document.getElementById("boss-hud");
-  if (activeBoss) {
+  const bossHud = el("boss-hud");
+  if (activeBoss && bossHud) {
     bossHud.classList.remove("hidden");
-    const bb = document.getElementById("boss-bar");
-    if (bb) bb.style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+    setW("boss-bar", `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`);
   } else if (bossHud) bossHud.classList.add("hidden");
 }
 
@@ -585,6 +599,7 @@ function damagePlayer(amount) {
   player.hurtCd = 24;
 
   player.shieldRegenTick = 0;
+  const shieldBefore = player.shield;
   if (player.shield > 0) {
     const absorbed = Math.min(player.shield, amount);
     player.shield -= absorbed;
@@ -592,8 +607,16 @@ function damagePlayer(amount) {
   }
   if (amount > 0) {
     player.hp -= amount;
-    screenShake = 7;
-    AudioSys.playHit();
+    screenShake = Math.min(9, screenShake + 6);
+    if (window.NeonQualityPack) {
+      NeonQualityPack.feel("hurt");
+      NeonQualityPack.telemetry.damage(amount);
+    } else AudioSys.playHit();
+  } else if (shieldBefore > 0 && player.shield <= 0) {
+    // Shield break: distinct feedback, no HP loss.
+    shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 90, color: "#00f3ff", alpha: 0.9 });
+    if (window.NeonQualityPack) NeonQualityPack.haptic([20, 30, 20]);
+    AudioSys.playParry();
   }
   if (player.hp <= 0 && player.fx?.aegis && !player.aegisUsed) {
     player.aegisUsed = true;
@@ -603,12 +626,13 @@ function damagePlayer(amount) {
     addFloatText(player.x, player.y - 36, "⬢ AEGIS!", currentPlanePalette().light);
     AudioSys.playPowerup();
   }
-  updateHUD();
+  updateHUD(true);
   if (player.hp <= 0) { player.hp = 0; triggerGameOver(); return "dead"; }
   return "hit";
 }
 
 function triggerGameOver() {
+  if (window.NeonQualityPack) NeonQualityPack.telemetry.runEnd(wave, true);
   state = "GAMEOVER";
   syncBodyStateAttr();
   InputSys.reset();
@@ -628,10 +652,13 @@ function handleEnemyDeath(e, index) {
   const realIdx = enemies.indexOf(e);
   if (realIdx >= 0) enemies.splice(realIdx, 1);
 
-  AudioSys.playExplosion();
   addParticles(e.x, e.y, e.color, e.type === "BOSS" ? 18 : 6);
   score += e.xpVal * 10;
   AchievementSys.unlock("first_blood");
+  if (window.NeonQualityPack) {
+    NeonQualityPack.telemetry.kill();
+    NeonQualityPack.feel(e.type === "BOSS" ? "boss" : e.elite ? "kill" : "kill");
+  } else AudioSys.playExplosion();
   if (e.type === "BOSS") { AchievementSys.unlock("boss_slayer"); screenShake = 12; }
 
   const leechWant = (player.vampLvl > 0 ? player.vampLvl * 1.5 : 0) +
@@ -1284,6 +1311,7 @@ function stepSimulation() {
         let finalDmg = isCrit ? b.dmg * player.critMult : b.dmg;
         if (player.fx?.execute && e.maxHp && e.hp < e.maxHp * 0.3) finalDmg *= 1.5;
         e.hp -= finalDmg;
+        e.flashTick = 5;
         hit = true;
         addParticles(b.x, b.y, b.color, 7);
         if (isCrit) addCritText(b.x, b.y);
@@ -1433,6 +1461,7 @@ function stepSimulation() {
       vx += Math.cos(pa) * 3.4 * (e.dodgeDir || 1);
       vy += Math.sin(pa) * 3.4 * (e.dodgeDir || 1);
     }
+    if (e.flashTick > 0) e.flashTick--;
     e.x = clampToMap(e.x + vx * ts, e.r);
     e.y = clampToMap(e.y + vy * ts, e.r);
     collideObstacles(e, e.r);
@@ -1494,7 +1523,7 @@ function stepSimulation() {
           for (let guard = 0; player.xp >= player.nextXp && guard < 100; guard++) {
             player.xp -= player.nextXp;
             player.lvl++;
-            player.nextXp = Math.max(1, Math.floor(player.nextXp * 1.5));
+            player.nextXp = Math.max(1, Math.floor(player.nextXp * 1.42)); // gentler curve: earlier build choices
             player.pendingUpgrades++;
           }
           if (player.pendingUpgrades > 0 && state === "PLAY") triggerLevelUp();
@@ -1517,7 +1546,8 @@ function stepSimulation() {
     if (wave % 5 === 0) spawnEnemy(true);
   }
   spawnTimer += ts;
-  const spawnRate = Math.max(20, 100 - wave * 5) / (GodMode.spawnMult || 1);
+  // Waves 1-2 slightly gentler onboarding ramp, same late game.
+  const spawnRate = Math.max(20, (wave <= 2 ? 112 : 100) - wave * 5) / (GodMode.spawnMult || 1);
   if (spawnTimer > spawnRate) { spawnTimer = 0; spawnEnemy(); }
 
   for (let i = particles.length - 1; i >= 0; i--) {

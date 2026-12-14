@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261213-nvidiafix1') && read("sw.js").includes('20261213-nvidiafix1'),
+assert.ok(html.includes('20261214-quality1') && read("sw.js").includes('20261214-quality1'),
   "VERSION bumped in index + sw");
 // NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
 assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
@@ -103,7 +103,7 @@ assert.ok(read("ui-core.js").includes('modalId === "account-overlay"'),
 {
   const decor = read("decor.js"), core = read("engine-core.js"), eng = read("engine.js");
   assert.ok(decor.includes("drawArmorLayers"), "armor layers");
-  assert.ok(core.includes("tier <= 1 && density <= 130"), "bullet trail tier/density gate");
+  assert.ok(core.includes("tier <= 2 && density <= 170"), "bullet readability trail gate (glow-off kept)");
   assert.ok(core.includes("density <= 90"), "bullet glow density gate");
   assert.ok(eng.includes("[8, 6, 3, 0]"), "muzzle cap by tier");
   assert.ok(eng.includes("[180, 130, 80, 45]"), "particle cap by tier");
@@ -242,6 +242,11 @@ const testCode = `
     "glow ON persists after migration");
   assert.equal(SaveSys.sanitize({ settings: { glowDefaultVer: 1 } }).settings.neonGlow, false,
     "missing glow stays OFF after migration");
+  assert.equal(fresh.settings.tutorialDone, false, "new save sees tutorial");
+  assert.equal(SaveSys.sanitize({ bestWave: 6 }).settings.tutorialDone, true,
+    "existing player not forced through tutorial");
+  assert.equal(SaveSys.sanitize({ bestWave: 6, settings: { tutorialDone: false } }).settings.tutorialDone, false,
+    "explicit tutorial flag respected");
   assert.equal(fresh.diy, undefined, "no diy in save");
   const legacy = SaveSys.sanitize({
     diy: { bulletShape: "HEART", bulletTraj: "SPIRAL", bulletScale: 2 },
