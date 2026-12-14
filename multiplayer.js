@@ -1286,8 +1286,16 @@ const MP = {
   // Server socket dropped: match/lobby continue in the DO (owner
   // leaving never ends it). Reconnect with resume token, backoff
   // up to ~50s, before giving up visibly.
-  _onServerDrop(session) {
+  _onServerDrop(session, info) {
     if (session !== this._sessionSeq || this._reconnecting || !this.serverAuth) return;
+    // Definitive closes must not auto-reconnect: 4006 replaced
+    // (duplicate socket would ping-pong takeover), 4008 rate
+    // limit, 4009 too large.
+    if (info && [4006, 4008, 4009].includes(info.code)) {
+      this.setStatus(t("mp_reconnect_fail"));
+      setTimeout(() => { if (session === this._sessionSeq) this.exitLobby(); }, 1200);
+      return;
+    }
     this._reconnecting = true;
     this._needsResync = true;
     this.setStatus(t("mp_reconnecting"));
@@ -1307,6 +1315,17 @@ const MP = {
         if (this.active) this.clientSendInput();
       } catch (e) {
         if (session !== this._sessionSeq) { this._reconnecting = false; return; }
+        // Definitive failures (room gone / slot gone / full):
+        // retrying for 50s only strands the player.
+        if (["room-not-found", "in-match", "room-full"].includes(e?.type)) {
+          this._reconnecting = false;
+          this.active = false;
+          document.getElementById("mp-hud")?.classList.add("hidden");
+          document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
+          this.setStatus(t("mp_reconnect_fail"));
+          setTimeout(() => { if (session === this._sessionSeq) this.exitLobby(); }, 1500);
+          return;
+        }
         attempt++;
         if (Date.now() >= deadline) {
           this._reconnecting = false;
@@ -1367,7 +1386,7 @@ const MP = {
       onMessage: (data, conn) => this.serverAuth
         ? this.clientHandleMessage(data)
         : this.hostHandleMessage(data, conn),
-      onServerDrop: () => this._onServerDrop(session),
+      onServerDrop: (info) => this._onServerDrop(session, info),
       onClose: (conn) => {
         if (this.serverAuth) return; // drop path handles it
         const id = conn?.peer;
@@ -1436,7 +1455,7 @@ const MP = {
         if (key) this.setStatus(t(key));
       },
       onMessage: (data) => this.clientHandleMessage(data),
-      onServerDrop: () => this._onServerDrop(session),
+      onServerDrop: (info) => this._onServerDrop(session, info),
       onClose: () => {
         if (session !== this._sessionSeq || this.serverAuth) return;
         this.clearMatchTimers();
@@ -1724,10 +1743,16 @@ const MP = {
       this._decodeMechEv(data);
       this.beginMatch();
     } else if (data.type === "state") {
-      if (!this.active) return; // 忽略上一場遲到嘅 state packet
+      // Late authoritative finished state may correct a local
+      // fallback settlement; other stale packets are ignored.
+      if (!this.active && !(data.finished && this.phase === "finished")) return;
       if (data.auth === 2) this.serverAuth = true;
       this._needsResync = false;
-      if (Number.isFinite(Number(data.tick))) this._serverTick = Number(data.tick);
+      const tickNum = Number(data.tick);
+      if (Number.isFinite(tickNum)) {
+        if (this._serverTick !== null && tickNum < this._serverTick && !data.finished) return; // stale
+        this._serverTick = tickNum;
+      }
       if (data.ownerId && data.ownerId !== this.ownerId) this._applyOwner(data.ownerId);
       this._lastStateAt = performance.now();
       if (window.NeonQualityPack) NeonQualityPack.recordSnapshot(this._lastStateAt);
@@ -2715,6 +2740,15 @@ const MP = {
 
   stepLocal() {
     if (!this.active) return;
+    // Half-open watchdog: server-auth state silent >3s means the
+    // socket is dead even if TCP has not noticed (NAT/lock-screen/
+    // Wi-Fi handover). Force-close into the reconnect path.
+    if (this.serverAuth && !this._simulates() && !this.finished && !this._reconnecting &&
+        this._lastStateAt && performance.now() - this._lastStateAt > 3000) {
+      this._lastStateAt = performance.now(); // one trigger per stall
+      try { if (typeof Net !== "undefined" && Net._ws) Net._ws.close(); } catch (e) {}
+      return;
+    }
     // Settlement fallback if finished packet never arrives
     // (server owner included: DO normally sends finished state).
     if (!this._simulates() && !this.finished && this.matchEnd && Date.now() > this.matchEnd + 4000) {

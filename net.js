@@ -44,7 +44,9 @@ const Net = {
   diagnostics() {
     return { transport: this._transport || "none", roomCode: this.roomCode,
       auth: this.auth, ownerId: this.ownerId,
-      lastMsgAgeMs: this._lastMsgAt ? Math.round(performance.now() - this._lastMsgAt) : null };
+      lastMsgAgeMs: this._lastMsgAt ? Math.round(performance.now() - this._lastMsgAt) : null,
+      bufferedBytes: this._ws ? this._ws.bufferedAmount : 0,
+      droppedInputs: this._droppedInputs || 0 };
   },
 
   _alive(gen) { return gen === this._gen && !this._closed; },
@@ -168,7 +170,7 @@ const Net = {
       ws.onerror = () => {
         if (!settled) fail(this._serverUnavailableError());
       };
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         if (!welcomed) { // connect-phase failure: fail() already
           if (!settled) fail(this._serverUnavailableError());
           return; // rejected; NEVER notify as established drop
@@ -179,7 +181,7 @@ const Net = {
         // Server-auth drop: match/lobby live on in the DO. MP
         // reconnects with its resume token; never settle locally.
         if (this.auth === 2 && this.handlers.onServerDrop) {
-          this.handlers.onServerDrop();
+          this.handlers.onServerDrop({ code: ev?.code || 0, reason: ev?.reason || "" });
           return;
         }
         // Established socket dropped. Host has no hostConn, so
@@ -257,9 +259,19 @@ const Net = {
     return conn;
   },
 
+  _droppedInputs: 0,
   _wsSend(obj) {
     try {
-      if (this._ws && this._ws.readyState === 1) this._ws.send(JSON.stringify(obj));
+      if (!this._ws || this._ws.readyState !== 1) return;
+      // Stale-input guard: on a congested uplink, drop/coalesce
+      // 60Hz input intent (latest wins, seq gaps tolerated)
+      // instead of executing old intent late. Never drop
+      // join/ready/start/skill/leave.
+      if (obj && obj.type === "input" && this._ws.bufferedAmount > 16384) {
+        this._droppedInputs++;
+        return;
+      }
+      this._ws.send(JSON.stringify(obj));
     } catch (e) {}
   },
 
