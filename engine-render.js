@@ -1426,6 +1426,7 @@ function draw() {
     ctx.restore();
   });
 
+  if (typeof NeonChaos !== "undefined") NeonChaos.drawWorld(ctx);
   floatTexts.forEach(f => {
     if (!inView(f.x, f.y)) return;
     ctx.fillStyle = f.color;

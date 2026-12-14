@@ -2877,6 +2877,7 @@ const MP = {
   },
 
   updateMPHud() {
+    if (typeof NeonChaos !== "undefined") NeonChaos.mpStep();
     // Snapshots arrive at 60Hz; DOM writes throttle to 10Hz.
     const hudNow = performance.now();
     if (this.active && hudNow - (this._hudAt || 0) < 100) return;
@@ -3186,6 +3187,7 @@ const MP = {
       ctx.restore();
     });
 
+    if (typeof NeonChaos !== "undefined") NeonChaos.mpDrawWorld(ctx);
     ctx.restore();
     if (window.NeonRender?.drawEventBanner) window.NeonRender.drawEventBanner(ctx);
     this.drawMPMinimap();

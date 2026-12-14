@@ -59,6 +59,7 @@ function closeTeleportGrid(resume = true) {
 }
 
 bindClick("start-btn", () => {
+  if (typeof NeonChaos !== "undefined") { NeonChaos.mode = "classic"; NeonChaos.pendingBuild = null; }
   OrientationMgr.applyOnBattleStart();
   document.getElementById("menu-overlay")?.classList.add("hidden");
   state = "PLAY";
