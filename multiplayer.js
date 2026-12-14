@@ -1181,6 +1181,7 @@ const MP = {
     this._inputSeq = 0;
     this._serverTick = null;
     this._snapshots = [];
+    if (window.NeonQualityPack) NeonQualityPack.resetNet();
     this._reconnecting = false;
     this._needsResync = false;
     if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
@@ -1729,6 +1730,7 @@ const MP = {
       if (Number.isFinite(Number(data.tick))) this._serverTick = Number(data.tick);
       if (data.ownerId && data.ownerId !== this.ownerId) this._applyOwner(data.ownerId);
       this._lastStateAt = performance.now();
+      if (window.NeonQualityPack) NeonQualityPack.recordSnapshot(this._lastStateAt);
       this._decodeMechEv(data);
       const seen = new Set();
       const sanitizedPlayers = this._decodeStatePlayers(data.players);
@@ -1776,7 +1778,8 @@ const MP = {
             const nowMs = performance.now();
             const dtMs = Math.min(100, Math.max(0, nowMs - (this._lastReconcileAt || nowMs)));
             this._lastReconcileAt = nowMs;
-            const alpha = 1 - Math.exp(-dtMs / 250);
+            const tau = err > 60 ? 110 : err > 24 ? 170 : 250;
+            const alpha = 1 - Math.exp(-dtMs / tau);
             pl.x += (upd.x - pl.x) * alpha;
             pl.y += (upd.y - pl.y) * alpha;
           }
@@ -2181,6 +2184,8 @@ const MP = {
 
     this._snapshots = [];
     this._serverTick = null;
+    this._telCounted = false;
+    if (window.NeonQualityPack) NeonQualityPack.resetNet();
     // Server-auth: EVERYONE (owner included) sends input intent;
     // only the PeerJS fallback host runs the simulation tick.
     this._hostTick = 0;
@@ -2615,7 +2620,10 @@ const MP = {
   // excluded: prediction + reconciliation own that position.
   _applyInterpolation(nowMs) {
     if (this._simulates() || !this._snapshots.length) return;
-    const renderAt = (nowMs || performance.now()) - 60;
+    // Adaptive delay: 45ms on a stable link, up to 130ms when
+    // snapshot jitter is high (was fixed 60ms for everyone).
+    const delayMs = window.NeonQualityPack ? NeonQualityPack.interpDelayMs() : 60;
+    const renderAt = (nowMs || performance.now()) - delayMs;
     const pair = this._interpPair(renderAt);
     if (!pair) return;
     const { a, b, alpha } = pair;
@@ -2753,6 +2761,10 @@ const MP = {
   },
 
   endMatch(winner, result) {
+    if (window.NeonQualityPack && !this._telCounted) {
+      this._telCounted = true;
+      NeonQualityPack.telemetry.mpEnd(winner === this.myTeam);
+    }
     this._clearDeployGate();
     if (typeof DiySys !== "undefined") DiySys.closeForBattle();
     this.clearMatchTimers();
@@ -2877,7 +2889,10 @@ const MP = {
         ? `SERVER-AUTH 60Hz · tick ${this._serverTick ?? "—"}`
         : d.transport === "peerjs" ? "PEERJS-HOST"
         : String(d.transport || "?").toUpperCase();
-      diagEl.textContent = `${t("mp_diag")} ${label} · ${age}ms · ${window.__neonFps || "—"}FPS${this._reconnecting ? " · 📡…" : ""}`;
+      const net = window.NeonQualityPack ? NeonQualityPack.netStats() : null;
+      const netTxt = net && !this._simulates() ? ` · jit ${net.jitterMs}ms · interp ${net.interpMs}ms` : "";
+      const p95Txt = window.__neonFrameStats ? ` · p95 ${window.__neonFrameStats.p95Ms}ms` : "";
+      diagEl.textContent = `${t("mp_diag")} ${label} · ${age}ms${netTxt} · ${window.__neonFps || "—"}FPS${p95Txt}${this._reconnecting ? " · 📡…" : ""}`;
     }
     const timerEl = document.getElementById("mp-timer");
     if (timerEl) {

@@ -1,0 +1,230 @@
+// ============================================================
+// NEON OVERDRIVE ONLINE // quality.js
+// Quality pack: frame diagnostics, game-feel feedback, adaptive
+// MP interpolation delay, 30s onboarding, local-only playtest
+// telemetry. No external tracking; nothing leaves the device.
+// ============================================================
+const NeonQualityPack = (() => {
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
+  const reducedMotion = () => {
+    try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+    catch (e) { return false; }
+  };
+
+  // ---- Frame-time ring buffer (p95 / jank, not just average FPS) ----
+  const FRAME_CAP = 240;
+  const frames = [];
+  let jankCount = 0, frameCount = 0;
+  function recordFrame(ms) {
+    if (!Number.isFinite(ms) || ms <= 0 || ms > 1000) return null;
+    frames.push(ms);
+    if (frames.length > FRAME_CAP) frames.shift();
+    frameCount++;
+    if (ms > 34) jankCount++; // >2 missed 60Hz frames
+    return frameStats();
+  }
+  function frameStats() {
+    if (!frames.length) return { n: 0, avgMs: 16.7, p95Ms: 16.7, fps: 60, jank: 0, jankPct: 0 };
+    const sorted = [...frames].sort((a, b) => a - b);
+    const avg = frames.reduce((s, v) => s + v, 0) / frames.length;
+    const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+    return {
+      n: frames.length, avgMs: Math.round(avg * 10) / 10,
+      p95Ms: Math.round(p95 * 10) / 10,
+      fps: Math.round(1000 / Math.max(1, avg)),
+      jank: jankCount,
+      jankPct: frameCount ? Math.round(jankCount / frameCount * 1000) / 10 : 0
+    };
+  }
+
+  // ---- Adaptive interpolation delay from snapshot jitter ----
+  // Stable link -> render closer to real time (45ms); jittery link
+  // -> buffer more (up to 130ms) instead of rubber-banding.
+  let jitterEma = 0, lastSnapAt = 0, snapGapEma = 16.7;
+  function recordSnapshot(nowMs) {
+    const now = Number.isFinite(nowMs) ? nowMs : performance.now();
+    if (lastSnapAt) {
+      const gap = now - lastSnapAt;
+      if (gap > 0 && gap < 1000) {
+        snapGapEma = snapGapEma * 0.9 + gap * 0.1;
+        jitterEma = jitterEma * 0.9 + Math.abs(gap - 1000 / 60) * 0.1;
+      }
+    }
+    lastSnapAt = now;
+    return interpDelayMs();
+  }
+  function interpDelayMs() {
+    return Math.round(clamp(45 + jitterEma * 2.2, 45, 130));
+  }
+  function netStats() {
+    return {
+      jitterMs: Math.round(jitterEma * 10) / 10,
+      snapGapMs: Math.round(snapGapEma * 10) / 10,
+      interpMs: interpDelayMs(),
+      snapAgeMs: lastSnapAt ? Math.round(performance.now() - lastSnapAt) : null
+    };
+  }
+  function resetNet() { jitterEma = 0; lastSnapAt = 0; snapGapEma = 16.7; }
+
+  // ---- Game feel: hit-stop / shake / hurt flash / haptics ----
+  let hitStopUntil = 0, hurtFlashUntil = 0, lastHapticAt = 0;
+  function haptic(pattern) {
+    const now = performance.now();
+    if (now - lastHapticAt < 90) return; // never buzz-spam
+    lastHapticAt = now;
+    try {
+      if (typeof NeonHaptics !== "undefined") NeonHaptics.pulse(pattern);
+      else if (navigator.vibrate && SaveSys?.data?.settings?.haptics !== false) navigator.vibrate(pattern);
+    } catch (e) {}
+  }
+  // kind: "hurt" | "kill" | "boss" | "parry" | "nova"
+  function feel(kind) {
+    const rm = reducedMotion();
+    const now = performance.now();
+    if (kind === "hurt") {
+      hurtFlashUntil = now + 220;
+      if (!rm) hitStopUntil = Math.max(hitStopUntil, now + 45);
+      haptic([18, 30, 18]);
+      if (typeof AudioSys !== "undefined" && AudioSys.playHurt) AudioSys.playHurt();
+    } else if (kind === "boss") {
+      if (!rm) hitStopUntil = Math.max(hitStopUntil, now + 90);
+      haptic([30, 40, 60]);
+      if (typeof AudioSys !== "undefined" && AudioSys.playKill) AudioSys.playKill(true);
+    } else if (kind === "kill") {
+      if (!rm) hitStopUntil = Math.max(hitStopUntil, now + 28);
+      if (typeof AudioSys !== "undefined" && AudioSys.playKill) AudioSys.playKill(false);
+    } else if (kind === "parry") {
+      haptic(24);
+    } else if (kind === "nova") {
+      if (!rm) hitStopUntil = Math.max(hitStopUntil, now + 55);
+      haptic([25, 35, 25]);
+    }
+    return { hitStopMs: Math.max(0, hitStopUntil - now), reducedMotion: rm };
+  }
+  // Main loop asks once per frame; hit-stop freezes sim briefly
+  // (render continues) and can never exceed 120ms total.
+  function consumeHitStop(nowMs) {
+    const now = Number.isFinite(nowMs) ? nowMs : performance.now();
+    if (hitStopUntil > now + 120) hitStopUntil = now + 120;
+    return now < hitStopUntil;
+  }
+  function hurtFlashAlpha(nowMs) {
+    const now = Number.isFinite(nowMs) ? nowMs : performance.now();
+    if (now >= hurtFlashUntil) return 0;
+    return Math.round(clamp((hurtFlashUntil - now) / 220, 0, 1) * 0.28 * 1000) / 1000;
+  }
+  function shakeScale() { return reducedMotion() ? 0 : 1; }
+
+  // ---- Local-only playtest telemetry (aggregate, on-device) ----
+  const TEL_KEY = "neon_quality_telemetry_v1";
+  const telBlank = () => ({ runs: 0, kills: 0, deaths: 0, bestWave: 0,
+    totalWave: 0, damageTaken: 0, playSec: 0, mpMatches: 0, mpWins: 0 });
+  let tel = telBlank(), runStartedAt = 0;
+  try {
+    const raw = localStorage.getItem(TEL_KEY);
+    if (raw) tel = { ...telBlank(), ...JSON.parse(raw) };
+  } catch (e) {}
+  function telSave() {
+    try { localStorage.setItem(TEL_KEY, JSON.stringify(tel)); } catch (e) {}
+  }
+  const telemetry = {
+    summary() {
+      return { ...tel,
+        avgWave: tel.runs ? Math.round(tel.totalWave / tel.runs * 10) / 10 : 0,
+        killsPerRun: tel.runs ? Math.round(tel.kills / tel.runs * 10) / 10 : 0 };
+    },
+    runStart() { runStartedAt = performance.now(); },
+    runEnd(waveReached, died) {
+      tel.runs++;
+      tel.totalWave += Math.max(0, Math.floor(waveReached) || 0);
+      tel.bestWave = Math.max(tel.bestWave, Math.floor(waveReached) || 0);
+      if (died) tel.deaths++;
+      if (runStartedAt) tel.playSec += Math.round((performance.now() - runStartedAt) / 1000);
+      runStartedAt = 0;
+      telSave();
+      return telemetry.summary();
+    },
+    kill() { tel.kills++; },
+    damage(amount) { if (Number.isFinite(amount) && amount > 0) tel.damageTaken += Math.round(amount); },
+    mpEnd(won) { tel.mpMatches++; if (won) tel.mpWins++; telSave(); },
+    reset() { tel = telBlank(); telSave(); }
+  };
+
+  // ---- 30-second onboarding tutorial (skippable / replayable) ----
+  const TUTORIAL_STEPS = [
+    { key: "tut_1", icon: "⌖" },
+    { key: "tut_2", icon: "✦" },
+    { key: "tut_3", icon: "⛨" },
+    { key: "tut_4", icon: "⬢" },
+    { key: "tut_5", icon: "◎" }
+  ];
+  let tutStep = -1, tutTimer = null;
+  function tutorialDone() {
+    return !!(typeof SaveSys !== "undefined" && SaveSys.data?.settings?.tutorialDone);
+  }
+  function markTutorialDone() {
+    if (typeof SaveSys !== "undefined" && SaveSys.data?.settings) {
+      SaveSys.data.settings.tutorialDone = true;
+      if (SaveSys.save) SaveSys.save();
+    }
+  }
+  function renderTutorial() {
+    const box = document.getElementById("tutorial-overlay");
+    if (!box) return;
+    const step = TUTORIAL_STEPS[tutStep];
+    if (!step) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    const txt = document.getElementById("tutorial-text");
+    if (txt) txt.textContent = step.icon + " " + (typeof t === "function" ? t(step.key) : step.key);
+    const dots = document.getElementById("tutorial-dots");
+    if (dots) dots.textContent = TUTORIAL_STEPS.map((_, i) => i === tutStep ? "⬢" : "⬡").join(" ");
+    const next = document.getElementById("tutorial-next-btn");
+    if (next) next.textContent = typeof t === "function"
+      ? t(tutStep === TUTORIAL_STEPS.length - 1 ? "tut_start" : "tut_next") : "NEXT";
+    const skip = document.getElementById("tutorial-skip-btn");
+    if (skip) skip.textContent = typeof t === "function" ? t("tut_skip") : "SKIP";
+    const title = document.getElementById("tutorial-title");
+    if (title) title.textContent = typeof t === "function" ? t("tut_title") : "TUTORIAL";
+  }
+  function endTutorial() {
+    tutStep = -1;
+    if (tutTimer) { clearTimeout(tutTimer); tutTimer = null; }
+    markTutorialDone();
+    document.getElementById("tutorial-overlay")?.classList.add("hidden");
+  }
+  function startTutorial(force) {
+    if (!force && tutorialDone()) return false;
+    if (typeof state !== "undefined" && state !== "MENU") return false;
+    tutStep = 0;
+    renderTutorial();
+    // Hard cap: onboarding never traps the player (~30s max).
+    if (tutTimer) clearTimeout(tutTimer);
+    tutTimer = setTimeout(endTutorial, 30000);
+    return true;
+  }
+  function nextTutorial() {
+    if (tutStep < 0) return false;
+    tutStep++;
+    if (tutStep >= TUTORIAL_STEPS.length) { endTutorial(); return true; }
+    renderTutorial();
+    return true;
+  }
+  function bindTutorial() {
+    document.getElementById("tutorial-next-btn")?.addEventListener("click", nextTutorial);
+    document.getElementById("tutorial-skip-btn")?.addEventListener("click", endTutorial);
+    document.getElementById("tutorial-replay-btn")?.addEventListener("click", () => {
+      document.getElementById("help-overlay")?.classList.add("hidden");
+      startTutorial(true);
+    });
+  }
+
+  return {
+    reducedMotion, recordFrame, frameStats,
+    recordSnapshot, interpDelayMs, netStats, resetNet,
+    feel, consumeHitStop, hurtFlashAlpha, shakeScale, haptic,
+    telemetry, TUTORIAL_STEPS, tutorialDone, startTutorial,
+    nextTutorial, endTutorial, bindTutorial,
+    _tutStep: () => tutStep
+  };
+})();
+window.NeonQualityPack = NeonQualityPack;

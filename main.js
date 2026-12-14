@@ -15,6 +15,13 @@ document.addEventListener("neon-ready", () => {
   safe("buildTeleportGrid", () => buildTeleportGrid());
   safe("DiySys.applyLayout", () => { if (typeof DiySys !== "undefined") DiySys.applyLayout(); });
   safe("AfkSys.updateUI", () => AfkSys.updateUI());
+  safe("tutorial", () => {
+    if (window.NeonQualityPack) {
+      NeonQualityPack.bindTutorial();
+      // First run only; existing players are migrated to done.
+      setTimeout(() => NeonQualityPack.startTutorial(false), 600);
+    }
+  });
   safe("armoryRefundToast", () => {
     const refund = Math.floor(Number(SaveSys.pendingArmoryRefund) || 0);
     if (refund > 0 && typeof NeonUI !== "undefined") {
@@ -52,11 +59,18 @@ let _mpPrevState = null;
 // 120Hz phones used to run the game at 2x speed, 30fps at half.
 const _SIM_STEP_MS = 1000 / 60;
 let _simAcc = 0, _simLastAt = 0;
-let _frameEmaMs = 16.7, _govFrames = 0, _govSlow = 0, _govFast = 0;
+let _frameEmaMs = 16.7, _govFrames = 0, _govSlow = 0, _govFast = 0, _govCooldownUntil = 0;
 window.__neonFps = 60;
 window.__neonQuality = "high";
 
 function _qualityGovernor(frameMs) {
+  // Sample only during play: menu/modal/tab-return hitches must
+  // not degrade battle quality. p95 + cooldown stops tier flap.
+  const inPlaySample = (typeof state !== "undefined" && state === "PLAY") ||
+    (typeof MP !== "undefined" && MP.active);
+  const stats = (inPlaySample && window.NeonQualityPack)
+    ? NeonQualityPack.recordFrame(frameMs) : null;
+  if (stats) window.__neonFrameStats = stats;
   _frameEmaMs = _frameEmaMs * 0.92 + frameMs * 0.08;
   window.__neonFps = Math.round(1000 / Math.max(1, _frameEmaMs));
   if (typeof applyPendingQualityMode === "function") applyPendingQualityMode();
@@ -65,7 +79,8 @@ function _qualityGovernor(frameMs) {
     if (fpsEl) {
       const tier = window.__neonVfxTier || 0;
       const d = typeof dpr !== "undefined" ? dpr : 1;
-      fpsEl.textContent = `${window.__neonFps} FPS · ${d.toFixed(2)}x · V${tier}`;
+      const p95 = window.__neonFrameStats ? ` · p95 ${window.__neonFrameStats.p95Ms}ms` : "";
+      fpsEl.textContent = `${window.__neonFps} FPS${p95} · ${d.toFixed(2)}x · V${tier}`;
     }
   }
   if (typeof setDprCap !== "function" || typeof setVfxTier !== "function") return;
@@ -73,18 +88,22 @@ function _qualityGovernor(frameMs) {
     ? QUALITY_MODES[qualityMode] : { cap: 2, floor: 1.5 };
   const inPlay = (typeof state !== "undefined" && state === "PLAY") ||
     (typeof MP !== "undefined" && MP.active && state !== "PAUSE");
-  if (_frameEmaMs > 22) { _govSlow++; _govFast = 0; }
-  else if (_frameEmaMs <= 17.5) { _govFast++; _govSlow = 0; }
+  const p95Ms = window.__neonFrameStats?.p95Ms || _frameEmaMs;
+  if (performance.now() < _govCooldownUntil) { _govSlow = 0; _govFast = 0; return; }
+  // Degrade only on in-play samples; recovery may count anywhere
+  // (DPR restore itself is gated to outside play below).
+  if (inPlaySample && (_frameEmaMs > 22 || p95Ms > 26)) { _govSlow++; _govFast = 0; }
+  else if (_frameEmaMs <= 17.5 && p95Ms <= 20) { _govFast++; _govSlow = 0; }
   else { _govSlow = 0; _govFast = 0; }
 
   // Shed VFX first (trails/glow/particles/CRIT/scanlines), DPR last.
   // Clarity is the thing the user actually sees; effects are not.
   if (_govSlow > 45) {
     const tier = window.__neonVfxTier || 0;
-    if (tier < 3) { setVfxTier(tier + 1); _govSlow = 0; }
+    if (tier < 3) { setVfxTier(tier + 1); _govSlow = 0; _govCooldownUntil = performance.now() + 2500; }
     else if (_govSlow > 90 && dprCap > mode.floor) {
       setDprCap(Math.max(mode.floor, dprCap - 0.25));
-      _govSlow = 0;
+      _govSlow = 0; _govCooldownUntil = performance.now() + 2500;
     }
   } else if (_govFast > 240) {
     // 60Hz-reachable recovery (EMA <=17.5ms). Restore DPR only
@@ -92,10 +111,10 @@ function _qualityGovernor(frameMs) {
     // VFX tier can recover gradually in play.
     if (dprCap < mode.cap && !inPlay) {
       setDprCap(Math.min(mode.cap, dprCap + 0.25));
-      _govFast = 0;
+      _govFast = 0; _govCooldownUntil = performance.now() + 2500;
     } else if ((window.__neonVfxTier || 0) > 0) {
       setVfxTier((window.__neonVfxTier || 0) - 1);
-      _govFast = 0;
+      _govFast = 0; _govCooldownUntil = performance.now() + 2500;
     }
   }
 }
@@ -125,6 +144,11 @@ function gameLoop(time) {
       return;
     }
 
+    if (state === "PLAY" && window.NeonQualityPack && NeonQualityPack.consumeHitStop(nowMs)) {
+      _simLastAt = nowMs; _simAcc = 0;
+      draw();
+      return;
+    }
     if (state === "PLAY") {
       // God speed scales simulation rate (whole world), not just
       // the player (which used to compound to 4x/9x).
@@ -139,7 +163,8 @@ function gameLoop(time) {
         if (state !== "PLAY") { _simAcc = 0; break; }
       }
       if (steps >= 10) _simAcc = 0; // drop backlog: no spiral of death
-      if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
+      // Skill CD overlays: updateHUD (10Hz) + hudPolish radial own
+      // this; per-rAF DOM writes here were pure churn.
     } else {
       _simAcc = 0;
       if (ParrySys.flashTick > 0) ParrySys.flashTick--;

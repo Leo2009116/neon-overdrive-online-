@@ -226,7 +226,8 @@ function renderBulletShape(c, b, opts = {}) {
     : (typeof window !== "undefined" ? (window.__neonVfxTier || 0) : 0);
   const density = Number.isFinite(opts.density) ? opts.density : 0;
   const lowGlow = !!(opts.lowGlow || opts.quality === "low" || tier >= 2 || density > 170);
-  const r = Math.min(16, Number.isFinite(b.r) && b.r > 0 ? b.r : 5);
+  const r = Math.min(16, Number.isFinite(opts.visualR) && opts.visualR > 0 ? opts.visualR
+    : Number.isFinite(b.r) && b.r > 0 ? b.r : 5);
   const vx = Number.isFinite(b.vx) ? b.vx : 0;
   const vy = Number.isFinite(b.vy) ? b.vy : 0;
   const angle = (vx || vy) ? Math.atan2(vy, vx)
@@ -237,18 +238,20 @@ function renderBulletShape(c, b, opts = {}) {
     ? window.NeonDecor.paletteFromColor(color)
     : { primary: color, light: "#ffffff", deep: "#02040a" };
 
-  // Motion trail from the previous position (skipped on low quality).
-  if (opts.trail !== false && opts.glow !== false && tier <= 1 && density <= 130 && (vx || vy)) {
+  // Motion trail = direction readability, not decoration: keep a
+  // short single-layer trail even with Neon Glow OFF (default).
+  if (opts.trail !== false && tier <= 2 && density <= 170 && (vx || vy)) {
     c.save();
     c.lineCap = "round";
-    c.globalAlpha = tier === 0 ? 0.38 : 0.2;
+    c.globalAlpha = opts.glow === false ? 0.2 : tier === 0 ? 0.38 : 0.2;
     c.strokeStyle = pal.primary;
     c.lineWidth = Math.max(1.2, r * 0.78);
     c.beginPath();
-    c.moveTo(b.x - vx * 1.9, b.y - vy * 1.9);
+    const trailLen = opts.glow === false ? 1.25 : 1.9;
+    c.moveTo(b.x - vx * trailLen, b.y - vy * trailLen);
     c.lineTo(b.x, b.y);
     c.stroke();
-    if (tier === 0 && density <= 70) {
+    if (opts.glow !== false && tier === 0 && density <= 70) {
       c.globalAlpha = 0.55;
       c.strokeStyle = pal.light;
       c.lineWidth = Math.max(1, r * 0.34);

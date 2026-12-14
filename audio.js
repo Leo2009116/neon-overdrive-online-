@@ -42,6 +42,22 @@ const AudioSys = {
   playPowerup() { this.playTone(660, 0.12, "triangle", 0.1); setTimeout(() => this.playTone(990, 0.12, "triangle", 0.1), 80); },
   playDash() { this.playTone(400, 0.15, "sawtooth", 0.08); },
   playParry() { this.playTone(1400, 0.1, "triangle", 0.14); },
-  playNova() { this.playTone(200, 0.4, "sawtooth", 0.18); }
+  playNova() { this.playTone(200, 0.4, "sawtooth", 0.18); },
+  // Layered, throttled feedback (voice cap in playTone still applies).
+  _lastHurtAt: 0, _lastKillAt: 0,
+  playHurt() {
+    const now = performance.now();
+    if (now - this._lastHurtAt < 140) return;
+    this._lastHurtAt = now;
+    this.playTone(140, 0.16, "sawtooth", 0.13);
+    setTimeout(() => this.playTone(90, 0.2, "triangle", 0.1), 35);
+  },
+  playKill(big) {
+    const now = performance.now();
+    if (!big && now - this._lastKillAt < 90) return;
+    this._lastKillAt = now;
+    this.playTone(big ? 70 : 220, big ? 0.45 : 0.12, "sawtooth", big ? 0.18 : 0.07);
+    if (big) setTimeout(() => this.playTone(440, 0.25, "triangle", 0.12), 90);
+  }
 };
 
