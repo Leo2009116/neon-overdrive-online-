@@ -23,7 +23,7 @@
 //     {type:"ready", on} lobby   {type:"start"} owner+lobby+all ready
 //     {type:"rematch"} owner, finished -> reopen lobby (ready again)
 //     {type:"input", seq, mx, my, angle, shoot, afk?, god?{inv,ohk,cd}}
-//     {type:"skill", skill:"parry"|"nova"|"warp", angle}
+//     {type:"skill", skill:"parry"|"nova"|"warp", angle, tx?, ty?} // warp target (radar)
 //     {type:"afk", on}  {type:"god", inv, ohk, cd}  {type:"leave"}
 //   Server -> client:
 //     {type:"welcome", yourId, yourTeam, proto:3, auth:2, ownerId,
@@ -329,7 +329,8 @@ export class Room {
       case "skill":
         if (me.joined && (msg.skill === "parry" || msg.skill === "nova" || msg.skill === "warp")) {
           this.sim.applySkill(me.id, msg.skill,
-            Number.isFinite(msg.angle) ? msg.angle : undefined, now);
+            Number.isFinite(msg.angle) ? msg.angle : undefined, now,
+            { x: Number(msg.tx), y: Number(msg.ty) });
         }
         break;
       case "afk": {

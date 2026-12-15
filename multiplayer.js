@@ -825,7 +825,7 @@ const MP = {
     this.updateMPHud();
   },
 
-  useSkill(skill) {
+  useSkill(skill, target) {
     if (!this.active || this.finished) return false;
     const me = this.players[this.myId];
     if (!me || !me.alive) return false;
@@ -836,9 +836,11 @@ const MP = {
     if (this._skillSentAt[skill] != null && _now - this._skillSentAt[skill] < 150) return false;
     this._skillSentAt[skill] = _now;
     const angle = Number.isFinite(InputSys.angle) ? InputSys.angle : me.angle;
-    if (this._simulates()) return this.hostApplySkill(this.myId, skill, angle);
+    if (this._simulates()) return this.hostApplySkill(this.myId, skill, angle, target);
     // Intent only; server/host validates cooldown/effects.
-    Net.send({ type: "skill", skill, angle });
+    Net.send({ type: "skill", skill, angle,
+      tx: Number.isFinite(target?.x) ? target.x : undefined,
+      ty: Number.isFinite(target?.y) ? target.y : undefined });
     const now = performance.now();
     if (skill === "parry" && now >= (me.parryCdUntil || 0)) { me.parryUntil = now + this.SKILL.PARRY_WINDOW; me.parryCdUntil = now + this.SKILL.PARRY_CD; }
     if (skill === "nova" && now >= (me.novaCdUntil || 0)) me.novaCdUntil = now + this.SKILL.NOVA_CD;
@@ -846,7 +848,7 @@ const MP = {
     return true;
   },
 
-  hostApplySkill(id, skill, angle) {
+  hostApplySkill(id, skill, angle, target) {
     const p = this.players[id];
     if (!p || !p.alive || !this.active || this.finished) return false;
     const now = performance.now();
@@ -944,6 +946,7 @@ const MP = {
       if (!zeroCd && now < (p.warpCdUntil || 0)) return false;
       p.warpCdUntil = zeroCd ? 0 : now + this.SKILL.WARP_CD * (fx.warpCdMult || 1);
       const a = Number.isFinite(angle) ? angle : (p.angle || 0);
+      p._warpFromX = p.x; p._warpFromY = p.y;
       this._addFx("warp", p.x, p.y, p.team, id);
       if (fx.warpBomb > 0) {
         const bombDmg = MP_CONFIG.BULLET_DMG * (fx.warpBomb / 30) * (fx.dmgMult || 1);
@@ -969,8 +972,18 @@ const MP = {
       if (fx.warpHeal > 0) p.hp = Math.min(p.maxHp, p.hp + fx.warpHeal);
       if (fx.warpResetParry) p.parryCdUntil = 0;
       p.afterWarpUntil = now + 2000;
-      p.x = Math.max(0, Math.min(MAP_SIZE, p.x + Math.cos(a) * this.SKILL.WARP_DIST));
-      p.y = Math.max(0, Math.min(MAP_SIZE, p.y + Math.sin(a) * this.SKILL.WARP_DIST));
+      // uifix11 radar warp: client-chosen target, host validates
+      // (finite + arena clamp). No target = legacy directional
+      // warp (bots/AFK). Never trust raw client position.
+      if (target && Number.isFinite(target.x) && Number.isFinite(target.y)) {
+        const m = 40;
+        p.x = Math.max(m, Math.min(MAP_SIZE - m, target.x));
+        p.y = Math.max(m, Math.min(MAP_SIZE - m, target.y));
+        p.angle = Math.atan2(p.y - (p._warpFromY ?? p.y), p.x - (p._warpFromX ?? p.x)) || a;
+      } else {
+        p.x = Math.max(0, Math.min(MAP_SIZE, p.x + Math.cos(a) * this.SKILL.WARP_DIST));
+        p.y = Math.max(0, Math.min(MAP_SIZE, p.y + Math.sin(a) * this.SKILL.WARP_DIST));
+      }
       this.resolveCollision(p, MP_CONFIG.PLAYER_RADIUS);
       p.x = Math.max(0, Math.min(MAP_SIZE, p.x));
       p.y = Math.max(0, Math.min(MAP_SIZE, p.y));
@@ -1621,7 +1634,7 @@ const MP = {
       }
     } else if (data.type === "skill") {
       if (this.active && ["parry", "nova", "warp"].includes(data.skill)) {
-        this.hostApplySkill(conn.peer, data.skill, Number(data.angle));
+        this.hostApplySkill(conn.peer, data.skill, Number(data.angle), { x: Number(data.tx), y: Number(data.ty) });
       }
     } else if (data.type === "afk") {
       const p = this.players[conn.peer];
@@ -2962,11 +2975,10 @@ const MP = {
       const setH = (id, pct) => { const e = document.getElementById(id); if (e) e.style.height = Math.max(0, Math.min(100, pct)) + "%"; };
       setH("parry-cd-fill", Math.max(0, (me.parryCdUntil || 0) - nowMs) / this.SKILL.PARRY_CD * 100);
       setH("nova-cd-fill", Math.max(0, (me.novaCdUntil || 0) - nowMs) / this.SKILL.NOVA_CD * 100);
-      setH("dash-cd-fill", Math.max(0, (me.warpCdUntil || 0) - nowMs) / this.SKILL.WARP_CD * 100);
       const tog = (id, until) => document.getElementById(id)
         ?.classList.toggle("on-cd", (until || 0) > nowMs);
       tog("parry-btn", me.parryCdUntil); tog("nova-btn", me.novaCdUntil);
-      tog("dash-btn", me.warpCdUntil);
+      tog("radar-warp-btn", me.warpCdUntil);
     }
     const diagEl = document.getElementById("mp-diag");
     if (diagEl && performance.now() - (this._diagAt || 0) > 500) {

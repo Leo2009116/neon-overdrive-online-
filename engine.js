@@ -41,27 +41,31 @@ function resetManualFire() { InputSys.resetFire(); }
 function updateSkillCdOverlays() {
   if (!player) return;
   const setH = (id, pct) => { const e = document.getElementById(id); if (e) e.style.height = Math.max(0, Math.min(100, pct)) + "%"; };
-  setH("dash-cd-fill", player.dashCd / (player.dashMaxCd || 1) * 100);
   setH("nova-cd-fill", player.burstCd / (player.burstMaxCd || 1) * 100);
   setH("parry-cd-fill", ParrySys.cd / (ParrySys.CD || 1) * 100);
   const pb = document.getElementById("parry-btn");
   if (pb) pb.classList.toggle("on-cd", ParrySys.cd > 0 && ParrySys.active <= 0);
-  const db = document.getElementById("dash-btn");
-  if (db) db.classList.toggle("on-cd", player.dashCd > 0 && !GodMode.zeroCooldown);
   const nb = document.getElementById("nova-btn");
   if (nb) nb.classList.toggle("on-cd", player.burstCd > 0 && !GodMode.zeroCooldown);
 }
 
+// uifix11: warp target is a free point chosen on the enlarged
+// radar map (was a 3x3 grid sector). teleportTo(i,j) kept as a
+// sector wrapper for compatibility/tests.
 function teleportTo(i, j) {
+  const cell = MAP_SIZE / GRID_DIV;
+  return teleportToPoint((i - 0.5) * cell, (j - 0.5) * cell);
+}
+function teleportToPoint(px, py) {
   if (!player || state !== "PLAY" || player.hp <= 0) return false;
+  if (!Number.isFinite(px) || !Number.isFinite(py)) return false;
   if (player.dashCd > 0 && !GodMode.zeroCooldown) {
     AudioSys.playHit();
     addFloatText(player.x, player.y - 26, t("warp_cooldown"), "#ff0055");
     return false;
   }
-  const cell = MAP_SIZE / GRID_DIV;
-  const tx = clampToMap((i - 0.5) * cell, player.r);
-  const ty = clampToMap((j - 0.5) * cell, player.r);
+  const tx = clampToMap(px, player.r);
+  const ty = clampToMap(py, player.r);
 
   addParticles(player.x, player.y, currentPlanePalette().primary, 10);
   shockwaves.push({ x: player.x, y: player.y, r: 6, maxR: 110, color: currentPlanePalette().primary, alpha: 0.85 });
@@ -82,11 +86,12 @@ function teleportTo(i, j) {
   player.x = tx; player.y = ty;
   player.dashCd = GodMode.zeroCooldown ? 0 : player.dashMaxCd;
   player.dashActive = 14;
+  player.hurtCd = Math.max(player.hurtCd || 0, 30); // brief warp guard
 
   AudioSys.playDash();
   addParticles(tx, ty, currentPlanePalette().light, 12);
   shockwaves.push({ x: tx, y: ty, r: 8, maxR: 145, color: currentPlanePalette().light, alpha: 0.9 });
-  addFloatText(tx, ty - 32, `X${i}Z${j} WARP`, currentPlanePalette().light);
+  addFloatText(tx, ty - 32, "WARP", currentPlanePalette().light);
   if (typeof NeonChaos !== "undefined") NeonChaos.onWarpBeat();
   return true;
 }
@@ -1093,14 +1098,15 @@ function stepSimulation() {
   if (len > 0) {
     const normX = mx / (len > 1 ? len : 1);
     const normY = my / (len > 1 ? len : 1);
-    const spd = player.speed * (player.dashActive > 0 ? 2.6 : 1); // god speed = sim rate (main.js), not player-only
+    const _boost = (typeof NeonChaos !== "undefined" && NeonChaos.boostSpeed) ? NeonChaos.boostSpeed() : 1;
+    const spd = player.speed * _boost * (player.dashActive > 0 ? 2.6 : 1); // god speed = sim rate (main.js), not player-only
     player.x = clampToMap(player.x + normX * spd, player.r);
     player.y = clampToMap(player.y + normY * spd, player.r);
     player.lastDirX = normX; player.lastDirY = normY;
     collideObstacles(player, player.r);
     // uifix6 twin engine trail: speed fraction drives ribbon
     // length (decor) + particle emission below.
-    player._moveSpeedFrac = Math.min(1, len) * (player.dashActive > 0 ? 1.6 : 1);
+    player._moveSpeedFrac = Math.min(1, len) * (player.dashActive > 0 ? 1.6 : _boost); // boost lengthens twin trails
     const _tier = (typeof window !== "undefined" && window.__neonVfxTier) || 0;
     const _smooth = typeof SaveSys !== "undefined" &&
       false /* uifix7: HD forced, no smooth mode */;
@@ -1217,7 +1223,8 @@ function stepSimulation() {
   }
 
   const effDelay = (player.overdriveBuffTick > 0 ? player.fireDelay * 0.55 : player.fireDelay) *
-    ((player.synergyMask & 8) ? 0.92 : 1);
+    ((player.synergyMask & 8) ? 0.92 : 1) *
+    ((typeof NeonChaos !== "undefined" && NeonChaos.boostFire) ? NeonChaos.boostFire() : 1);
   if (!firing) player.fireTick = Math.min(player.fireTick + 1, effDelay);
   else player.fireTick++;
   if (firing && player.fireTick >= effDelay) {

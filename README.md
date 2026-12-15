@@ -46,7 +46,8 @@ GitHub Actions 自動打包 → Actions → 最新 Run → Artifacts → `NeonOv
 
 ## 🕹️ 操作
 - 移動：WASD / 方向鍵 / 觸控拖曳；瞄準開火：滑鼠按住左鍵 / 觸控第二指 / F·K 向移動方向開火（自動只限 AFK）
-- 傳送：WARP 或 Space（九宮格）
+- 傳送：長按雷達小地圖放大地圖，拖曳揀位、鬆手傳送（Space 開圖、方向鍵揀位、Enter 確認、Esc 取消）
+- 狂熱加速：C（消耗全部狂熱短暫加速）
 - 完美格擋：J / PARRY 按鈕
 - NOVA：E
 - AFK 託管：AUTO 按鈕（房主可整局禁用）
@@ -71,7 +72,7 @@ GitHub Actions 自動打包 → Actions → 最新 Run → Artifacts → `NeonOv
 
 ## 🔥 Chaos Pack (20261214-chaos1)
 13 個新系統（`chaos.js`，SP 為主，懸賞喺 MP）：
-- **OVERDRIVE 狂熱值**：連殺儲 heat（T0–T4），傷害/星幣倍率升，敵人更快、你更脆；撳 C 或 CASH OUT 鎖定獎勵。
+- **OVERDRIVE 狂熱值**：連殺儲 heat（T0–T4），傷害/星幣倍率升，敵人更快、你更脆；撳 C 或「狂熱加速」消耗全部狂熱短暫加速（uifix11 起唔再派星幣）。
 - **地圖事件**（約每45秒輪換，3秒預警）：霓虹風暴縮圈、旋轉雷射格、金色小偷（追殺攞 loot）、黑洞。
 - **Co-op Boss / 鏡像 Boss**（主選單）：弱點（x3傷害）、階段轉換、全屏雷射可完美格擋反射；鏡像複製你嘅機體彈幕同 build（sqrt 縮放）。Co-op 目前係單人 encounter + 可序列化狀態，MP 未做 server sim。
 - **武器進化**：閃電+飛彈=風暴飛彈、環繞+吸血=血色鋸輪、穿透+彈射=滿屏折射。
@@ -101,7 +102,7 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node --test s
 手機 UI 大修（參考 Genshin 嘅乾淨 HUD + Brawl Stars 嘅大掣/稀有度色，NEON 自己配色，冇用任何原作素材）：
 - 修 bug：chaos status 每 tick append 導致重複堆疊成高柱——改 replace-only，icon+timer 最多 4 個。
 - 公告 toast / Boss bar / GOD banner 移到 HUD 下面，唔再遮 HP/SHD/AFK/GOD/小地圖。
-- HEAT / CASH OUT / status 搬左下，唔再同 AUTO/WARP/NOVA/PARRY 重疊或出界；觸控版唔顯示鍵盤提示。
+- HEAT / BOOST / status 搬左下，唔再同 AUTO/WARP/NOVA/PARRY 重疊或出界；觸控版唔顯示鍵盤提示。
 - 塗鴉改淡色細圈（alpha ≤0.16 + 幼邊），唔再遮敵人/子彈。
 - 圓形小地圖、PARRY 大圓「爆發掣」、技能圓掣 + 冷卻掃描；直屏隱藏 FPS/DIY/設置/全屏（暫停選單入面有），減少文字。
 - Build/loadout：機體卡 chunky 化 + UR/SSR 稀有度色邊、選中機體放大做 hero card、升級卡大圓角 + 稀有度色、改裝大卡揀選。
@@ -162,3 +163,8 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 ## 強制開啟：雷達地圖 + HD/HDR (20261215-uifix7)
 - 取消雷達小地圖開關：顯示雷達小地圖強制 ON，設定入面鎖定顯示，舊存檔關閉咗都會自動開返。（大廳戰場地圖選擇照舊，唔受影響。）
 - 強制 HD/HDR：畫面清晰度鎖定清晰 HD/HDR（DPR 上限 3.0、下限 2.5），冇得切換 Auto/流暢；舊存檔設定自動覆寫。緊急效能 governor 只會喺 FPS 跌嗰陣先減特效、再減 DPR 至 2.5 下限（唔會低過、唔會轉模式），係最後保底。
+
+## 狂熱加速 + 雷達傳送 (20261215-uifix11)
+- CASH OUT 改為「狂熱加速 BOOST」：T1+ 消耗全部狂熱，速度 +25%~+60%（T1–T4）、2.0–4.0 秒、射速 +8%/級，唔再派星幣（持有狂熱時星幣倍率照舊）；之後 5 秒儲熱減半。ARMORY 狂熱引擎改為加速威力/時間。
+- WARP 按鈕取消，融入雷達：長按雷達小地圖（~400ms）放大地圖，拖曳揀位、鬆手傳送；短撳無效，拖到取消區/Esc/右鍵取消唔扣冷卻。Space 開圖、方向鍵揀位、Enter 確認。SP 開圖暫停；MP 地圖即時、目標由 server/host 驗證 clamp。
+- 狂熱 chip 標明「狂熱 HEAT」+ tier/DMG/星幣，說明頁加狂熱條目。

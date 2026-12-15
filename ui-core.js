@@ -370,7 +370,7 @@ window.NeonUI = NeonUI;
     map_void_rift: "虛空裂隙", map_void_rift_d: "裂隙重壓 · 高壓",
     map_solar_forge: "太陽熔爐", map_solar_forge_d: "熔爐熱浪 · 爆發",
     map_host_pick: "房主選擇，客機跟隨", map_guest_follow: "跟隨房主選擇",
-    qt_glow: "光效", qt_sfx: "音效", qt_haptics: "震動", qt_quality: "◈ 清晰度",
+    qt_glow: "光效", qt_sfx: "音效", qt_haptics: "震動",
     set_haptics: "震動回饋",
     mp_waiting_names: "等緊：", mp_ready_now: "準備好就撳準備",
     layout_overlap: "按鍵重疊：", layout_overlap_ok: "佈局 OK（無重疊）",
@@ -383,7 +383,7 @@ window.NeonUI = NeonUI;
     map_void_rift: "Void Rift", map_void_rift_d: "Rift pressure · intense",
     map_solar_forge: "Solar Forge", map_solar_forge_d: "Forge heat · burst",
     map_host_pick: "Host picks, guests follow", map_guest_follow: "Following host pick",
-    qt_glow: "Glow", qt_sfx: "Sound", qt_haptics: "Haptics", qt_quality: "◈ Clarity",
+    qt_glow: "Glow", qt_sfx: "Sound", qt_haptics: "Haptics",
     set_haptics: "Haptic feedback",
     mp_waiting_names: "Waiting: ", mp_ready_now: "Tap Ready when set",
     layout_overlap: "Buttons overlap: ", layout_overlap_ok: "Layout OK (no overlap)",
@@ -573,7 +573,6 @@ function syncQuickTiles() {
   set("qt-sfx-btn", !!s.sfx, s.sfx ? "ON" : "OFF");
   const hap = NeonHaptics.enabled();
   set("qt-haptics-btn", hap, hap ? "ON" : "OFF");
-  set("qt-quality-btn", true, "HD/HDR"); // forced HD/HDR (uifix7)
   const hapBtn = document.getElementById("set-haptics-btn");
   if (hapBtn) {
     hapBtn.textContent = hap ? "ON" : "OFF";
@@ -600,12 +599,10 @@ window.syncQuickTiles = syncQuickTiles;
       const me = MP.players[MP.myId], now = performance.now();
       out["parry-btn"] = { remain: Math.max(0, (me.parryCdUntil || 0) - now), max: MP.SKILL.PARRY_CD, sec: 1000 };
       out["nova-btn"] = { remain: Math.max(0, (me.novaCdUntil || 0) - now), max: MP.SKILL.NOVA_CD, sec: 1000 };
-      out["dash-btn"] = { remain: Math.max(0, (me.warpCdUntil || 0) - now), max: MP.SKILL.WARP_CD, sec: 1000 };
     } else if (typeof player !== "undefined" && player) {
       const zero = typeof GodMode !== "undefined" && GodMode.zeroCooldown;
       out["parry-btn"] = { remain: (typeof ParrySys !== "undefined" && ParrySys.active > 0) ? 0 : (typeof ParrySys !== "undefined" ? ParrySys.cd : 0), max: (typeof ParrySys !== "undefined" ? ParrySys.CD : 96), sec: 60 };
       out["nova-btn"] = { remain: zero ? 0 : player.burstCd, max: player.burstMaxCd || 420, sec: 60 };
-      out["dash-btn"] = { remain: zero ? 0 : player.dashCd, max: player.dashMaxCd || 300, sec: 60 };
     }
     return out;
   }

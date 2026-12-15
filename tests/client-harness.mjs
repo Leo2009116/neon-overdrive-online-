@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261215-uifix10') && read("sw.js").includes('20261215-uifix10'),
+assert.ok(html.includes('20261215-uifix11') && read("sw.js").includes('20261215-uifix11'),
   "VERSION bumped in index + sw");
 // NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
 assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
@@ -35,7 +35,7 @@ for (const [f, marks] of Object.entries({
   "data.js": ["neon-city","void-rift","solar-forge","MAPS"],
   "engine-render.js": ["NeonRender","beginWorld","lighting"],
   "engine.js": ["activeEvent","synerg","NeonChaos"],
-  "chaos.js": ["NeonChaos","chaosCashoutBonus","chaosDecodeBuild","mpStep"],
+  "chaos.js": ["NeonChaos","chaosBoostSpec","chaosDecodeBuild","mpStep"],
   "multiplayer.js": ["_decodeMechEv","barrelTiers","NeonRender"],
   "index.html": ["play-primary","top-util","quick-tile","data-icon"],
   "icons.js": ["NeonIcon","NEON_ICON_PATHS","NeonStripIcons"],
@@ -50,7 +50,7 @@ assert.ok(html.includes('id="open-gacha-btn"') && html.includes('id="ach-btn"')
 assert.ok(html.includes("body.no-glow *") && html.includes("text-shadow:none!important")
   && html.includes("body.no-glow #scanlines{opacity:0!important}"), "no-glow CSS override");
 assert.ok(html.includes('id="set-glow-btn" aria-pressed="false">OFF'), "glow toggle default OFF, enabled");
-assert.ok(html.includes('id="set-map-btn" aria-pressed="true" disabled>ON'), "radar minimap locked ON");
+assert.ok(!html.includes('id="set-map-btn"'), "radar option deleted (uifix11, radar always on)");
 assert.ok(html.includes('id="menu-map-select"'), "lobby map selection stays");
 assert.ok(html.includes('data-i18n="set_glow_note"'), "glow note i18n");
 // No ungated non-zero shadowBlur in canvas code.

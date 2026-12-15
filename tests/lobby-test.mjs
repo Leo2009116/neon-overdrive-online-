@@ -44,7 +44,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   const e20 = C.chaosEnhEffects({ splice: 20 });
   assert.ok(Math.abs(e20.spliceDmgMult - 1.5) < 1e-9, "mod potency Lv20 cap x1.50");
   assert.ok(Math.abs(e10.heatGainMult - 1.4) < 1e-9);
-  assert.ok(Math.abs(e10.cashoutMult - 1.5) < 1e-9);
+  assert.ok(Math.abs(e10.boostPowerMult - 1.3) < 1e-9, "heat enh boost power cap");
+  assert.ok(Math.abs(e10.boostDurMult - 1.4) < 1e-9, "heat enh boost duration cap");
   assert.ok(Math.abs(e10.ghostHpMult - 1.8) < 1e-9);
   assert.equal(e10.ghostFireTicks, 75); assert.equal(e10.ghostFragBonus, 3);
   const junk = C.chaosEnhLevels({ splice: 999, heat: "x", ghost: 3.7 });
@@ -56,7 +57,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   }
   // wiring present in chaos systems
   const src = read("chaos.js");
-  for (const needle of ["enh().heatGainMult", "enh().cashoutMult",
+  for (const needle of ["enh().heatGainMult", "chaosBoostSpec(this.heat, this.enh())",
     "enh().ghostHpMult", "enh().ghostFireTicks", "enh().ghostFragBonus",
     "_spliceDmgMult", "activateSpliceFromSave", "chaosValidSplicePair"])
     assert.ok(src.includes(needle), "chaos wired: " + needle);
@@ -259,7 +260,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix10") && sw.includes("20261215-uifix10"),
+  assert.ok(html.includes("20261215-uifix11") && sw.includes("20261215-uifix11"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -489,10 +490,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(!ui.includes(banned) && !html.includes(banned), "removed: " + banned);
   // Top row draw/achievements; locked minimap/HD UI; glow OFF UI
   for (const n of ['id="set-glow-btn" aria-pressed="false">OFF',
-                   'id="set-map-btn" aria-pressed="true" disabled>ON',
-                   'data-quality="hd" aria-pressed="true" disabled',
                    'id="qt-glow-btn" aria-pressed="false"',
-                   'id="qt-quality-btn" aria-pressed="true" disabled',
                    'id="open-gacha-btn"', 'id="ach-btn"', 'id="armory-collapse-btn"'])
     assert.ok(html.includes(n), "UI: " + n);
   assert.ok(html.indexOf('id="open-gacha-btn"') < html.indexOf('id="help-btn"')
@@ -585,6 +583,47 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(read("ui-shop.js").includes('picks.length + "/5: "'),
     "picker counter x/5");
   assert.ok(read("data.js").includes("預先揀最多 5 個"), "help renamed + cap 5");
+}
+
+// --- uifix11: boost + radar warp ---
+{
+  const html = read("index.html");
+  assert.ok(!html.includes('id="dash-btn"'), "WARP skill button removed");
+  assert.ok(html.includes('id="radar-warp-btn"'), "radar warp button present");
+  assert.ok(html.includes('id="warp-map"') && html.includes('id="warp-cancel-zone"'),
+    "enlarged radar map + cancel zone");
+  assert.ok(!html.includes('id="tp-grid"'), "old teleport grid retired");
+  for (const f of ["ui.js","diy.js","layout-editor.js","save.js","ui-core.js","multiplayer.js"])
+    assert.ok(!read(f).includes("dash-btn"), "no dash-btn refs in " + f);
+  const tp = read("ui-teleport.js");
+  assert.ok(tp.includes("RADAR_LONG_PRESS_MS = 400"), "long-press threshold 400ms");
+  assert.ok(tp.includes("release on the cancel zone") || tp.includes("inCancel"),
+    "cancel zone path");
+  assert.ok(tp.includes("Short tap: hint only"), "short tap never teleports");
+  assert.ok(tp.includes('e.code === "Escape"') && tp.includes('e.code === "Enter"'),
+    "keyboard cancel/confirm");
+  assert.ok(read("engine-core.js").includes("openWarpMap()"), "Space opens radar map");
+  const chaos = read("chaos.js");
+  assert.ok(chaos.includes("狂熱加速") && chaos.includes("chaos-boost-btn"), "boost button themed");
+  assert.ok(!chaos.includes("CASH OUT +") && !chaos.includes("chaosCashoutBonus"),
+    "no cash-out payout remains");
+  assert.ok(chaos.includes("狂熱 HEAT T"), "heat chip labelled 狂熱 HEAT");
+  assert.ok(read("data.js").includes("help_heat"), "heat help entry");
+  // MP target warp validated both sides
+  assert.ok(read("multiplayer.js").includes("tx: Number.isFinite(target?.x)"),
+    "client sends warp target");
+  assert.ok(read("server/sim.js").includes("client target validated server-side"),
+    "server validates warp target");
+  assert.ok(read("server/src/index.js").includes("Number(msg.tx)"),
+    "server entry forwards warp target");
+  // settings: clarity + radar options deleted entirely (uifix11)
+  for (const banned of ["qt-quality-btn", "set-map-btn", "data-quality",
+                        "set_quality", "顯示雷達小地圖</span>"])
+    assert.ok(!html.includes(banned), "settings option deleted: " + banned);
+  assert.ok(html.includes('id="set-glow-btn"'), "glow toggle stays");
+  assert.ok(read("save.js").includes("showMinimap: true") &&
+            read("save.js").includes('qualityMode: "hd"'),
+    "forced HD + radar in save sanitize");
 }
 
 console.log("lobby-test: all assertions passed");

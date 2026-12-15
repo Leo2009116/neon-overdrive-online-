@@ -93,13 +93,26 @@ assert.ok(run(`!!player && player.hp > 0`), "player spawned");
 for (let i = 0; i < 180; i++) run(`stepSimulation()`);
 assert.equal(run(`state`), "PLAY", "still playing after 3s sim");
 
-// Heat + cashout
+// Heat + boost (uifix11: consumes heat, NO coin payout)
 run(`NeonChaos.heat = 80;`);
 assert.equal(run(`NeonChaos.mods().tier`), 3);
 const coinsBefore = run(`runCoins`);
-assert.equal(run(`NeonChaos.cashout()`), true);
-assert.ok(run(`runCoins`) > coinsBefore, "cashout paid");
-assert.equal(run(`NeonChaos.heat`), 0);
+assert.equal(run(`NeonChaos.boost()`), true);
+assert.equal(run(`runCoins`), coinsBefore, "boost pays no coins");
+assert.equal(run(`NeonChaos.heat`), 0, "boost consumes all heat");
+assert.ok(run(`NeonChaos.boostTick`) > 0, "boost active");
+assert.ok(run(`NeonChaos.boostSpeed()`) > 1.4, "T3 boost speed up");
+assert.equal(run(`NeonChaos.boost()`), false, "no heat no boost");
+// teleport to free point + cooldown gate
+run(`player.dashCd = 0;`);
+assert.equal(run(`teleportToPoint(600, 700)`), true);
+assert.ok(Math.abs(run(`player.x`) - 600) < 1 && Math.abs(run(`player.y`) - 700) < 1,
+  "radar warp lands on chosen point");
+assert.ok(run(`player.dashCd`) > 0, "warp cooldown consumed");
+assert.equal(run(`teleportToPoint(900, 900)`), false, "warp blocked on cd");
+run(`player.dashCd = 0;`);
+assert.equal(run(`teleportToPoint(-9999, 99999)`), true);
+assert.ok(run(`player.x`) >= 16 && run(`player.y`) <= 3600 - 16, "warp clamped to arena");
 
 // Kill -> heat + elite steal
 run(`spawnEnemy(false, { elite: true }); const _e = enemies[enemies.length-1]; handleEnemyDeath(_e, enemies.length-1);`);

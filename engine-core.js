@@ -503,11 +503,11 @@ const InputSys = {
 
   _skill(code) {
     if (this.inMp()) {
-      if (code === "Space") MP.useSkill("warp");
+      if (code === "Space" && typeof openWarpMap === "function") openWarpMap();
       else if (code === "KeyJ") MP.useSkill("parry");
       else if (code === "KeyE") MP.useSkill("nova");
     } else if (state === "PLAY") {
-      if (code === "Space" && typeof openTeleportGrid === "function") openTeleportGrid();
+      if (code === "Space" && typeof openWarpMap === "function") openWarpMap();
       else if (code === "KeyJ" && typeof ParrySys !== "undefined") ParrySys.start();
       else if (code === "KeyE" && typeof triggerOverdriveBurst === "function") triggerOverdriveBurst();
     }

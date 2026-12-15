@@ -105,26 +105,19 @@ const SettingsSys = {
     };
     setBtn("set-sfx-btn", SaveSys.data.settings.sfx);
     // uifix8: Neon Glow is a user toggle again (default OFF).
-    // Radar minimap + HD/HDR stay FORCED (uifix7, locked UI).
+    // uifix11: clarity + radar options deleted from settings;
+    // HD/HDR + radar minimap stay forced underneath.
     SaveSys.data.settings.showMinimap = true;
     SaveSys.data.settings.qualityMode = "hd";
     const glowOn = SaveSys.data.settings.neonGlow === true; // default OFF (uifix8)
     if (document.body) document.body.classList.toggle("no-glow", !glowOn);
     const glowBtn = document.getElementById("set-glow-btn");
     if (glowBtn) { glowBtn.textContent = glowOn ? "ON" : "OFF"; glowBtn.disabled = false; glowBtn.setAttribute("aria-pressed", glowOn ? "true" : "false"); }
-    const mapBtn = document.getElementById("set-map-btn");
-    if (mapBtn) { mapBtn.innerHTML = "ON " + (typeof NeonIcon === "function" ? NeonIcon("lock", "nicon-sm") : ""); mapBtn.disabled = true; mapBtn.setAttribute("aria-pressed", "true"); }
     setBtn("set-god-vis-btn", SaveSys.data.settings.showGodBtn);
     setBtn("set-auto-pick-btn", !!SaveSys.data.settings.autoPickUpgrade);
     const autoBtn = document.getElementById("set-auto-pick-btn");
     if (autoBtn) autoBtn.setAttribute("aria-pressed", SaveSys.data.settings.autoPickUpgrade ? "true" : "false");
     if (typeof syncLevelUpAutoToggle === "function") syncLevelUpAutoToggle();
-    const quality = "hd"; // forced HD/HDR (uifix7)
-    document.querySelectorAll("[data-quality]").forEach(btn => {
-      const on = btn.getAttribute("data-quality") === quality;
-      btn.classList.toggle("selected", on);
-      btn.setAttribute("aria-pressed", on ? "true" : "false");
-    });
     const mapId = this.mapId();
     document.querySelectorAll("[data-map]").forEach(btn => {
       const on = btn.getAttribute("data-map") === mapId;
@@ -156,7 +149,6 @@ function syncSettingsCollapse() {
   if (typeof document === "undefined" || !SaveSys?.data) return;
   const s = SaveSys.data.settings || {};
   const onOff = v => v ? "ON" : "OFF";
-  const qualityKey = "set_quality_hd"; // forced HD/HDR (uifix7)
   const orientKey = { auto: "set_orient_auto", landscape: "set_orient_landscape", portrait: "set_orient_portrait" }[s.orientation] || "set_orient_auto";
   let hotCustom = false;
   try { hotCustom = !!localStorage.getItem("neon_hot_base"); } catch (e) {}
@@ -165,7 +157,7 @@ function syncSettingsCollapse() {
   const summaries = {
     setGeneral: `SFX ${onOff(s.sfx)} · AUTO ${onOff(s.autoPickUpgrade)}`,
     setAccount: `${SaveSys.data.lang === "en" ? "EN" : "繁體中文"} · ${SaveSys.data.commanderName || t("btn_account")} · DIY`,
-    setDisplay: `GLOW ${onOff(s.neonGlow === true)} · RADAR ON · ${t(qualityKey)} · ${t(orientKey)}`,
+    setDisplay: `GLOW ${onOff(s.neonGlow === true)} · ${t(orientKey)}`,
     setPromo: `${promo} · GOD ${onOff(s.showGodBtn)}`,
     setAdvanced: hotCustom ? t("set_hot_custom") : t("set_hot_local")
   };

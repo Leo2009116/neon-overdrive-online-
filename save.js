@@ -135,7 +135,7 @@ const SaveSys = {
     // bullet identity is fixed per hull, DIY is button layout only.
     // uiLayout: known button ids only, every value clamped.
     out.uiLayout = {};
-    const LAYOUT_IDS = ["parry-btn","nova-btn","dash-btn","afk-Quick-btn",
+    const LAYOUT_IDS = ["parry-btn","nova-btn","afk-Quick-btn",
       "hud-exit-btn","hud-afk-btn","hud-diy-btn","hud-settings-btn","hud-fullscreen-btn","hud-god-btn"];
     const rawLayout = (parsed.uiLayout && typeof parsed.uiLayout === "object" && !Array.isArray(parsed.uiLayout))
       ? parsed.uiLayout : {};

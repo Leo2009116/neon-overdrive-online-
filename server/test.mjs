@@ -113,6 +113,17 @@ test("skills: parry window+cd, nova damage+cd, warp distance+cd", () => {
   assert.equal(sim.applySkill("a", "warp", 0, now + 300), true);
   assert.ok(Math.abs(a.x - (x0 + SKILL.WARP_DIST)) < 1, "warped 300px");
   assert.equal(sim.applySkill("a", "warp", 0, now + 400), false, "warp on cd");
+  // uifix11 radar warp: client target validated + clamped server-side
+  a.warpCdUntil = 0;
+  assert.equal(sim.applySkill("a", "warp", 0, now + 500, { x: 600, y: 700 }), true);
+  assert.ok(Math.abs(a.x - 600) < 1 && Math.abs(a.y - 700) < 1, "warp to chosen point");
+  a.warpCdUntil = 0;
+  assert.equal(sim.applySkill("a", "warp", 0, now + 600, { x: -99999, y: 99999 }), true);
+  assert.ok(a.x >= 40 && a.y <= 3600 - 40, "warp target clamped to arena");
+  a.warpCdUntil = 0;
+  const wx = a.x;
+  assert.equal(sim.applySkill("a", "warp", 0, now + 700, { x: NaN, y: "x" }), true);
+  assert.ok(a.x > wx, "invalid target falls back to directional warp");
   sim.now = now + 350;
   assert.equal(sim.damagePlayer("a", 50, "b"), "blocked", "dash invuln");
 });

@@ -975,7 +975,7 @@ export class Sim {
   }
 
   // ---------- skills ----------
-  applySkill(id, skill, angle, now) {
+  applySkill(id, skill, angle, now, target) {
     const p = this.players.get(id);
     if (!p || !p.alive || this.phase !== "active" || this.finished) return false;
     this.now = now;
@@ -1091,8 +1091,16 @@ export class Sim {
       if (fx.warpHeal > 0) p.hp = Math.min(p.maxHp, p.hp + fx.warpHeal);
       if (fx.warpResetParry) p.parryCdUntil = 0;
       p.afterWarpUntil = now + 2000;
-      p.x += Math.cos(a) * SKILL.WARP_DIST;
-      p.y += Math.sin(a) * SKILL.WARP_DIST;
+      // uifix11 radar warp: client target validated server-side
+      // (finite + arena clamp); absent/invalid = directional.
+      if (target && Number.isFinite(target.x) && Number.isFinite(target.y)) {
+        const m = 40;
+        p.x = Math.max(m, Math.min(CONFIG.MAP_SIZE - m, target.x));
+        p.y = Math.max(m, Math.min(CONFIG.MAP_SIZE - m, target.y));
+      } else {
+        p.x += Math.cos(a) * SKILL.WARP_DIST;
+        p.y += Math.sin(a) * SKILL.WARP_DIST;
+      }
       this._resolveCollision(p, CONFIG.PLAYER_RADIUS);
       p.dashUntil = now + 280;
       p.angle = a;

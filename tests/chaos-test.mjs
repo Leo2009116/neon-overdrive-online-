@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const root = new URL("../", import.meta.url);
 const src = readFileSync(new URL("chaos.js", root), "utf8");
 const ctx = vm.createContext({ console, performance, setTimeout, Buffer });
-vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosCashoutBonus, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosInfectionNext, NeonChaos };", ctx);
+vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosBoostSpec, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosInfectionNext, NeonChaos };", ctx);
 const C = ctx.__chaos;
 
 // Seeded RNG deterministic + daily seed stable
@@ -15,7 +15,7 @@ assert.deepEqual([r1(), r1(), r1()], [r2(), r2(), r2()], "mulberry32 determinist
 assert.equal(C.chaosDailySeed("2026-12-14"), C.chaosDailySeed("2026-12-14"));
 assert.notEqual(C.chaosDailySeed("2026-12-14"), C.chaosDailySeed("2026-12-15"));
 
-// Heat tiers / mods / cashout
+// Heat tiers / mods / boost (uifix11)
 assert.equal(C.chaosHeatTier(0), 0);
 assert.equal(C.chaosHeatTier(24), 0);
 assert.equal(C.chaosHeatTier(25), 1);
@@ -26,9 +26,15 @@ assert.ok(Math.abs(m4.dmgMult - 1.48) < 1e-9, "heat dmg x1.48");
 assert.equal(m4.coinMult, 3);
 assert.ok(Math.abs(m4.enemySpeedMult - 1.24) < 1e-9);
 assert.ok(Math.abs(m4.vulnMult - 1.4) < 1e-9);
-assert.equal(C.chaosCashoutBonus(10), 0, "no cashout below T1");
-assert.equal(C.chaosCashoutBonus(100), 800);
-assert.equal(C.chaosCashoutBonus(50), 200);
+// uifix11 boost spec: T1 +25%/2s ... T4 +60%/4s, capped
+assert.equal(C.chaosBoostSpec(10), null, "no boost below T1");
+assert.ok(Math.abs(C.chaosBoostSpec(25).speedMult - 1.25) < 1e-9);
+assert.equal(C.chaosBoostSpec(25).ticks, 120);
+assert.ok(Math.abs(C.chaosBoostSpec(100).speedMult - 1.6) < 1e-9);
+assert.equal(C.chaosBoostSpec(100).ticks, 240);
+assert.ok(Math.abs(C.chaosBoostSpec(100).fireMult - 0.68) < 1e-9);
+const bEnh = C.chaosBoostSpec(100, { boostPowerMult: 1.3, boostDurMult: 1.4 });
+assert.ok(bEnh.speedMult <= 1.85 && bEnh.ticks <= 330, "boost capped with ARMORY Lv10");
 
 // Fusions need both halves
 assert.deepEqual([...C.chaosFusionsForCounts({ tesla: 1 })], []);
