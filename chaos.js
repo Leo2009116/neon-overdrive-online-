@@ -82,8 +82,13 @@ function chaosEnhClamp(v, id) {
 }
 function chaosEnhLevels(raw) {
   const r = (raw && typeof raw === "object") ? raw : {};
-  return { splice: chaosEnhClamp(r.splice, "splice"),
-           heat: chaosEnhClamp(r.heat, "heat"), ghost: chaosEnhClamp(r.ghost, "ghost") };
+  // uifix15: fractional levels from unified permanent upgrade.
+  const fc = (v, id) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(chaosEnhMax(id), n)) : 0;
+  };
+  return { splice: fc(r.splice, "splice"),
+           heat: fc(r.heat, "heat"), ghost: fc(r.ghost, "ghost") };
 }
 // Cost lvl -> lvl+1 (0 at max). Lv0-10 as before (~220k total);
 // mod Lv11-20 gentler 1.35x steps from the Lv10 price (~8M more).
@@ -108,7 +113,7 @@ function chaosEnhEffects(raw) {
     boostPowerMult: 1 + 0.03 * L.heat,                   // +30% cap
     boostDurMult: 1 + 0.04 * L.heat,                     // +40% cap
     ghostHpMult: 1 + 0.08 * L.ghost,                     // +80% cap
-    ghostFireTicks: Math.max(60, 105 - 3 * L.ghost),     // 105 -> 75
+    ghostFireTicks: Math.max(60, Math.round(105 - 3 * L.ghost)), // 105 -> 75
     ghostFragBonus: Math.floor(L.ghost / 3)              // +0..3 frags
   };
 }
@@ -268,6 +273,12 @@ const NeonChaos = {
   },
   mods() { return chaosHeatMods(this.heat); },
   enh() {
+    // uifix15: 改裝/狂熱/幽靈 potency derives from the unified
+    // permanent upgrade level (fractional legacy equivalents).
+    if (typeof SaveSys !== "undefined" && typeof permDerived === "function") {
+      const der = permDerived(permLevel(SaveSys.data));
+      return chaosEnhEffects({ splice: der.splice, heat: der.heat, ghost: der.ghost });
+    }
     return chaosEnhEffects(typeof SaveSys !== "undefined" ? SaveSys.data?.chaosEnh : null);
   },
   dmgMult() {

@@ -49,7 +49,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(Math.abs(e10.ghostHpMult - 1.8) < 1e-9);
   assert.equal(e10.ghostFireTicks, 75); assert.equal(e10.ghostFragBonus, 3);
   const junk = C.chaosEnhLevels({ splice: 999, heat: "x", ghost: 3.7 });
-  assert.deepEqual({ ...junk }, { splice: 20, heat: 0, ghost: 3 },
+  assert.deepEqual({ ...junk }, { splice: 20, heat: 0, ghost: 3.7 }, // uifix15 fractional
     "levels clamped/validated");
   for (const id of ["splice", "heat", "ghost"]) {
     const d = C.chaosEnhDescribe(id, 0, false);
@@ -145,19 +145,18 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(d0.cur && d0.next && d0.cur !== d0.next, track + " describe");
     assert.ok(S.planeUpgDescribe(track, 10, true).next === "MAX", track + " max describe");
   }
-  // per-plane isolation + junk-save safety
+  // uifix15: legacy per-plane levels convert to unified perm
+  // (best plane weighted), junk planes ignored, stage derived.
   const iso = S.SaveSys.sanitize({ planeUpgrades: {
     vanguard: { core: 10, engine: 7 }, phantom: { core: 1, engine: 0 },
     bogus: { core: 10, engine: 10 }, nova: { core: 99, engine: "x" },
     gold: "junk", ronin: { core: 3.7, engine: -2 }, void: { core: 3.7, engine: -2 } } });
-  assert.deepEqual({ ...iso.planeUpgrades.vanguard }, { core: 10, engine: 7 });
-  assert.deepEqual({ ...iso.planeUpgrades.phantom }, { core: 1, engine: 0 },
-    "upgrading vanguard does not upgrade phantom");
-  assert.ok(!("bogus" in iso.planeUpgrades) && !("gold" in iso.planeUpgrades), "junk planes dropped");
-  assert.deepEqual({ ...iso.planeUpgrades.nova }, { core: 10, engine: 0 }, "levels clamped");
-  assert.ok(!("ronin" in iso.planeUpgrades), "removed plane upgrades dropped");
-  assert.deepEqual({ ...iso.planeUpgrades.void }, { core: 3, engine: 0 }, "floored/clamped");
-  assert.deepEqual({ ...S.planeUpgLevels(iso, "starlight") }, { core: 0, engine: 0 }, "untouched plane 0");
+  assert.ok(iso.permLvl > 0 && iso.permLvl < 30,
+    "plane-only progress converts modestly: Lv" + iso.permLvl);
+  assert.ok(!("bogus" in iso.planeUpgrades) && !("gold" in iso.planeUpgrades) &&
+    !("ronin" in iso.planeUpgrades), "junk/removed planes dropped");
+  for (const v of Object.values(iso.planeUpgrades))
+    assert.equal(v.core, v.engine, "derived stage equal core/engine");
   // old save (pre-uifix2) migrates with defaults, nothing lost
   const old = S.SaveSys.sanitize({
     coins: 100000000, selectedSkin: "nova",
@@ -176,7 +175,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     coreSkin: "core-solar", unlockedCores: ["bogus"],
     thrusterSkin: "jet-void", unlockedThrusters: []
   });
-  assert.equal(junk.chaosEnh.splice, 20); assert.ok(!("anchor" in junk.chaosEnh), "anchor dropped");
+  assert.ok(junk.permLvl > 0 && junk.chaosEnh.splice <= 20, "junk converts clamped");
+  assert.ok(!("anchor" in junk.chaosEnh), "anchor dropped");
   assert.ok(!("coreSkin" in junk) && !("unlockedCores" in junk), "junk cosmetics dropped, no crash");
   const owned = S.SaveSys.sanitize({
     coins: 1, coreSkin: "core-eye", unlockedCores: ["core-pulse", "core-eye"],
@@ -184,8 +184,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     chaosEnh: { splice: 3, heat: 5, ghost: 1 }
   });
   assert.ok(!("coreSkin" in owned) && !("thrusterSkin" in owned), "owned cosmetics retired");
-  assert.deepEqual({ ...owned.chaosEnh }, { splice: 3, heat: 5, ghost: 1 },
-    "existing chaosEnh purchases preserved");
+  assert.ok(owned.permLvl > 0, "existing chaosEnh converts to perm Lv" + owned.permLvl);
   // splice gene save: valid kept, junk topped up, dupes removed
   const genes = S.SaveSys.sanitize({ spliceGenes: ["chain", "leech"] });
   assert.deepEqual([...genes.spliceGenes], ["chain", "leech"]);
@@ -215,9 +214,13 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     let expect = 0;
     for (let l = 0; l < 10; l++) expect += Math.round(1000 * Math.pow(1.65, l) / 10) * 10;
     assert.equal(ctx2.__s2.pendingAnchorRefund, expect, "anchor refund = cost curve sum");
-    assert.equal(ctx2.__s2.data.coins, 1000 + expect, "refund credited");
-    assert.deepEqual({ ...ctx2.__s2.data.chaosEnh }, { splice: 2, heat: 1, ghost: 0 },
-      "other levels preserved, anchor dropped");
+    // uifix15 merge refund stacks once on top (legacy spend
+    // above unified-level cost), anchor dropped, levels convert.
+    assert.ok(ctx2.__s2.pendingPermRefund > 0, "perm merge refund pending");
+    assert.equal(ctx2.__s2.data.coins,
+      1000 + expect + ctx2.__s2.pendingPermRefund, "refunds credited");
+    assert.ok(ctx2.__s2.data.permLvl > 0 && !("anchor" in ctx2.__s2.data.chaosEnh),
+      "converted to perm, anchor dropped");
     // reload same device: flag stops a second refund
     store2["neon_overdrive_online_save_v1"] = saveJson;
     const ctx2b = vm.createContext({ console, performance, setTimeout, Buffer,
@@ -225,7 +228,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     vm.runInContext(read("data.js") + "\n" + read("constellation.js") + "\n" +
       read("save.js") + "\n;globalThis.__s2b = SaveSys;", ctx2b);
     ctx2.__s2b = ctx2b.__s2b;
-    assert.ok(!ctx2.__s2b.pendingAnchorRefund, "no double refund");
+    assert.ok(!ctx2.__s2b.pendingAnchorRefund && !ctx2.__s2b.pendingPermRefund,
+      "no double refund");
     assert.equal(ctx2.__s2b.data.coins, 1000, "coins unchanged on reload");
   }
   // uifix5 cosmetic refund: one-time, full unlock sum, no farm
@@ -263,14 +267,14 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix14") && sw.includes("20261215-uifix14"),
+  assert.ok(html.includes("20261215-uifix15") && sw.includes("20261215-uifix15"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
   const totalB64 = assets.reduce((s, a) => s + a.length, 0);
   assert.ok(totalB64 < 90000, "AI assets light: " + totalB64 + " b64 chars");
   for (const needle of ["lobby-hero-canvas", "lobby-mode-seg",
-    "openSheet", "_renderUpgrades", "planeUpgLevels", "planeUpgCost",
+    "permLevel", "permVisualStage", "永久升級",
     "lineArtSVG", "renderPlayerShip"])
     assert.ok(lobby.includes(needle), "lobby has " + needle);
   // no core/thruster skin selection anywhere in client code
@@ -286,7 +290,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "upgrade cards stack on phones");
   // engine wiring: SP stats/mechanics + MP disabled note
   const engine = read("engine.js");
-  for (const needle of ["planeUpgLevels(d, skin.id)", "upgFx.dmgMult", "upgFx.speedMult",
+  for (const needle of ["permDerived(permLevel(d))", "upgFx.dmgMult", "upgFx.speedMult",
     "corePulse", "afterburner", "warpShockwave", "warpParryReset", "coreLvl", "engineLvl"])
     assert.ok(engine.includes(needle), "engine wired " + needle);
   // four slots gone from lobby front (uifix3)
@@ -295,8 +299,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes(".lobby-slot{"), "slot CSS removed");
   // ARMORY hosts the four cards + splice gene picker + subtotal
   const shop = read("ui-shop.js");
-  for (const needle of ["renderChaosArmoryCards", "buildSpliceGenePicker",
-    "CHAOS_ENH_DEFS", "chaosEnhCost", "spliceGenes", "系統",
+  for (const needle of ["perm-card", "buildSpliceGenePicker",
+    "permQuote", "permDerived", "spliceGenes", "永久升級",
     "lineArtSVG", "skin-line-pic"])
     assert.ok(shop.includes(needle), "armory has " + needle);
   // skin selection pics: minimalist line art, distinct shapes
@@ -361,8 +365,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     const est = 54 + 34 + 250 + 84 + 44 + 72 + 44 + 6 * 8;
     assert.ok(est < 800, "calmer lobby fits portrait: " + est);
   }
-  assert.ok(html.includes('.chaos-armory-card[data-chaos-enh="splice"]{grid-column:1/-1}'),
-    "splice card full width");
+  assert.ok(html.includes('.perm-card{grid-column:1/-1}'),
+    "perm card full width");
   assert.ok(html.includes(".splice-gene-grid{display:grid;grid-template-columns:repeat(4,1fr)"),
     "gene grid CSS");
   assert.ok(html.includes(".lobby-sheet .skin-bar{display:grid;grid-template-columns:repeat(3,1fr)"),
@@ -418,7 +422,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "trail longer at Lv10");
   assert.ok(D.engineTrailLen(16, 0, 5, 1.6) > D.engineTrailLen(16, 0, 5, 0),
     "trail longer when fast");
-  assert.ok(D.engineTrailLen(16, 5, 10, 99) < 16 * 6, "trail length capped");
+  assert.ok(D.engineTrailLen(16, 5, 10, 99) < 16 * 7, "trail length capped (uifix15 longer)");
   // Battle particle trail wiring + shedding.
   const engine = read("engine.js");
   for (const needle of ["NeonDecor.engineNozzles(player.skinId)", "_moveSpeedFrac",
@@ -725,6 +729,87 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   // gacha pools derive from six
   const gacha = read("gacha.js");
   assert.ok(gacha.includes("HULL_SKINS"), "gacha pool from roster");
+}
+
+
+// --- uifix15: one permanent upgrade, button deleted, nozzle
+// angles distinct + longer flames ---
+{
+  const pctx = vm.createContext({ console, window: {}, document: { addEventListener() {} } });
+  vm.runInContext(read("data.js") + "\n" + read("chaos.js") +
+    ";globalThis.__p = { PERM_MAX, permClamp, permCost, permCostToReach, permQuote, permDerived, permVisualStage, permConvertLegacy, planeUpgFx, chaosEnhEffects };", pctx);
+  const P = pctx.__p;
+  assert.equal(P.PERM_MAX, 100, "perm cap 100");
+  assert.equal(P.permCost(100), 0, "perm maxed cost 0");
+  assert.ok(P.permCost(50) > P.permCost(10), "perm cost rises");
+  const totalCost = P.permCostToReach(100);
+  assert.ok(totalCost > 4000000 && totalCost < 8000000, "perm total sane " + totalCost);
+  // Lv100 == old combined max exactly
+  const d100 = P.permDerived(100);
+  assert.deepEqual([d100.dmgLvl, d100.hpLvl, d100.speedLvl, d100.greedLvl,
+    d100.critLvl, d100.shieldLvl, d100.splice, d100.heat, d100.ghost,
+    d100.core, d100.engine], [15, 15, 8, 10, 12, 15, 20, 10, 10, 10, 10],
+    "Lv100 derived = old caps");
+  const fx100 = P.planeUpgFx(d100.core, d100.engine);
+  assert.ok(fx100.corePulse && fx100.afterburner && fx100.warpShockwave &&
+    fx100.warpParryReset, "Lv100 all threshold mechanics");
+  const fx50 = P.planeUpgFx(P.permDerived(50).core, P.permDerived(50).engine);
+  assert.ok(!fx50.corePulse && fx50.shieldRegenMult === 1.5 && !fx50.warpShockwave,
+    "Lv50 stage: regen+afterburner only");
+  assert.equal(P.permVisualStage(0), 0); assert.equal(P.permVisualStage(100), 10);
+  // migration: new / mid / maxed / user-like
+  assert.equal(P.permConvertLegacy({}).level, 0, "new player Lv0");
+  assert.equal(P.permConvertLegacy({}).refund, 0, "new player no refund");
+  const maxed = P.permConvertLegacy({ dmgLvl: 15, hpLvl: 15, speedLvl: 8,
+    greedLvl: 10, critLvl: 12, shieldLvl: 15,
+    chaosEnh: { splice: 20, heat: 10, ghost: 10 },
+    planeUpgrades: { manta: { core: 10, engine: 10 } } });
+  assert.equal(maxed.level, 100, "all-maxed converts to Lv100");
+  assert.ok(maxed.refund > 0, "maxed excess refunded " + maxed.refund);
+  const userLike = P.permConvertLegacy({ dmgLvl: 15, hpLvl: 15, speedLvl: 8,
+    greedLvl: 10, critLvl: 12, shieldLvl: 15,
+    chaosEnh: { splice: 10, heat: 4, ghost: 4 },
+    planeUpgrades: { manta: { core: 10, engine: 10 } } });
+  assert.ok(userLike.level >= 80, "armory+main maxed near cap: Lv" + userLike.level);
+  const mid = P.permConvertLegacy({ dmgLvl: 7, hpLvl: 7, speedLvl: 4,
+    greedLvl: 5, critLvl: 6, shieldLvl: 7,
+    chaosEnh: { splice: 10, heat: 5, ghost: 5 },
+    planeUpgrades: { vanguard: { core: 5, engine: 5 } } });
+  assert.ok(mid.level >= 45 && mid.level <= 55, "mid player ~Lv50: " + mid.level);
+  // quote x10 / shortfall
+  assert.equal(P.permQuote(0, 999999999, 10).count, 10, "quote x10");
+  assert.equal(P.permQuote(100, 999999999, 10).count, 0, "quote maxed");
+  assert.ok(P.permQuote(0, 0, 1).shortfall > 0, "quote shortfall");
+  // button deleted + one card + summary + MP leak check
+  const lobby = read("lobby.js"), shop = read("ui-shop.js"), html = read("index.html");
+  for (const banned of ["lobby-skin-btn", "飛機 · 升級", "openSheet", "_renderUpgrades"])
+    assert.ok(!lobby.includes(banned) && !html.includes(banned),
+      "plane upgrade button/sheet gone: " + banned);
+  assert.ok(lobby.includes("永久升級"), "carousel stats show perm level");
+  assert.ok(shop.includes("perm-card") && !shop.includes("火力強化"),
+    "one perm card, eight tracks merged");
+  assert.ok(shop.includes("Lv ${lv}/100") || shop.includes("Lv.${lvl}/${PERM_MAX}"),
+    "summary/card Lv x/100");
+  for (const f of ["multiplayer.js", "server/sim.js", "server/src/index.js"])
+    assert.ok(!read(f).includes("permLvl"), "MP never reads permLvl: " + f);
+  assert.ok(read("save.js").includes("neon_perm_merge_refund_v1"),
+    "merge refund flag outside save");
+  // nozzle angles distinct + longer flames/trail vs uifix13
+  const dctx = vm.createContext({ console, performance, setTimeout, Buffer,
+    window: {}, document: { createElement: () => ({ style: {} }),
+    head: { appendChild() {} } } });
+  vm.runInContext(read("decor.js") + "\n;globalThis.__d = window.NeonDecor;", dctx);
+  const D = dctx.__d;
+  const ids = ["vanguard", "phantom", "nova", "manta", "starlight", "void"];
+  const splays = ids.map(id => D.engineNozzles(id)[1].splay);
+  assert.equal(new Set(splays).size, 6, "6 distinct nozzle angles: " + splays);
+  assert.ok(Math.max(...splays.map(Math.abs)) >= 0.35, "angles pronounced");
+  for (const id of ids) assert.equal(D.engineNozzles(id).length, 2, id + " two nozzles");
+  // trail longer than uifix13 formula at same stage/level/speed
+  const oldLen = 16 * (1.35 + 2 * 0.08 + 5 * 0.17) * (0.72 + 0.38);
+  assert.ok(D.engineTrailLen(16, 2, 5, 1) > oldLen * 1.25,
+    "trail longer: " + D.engineTrailLen(16, 2, 5, 1) + " vs old " + oldLen);
+  assert.ok(read("decor.js").includes("1.45 + stage"), "flame base length raised");
 }
 
 console.log("lobby-test: all assertions passed");

@@ -7,7 +7,7 @@ const I18N = {
     select_hull: "選擇機體 (HULL):",
     mode_classic: "經典波次 + 大Boss",
     mode_classic_d: "每 5 波必出首領，考驗你嘅走位同火力",
-    lbl_armory: "永久強化 (ARMORY):", btn_deploy: "投放作戰單元", deploy_hint: "▶ 對戰已開始 — 按 DEPLOY 出擊！", btn_ad_500: "領取 +500 ₵",
+    lbl_armory: "永久升級:", btn_deploy: "投放作戰單元", deploy_hint: "▶ 對戰已開始 — 按 DEPLOY 出擊！", btn_ad_500: "領取 +500 ₵",
     hud_hull: "HP", hud_shield: "SHD", hud_lvl: "LV", hud_wave: "WAVE", hud_score: "SCORE", hud_pause: "{{icon:pause}} 暫停",
     diy_title: "{{icon:layers}} 賽博 DIY 工坊", diy_sub: "戰前自訂戰鬥按鍵佈局（彈幕跟隨機體固定身份）",
     set_title: "系統設置", set_sub: "調整音效、畫質與兌換優惠碼",
@@ -44,7 +44,7 @@ const I18N = {
     help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；揀自己戰機入局，房主揀 AI 數量同模式，全員撳 Ready 準備好先可以開始。斷線會保留席位 60 秒俾你重連。再來一場要先返大廳重新全員準備。",
     help_bullet: "{{icon:plane}} <strong>固定彈幕身份：</strong>每架機嘅彈幕形狀、顏色、軌跡同大小固定跟機，唔可以自選；機體介紹同聯機揀機處會顯示形狀＋軌跡＋定位。判定大小統一。",
     help_cancel: "◎ <strong>彈幕相殺：</strong>敵我子彈相撞會互相抵消，威力高嘅一邊可以穿過去但傷害會減弱；穿透彈相殺後仲會額外消耗一層穿透。同隊子彈唔會相殺。",
-    help_growth: "{{icon:core}} <strong>成長：</strong>主選單左右捲動飛機揀機體（六隻：先鋒/幻影/新星/魔鬼魚/星輝/虛空，定位唔同、強度拉近）；每隻機有自己嘅核心同引擎升級（Lv0–10，顏色跟機體，增加數值同機制）；ARMORY 永久強化同改裝/HEAT/GHOST 系統強化有上限（改裝 Lv20），可以 ×1 或 ×10 一次買多級；改裝喺 ARMORY 預先揀最多 5 個，戰鬥自動生效；抽獎抽到重複機體升命座 C1–C6。",
+    help_growth: "{{icon:core}} <strong>成長：</strong>主選單左右捲動飛機揀機體（六隻：先鋒/幻影/新星/魔鬼魚/星輝/虛空）；所有永久強化合併成一個「永久升級」Lv0–100，一級同時升核心、引擎、火力、裝甲、財富、暴擊、護盾、幽靈艦隊、狂熱引擎同改裝威力，可以 ×1 或 ×10 買，階段解鎖核心脈衝等機制；改裝喺永久升級面板預先揀最多 5 個，戰鬥自動生效；抽獎重複機體升命座 C1–C6。",
     help_pick3: "<strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加：多重射擊、穿透、彈射、環繞刃、無人機、閃電、飛彈、吸血等，戰鬥效果即刻睇到。開「自動選擇」就唔彈介面、系統幫你揀；AFK 時亦會自動揀。",
     help_afk: "◐ <strong>AFK 託管：</strong>撳 AUTO 俾戰機自動移動、瞄準、開火（聯機 AFK 仲會自動用技能）；離線收益最多累積 12 小時，返主選單領取。房主可以整局禁用 AFK。",
     help_ach: "<strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領；成就頁會顯示獎勵同已入帳狀態。",
@@ -148,7 +148,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     select_hull: "SELECT HULL:",
     mode_classic: "CLASSIC WAVES + BOSS",
     mode_classic_d: "Boss every 5 waves — survive the neon swarm",
-    lbl_armory: "PERMANENT ARMORY:", btn_deploy: "DEPLOY", deploy_hint: "▶ Match started — press DEPLOY to enter battle!", btn_ad_500: "CLAIM +500 ₵",
+    lbl_armory: "PERMANENT UPGRADE:", btn_deploy: "DEPLOY", deploy_hint: "▶ Match started — press DEPLOY to enter battle!", btn_ad_500: "CLAIM +500 ₵",
     hud_hull: "HP", hud_shield: "SHD", hud_lvl: "LV", hud_wave: "WAVE", hud_score: "SCORE", hud_pause: "{{icon:pause}} PAUSE",
     diy_title: "{{icon:layers}} CYBER DIY WORKSHOP", diy_sub: "Pre-battle button layout only (bullets follow fixed hull identity)",
     set_title: "SETTINGS", set_sub: "Audio, graphics & promo code",
@@ -185,7 +185,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; bring your own hull, host picks AI count and mode, and everyone must press Ready before the host can start. Disconnects hold your seat 60s. Rematches return to the lobby for a fresh ready-up.",
     help_bullet: "{{icon:plane}} <strong>Fixed bullet identity:</strong> Each hull has a fixed bullet shape, color, trajectory and size — not customizable. Hull info and the lobby plane picker show shape + trajectory + role. Hitboxes are unified.",
     help_cancel: "◎ <strong>Bullet cancel:</strong> Opposing bullets cancel each other out; the stronger one survives with reduced damage, and piercing rounds also spend a pierce layer. Same-team bullets never cancel.",
-    help_growth: "{{icon:core}} <strong>Growth:</strong> Swipe the plane strip in the menu to pick a hull (six planes: Vanguard/Phantom/Nova/Manta/Starlight/Void, distinct roles, comparable power); Each plane has its own Core + Engine upgrades (Lv0-10, colour follows the plane, stats + mechanics). ARMORY permanent + MOD/HEAT/GHOST system upgrades have caps (mods Lv20) and can be bought ×1 or ×10. Pre-pick up to 5 mods in ARMORY; they apply automatically in battle. Duplicate gacha hulls raise constellation C1–C6.",
+    help_growth: "{{icon:core}} <strong>Growth:</strong> Swipe the plane strip to pick a hull (six planes). All permanent upgrades merged into ONE Permanent Upgrade Lv0-100: each level raises core, engine, firepower, armor, wealth, crit, shield, Ghost Fleet, Heat Engine and mod potency together (buy x1/x10; stages unlock Core Pulse etc.). Pre-pick up to 5 mods in the Permanent Upgrade panel; they apply automatically in battle. Duplicate gacha hulls raise constellation C1-C6.",
     help_pick3: "<strong>Pick 1 of 3:</strong> On level-up choose a skill card. They stack: multishot, pierce, ricochet, orbitals, drones, tesla, missiles, leech and more — effects show in battle at once. Turn on AUTO-PICK to skip the screen; AFK also auto-picks.",
     help_afk: "◐ <strong>AFK:</strong> Tap AUTO and your hull moves, aims and fires by itself (online AFK also uses skills). Offline rewards cap at 12 hours; claim in the menu. Hosts can disable AFK for a whole match.",
     help_ach: "<strong>Achievements:</strong> Coin rewards are paid automatically on unlock — no manual claim. The achievements page shows reward and paid status.",
@@ -340,7 +340,11 @@ function planeUpgLevels(saveData, skinId) {
 // Capped stats + threshold mechanics. Multiplicative with
 // constellation/ARMORY/chaos, each contribution small.
 function planeUpgFx(core, engine) {
-  const c = planeUpgClamp(core), e = planeUpgClamp(engine);
+  // uifix15: fractional levels allowed (unified permanent level
+  // scales core/engine continuously); thresholds compare as-is.
+  const cf = Number(core), ef = Number(engine);
+  const c = Number.isFinite(cf) ? Math.max(0, Math.min(PLANE_UPG_MAX, cf)) : 0;
+  const e = Number.isFinite(ef) ? Math.max(0, Math.min(PLANE_UPG_MAX, ef)) : 0;
   return {
     core: c, engine: e,
     dmgMult: 1 + 0.02 * c,            // +20% cap
@@ -383,6 +387,152 @@ function planeUpgDescribe(track, lvl, en) {
     cur: l === 0 ? (en ? "Base core/engine" : "基礎核心/引擎") : at(l),
     next: l >= PLANE_UPG_MAX ? (en ? "MAX" : "已滿級") : at(l + 1)
   };
+}
+
+// ============================================================
+// uifix15: ONE permanent upgrade （永久升級） Lv0-100.
+// Merges per-plane core+engine, the 6 ARMORY tracks
+// （火力/裝甲/引擎/財富/暴擊/護盾）, 幽靈艦隊， 狂熱引擎 and
+// 改裝 potency. One level raises ALL of them together: each
+// legacy component scales linearly with U/100 of its old cap,
+// so Lv100 == old combined max power exactly (no 10x, no nerf)
+// and threshold mechanics unlock at the equivalent stages
+// (core/engine Lv3/6/10 -> U30/60/100; ghost frags U30/60/90).
+// 改裝 pre-pick (5 mods) stays a selection, not a track.
+// SP only, as all merged systems were; MP never reads permLvl.
+// ============================================================
+const PERM_MAX = 100;
+const PERM_ARMORY_MAX = { dmgLvl: 15, hpLvl: 15, speedLvl: 8,
+  greedLvl: 10, critLvl: 12, shieldLvl: 15 };
+function permClamp(v) {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(PERM_MAX, n)) : 0;
+}
+function permLevel(saveData) {
+  return permClamp(saveData && saveData.permLvl);
+}
+// Cost lvl -> lvl+1; total Lv0->100 ~= 5.64M coins (old combined
+// max spend with one main plane was ~= 9.58M; migration refunds
+// the difference, see permConvertLegacy).
+function permCost(lvl) {
+  const l = permClamp(lvl);
+  if (l >= PERM_MAX) return 0;
+  return Math.round(1000 * Math.pow(1.06, l) / 10) * 10;
+}
+function permCostToReach(lvl) {
+  let s = 0;
+  for (let l = 0; l < permClamp(lvl); l++) s += permCost(l);
+  return s;
+}
+function permQuote(lvl, coins, want = 10, infinite = false) {
+  lvl = permClamp(lvl);
+  const room = Math.min(Math.max(0, Math.floor(want) || 0), PERM_MAX - lvl);
+  let count = 0, total = 0;
+  while (count < room) {
+    const c = permCost(lvl + count);
+    if (!infinite && total + c > coins) break;
+    total += c; count++;
+  }
+  const shortfall = count < room ? permCost(lvl + count) - (coins - total) : 0;
+  return { count, total, room, maxed: lvl >= PERM_MAX,
+    shortfall: Math.max(0, shortfall) };
+}
+// Legacy-equivalent component levels at unified level U
+// (fractional; effects formulas consume them directly).
+function permDerived(u) {
+  const f = permClamp(u) / PERM_MAX;
+  return {
+    f,
+    dmgLvl: PERM_ARMORY_MAX.dmgLvl * f,
+    hpLvl: PERM_ARMORY_MAX.hpLvl * f,
+    speedLvl: PERM_ARMORY_MAX.speedLvl * f,
+    greedLvl: PERM_ARMORY_MAX.greedLvl * f,
+    critLvl: PERM_ARMORY_MAX.critLvl * f,
+    shieldLvl: PERM_ARMORY_MAX.shieldLvl * f,
+    splice: 20 * f, heat: 10 * f, ghost: 10 * f,
+    core: 10 * f, engine: 10 * f
+  };
+}
+// Visual core/engine stage 0-10 for decor rendering.
+function permVisualStage(u) { return Math.round(permClamp(u) / 10); }
+// Stage unlocks (threshold mechanics, preserved from merged
+// systems): returns zh/en labels unlocked at or below U.
+function permStageUnlocks(u, en) {
+  const U = permClamp(u);
+  const stages = [
+    [30, "護盾回復 x1.5 · 後燃尾焰 · 幽靈碎片 +1",
+      "Shield regen x1.5 · afterburner · ghost frag +1"],
+    [60, "NOVA 冷卻 -15%/範圍 +15% · WARP 衝擊波 · 幽靈碎片 +2",
+      "NOVA CD -15%/radius +15% · warp shockwave · ghost frag +2"],
+    [90, "幽靈碎片 +3", "Ghost frag +3"],
+    [100, "核心脈衝範圍傷害 · WARP 重置格擋 + 守護",
+      "Core Pulse AoE · warp resets parry + guard"]
+  ];
+  return stages.filter(s => U >= s[0]).map(s => en ? s[2] : s[1]);
+}
+function permNextStage(u, en) {
+  const U = permClamp(u);
+  const stages = [[30, "Lv30"], [60, "Lv60"], [90, "Lv90"], [100, "Lv100"]];
+  const nx = stages.find(s => U < s[0]);
+  if (!nx) return en ? "All stages unlocked" : "全部階段已解鎖";
+  const labels = permStageUnlocks(nx[0], en);
+  return (en ? "Next stage " : "下一階段 ") + nx[1] + ": " +
+    labels[labels.length - 1];
+}
+// ---- migration from pre-uifix15 saves ----
+// Conversion: weighted progress fraction — ARMORY 50%,
+// chaos systems （改裝/狂熱/幽靈） 30%, best plane core+engine
+// 20% (the power the player actually fielded with their main;
+// other planes' core/engine spend is refunded via spend diff).
+// All-maxed -> Lv100; armory-maxed + main maxed + systems half
+// -> ~Lv85. Refund = old total spend - new cost to reach the
+// converted level (never negative, capped), paid once in
+// save.js load() behind a flag outside the save.
+function _permLegacyChaosCost(id, lvl) {
+  const max = id === "splice" ? 20 : 10;
+  const l = Math.max(0, Math.min(max, Math.floor(Number(lvl)) || 0));
+  let s = 0;
+  for (let i = 0; i < l; i++)
+    s += i < 10 ? Math.round(1000 * Math.pow(1.65, i) / 10) * 10
+      : Math.round(1000 * Math.pow(1.65, 10) * Math.pow(1.35, i - 10) / 10) * 10;
+  return s;
+}
+function permConvertLegacy(parsed) {
+  const p = (parsed && typeof parsed === "object") ? parsed : {};
+  const lvlOf = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+  let armSum = 0, armMax = 0, spend = 0;
+  for (const [key, max] of Object.entries(PERM_ARMORY_MAX)) {
+    const l = lvlOf(p[key], max);
+    armSum += l; armMax += max;
+    const base = { dmgLvl: 100, hpLvl: 120, speedLvl: 90,
+      greedLvl: 150, critLvl: 130, shieldLvl: 110 }[key];
+    for (let i = 0; i < l; i++) spend += Math.round(base * Math.pow(1.55, i));
+  }
+  const enh = (p.chaosEnh && typeof p.chaosEnh === "object") ? p.chaosEnh : {};
+  const splice = lvlOf(enh.splice, 20), heat = lvlOf(enh.heat, 10),
+    ghost = lvlOf(enh.ghost, 10);
+  const chaosFrac = (splice / 20 + heat / 10 + ghost / 10) / 3;
+  spend += _permLegacyChaosCost("splice", splice) +
+    _permLegacyChaosCost("heat", heat) + _permLegacyChaosCost("ghost", ghost);
+  let bestPlane = 0;
+  const upg = (p.planeUpgrades && typeof p.planeUpgrades === "object")
+    ? p.planeUpgrades : {};
+  const validPlaneIds = (typeof HULL_SKINS !== "undefined")
+    ? HULL_SKINS.map(s => s.id) : null;
+  for (const [pid, v] of Object.entries(upg)) {
+    if (validPlaneIds && !validPlaneIds.includes(pid)) continue;
+    if (!v || typeof v !== "object") continue;
+    const core = lvlOf(v.core, 10), engine = lvlOf(v.engine, 10);
+    bestPlane = Math.max(bestPlane, (core + engine) / 20);
+    for (let i = 0; i < core; i++) spend += planeUpgCost(i);
+    for (let i = 0; i < engine; i++) spend += planeUpgCost(i);
+  }
+  const frac = 0.5 * (armMax ? armSum / armMax : 0) +
+    0.3 * chaosFrac + 0.2 * bestPlane;
+  const level = permClamp(Math.round(frac * PERM_MAX));
+  const refund = Math.min(20000000,
+    Math.max(0, spend - permCostToReach(level)));
+  return { level, refund, spend, frac };
 }
 
 const DEFAULT_SKIN = "vanguard";

@@ -113,28 +113,34 @@ function initRun() {
   const fx = typeof ConstellationSys !== "undefined" ? ConstellationSys.effects(skin.id, consLvl)
     : { dmgMult:1, speedMult:1, hpBonus:0, shieldBonus:0, critAdd:0, critMultAdd:0, fireDelayMult:1,
         pierceAdd:0, ricochetAdd:0, magnetAdd:0, droneAdd:0, novaCdMult:1, warpCdMult:1 };
-  // uifix5 per-plane core/engine upgrades (SP only — MP builds
-  // its own players server-side and never reads these levels).
-  const upg = (typeof planeUpgLevels === "function")
-    ? planeUpgLevels(d, skin.id) : { core: 0, engine: 0 };
-  const upgFx = (typeof planeUpgFx === "function")
-    ? planeUpgFx(upg.core, upg.engine) : planeUpgFx(0, 0);
+  // uifix15 unified permanent upgrade (SP only — MP builds its
+  // own players server-side and never reads permLvl). Legacy
+  // component levels derive fractionally from permLvl.
+  const perm = (typeof permDerived === "function")
+    ? permDerived(permLevel(d))
+    : { dmgLvl: d.dmgLvl || 0, hpLvl: d.hpLvl || 0, speedLvl: d.speedLvl || 0,
+        greedLvl: d.greedLvl || 0, critLvl: d.critLvl || 0,
+        shieldLvl: d.shieldLvl || 0, core: 0, engine: 0 };
+  const upg = { core: perm.core, engine: perm.engine };
+  const upgFx = planeUpgFx(upg.core, upg.engine);
+  const permStage = (typeof permVisualStage === "function")
+    ? permVisualStage(permLevel(d)) : 0;
   fx.shieldRegenMult = (fx.shieldRegenMult || 1) * upgFx.shieldRegenMult;
   fx.novaCdMult = (fx.novaCdMult || 1) * upgFx.novaCdMult;
   fx.novaRadiusMult = (fx.novaRadiusMult || 1) * upgFx.novaRadiusMult;
   player = {
     x: MAP_SIZE / 2, y: MAP_SIZE / 2, r: 16, angle: -Math.PI / 2, lastDirX: 0, lastDirY: -1,
     skinColor: planePalette(skin.id).primary, skinId: skin.id, consLvl, fx,
-    coreLvl: upg.core, engineLvl: upg.engine, upgFx,
+    coreLvl: permStage, engineLvl: permStage, upgFx, perm,
     corePulseTick: 0, engineTrailTick: 0, _moveSpeedFrac: 0, _trailTick: 0,
-    maxHp: 100 + (d.hpLvl || 0) * 25 + fx.hpBonus,
-    hp: 100 + (d.hpLvl || 0) * 25 + fx.hpBonus,
-    maxShield: (d.shieldLvl || 0) * 20 + fx.shieldBonus + upgFx.shieldBonus,
-    shield: (d.shieldLvl || 0) * 20 + fx.shieldBonus + upgFx.shieldBonus,
+    maxHp: 100 + perm.hpLvl * 25 + fx.hpBonus,
+    hp: 100 + perm.hpLvl * 25 + fx.hpBonus,
+    maxShield: perm.shieldLvl * 20 + fx.shieldBonus + upgFx.shieldBonus,
+    shield: perm.shieldLvl * 20 + fx.shieldBonus + upgFx.shieldBonus,
     shieldRegenTick: 0,
-    speed: 4.3 * (1 + (d.speedLvl || 0) * 0.08 + skin.spdBonus) * fx.speedMult * upgFx.speedMult,
-    dmg: 22 * (1 + (d.dmgLvl || 0) * 0.15 + skin.dmgBonus) * fx.dmgMult * upgFx.dmgMult,
-    critChance: Math.min(0.85, 0.05 + (d.critLvl || 0) * 0.05 + fx.critAdd + upgFx.critAdd), critMult: 2.2 + fx.critMultAdd,
+    speed: 4.3 * (1 + perm.speedLvl * 0.08 + skin.spdBonus) * fx.speedMult * upgFx.speedMult,
+    dmg: 22 * (1 + perm.dmgLvl * 0.15 + skin.dmgBonus) * fx.dmgMult * upgFx.dmgMult,
+    critChance: Math.min(0.85, 0.05 + perm.critLvl * 0.05 + fx.critAdd + upgFx.critAdd), critMult: 2.2 + fx.critMultAdd,
     fireDelay: Math.max(6, 21 * fx.fireDelayMult * upgFx.fireDelayMult), fireTick: 0, shotCount: 0,
     multishot: 1, pierce: 1 + fx.pierceAdd, ricochet: fx.ricochetAdd, orbitals: 0, orbitalAngle: 0,
     teslaLvl: 0, missileLvl: 0, missileTick: 0, empLvl: 0, empTick: 0,
@@ -711,7 +717,7 @@ function handleEnemyDeath(e, index) {
     }
   }
 
-  const greedMult = 1 + (SaveSys.data.greedLvl || 0) * 0.2;
+  const greedMult = 1 + permDerived(permLevel(SaveSys.data)).greedLvl * 0.2;
   const coinDrop = Math.max(1, Math.round((e.type === "BOSS" ? 45 : e.elite ? 18 : 3) * greedMult * (player.fx?.coinMult || 1)));
 
   const gx = clampToMap(e.x, 8);
@@ -1037,7 +1043,7 @@ function eventStepSP() {
   } else if (ev.type === "chest") {
     if (Math.hypot(player.x - ev.x, player.y - ev.y) < 58) {
       player.hp = Math.min(player.maxHp, player.hp + 40);
-      const greedMult = 1 + (SaveSys.data.greedLvl || 0) * 0.2;
+      const greedMult = 1 + permDerived(permLevel(SaveSys.data)).greedLvl * 0.2;
       for (let i = 0; i < 5; i++) {
         gems.push({ x: clampToMap(ev.x + (Math.random() - 0.5) * 90, 8),
                     y: clampToMap(ev.y + (Math.random() - 0.5) * 90, 8),
@@ -1123,7 +1129,9 @@ function stepSimulation() {
         particles.push({
           x: player.x + ca * nz.x * player.r - sa * nz.y * player.r * 0.86,
           y: player.y + sa * nz.x * player.r + ca * nz.y * player.r * 0.86,
-          vx: -ca * 0.5, vy: -sa * 0.5,
+          // uifix15: particles stream along each nozzle angle.
+          vx: -(ca - sa * (nz.splay || 0)) * 0.5,
+          vy: -(sa + ca * (nz.splay || 0)) * 0.5,
           life: 1, decay: 0.05 - eLvl * 0.0016,
           color: col, size: 1.8 + eLvl * 0.22, trail: true
         });

@@ -42,6 +42,13 @@ document.addEventListener("neon-ready", () => {
         : "機隊精簡至六隻，移除機體退款 +₵") + rosterRefund, "gold");
       SaveSys.pendingRosterRefund = 0;
     }
+    const permRefund = Math.floor(Number(SaveSys.pendingPermRefund) || 0);
+    if (permRefund > 0 && typeof NeonUI !== "undefined") {
+      NeonUI.toast((SaveSys.data.lang === "en"
+        ? "Permanent upgrades merged into one — refund +₵"
+        : "永久升級合併成一個，退款 +₵") + permRefund, "gold");
+      SaveSys.pendingPermRefund = 0;
+    }
     const cosmeticRefund = Math.floor(Number(SaveSys.pendingCosmeticRefund) || 0);
     if (cosmeticRefund > 0 && typeof NeonUI !== "undefined") {
       NeonUI.toast((SaveSys.data.lang === "en"

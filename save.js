@@ -25,7 +25,9 @@ const SaveSys = {
     // Mods pre-picked on the start screen (internal field name).
     spliceGenes: ["split", "pierce"],
     // uifix5: per-plane core/engine levels (no separate skins).
-    planeUpgrades: {}
+    planeUpgrades: {},
+    // uifix15: ONE permanent upgrade Lv0-100 (merged tracks).
+    permLvl: 0
   },
 
   // Validate/clamp every field before it touches this.data, so a
@@ -187,6 +189,33 @@ const SaveSys = {
       const core = lvl(v.core, 10), engine = lvl(v.engine, 10);
       if (core > 0 || engine > 0) out.planeUpgrades[id] = { core, engine };
     });
+    // uifix15: unified permanent upgrade. New saves carry
+    // permLvl; pre-uifix15 saves convert from legacy tracks
+    // (weighted progress, permConvertLegacy in data.js).
+    // Legacy fields are then re-derived (rounded) from permLvl
+    // so old Build Codes / readers stay consistent; gameplay
+    // reads fractional permDerived() values directly.
+    if (Number.isFinite(Number(parsed.permLvl)) &&
+        parsed.permLvl !== undefined && parsed.permLvl !== null) {
+      out.permLvl = permClamp(parsed.permLvl);
+    } else if (typeof permConvertLegacy === "function") {
+      out.permLvl = permConvertLegacy(parsed).level;
+    } else out.permLvl = 0;
+    {
+      const der = permDerived(out.permLvl);
+      out.dmgLvl = Math.round(der.dmgLvl); out.hpLvl = Math.round(der.hpLvl);
+      out.speedLvl = Math.round(der.speedLvl);
+      out.greedLvl = Math.round(der.greedLvl);
+      out.critLvl = Math.round(der.critLvl);
+      out.shieldLvl = Math.round(der.shieldLvl);
+      out.chaosEnh = { splice: Math.round(der.splice),
+        heat: Math.round(der.heat), ghost: Math.round(der.ghost) };
+      const stage = permVisualStage(out.permLvl);
+      out.planeUpgrades = {};
+      if (stage > 0) validIds.forEach(id => {
+        out.planeUpgrades[id] = { core: stage, engine: stage };
+      });
+    }
     // Selected plane must actually be unlocked (import exploit).
     if (!out.unlockedSkins.includes(out.selectedSkin)) out.selectedSkin = DEFAULT_SKIN;
     return out;
@@ -261,6 +290,24 @@ const SaveSys = {
           }
         } catch (e) {}
 
+        // One-time uifix15 permanent-upgrade merge: refund old
+        // spend above the new cost to reach the converted level.
+        // Flag outside save: re-import cannot farm it.
+        try {
+          if (!localStorage.getItem("neon_perm_merge_refund_v1")) {
+            let refund = 0;
+            if ((parsed.permLvl === undefined || parsed.permLvl === null) &&
+                typeof permConvertLegacy === "function") {
+              refund = permConvertLegacy(parsed).refund;
+            }
+            localStorage.setItem("neon_perm_merge_refund_v1", "1");
+            if (refund > 0) {
+              this.data.coins = Math.min(999999999, this.data.coins + refund);
+              this.pendingPermRefund = refund;
+              this.save();
+            }
+          }
+        } catch (e) {}
         // One-time refund for removed planes (uifix12 roster
         // 12 -> 6): unlock cost + constellation compensation +
         // full core/engine upgrade spend, from the RAW parsed
