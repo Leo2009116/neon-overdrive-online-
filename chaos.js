@@ -102,6 +102,28 @@ function chaosHeatHudLines(o) {
     bits.push((en ? "BST" : "加速") + o.boostSec.toFixed(1) + "s");
   return bits.length ? [line1, bits.join("·")] : [line1];
 }
+// uifix27: heat charge/release FX spec (pure, tested). Counts
+// scale with tier (+ stacks on release) and shed with VFX tier
+// so low quality never floods particles.
+function chaosHeatFxSpec(tier, stacks, vfxTier) {
+  const t = Math.max(0, Math.min(4, Math.floor(tier || 0)));
+  const shed = [1, 0.7, 0.45, 0.25][vfxTier || 0] || 1;
+  const st = Math.max(0, Math.floor(stacks || 0));
+  return {
+    chargePerKill: Math.max(1, Math.round((2 + 2 * t) * shed)),
+    ambientEvery: t ? Math.max(3, 11 - 2 * t) : 0,
+    ambientCount: t >= 4 ? 2 : 1,
+    burst: Math.max(2, Math.round((10 + 6 * t + Math.min(20, st)) * shed)),
+    ringR: 110 + 35 * t + Math.min(60, st * 2),
+    auraAlpha: 0.10 + 0.07 * t,
+    cap: Math.max(6, Math.round(42 * shed))
+  };
+}
+function chaosHeatButtonState(heat) {
+  const h = Math.max(0, Math.min(100, Number(heat) || 0));
+  const tier = chaosHeatTier(h);
+  return { pct: h, tier, ready: tier >= 1 };
+}
 function chaosBoostSpec(heat, enh) {
   const tier = chaosHeatTier(heat);
   if (tier < 1) return null;
@@ -323,6 +345,7 @@ const NeonChaos = {
   mode: "classic", // classic | daily | coop | mirror | build
   seed: 0, rng: Math.random,
   heat: 0, lastKillTick: -9999, tick: 0, boostCd: 0, boostTick: 0, boostSpeedMult: 1, boostFireMult: 1, boostStacks: 0,
+  heatFx: [], _heatFlash: 0, _boostFxTier: 0, _boostFxTicks: 1,
   fusions: [], devil: {}, // devil flags: greed/glass
   stolen: null, // {kind, untilTick, fireTick}
   event: null, nextEventTick: 2700, eventSeq: 0,
@@ -386,6 +409,7 @@ const NeonChaos = {
     this.runGen++; // stale endMode timeouts from prior runs die here
     this._timerWarned = 0;
     this.heat = 0; this.lastKillTick = -9999; this.tick = 0; this.boostCd = 0; this.boostTick = 0; this.boostSpeedMult = 1; this.boostFireMult = 1; this.boostStacks = 0;
+    this.heatFx = []; this._heatFlash = 0; this._boostFxTier = 0;
     this.fusions = []; this.devil = {}; this.stolen = null;
     this.event = null; this.nextEventTick = 2700; this.eventSeq = 0;
     this.gamble = null; this.nextGambleTick = 3600;
@@ -425,16 +449,52 @@ const NeonChaos = {
   },
 
   // ----- heat / boost (uifix11) -----
+  // uifix27: heat FX + button wear the equipped plane's palette.
+  planePal() {
+    const id = (typeof player !== "undefined" && player && player.skinId) ||
+      (typeof SaveSys !== "undefined" && SaveSys.data && SaveSys.data.selectedSkin) ||
+      "vanguard";
+    if (typeof planePalette === "function") return planePalette(id);
+    return { primary: "#00f3ff", light: "#a5fbff", deep: "#013a40", faint: "rgba(0,243,255,.13)" };
+  },
+  vfxTier() {
+    return (typeof window !== "undefined" && window.__neonVfxTier) || 0;
+  },
+  spawnChargeFx(count) {
+    if (typeof player === "undefined" || !player) return;
+    const spec = chaosHeatFxSpec(chaosHeatTier(this.heat), this.boostStacks, this.vfxTier());
+    const pal = this.planePal();
+    for (let i = 0; i < count; i++) {
+      if (this.heatFx.length >= spec.cap) this.heatFx.shift();
+      this.heatFx.push({
+        ang: Math.random() * Math.PI * 2,
+        dist: 64 + Math.random() * 56,
+        spd: 2.2 + Math.random() * 2 + chaosHeatTier(this.heat) * 0.5,
+        color: i % 3 === 2 ? pal.light : pal.primary,
+        size: 1.8 + Math.random() * 2.2
+      });
+    }
+  },
   addHeat(n) {
     // uifix24: base heat charge +50%, plus +4%/boost stack.
     if (n > 0) n *= CHAOS_HEAT_GAIN_BASE * this.stackMods().heatGainMult *
       this.enh().heatGainMult;
     if (this.boostCd > 0) n *= 0.5; // post-boost heat-gain penalty
     const before = chaosHeatTier(this.heat);
+    const prevHeat = this.heat;
     this.heat = Math.max(0, Math.min(100, this.heat + n));
     const after = chaosHeatTier(this.heat);
+    // uifix27: charging streamers converge into the core,
+    // plane-coloured, denser at higher tier.
+    if (this.heat > prevHeat && typeof player !== "undefined" && player)
+      this.spawnChargeFx(chaosHeatFxSpec(after, this.boostStacks, this.vfxTier()).chargePerKill);
     if (after > before && player) {
-      addFloatText(player.x, player.y - 56, "HEAT T" + after, "#ff8a00");
+      const pal = this.planePal();
+      addFloatText(player.x, player.y - 56, "HEAT T" + after, pal.light);
+      if (typeof shockwaves !== "undefined")
+        shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 70 + 25 * after, color: pal.primary, alpha: 0.9 });
+      this._heatFlash = 16;
+      this.spawnChargeFx(6 + 3 * after);
       AudioSys.playPowerup();
     }
   },
@@ -451,14 +511,24 @@ const NeonChaos = {
     this.boostSpeedMult = spec.speedMult;
     this.boostFireMult = spec.fireMult;
     this.boostCd = 300; // 5s halved heat gain after boost
+    // uifix27: release FX in plane colour, scaling with the
+    // tier consumed + stack count.
+    const pal = this.planePal();
+    const fx = chaosHeatFxSpec(spec.tier, this.boostStacks, this.vfxTier());
+    this._boostFxTier = spec.tier;
+    this._boostFxTicks = Math.max(1, spec.ticks);
     addFloatText(player.x, player.y - 60,
       (this.isEn() ? "BOOST +" : "狂熱加速 +") +
-        Math.round((spec.speedMult - 1) * 100) + "%", "#ff8a00");
+        Math.round((spec.speedMult - 1) * 100) + "%", pal.light);
     addFloatText(player.x, player.y - 82,
-      (this.isEn() ? "STACK x" : "狂熱疊加 x") + this.boostStacks, "#ffcf4d");
-    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 150, color: "#ff8a00", alpha: 0.9 });
-    if (typeof addParticles === "function")
-      addParticles(player.x, player.y, "#ff8a00", 16);
+      (this.isEn() ? "STACK x" : "狂熱疊加 x") + this.boostStacks, pal.primary);
+    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: fx.ringR, color: pal.primary, alpha: 0.95 });
+    shockwaves.push({ x: player.x, y: player.y, r: 6, maxR: Math.round(fx.ringR * 0.65), color: pal.light, alpha: 0.8 });
+    if (typeof addParticles === "function") {
+      addParticles(player.x, player.y, pal.primary, fx.burst);
+      addParticles(player.x, player.y, pal.light, Math.ceil(fx.burst / 2));
+    }
+    this._heatFlash = 20;
     AudioSys.playPowerup();
     this.updateHud(true);
     return true;
@@ -990,6 +1060,16 @@ const NeonChaos = {
     this.tick++;
     if (this.boostCd > 0) this.boostCd--;
     if (this.boostTick > 0) this.boostTick--;
+    // uifix27: converging charge streamers + ambient charging.
+    if (this._heatFlash > 0) this._heatFlash--;
+    for (let i = this.heatFx.length - 1; i >= 0; i--) {
+      const f = this.heatFx[i];
+      f.dist -= f.spd; f.ang += 0.03;
+      if (f.dist < 10) this.heatFx.splice(i, 1);
+    }
+    const _fxSpec = chaosHeatFxSpec(chaosHeatTier(this.heat), this.boostStacks, this.vfxTier());
+    if (_fxSpec.ambientEvery && this.tick % _fxSpec.ambientEvery === 0)
+      this.spawnChargeFx(_fxSpec.ambientCount);
     if (this.beatBuffTick > 0) this.beatBuffTick--;
     // Heat decay after 4s without a kill.
     if (this.tick - this.lastKillTick > 240 && this.heat > 0) {
@@ -1033,6 +1113,7 @@ const NeonChaos = {
   drawWorld(c) {
     this.updateHud();
     if (!player) return;
+    this.drawHeatFx(c);
     const ev = this.event;
     if (ev && ev.kind === "storm" && ev.phase === "active") {
       c.save();
@@ -1122,6 +1203,45 @@ const NeonChaos = {
     }
   },
 
+  // uifix27: plane-colour heat aura + converging streamers.
+  // Neon Glow toggle governs shadowBlur (off = flat lines).
+  drawHeatFx(c) {
+    const tier = chaosHeatTier(this.heat);
+    const boosting = this.boostTick > 0;
+    if (!tier && !boosting && !this.heatFx.length && !this._heatFlash) return;
+    const pal = this.planePal();
+    const glowOn = typeof SaveSys !== "undefined" &&
+      !!(SaveSys.data && SaveSys.data.settings && SaveSys.data.settings.neonGlow);
+    const spec = chaosHeatFxSpec(boosting ? this._boostFxTier : tier,
+      this.boostStacks, this.vfxTier());
+    c.save();
+    c.lineCap = "round";
+    // Aura ring around the core, pulsing with tier/boost.
+    const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.08;
+    const auraR = (player.r || 16) * (1.7 + 0.18 * tier) * pulse;
+    const auraA = Math.min(0.85, spec.auraAlpha +
+      (boosting ? 0.30 * (this.boostTick / this._boostFxTicks) : 0) +
+      (this._heatFlash ? 0.25 * (this._heatFlash / 20) : 0));
+    c.globalAlpha = auraA * 0.35;
+    c.fillStyle = pal.primary;
+    c.beginPath(); c.arc(player.x, player.y, auraR, 0, Math.PI * 2); c.fill();
+    c.globalAlpha = auraA;
+    c.strokeStyle = pal.primary; c.lineWidth = 2.4;
+    if (glowOn) { c.shadowColor = pal.primary; c.shadowBlur = 14; }
+    c.beginPath(); c.arc(player.x, player.y, auraR, 0, Math.PI * 2); c.stroke();
+    c.shadowBlur = 0;
+    // Converging streamers (charging energy into the core).
+    for (const f of this.heatFx) {
+      const x1 = player.x + Math.cos(f.ang) * (f.dist + 16);
+      const y1 = player.y + Math.sin(f.ang) * (f.dist + 16);
+      const x2 = player.x + Math.cos(f.ang) * f.dist;
+      const y2 = player.y + Math.sin(f.ang) * f.dist;
+      c.globalAlpha = Math.max(0.15, Math.min(0.95, f.dist / 90));
+      c.strokeStyle = f.color; c.lineWidth = f.size;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    }
+    c.restore();
+  },
   // ----- HUD -----
   ensureHud() {
     if (document.getElementById("chaos-hud")) return;
@@ -1137,6 +1257,11 @@ const NeonChaos = {
         (coarse ? "" : " (C)") + '</button>' +
       '<div id="chaos-status" role="status"></div>';
     document.body.appendChild(hud);
+    if (!document.getElementById("chaos-boost-edge")) {
+      const edge = document.createElement("div");
+      edge.id = "chaos-boost-edge";
+      document.body.appendChild(edge);
+    }
     if (typeof NeonIconHydrate === "function") NeonIconHydrate(hud);
     document.getElementById("chaos-boost-btn").addEventListener("pointerdown", e => {
       e.preventDefault(); e.stopPropagation(); this.boost();
@@ -1156,6 +1281,28 @@ const NeonChaos = {
     if (!heatEl || !hud) return;
     const inSp = state === "PLAY" && !(typeof MP !== "undefined" && MP.active);
     hud.style.display = inSp ? "flex" : "none";
+    // uifix27: button/HUD wear equipped plane colour; heat fill
+    // + ready/dim state. Set even when hidden so a carousel
+    // plane change is reflected the moment battle starts.
+    const pal = this.planePal();
+    const bs = chaosHeatButtonState(this.heat);
+    hud.style.setProperty("--heat-col", pal.primary);
+    hud.style.setProperty("--heat-light", pal.light);
+    hud.style.setProperty("--heat-deep", pal.deep || pal.primary);
+    hud.style.setProperty("--heat-pct", bs.pct.toFixed(1) + "%");
+    const btn = document.getElementById("chaos-boost-btn");
+    if (btn) {
+      btn.dataset.ready = bs.ready ? "1" : "0";
+      btn.dataset.tier = String(bs.tier);
+    }
+    heatEl.dataset.tier = String(bs.tier);
+    const edge = document.getElementById("chaos-boost-edge");
+    if (edge) {
+      edge.style.setProperty("--heat-col", pal.primary);
+      const on = inSp && this.boostTick > 0;
+      edge.style.opacity = on
+        ? String(0.25 + 0.55 * (this.boostTick / this._boostFxTicks)) : "0";
+    }
     if (!inSp) return;
     const m = this.mods();
     const beat = chaosBeatPhase(now, this.beatStart) < 0.18 ? "●" : "○";

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const root = new URL("../", import.meta.url);
 const src = readFileSync(new URL("chaos.js", root), "utf8");
 const ctx = vm.createContext({ console, performance, setTimeout, Buffer, player: null, state: 'PLAY' });
-vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosBoostSpec, chaosBoostStackMods, CHAOS_HEAT_GAIN_BASE, chaosFmtMult, chaosHeatHudLines, chaosModSlots, chaosActiveMods, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosInfectionNext, NeonChaos };", ctx);
+vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosBoostSpec, chaosBoostStackMods, CHAOS_HEAT_GAIN_BASE, chaosFmtMult, chaosHeatHudLines, chaosHeatFxSpec, chaosHeatButtonState, chaosModSlots, chaosActiveMods, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosInfectionNext, NeonChaos };", ctx);
 const C = ctx.__chaos;
 
 // Seeded RNG deterministic + daily seed stable
@@ -177,6 +177,44 @@ assert.equal(C.chaosInfectionNext(3), "explode", "infection hop cap");
   assert.equal(C.chaosFmtMult(999), "999");
   assert.ok(!src.includes("heatEl.textContent = (typeof innerWidth"),
     "old single-line heat text gone");
+}
+
+// uifix27: heat charge/release FX + button, plane-coloured
+{
+  const f0 = C.chaosHeatFxSpec(0, 0, 0), f4 = C.chaosHeatFxSpec(4, 0, 0);
+  assert.ok(f4.chargePerKill > f0.chargePerKill, "charging denser at T4");
+  assert.equal(f0.ambientEvery, 0, "no ambient streamers at T0");
+  assert.ok(f4.ambientEvery >= 3 && f4.ambientEvery < C.chaosHeatFxSpec(1,0,0).ambientEvery,
+    "ambient charging faster at higher tier");
+  assert.ok(f4.burst > f0.burst && f4.ringR > f0.ringR, "release scales with tier");
+  assert.ok(C.chaosHeatFxSpec(4, 50, 0).burst > f4.burst, "release scales with stacks");
+  assert.ok(C.chaosHeatFxSpec(4, 99999, 0).burst <= 10 + 24 + 20, "burst capped");
+  assert.ok(C.chaosHeatFxSpec(4, 99999, 0).ringR <= 110 + 140 + 60, "ring capped");
+  for (let v = 0; v <= 3; v++) {
+    const f = C.chaosHeatFxSpec(4, 20, v);
+    assert.ok(f.cap <= 42 && f.burst <= 54, "particle caps shed vfx" + v);
+    if (v) assert.ok(f.cap < C.chaosHeatFxSpec(4, 20, v - 1).cap, "cap sheds down");
+  }
+  assert.equal(JSON.stringify(C.chaosHeatButtonState(0)), JSON.stringify({ pct: 0, tier: 0, ready: false }));
+  assert.equal(JSON.stringify(C.chaosHeatButtonState(24)), JSON.stringify({ pct: 24, tier: 0, ready: false }));
+  assert.equal(JSON.stringify(C.chaosHeatButtonState(25)), JSON.stringify({ pct: 25, tier: 1, ready: true }));
+  assert.equal(JSON.stringify(C.chaosHeatButtonState(250)), JSON.stringify({ pct: 100, tier: 4, ready: true }));
+  // All 6 planes have distinct heat colours (decor palette seeds)
+  const decor = readFileSync(new URL("decor.js", root), "utf8");
+  const block = decor.match(/SHIELD_COLORS = \{([^}]+)\}/)[1];
+  const cols = {};
+  for (const m of block.matchAll(/(\w+):\s*"(#[0-9a-f]{6})"/gi)) cols[m[1]] = m[2].toLowerCase();
+  const planes = ["vanguard","phantom","nova","manta","starlight","void"];
+  for (const pl of planes) assert.ok(cols[pl], "palette seed " + pl);
+  assert.equal(new Set(planes.map(pl => cols[pl])).size, 6, "6 distinct plane colours");
+  // FX/button wired to palette, no fixed orange heat FX left
+  assert.ok(src.includes("planePal()") && src.includes("spawnChargeFx"), "charge FX wired");
+  assert.ok(!src.includes('color: "#ff8a00", alpha: 0.9'), "boost ring not fixed orange");
+  assert.ok(src.includes('"--heat-pct"') && src.includes("chaos-boost-edge"), "button fill + edge glow wired");
+  const html = readFileSync(new URL("index.html", root), "utf8");
+  assert.ok(html.includes("var(--heat-col") && html.includes('data-ready="1"'),
+    "button plane-colour CSS + ready pulse");
+  assert.ok(html.includes("body.no-glow #chaos-boost-edge"), "glow toggle kills edge glow");
 }
 
 console.log("chaos-test: all assertions passed");
