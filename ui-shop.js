@@ -180,58 +180,6 @@ function buildSpliceGenePicker(isEn) {
   return wrap;
 }
 
-let _consViewSkinId = null;
-const _LOCK_SVG = '<svg class="neon-icon" viewBox="0 0 24 24" style="width:15px;height:15px" aria-hidden="true"><rect x="5" y="11" width="14" height="9"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-
-function renderConstellationPanel(skinId) {
-  const panel = document.getElementById("constellation-panel");
-  if (!panel || typeof ConstellationSys === "undefined") return;
-  const skin = HULL_SKINS.find(s => s.id === skinId) || HULL_SKINS[0];
-  _consViewSkinId = skin.id;
-  const isEn = SaveSys.data.lang === "en";
-  const unlocked = SaveSys.data.unlockedSkins.includes(skin.id);
-  const lvl = unlocked ? ConstellationSys.levelOf(skin.id) : 0;
-  const cleanName = (isEn ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
-  const pips = Array.from({ length: 6 }, (_, i) =>
-    `<span class="cons-pip${i < lvl ? " on" : ""}"></span>`).join("");
-  const spd = Math.round((skin.spdBonus || 0) * 100);
-  const dmg = Math.round((skin.dmgBonus || 0) * 100);
-  const stats = `<div class="cons-stats">` +
-    `<span class="cons-stat"><b>${skin.rarity || "BASE"}</b></span>` +
-    `<span class="cons-stat">${t("cons_stats_spd")} <b>+${spd}%</b></span>` +
-    `<span class="cons-stat">${t("cons_stats_dmg")} <b>+${dmg}%</b></span>` +
-    `<span class="cons-stat"><b>C${lvl}/6</b></span></div>`;
-  // uifix12: constellation intro/descriptions cut — only the
-  // star chart itself (6 nodes, lit/unlit) + C level.
-  const nodes = Array.from({ length: 6 }, (_, i) => {
-    const on = unlocked && lvl >= i + 1;
-    const next = unlocked && lvl < 6 && i === lvl;
-    return `<span class="cons-star${on ? " on" : ""}${next ? " next" : ""}"><i></i><small>C${i + 1}</small></span>`;
-  }).join("");
-  panel.style.setProperty("--skin-color", skin.color);
-  const collapsed = uiCollapsed("constellation");
-  panel.innerHTML = `
-    <button type="button" class="cons-head cons-head-toggle" id="cons-collapse-btn"
-      aria-expanded="${collapsed ? "false" : "true"}" aria-controls="cons-collapse-body"
-      title="${t(collapsed ? "section_expand" : "section_collapse")}">
-      <span class="cons-title">${typeof NeonIcon === "function" ? NeonIcon("constellation") : ""} ${t("cons_title")}</span>
-      <span class="cons-plane">${cleanName}</span>
-      <span class="cons-level">${unlocked ? "C" + lvl + "/6" + (lvl >= 6 ? " " + t("cons_max") : "") : t("cons_locked")}</span>
-      <span class="cons-pips">${pips}</span>
-      <span class="collapse-chevron" aria-hidden="true">▾</span>
-    </button>
-    ${stats}
-    <div class="cons-bullet-line" style="font-family:var(--font-mono);font-size:.72rem;color:var(--accent);padding:2px 10px 6px">${t("cons_bullet")}: ${bulletIdentityLabel(skin.id, isEn ? "en" : "zh")}</div>
-    <div class="collapsible-body${collapsed ? " collapsed" : ""}" id="cons-collapse-body"><div>
-      <div class="cons-chart">${nodes}</div>
-    </div></div>`;
-  const consBtn = document.getElementById("cons-collapse-btn");
-  if (consBtn) consBtn.onclick = () => {
-    setUiCollapsed("constellation", !uiCollapsed("constellation"));
-    renderConstellationPanel(skin.id);
-  };
-}
-
 function renderSkins() {
   const bar = document.getElementById("skin-selector-bar");
   if (!bar || typeof HULL_SKINS === "undefined") return;
@@ -260,7 +208,6 @@ function renderSkins() {
     chip.style.setProperty("--skin-color", skin.color);
     if (unlocked) chip.style.borderColor = skin.color;
     chip.onclick = () => {
-      renderConstellationPanel(skin.id);
       if (!SaveSys.data.unlockedSkins.includes(skin.id)) {
         // uifix2 coin-unlockable hulls (lobby skin panel).
         const infinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
@@ -291,5 +238,4 @@ function renderSkins() {
     };
     bar.appendChild(chip);
   });
-  renderConstellationPanel(_consViewSkinId || SaveSys.data.selectedSkin);
 }

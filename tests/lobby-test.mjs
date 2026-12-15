@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix19") && sw.includes("20261215-uifix19"),
+  assert.ok(html.includes("20261215-uifix20") && sw.includes("20261215-uifix20"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -688,8 +688,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(save.includes("pendingRosterRefund"), "refund toast pending");
   assert.ok(read("data.js").includes("aegis: { unlock: 45000"), "aegis refund 45000");
   assert.ok(read("main.js").includes("pendingRosterRefund"), "boot refund toast");
-  // constellation: chart only, no descriptions
-  assert.ok(shop.includes("cons-chart") && shop.includes("cons-star"), "star chart rendered");
+  // constellation panel deleted uifix20; mechanics in constellation.js
+  assert.ok(!shop.includes("cons-chart"), "no constellation panel chart");
   assert.ok(!shop.includes("cons-node-body") && !shop.includes("n.dz") && !shop.includes("n.de"),
     "no constellation descriptions in sheet");
   // balance proxy spread within 15% at C0 and C6
@@ -977,6 +977,23 @@ const read = f => readFileSync(new URL(f, root), "utf8");
               iActions < iCreate, "MP lobby order plane<players<actions");
     assert.ok(html.includes(".mp-plane-readonly{display:flex"),
       "readonly line styled, space reclaimed");
+  }
+
+  // uifix20: lobby constellation panel deleted, C in hero stats
+  {
+    const html = read("index.html"), lobby = read("lobby.js"),
+          shop = read("ui-shop.js");
+    for (const banned of ['id="constellation-panel"', "renderConstellationPanel"])
+      assert.ok(!html.includes(banned) && !lobby.includes(banned) &&
+                !shop.includes(banned), "cons panel gone: " + banned);
+    assert.ok(lobby.includes("C${cons}/6") && lobby.includes("◆"),
+      "C level + diamonds stay in carousel hero stats");
+    assert.ok(read("constellation.js").includes("ConstellationSys"),
+      "constellation mechanics unchanged");
+    // geometry: hero meta then mode seg, no panel between
+    const iMeta = lobby.indexOf("lobby-hero-meta");
+    const iMode = lobby.indexOf("lobby-mode-seg");
+    assert.ok(iMeta > -1 && iMode > iMeta, "lobby order hero<mode");
   }
 
 console.log("lobby-test: all assertions passed");

@@ -198,3 +198,6 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 
 ## 聯機大廳取消選機 (20261215-uifix19)
 - 聯機大廳移除戰機選擇格（我嘅戰機卡片）；出戰戰機直接跟主大廳橫向捲動選擇，聯機大廳只顯示唯讀一行「出戰戰機：X（大廳捲動選擇）」。創建/加入/Ready/開始照舊帶入已裝備戰機同命座，房主模式選擇（經典/純PVP/Co-op Boss）保留。
+
+## 大廳刪除命座面板 (20261215-uifix20)
+- 大廳「命座 CONSTELLATION」面板刪除；命座等級 C x/6 + 菱形照舊顯示喺捲動飛機名下面。命座機制同抽獎不變。

@@ -73,7 +73,6 @@ const NeonLobby = {
     const coinsRow = panel.querySelector(".menu-top-coins");
     const mapPicker = $("menu-map-select");
     const skinBar = $("skin-selector-bar");
-    const consPanel = $("constellation-panel");
     const modeCard = panel.querySelector(".mode-card");
     const armoryBtn = $("armory-collapse-btn");
     const armoryBody = $("armory-collapse-body");
@@ -128,16 +127,14 @@ const NeonLobby = {
     // cloned, so every existing binding keeps working.
     const order = [topBar, coinsRow, hero, modeWrap];
     order.forEach(el => { if (el) panel.appendChild(el); });
-    // uifix15: constellation chart lives in the lobby under the
-    // carousel (no plane sheet / upgrade button anymore).
-    if (consPanel) hero.querySelector(".lobby-hero-meta")?.appendChild(consPanel);
+    // uifix20: no constellation panel; C level in hero stats.
     if (mapPicker) { mapPicker.classList.add("lobby-map"); panel.appendChild(mapPicker); }
     panel.appendChild(playRow);
     playRow.appendChild(startBtn);
     playRow.appendChild(buildBtn);
     if (armoryBtn) panel.appendChild(armoryBtn);
     if (armoryBody) panel.appendChild(armoryBody);
-    // Skin bar + constellation live inside the skin sheet now.
+    // Skin bar lives inside the skin sheet holder now.
     this._buildSheet(skinBar, null);
     this._buildModeSeg();
     this._initCarousel(hero);
@@ -210,7 +207,7 @@ const NeonLobby = {
     sheet.querySelectorAll("[data-close]").forEach(el =>
       el.addEventListener("click", () => this.closeSheet()));
     // Park plane-selection nodes inside the sheet body holder so
-    // renderSkins()/renderConstellationPanel() keep working.
+    // renderSkins() keeps working.
     const holder = document.createElement("div");
     holder.id = "lobby-plane-holder";
     holder.className = "hidden";
@@ -225,7 +222,7 @@ const NeonLobby = {
     if (!sheet || !body) return;
     document.getElementById("lobby-sheet-title").textContent = title;
     // Park the plane holder back on the panel first: clearing
-    // body would otherwise destroy skin-bar/constellation nodes.
+    // body would otherwise destroy skin-bar nodes.
     if (holder) {
       holder.classList.add("hidden");
       sheet.querySelector(".lobby-sheet-panel").appendChild(holder);
@@ -361,9 +358,6 @@ const NeonLobby = {
   },
   _carMeta() {
     this.refresh();
-    const skin = this._carSkin();
-    if (skin && typeof renderConstellationPanel === "function")
-      renderConstellationPanel(skin.id);
   },
 
   // ----- hero preview -----
