@@ -193,8 +193,6 @@ function syncSettingsCollapse() {
   const s = SaveSys.data.settings || {};
   const onOff = v => v ? "ON" : "OFF";
   const orientKey = { auto: "set_orient_auto", landscape: "set_orient_landscape", portrait: "set_orient_portrait" }[s.orientation] || "set_orient_auto";
-  let hotCustom = false;
-  try { hotCustom = !!localStorage.getItem("neon_hot_base"); } catch (e) {}
   const promo = (typeof GodMode !== "undefined" && GodMode.isPromoActive && GodMode.isPromoActive())
     ? t("promo_status_ok") : t("promo_status_no");
   const summaries = {
@@ -202,7 +200,7 @@ function syncSettingsCollapse() {
     setAccount: `${SaveSys.data.lang === "en" ? "EN" : "繁體中文"} · ${SaveSys.data.commanderName || t("btn_account")} · DIY`,
     setDisplay: `GLOW ${onOff(s.neonGlow === true)} · ${uiTransparencyClamp(s.uiTransparency)}% · ${t(orientKey)}`,
     setPromo: `${promo} · GOD ${onOff(s.showGodBtn)}`,
-    setAdvanced: hotCustom ? t("set_hot_custom") : t("set_hot_local")
+    setAdvanced: t("set_reset")
   };
   SETTINGS_SECTIONS.forEach(([key, btnId, bodyId, sumId]) => {
     const collapsed = typeof uiCollapsed === "function" ? uiCollapsed(key) : true;

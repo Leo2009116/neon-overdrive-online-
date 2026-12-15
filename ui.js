@@ -197,8 +197,6 @@ bindClick("set-god-off-btn", () => {
 bindClick("set-reset-btn", async () => {
   if (await NeonUI.confirm(t("msg_reset_confirm"), { danger: true })) {
     localStorage.removeItem(SaveSys.key);
-    localStorage.removeItem("neon_hot_base");
-    localStorage.removeItem("neon_hot_ver");
     GodMode.clearPromo();
     location.reload();
   }
@@ -223,28 +221,6 @@ function toggleLang() {
   if (typeof MP !== "undefined") { MP.renderLobbyPlayers(); if (MP.active) MP.updateMPHud(); }
 }
 bindClick("set-lang-btn", toggleLang);
-
-bindClick("hot-base-save-btn", async () => {
-  const input = document.getElementById("hot-base-input");
-  const msg = document.getElementById("hot-base-msg");
-  if (!input || !msg) return;
-  const v = input.value.trim();
-  if (v && !/^https:\/\//i.test(v)) {
-    msg.textContent = t("msg_hot_https"); msg.style.color = "var(--danger)"; return;
-  }
-  if (v && !(await NeonUI.confirm(t("msg_hot_warn"), { danger: true }))) return;
-  try {
-    if (v) localStorage.setItem("neon_hot_base", v);
-    else localStorage.removeItem("neon_hot_base");
-    localStorage.removeItem("neon_hot_ver");
-    msg.textContent = v ? t("msg_hot_saved") : t("msg_hot_cleared");
-    msg.style.color = "var(--success)";
-  } catch (e) {
-    msg.textContent = t("msg_save_fail") + e.message;
-    msg.style.color = "var(--danger)";
-  }
-  SettingsSys.syncUI();
-});
 
 bindClick("set-account-btn", () => {
   document.getElementById("settings-overlay")?.classList.add("hidden");
