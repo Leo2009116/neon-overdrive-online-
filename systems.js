@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix32");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix33");
 // ============================================================
 // NEON OVERDRIVE ONLINE // systems.js
 // 廣告（停用）、方向管理、設置同步
@@ -48,15 +48,19 @@ const OrientationMgr = {
         if (opts.toast) this.toast("msg_orient_auto");
         return true;
       }
-      // Lock needs fullscreen + a user gesture in most browsers.
+      // uifix33: 鎖唔到方向 root cause — old code awaited
+      // requestFullscreen FIRST; in APK WebView/PWA that rejects,
+      // so orientation.lock was never even attempted. Now: try
+      // lock directly, then fullscreen+lock, then *-primary.
+      const lock = screen.orientation && screen.orientation.lock;
+      if (!lock) throw new Error("orientation.lock unsupported");
+      try { await lock.call(screen.orientation, mode); return true; }
+      catch (e1) { /* fall through to fullscreen path */ }
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
+        try { await document.documentElement.requestFullscreen(); } catch (e2) {}
       }
-      if (screen.orientation && screen.orientation.lock) {
-        await screen.orientation.lock(mode);
-        return true;
-      }
-      throw new Error("orientation.lock unsupported");
+      try { await lock.call(screen.orientation, mode); return true; }
+      catch (e3) { await lock.call(screen.orientation, mode + "-primary"); return true; }
     } catch (e) {
       if (opts.toast !== false) this.toast("msg_orient_lock_fail");
       return false;
@@ -69,7 +73,17 @@ const OrientationMgr = {
     SettingsSys.syncUI();
     return this.apply({ toast: true });
   },
-  applyOnBattleStart() { return this.apply({ toast: true }); },
+  applyOnBattleStart() {
+    const p = this.apply({ toast: false });
+    // uifix33: lock often needs a user gesture — retry once on
+    // first tap after battle start if the first attempt failed.
+    if (this.mode() !== "auto" && typeof document !== "undefined") {
+      const retry = () => { this.apply({ toast: true }); };
+      document.addEventListener("pointerdown", retry, { once: true });
+      setTimeout(() => document.removeEventListener("pointerdown", retry), 15000);
+    }
+    return p;
+  },
   // Legacy fullscreen button: fullscreen, then honour the saved mode
   // (auto unlocks instead of forcing landscape).
   async requestLandscape() {
