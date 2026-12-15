@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix17") && sw.includes("20261215-uifix17"),
+  assert.ok(html.includes("20261215-uifix18") && sw.includes("20261215-uifix18"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -656,14 +656,14 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "slider bound with live apply");
   assert.ok(systems.includes("uiGlassScale") && systems.includes("--glass-scale"),
     "glass scale applied");
-  assert.ok(save.includes("uiTransparency: 0"), "uifix16 default 0 transparent");
+  assert.ok(save.includes("uiTransparency: 100"), "uifix18 default solid");
   assert.ok(save.includes("uiTransparencyVer"), "transparency migration flag");
   assert.ok(html.includes(".lobby-bg{opacity:1}"), "background image never faded");
   // mapping values via systems functions in vm
   const sctx = vm.createContext({ console, window: {}, document: {
     documentElement: { style: { setProperty() {} } },
     getElementById: () => null } });
-  vm.runInContext("const UI_TRANSPARENCY_DEFAULT = 0;\n" + systems.match(/function uiTransparencyClamp[\s\S]*?\n}\n/)[0] +
+  vm.runInContext("const UI_TRANSPARENCY_DEFAULT = 100;\n" + systems.match(/function uiTransparencyClamp[\s\S]*?\n}\n/)[0] +
     systems.match(/function uiGlassScale[\s\S]*?\n}\n/)[0] +
     ";globalThis.__t = { uiTransparencyClamp, uiGlassScale };", sctx);
   assert.ok(Math.abs(sctx.__t.uiGlassScale(38) - 0.988) < 0.01, "mid scale");
@@ -671,7 +671,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.equal(sctx.__t.uiGlassScale(100), 2.6, "100% opaque scale");
   assert.equal(sctx.__t.uiTransparencyClamp(999), 100);
   assert.equal(sctx.__t.uiTransparencyClamp(-5), 0);
-  assert.equal(sctx.__t.uiTransparencyClamp("junk"), 0);
+  assert.equal(sctx.__t.uiTransparencyClamp("junk"), 100, "junk falls back to solid default");
   // carousel markup + behaviour wiring
   for (const n of ['id="lobby-hero-frame"', 'id="lobby-car-prev"', 'id="lobby-car-next"',
                    'id="lobby-car-dots"', 'id="lobby-hero-unlock"'])
@@ -898,15 +898,27 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(read("multiplayer.js").includes("mp_mode_coopboss"),
       "MP lobby coopboss selectable");
     const sys = read("systems.js");
-    assert.ok(sys.includes("UI_TRANSPARENCY_DEFAULT = 0"), "transparency default 0");
+    assert.ok(sys.includes("UI_TRANSPARENCY_DEFAULT = 100"), "uifix18 transparency default solid");
     const sctx2 = vm.createContext({ console, window: {},
       document: { addEventListener() {} } });
-    vm.runInContext("const UI_TRANSPARENCY_DEFAULT = 0;\n" +
+    vm.runInContext("const UI_TRANSPARENCY_DEFAULT = 100;\n" +
       sys.match(/function uiTransparencyClamp[\s\S]*?\n}\n/)[0] +
       sys.match(/function uiGlassScale[\s\S]*?\n}\n/)[0] +
       ";globalThis.__t2 = { uiGlassScale };", sctx2);
     assert.equal(sctx2.__t2.uiGlassScale(0), 0, "0 = fully transparent");
     assert.ok(sctx2.__t2.uiGlassScale(100) > 2, "100 = opaque");
+    // uifix18: solid default + one-time migration + persist after
+    const save18 = read("save.js"), html18 = read("index.html"), data18 = read("data.js");
+    assert.ok(save18.includes("uiTransparency: 100, uiTransparencyVer: 2"),
+      "new save solid default");
+    assert.ok(save18.includes("neon_ui_transparency_solid_v1"),
+      "outside-save migration flag");
+    assert.ok(html18.includes('id="set-ui-transparency" min="0" max="100" step="1" value="100"'),
+      "slider starts solid");
+    assert.ok(data18.includes('set_ui_transparency_solid: "實心"') &&
+              data18.includes('set_ui_transparency_glass: "玻璃"'),
+      "slider end labels not swapped");
+    assert.ok(html18.includes(".lobby-bg{opacity:1}"), "background image unchanged");
   }
 
 
