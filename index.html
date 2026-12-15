@@ -1987,7 +1987,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix21"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261215-uifix22"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {
@@ -2221,20 +2221,40 @@
       note.style.cssText = "position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9998;color:#aef4ff;background:rgba(6,10,20,.85);border:1px solid rgba(0,243,255,.5);border-radius:99px;padding:5px 14px;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:none";
       document.body.appendChild(note);
     } catch (e) {}
-    var found = null;
-    var sources = [
-      "version.txt?t=" + Date.now(),
-      "https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/version.txt?t=" + Date.now()
-    ];
-    for (var i = 0; i < sources.length && !bootVersionNewer(VERSION, found); i++) {
-      try {
+    // uifix22 speed: race Pages + raw version.txt in PARALLEL
+    // (was sequential 3s+3s = up to ~6-10s perceived). First
+    // NEWER answer wins immediately; both settled or a 2s hard
+    // cap -> boot instantly. Already-current path never clears
+    // caches or reloads.
+    var found = await new Promise(function (resolve) {
+      var sources = [
+        "version.txt?t=" + Date.now(),
+        "https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/version.txt?t=" + Date.now()
+      ];
+      var settled = 0, best = null, done = false;
+      var cap = setTimeout(function () { finish(best); }, 2000);
+      function finish(v) {
+        if (done) return;
+        done = true; clearTimeout(cap); resolve(v);
+      }
+      sources.forEach(function (src) {
         var ctrl = new AbortController();
-        var timer = setTimeout(function () { ctrl.abort(); }, 3000);
-        var r = await fetch(sources[i], { cache: "no-store", signal: ctrl.signal });
-        clearTimeout(timer);
-        if (r.ok) found = bootParseVersion(await r.text()) || found;
-      } catch (e) { /* try next source / proceed offline */ }
-    }
+        var timer = setTimeout(function () { ctrl.abort(); }, 2000);
+        fetch(src, { cache: "no-store", signal: ctrl.signal })
+          .then(function (r) { return r.ok ? r.text() : null; })
+          .then(function (txt) {
+            clearTimeout(timer);
+            var v = bootParseVersion(txt);
+            if (v && bootVersionNewer(VERSION, v)) { finish(v); return; }
+            if (v && !best) best = v;
+            if (++settled >= sources.length) finish(best);
+          })
+          .catch(function () {
+            clearTimeout(timer);
+            if (++settled >= sources.length) finish(best);
+          });
+      });
+    });
     try {
       var key = "neon_boot_update_" + found;
       var tried = false;
