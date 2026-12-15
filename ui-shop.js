@@ -27,7 +27,7 @@ function syncArmorySummary() {
   if (typeof chaosEnhLevels === "function" && typeof CHAOS_ENH_MAX !== "undefined") {
     const cl = chaosEnhLevels(SaveSys.data.chaosEnh);
     const csum = cl.splice + cl.heat + cl.ghost;
-    chaosTxt = ` · ${SaveSys.data.lang === "en" ? "SYS" : "系統"} ${csum}/${CHAOS_ENH_MAX * 3}`;
+    chaosTxt = ` · ${SaveSys.data.lang === "en" ? "SYS" : "系統"} ${csum}/${CHAOS_ENH_DEFS.reduce((a, d) => a + d.max, 0)}`;
   }
   el.textContent = `ΣLv ${lv}/${max}${chaosTxt} · ₵${typeof fmtCompact === "function" ? fmtCompact(SaveSys.data.coins) : Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0))}`;
 }
@@ -159,8 +159,8 @@ function renderShop() {
 // uifix3: SPLICE/HEAT/GHOST enhancement moved from the
 // lobby front into ARMORY, same card style as permanent
 // upgrades. Levels persist in SaveSys.data.chaosEnh (existing
-// purchases preserved). The splice card also hosts the gene
-// pre-picker: pick 2 genes here on the start screen; they
+// purchases preserved). The mod card also hosts the mod
+// pre-picker: pick up to 3 mods here on the start screen; they
 // apply automatically in battle with no in-battle UI.
 function renderChaosArmoryCards(box, isEn) {
   if (!box || typeof CHAOS_ENH_DEFS === "undefined" ||
@@ -168,7 +168,7 @@ function renderChaosArmoryCards(box, isEn) {
   const accents = { splice: "#00ff9d",
     heat: "#ff8a00", ghost: "#b8f4ff" };
   const quoteChaos = (id, lvl, coins, want, infinite) => {
-    const room = Math.min(want, CHAOS_ENH_MAX - lvl);
+    const room = Math.min(want, chaosEnhMax(id) - lvl);
     let count = 0, total = 0;
     while (count < room) {
       const c = chaosEnhCost(id, lvl + count);
@@ -181,7 +181,7 @@ function renderChaosArmoryCards(box, isEn) {
   };
   CHAOS_ENH_DEFS.forEach(def => {
     const lvl = chaosEnhLevels(SaveSys.data.chaosEnh)[def.id];
-    const maxed = lvl >= CHAOS_ENH_MAX;
+    const maxed = lvl >= def.max;
     const infinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
     const coins = Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0));
     const desc = chaosEnhDescribe(def.id, lvl, isEn);
@@ -198,10 +198,10 @@ function renderChaosArmoryCards(box, isEn) {
     card.dataset.chaosEnh = def.id;
     card.style.setProperty("--card-accent", accents[def.id] || "#00f3ff");
     card.innerHTML = `
-      <div class="shop-head"><span class="shop-icon chaos-armory-ico">${typeof NeonIcon === "function" ? NeonIcon(def.icon) : ""}</span><h3 class="shop-title">${isEn ? def.en : def.zh}</h3><span class="tag">Lv.${lvl}/${CHAOS_ENH_MAX}${maxed ? " " + t("armory_max") : ""}</span></div>
+      <div class="shop-head"><span class="shop-icon chaos-armory-ico">${typeof NeonIcon === "function" ? NeonIcon(def.icon) : ""}</span><h3 class="shop-title">${isEn ? def.en : def.zh}</h3><span class="tag">Lv.${lvl}/${def.max}${maxed ? " " + t("armory_max") : ""}</span></div>
       <p class="shop-desc">${desc.cur}</p>
       ${maxed ? "" : `<p class="shop-desc chaos-next">→ Lv.${lvl + 1}: ${desc.next}</p>`}
-      <div class="armory-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${CHAOS_ENH_MAX}" aria-valuenow="${lvl}"><div class="armory-progress-fill" style="width:${lvl * 10}%"></div></div>
+      <div class="armory-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${def.max}" aria-valuenow="${lvl}"><div class="armory-progress-fill" style="width:${Math.round(lvl / def.max * 100)}%"></div></div>
       <div class="armory-buy-row">
         <button type="button" class="armory-buy-btn${maxed ? " armory-buy-max" : ""}" data-buy="1" ${maxed || _armoryBuying ? "disabled" : ""}>${label(q1, 1)}</button>
         <button type="button" class="armory-buy-btn${maxed ? " armory-buy-max" : ""}" data-buy="10" ${maxed || _armoryBuying ? "disabled" : ""}>${label(q10, 10)}</button>
@@ -214,7 +214,7 @@ function renderChaosArmoryCards(box, isEn) {
         const freshCoins = Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0));
         const freshInfinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
         const q = quoteChaos(def.id, freshLvl, freshCoins, want, freshInfinite);
-        if (freshLvl >= CHAOS_ENH_MAX) {
+        if (freshLvl >= def.max) {
           if (typeof NeonUI !== "undefined") NeonUI.toast(t("armory_capped"), "gold");
           renderShop();
           return;
@@ -233,7 +233,7 @@ function renderChaosArmoryCards(box, isEn) {
           if (!SaveSys.data.chaosEnh || typeof SaveSys.data.chaosEnh !== "object")
             SaveSys.data.chaosEnh = {};
           SaveSys.data.chaosEnh[def.id] =
-            Math.min(CHAOS_ENH_MAX, freshLvl + q.count);
+            Math.min(def.max, freshLvl + q.count);
           SaveSys.save();
           AudioSys.playPowerup();
           if (q.count < want && typeof NeonUI !== "undefined")
@@ -248,39 +248,46 @@ function renderChaosArmoryCards(box, isEn) {
   });
 }
 
-// Gene pre-picker (start screen, inside ARMORY splice card).
-// Exactly 2 genes stay selected; tapping a third replaces the
-// oldest pick. Selection persists in SaveSys.data.spliceGenes
-// and applies automatically in battle (no in-battle UI).
+// Mod pre-picker (start screen, inside ARMORY mod card).
+// Up to 5 mods selected; tapping a selected mod deselects it
+// (minimum 1 stays), tapping a 6th replaces the oldest pick.
+// Selection persists in SaveSys.data.spliceGenes (internal
+// name) and applies automatically in battle (no in-battle UI).
 function buildSpliceGenePicker(isEn) {
   const wrap = document.createElement("div");
   wrap.className = "splice-picker";
   if (typeof CHAOS_GENES === "undefined" ||
       typeof chaosValidSplicePair !== "function") return wrap;
-  const pair = chaosValidSplicePair(SaveSys.data.spliceGenes);
+  const picks = chaosValidSplicePair(SaveSys.data.spliceGenes);
   const combo = (typeof chaosGeneSplice === "function")
-    ? chaosGeneSplice(pair[0], pair[1]) : null;
+    ? chaosGeneSplice(picks) : null;
   const head = document.createElement("div");
   head.className = "splice-picker-head";
-  head.textContent = (isEn ? "Pre-pick 2 genes: " : "預選 2 個基因：") +
-    (combo ? (isEn ? combo.en : combo.zh) : pair.join(" + "));
+  head.textContent = (isEn ? "Pre-pick mods " : "預選改裝 ") +
+    picks.length + "/5: " +
+    (combo ? (isEn ? combo.en : combo.zh) : picks.join(" + "));
   wrap.appendChild(head);
   const grid = document.createElement("div");
   grid.className = "splice-gene-grid";
   CHAOS_GENES.forEach(g => {
     const b = document.createElement("button");
     b.type = "button";
-    const pickedAt = pair.indexOf(g.id);
+    const pickedAt = picks.indexOf(g.id);
     b.className = "splice-gene-chip" + (pickedAt >= 0 ? " picked" : "");
     b.dataset.gene = g.id;
     b.setAttribute("aria-pressed", pickedAt >= 0 ? "true" : "false");
     b.textContent = (pickedAt >= 0 ? (pickedAt + 1) + " " : "") +
       (isEn ? g.en : g.zh);
     b.onclick = () => {
-      const cur = chaosValidSplicePair(SaveSys.data.spliceGenes);
-      if (cur.includes(g.id)) return; // keep exactly 2 selected
-      cur.push(g.id);
-      SaveSys.data.spliceGenes = cur.slice(-2);
+      let cur = chaosValidSplicePair(SaveSys.data.spliceGenes);
+      if (cur.includes(g.id)) {
+        if (cur.length <= 1) return; // keep at least 1 mod
+        cur = cur.filter(id => id !== g.id);
+      } else {
+        cur.push(g.id);
+        cur = cur.slice(-5); // 6th pick replaces the oldest
+      }
+      SaveSys.data.spliceGenes = cur;
       SaveSys.save();
       AudioSys.playPowerup();
       renderShop();

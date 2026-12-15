@@ -82,8 +82,9 @@ assert.deepEqual([...C.chaosOwnedGenes({})].sort(), ["pierce", "split"], "starte
 assert.ok(C.chaosOwnedGenes({ missile: 1, tesla: 1 }).includes("homing"));
 const splice = C.chaosGeneSplice("homing", "split");
 assert.equal(splice.id, "homing+split");
-assert.ok(splice.homing > 0 && splice.splitAt > 0, "homing x split third-gen");
-assert.equal(C.chaosGeneSplice("split", "split"), null, "same gene rejected");
+assert.ok(splice.homing > 0 && splice.splitAt > 0, "homing x split mod blend");
+assert.equal(C.chaosGeneSplice("split", "split").id, "split", "duplicate mod deduped to single");
+assert.ok(C.chaosGeneSplice(["homing","split","pierce","bounce","chain"]).dmg <= 1.30, "5-mod dmg capped");
 assert.ok(C.chaosGeneSplice("orbital", "drone").dmg > 1, "generic hybrid blends");
 assert.equal(C.chaosAlarmScale("freeze", 0), 0);
 assert.ok(C.chaosAlarmScale("burst", 0) > 1 && C.chaosAlarmScale("burst", 1) < 1, "rhythm burst");

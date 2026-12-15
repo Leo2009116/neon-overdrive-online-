@@ -19,14 +19,19 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     ["splice", "heat", "ghost"]);
   // cost curve: rising, 0 at max, sane total
   let total = 0;
-  for (let l = 0; l < 10; l++) {
+  for (let l = 0; l < 20; l++) { // mod cap raised Lv10 -> Lv20
     assert.ok(C.chaosEnhCost("splice", l) > 0, "cost positive lvl " + l);
     if (l > 0) assert.ok(C.chaosEnhCost("splice", l) > C.chaosEnhCost("splice", l - 1),
       "cost rises lvl " + l);
     total += C.chaosEnhCost("splice", l);
   }
-  assert.equal(C.chaosEnhCost("splice", 10), 0, "maxed cost 0");
-  assert.ok(total > 100000 && total < 400000, "total/slot meaningful not grindy: " + total);
+  assert.ok(C.chaosEnhCost("splice", 10) > 0, "Lv10 no longer max");
+  assert.equal(C.chaosEnhCost("splice", 20), 0, "maxed cost 0 at Lv20");
+  assert.equal(C.chaosEnhCost("heat", 10), 0, "heat cap stays Lv10");
+  assert.ok(total > 1000000 && total < 20000000, "mod total sane: " + total);
+  assert.equal(C.CHAOS_ENH_DEFS[0].zh, "改裝系統", "renamed to mods");
+  assert.equal(C.CHAOS_ENH_DEFS[0].icon, "wrench", "mod wrench icon");
+  assert.equal(C.CHAOS_ENH_DEFS.reduce((a, d) => a + d.max, 0), 40, "system total x/40");
   // effects at 0 = baseline, at 10 = capped values, junk clamped
   const e0 = C.chaosEnhEffects({});
   assert.ok(!("anchorCdSec" in e0), "anchor enhancement gone");
@@ -35,13 +40,15 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "no heat-cost/cooldown splice gate (uifix3 pre-pick)");
   assert.equal(e0.heatGainMult, 1); assert.equal(e0.ghostFragBonus, 0);
   const e10 = C.chaosEnhEffects({ splice: 10, heat: 10, ghost: 10 });
-  assert.ok(Math.abs(e10.spliceDmgMult - 1.3) < 1e-9, "splice potency +30% cap");
+  assert.ok(Math.abs(e10.spliceDmgMult - 1.3) < 1e-9, "mod potency Lv10 x1.30");
+  const e20 = C.chaosEnhEffects({ splice: 20 });
+  assert.ok(Math.abs(e20.spliceDmgMult - 1.5) < 1e-9, "mod potency Lv20 cap x1.50");
   assert.ok(Math.abs(e10.heatGainMult - 1.4) < 1e-9);
   assert.ok(Math.abs(e10.cashoutMult - 1.5) < 1e-9);
   assert.ok(Math.abs(e10.ghostHpMult - 1.8) < 1e-9);
   assert.equal(e10.ghostFireTicks, 75); assert.equal(e10.ghostFragBonus, 3);
   const junk = C.chaosEnhLevels({ splice: 999, heat: "x", ghost: 3.7 });
-  assert.deepEqual({ ...junk }, { splice: 10, heat: 0, ghost: 3 },
+  assert.deepEqual({ ...junk }, { splice: 20, heat: 0, ghost: 3 },
     "levels clamped/validated");
   for (const id of ["splice", "heat", "ghost"]) {
     const d = C.chaosEnhDescribe(id, 0, false);
@@ -63,12 +70,28 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "openAuction", "payAuction", "applyAuctionLot", "auctionFx",
     "chaos-auction-overlay", "CHAOS_AUCTION_LOTS", "KeyV", "⚓", "拍賣"])
     assert.ok(!src.includes(banned), "removed system absent: " + banned);
-  // splice pair validation: default, junk, dupes, overlong
+  // mod pick validation: up to 5, old 2-pick saves kept, junk default
   assert.deepEqual([...C.chaosValidSplicePair(null)], ["split", "pierce"]);
   assert.deepEqual([...C.chaosValidSplicePair(["bogus", 42])], ["split", "pierce"]);
-  assert.deepEqual([...C.chaosValidSplicePair(["homing", "homing"])], ["homing", "split"]);
-  assert.deepEqual([...C.chaosValidSplicePair(["chain", "leech", "drone"])], ["chain", "leech"]);
+  assert.deepEqual([...C.chaosValidSplicePair(["homing", "homing"])], ["homing"]);
+  assert.deepEqual([...C.chaosValidSplicePair(["chain", "leech"])], ["chain", "leech"],
+    "old 2-pick save compatible");
+  assert.deepEqual(
+    [...C.chaosValidSplicePair(["chain", "leech", "drone", "split", "pierce", "bounce"])],
+    ["chain", "leech", "drone", "split", "pierce"], "cap 5 distinct");
   assert.ok(C.chaosGeneSplice("split", "pierce"), "default combo resolves");
+  // 5-mod worst case: flags + dmg hard capped, not instant-win
+  const five = C.chaosGeneSplice(
+    ["homing", "split", "pierce", "bounce", "chain"]);
+  assert.ok(five.dmg <= 1.30 && five.homing <= 0.18 && five.pierce <= 4 &&
+    five.ricochet <= 3 && five.splitAt >= 16 && five.zap === 1,
+    "5-mod caps: " + JSON.stringify(five));
+  assert.ok(five.dmg * e20.spliceDmgMult <= 1.950001, "worst-case mod dmg x1.95");
+  assert.ok(!five.zh.includes("基因") && !five.en.includes("Gene"),
+    "blend renamed to mods");
+  const three = C.chaosGeneSplice(["homing", "split", "pierce"]);
+  assert.ok(three.homing > 0 && three.splitAt > 0 && three.pierce >= 1,
+    "3-mod blend keeps pair + third flag");
 }
 
 // --- skins + save migration ---
@@ -149,7 +172,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     coreSkin: "core-solar", unlockedCores: ["bogus"],
     thrusterSkin: "jet-void", unlockedThrusters: []
   });
-  assert.equal(junk.chaosEnh.splice, 10); assert.ok(!("anchor" in junk.chaosEnh), "anchor dropped");
+  assert.equal(junk.chaosEnh.splice, 20); assert.ok(!("anchor" in junk.chaosEnh), "anchor dropped");
   assert.ok(!("coreSkin" in junk) && !("unlockedCores" in junk), "junk cosmetics dropped, no crash");
   const owned = S.SaveSys.sanitize({
     coins: 1, coreSkin: "core-eye", unlockedCores: ["core-pulse", "core-eye"],
@@ -164,6 +187,9 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.deepEqual([...genes.spliceGenes], ["chain", "leech"]);
   const junkGenes = S.SaveSys.sanitize({ spliceGenes: ["nope", "homing", "homing", "drone"] });
   assert.deepEqual([...junkGenes.spliceGenes], ["homing", "drone"]);
+  const fiveGenes = S.SaveSys.sanitize({ spliceGenes:
+    ["homing", "split", "pierce", "bounce", "chain", "leech"] });
+  assert.equal(fiveGenes.spliceGenes.length, 5, "save sanitize cap 5");
   const shortGenes = S.SaveSys.sanitize({ spliceGenes: "homing" });
   assert.deepEqual([...shortGenes.spliceGenes], ["split", "pierce"]);
   // uifix4 anchor refund: one-time, cost-curve sum, no double-pay
@@ -233,7 +259,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix9") && sw.includes("20261215-uifix9"),
+  assert.ok(html.includes("20261215-uifix10") && sw.includes("20261215-uifix10"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -546,6 +572,19 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   for (const [f, banned] of [["layout-editor.js", ".93"], ["multiplayer.js", "rgba(12,18,34,.9)"],
                              ["chaos.js", "background:rgba(4,6,12,.78)"]])
     assert.ok(!read(f).includes(banned), `inline opaque UI removed ${f}: ${banned}`);
+}
+
+// --- uifix10: 基因 -> 改裝 rename audit (player-facing) ---
+{
+  for (const f of ["chaos.js", "ui-shop.js", "data.js", "index.html", "README.md"]) {
+    const src = read(f);
+    assert.ok(!src.includes("基因"), "no 基因 wording in " + f);
+    assert.ok(!/Gene (Hybrid|Splice)|gene DMG|Pre-pick 2/.test(src),
+      "no Gene wording in " + f);
+  }
+  assert.ok(read("ui-shop.js").includes('picks.length + "/5: "'),
+    "picker counter x/5");
+  assert.ok(read("data.js").includes("預先揀最多 5 個"), "help renamed + cap 5");
 }
 
 console.log("lobby-test: all assertions passed");

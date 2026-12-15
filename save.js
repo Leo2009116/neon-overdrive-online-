@@ -22,7 +22,7 @@ const SaveSys = {
     uiLayout: {},
     // uifix2: lobby enhancements + core/thruster cosmetics.
     chaosEnh: { splice: 0, heat: 0, ghost: 0 },
-    // uifix3: splice genes pre-picked on the start screen.
+    // Mods pre-picked on the start screen (internal field name).
     spliceGenes: ["split", "pierce"],
     // uifix5: per-plane core/engine levels (no separate skins).
     planeUpgrades: {}
@@ -147,19 +147,19 @@ const SaveSys = {
         y: num(v.y, 0, -900, 900), opacity: num(v.opacity, 1, 0.25, 1)
       };
     });
-    // uifix2 lobby enhancements: levels 0-10, junk -> 0.
+    // Lobby enhancements: mod 0-20, heat/ghost 0-10, junk -> 0.
     const rawEnh = (parsed.chaosEnh && typeof parsed.chaosEnh === "object" && !Array.isArray(parsed.chaosEnh))
       ? parsed.chaosEnh : {};
     // uifix4: the removed system's levels are dropped here;
     // load() refunds their coin cost once (flag outside save).
     out.chaosEnh = {
-      splice: lvl(rawEnh.splice, 10),
+      splice: lvl(rawEnh.splice, 20),
       heat: lvl(rawEnh.heat, 10), ghost: lvl(rawEnh.ghost, 10)
     };
-    // uifix3 splice pre-pick: exactly 2 distinct valid gene ids
-    // (list mirrors CHAOS_GENES in chaos.js, which loads after
-    // save.js; lobby-test asserts they stay in sync). Junk or a
-    // short list is topped up from the default pair.
+    // Mod pre-pick: up to 5 distinct valid mod ids (list mirrors
+    // CHAOS_GENES in chaos.js, which loads after save.js;
+    // lobby-test asserts sync). 1-2 picks kept as-is (old saves);
+    // empty/junk falls back to the default pair.
     const GENE_IDS = ["homing", "split", "pierce", "bounce",
       "chain", "leech", "orbital", "drone"];
     out.spliceGenes = [];
@@ -168,13 +168,10 @@ const SaveSys = {
         if (GENE_IDS.includes(id) && !out.spliceGenes.includes(id)) {
           out.spliceGenes.push(id);
         }
-        if (out.spliceGenes.length >= 2) break;
+        if (out.spliceGenes.length >= 5) break;
       }
     }
-    for (const id of ["split", "pierce"]) {
-      if (out.spliceGenes.length >= 2) break;
-      if (!out.spliceGenes.includes(id)) out.spliceGenes.push(id);
-    }
+    if (!out.spliceGenes.length) out.spliceGenes = ["split", "pierce"];
     // uifix5 per-plane core/engine levels: known hulls only,
     // each track clamped 0-10, junk -> 0. Legacy core/thruster
     // skin fields are dropped (load() refunds unlocks once).

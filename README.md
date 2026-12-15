@@ -90,7 +90,7 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs`
 6 個系統（`chaos.js` chaos2 section + MP server/host；原 8 個，時空拍賣同維度錨點已於 uifix4 取消）：
 - **鬧鐘彈幕 ALARM BARRAGE**：約每30秒（wave2+）敵彈凍結一拍，再跟 128 BPM 節奏波爆發；凍結時啱 beat 格擋可震碎全場敵彈換星幣，啱 beat Warp 有 buff。
 - **靈魂互換 SOUL SWAP**：MP PvP 擊殺即刻同對手交換機體/命座/狂熱/技能冷卻/飛行中子彈歸屬，殺手 3 秒無敵（server sim + PeerJS host 雙邊權威）。SP 殺鏡像 Boss 換佢個 build。
-- **子彈基因編輯 BULLET GENE SPLICE**：喺 ARMORY 預先揀 2 個基因（追蹤/分裂/穿透/彈射/連鎖/吸血/環繞/無人機）合成第三代子彈行為，戰鬥自動生效，唔使戰鬥中途揀。
+- **子彈改裝系統 BULLET MOD SYSTEM**：喺 ARMORY 預先揀最多 5 個改裝（追蹤/分裂/穿透/彈射/連鎖/吸血/環繞/無人機）合成第三代子彈行為，戰鬥自動生效，唔使戰鬥中途揀。
 - **霓虹塗鴉牆 NEON GRAFFITI**：擊殺/完美格擋留低發光塗鴉，企喺上面 +傷害；充能 100% 觸發 GRAFFITI NOVA。
 - **幽靈艦隊 GHOST FLEET**：主選單 👻 貼 Build Code 打佢嘅幽靈機體（90秒），擊破跌 build 碎片 + 升級；經典模式 wave6+ 每3波幽靈突襲。
 - **病毒感染戰 VIRAL INFECTION**：SP 病毒載體近距離擊殺/接觸令你感染，15秒內殺敵傳染出去兼解毒攞獎，唔係就爆。MP 首殺播毒，殺人傳染/解毒，過期爆炸（server/host 權威）。
@@ -104,7 +104,7 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node --test s
 - HEAT / CASH OUT / status 搬左下，唔再同 AUTO/WARP/NOVA/PARRY 重疊或出界；觸控版唔顯示鍵盤提示。
 - 塗鴉改淡色細圈（alpha ≤0.16 + 幼邊），唔再遮敵人/子彈。
 - 圓形小地圖、PARRY 大圓「爆發掣」、技能圓掣 + 冷卻掃描；直屏隱藏 FPS/DIY/設置/全屏（暫停選單入面有），減少文字。
-- Build/loadout：機體卡 chunky 化 + UR/SSR 稀有度色邊、選中機體放大做 hero card、升級卡大圓角 + 稀有度色、基因編輯大卡揀選。
+- Build/loadout：機體卡 chunky 化 + UR/SSR 稀有度色邊、選中機體放大做 hero card、升級卡大圓角 + 稀有度色、改裝大卡揀選。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node --test server/test.mjs`
 
@@ -121,7 +121,7 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 ## 🛩️ Armory Systems + Splice Pre-pick + Skin Art (20261215-uifix3)
 - 取消大廳正面系統四格，大廳更乾淨（飛機主角、PLAY、模式 selector、底部 dock、ARMORY）。
 - 系統強化搬入 ARMORY，與永久強化同款卡片（Lv.0-10、×1/×10、目前→下一級效果）；已買等級保留，summary 分開顯示「系統 x/30」，唔影響原本 ΣLv 75/75。
-- SPLICE 基因改為開始界面預選：喺 ARMORY 基因編輯卡揀定 2 個基因，戰鬥自動生效；戰鬥入面冇 splice 掣、冇 G 鍵彈窗、冇 status 顯示。強化改為基因傷害 potency（+3%/級、上限 +30%）。
+- 改裝改為開始界面預選：喺 ARMORY 改裝系統卡揀定最多 5 個改裝，戰鬥自動生效；戰鬥入面冇 splice 掣、冇 G 鍵彈窗、冇 status 顯示。強化改為改裝傷害 potency（+3%/級至 Lv10、之後 +2%/級、Lv20 上限 x1.50）。
 - 皮膚選擇圖：簡約霓虹線條圖，每款不同形狀（程序 SVG，唔用 AI 相）。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node tests/lobby-test.mjs && node --test server/test.mjs`
@@ -147,7 +147,9 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 - 拉高像素：HD 畫質 DPR 上限 2.5→3.0（下限 2.0→2.5）、Auto 2.0→2.5（下限 1.5→2.0），Smooth 不變；大廳 hero 畫布改用真 DPR 解像度、機體放大，線條更銳利。效能 governor 照舊先減特效、後減 DPR。
 - 修大廳重疊：底部 dock 唔再 sticky 浮喺地圖卡上面，矮螢幕（瀏覽器工具列可見）自動壓縮 hero/間距，地圖、PLAY、dock 全部唔重疊唔裁切。
 
-## 透明玻璃 UI (20261215-uifix9)
+## 透明玻璃 UI + 改裝系統 (20261215-uifix9/uifix10)
+
+- 改裝系統：ARMORY 預選最多 5 個改裝（舊存檔 2 個照用），混合有上限（最強一對組合 + 其餘改裝效果，組合傷害上限 x1.30）；改裝強化上限 Lv10→Lv20（改裝傷害上限 x1.30→x1.50，系統總上限 x/40）。
 
 - 所有界面同按鈕變透明（玻璃面板，alpha 約 0.24–0.46），背景圖保持全強度顯示；霓虹邊框、圖示同文字保持清晰。
 - 選中狀態改半透明高亮 tint；進度條/pip/圓點等填充保持實色方便睇數值。唔用 backdrop-filter blur，保手機效能。
