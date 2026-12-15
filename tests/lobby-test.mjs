@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix15") && sw.includes("20261215-uifix15"),
+  assert.ok(html.includes("20261215-uifix15b") && sw.includes("20261215-uifix15b"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -811,5 +811,31 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "trail longer: " + D.engineTrailLen(16, 2, 5, 1) + " vs old " + oldLen);
   assert.ok(read("decor.js").includes("1.45 + stage"), "flame base length raised");
 }
+
+
+  // uifix15b 狂熱召喚 event assertions
+  {
+    const cctx = vm.createContext({ console, window: {},
+      document: { addEventListener() {} } });
+    vm.runInContext(read("data.js") + "\n" + read("chaos.js") +
+      ";globalThis.__h = { chaosHeatSummonReady, HEAT_SUMMON_CD_TICKS, HEAT_SUMMON_WARN_TICKS };", cctx);
+    const H = cctx.__h;
+    const base = { mode: "classic", heat: 100, wave: 3,
+      ghostActive: false, warning: false, everTriggered: false,
+      lastTick: 0, tick: 1000 };
+    assert.ok(H.chaosHeatSummonReady(base), "first T4 wave3 triggers");
+    assert.ok(!H.chaosHeatSummonReady({ ...base, heat: 99 }), "T3 no trigger");
+    assert.ok(!H.chaosHeatSummonReady({ ...base, wave: 2 }), "wave<3 no trigger");
+    assert.ok(!H.chaosHeatSummonReady({ ...base, ghostActive: true }), "no overlap ghost");
+    assert.ok(!H.chaosHeatSummonReady({ ...base, warning: true }), "no overlap warning");
+    assert.ok(!H.chaosHeatSummonReady({ ...base, mode: "ghost" }), "ghost mode excluded");
+    assert.ok(!H.chaosHeatSummonReady({ ...base, mode: "coop" }), "MP/coop excluded");
+    assert.ok(!H.chaosHeatSummonReady({ ...base, everTriggered: true,
+      lastTick: 1000, tick: 1000 + H.HEAT_SUMMON_CD_TICKS - 1 }), "90s cooldown");
+    assert.ok(H.chaosHeatSummonReady({ ...base, everTriggered: true,
+      lastTick: 1000, tick: 1000 + H.HEAT_SUMMON_CD_TICKS }), "after cooldown retriggers");
+    assert.equal(H.HEAT_SUMMON_WARN_TICKS, 180, "3s warning");
+    assert.ok(read("chaos.js").includes("狂熱召喚"), "summon wired");
+  }
 
 console.log("lobby-test: all assertions passed");
