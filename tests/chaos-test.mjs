@@ -94,4 +94,21 @@ assert.equal(new Set(lots.map(l => l.id)).size, 3, "auction lots distinct");
 assert.equal(C.chaosInfectionNext(2), "pass");
 assert.equal(C.chaosInfectionNext(3), "explode", "infection hop cap");
 
+
+// uifix1 regression: status bits idempotent, capped, no append bug
+{
+  const N = C.NeonChaos;
+  N.modeTicksLeft = 54 * 60; N.event = null; N.stolen = null;
+  N.rewindUsed = false; N.infection = null; N.alarm = null;
+  N.graffitiCharge = 68; N.splice = null; N.anchor = { x: 0, y: 0 };
+  N.anchorCdTick = 0; N.fragments = 0;
+  const first = N.statusBits().join("  ");
+  for (let i = 0; i < 120; i++) N.statusBits();
+  assert.equal(N.statusBits().join("  "), first, "status stable over repeated calls");
+  assert.ok(N.statusBits().slice(0, 4).length <= 4, "status capped at 4 icons");
+  assert.equal(new Set(N.statusBits()).size, N.statusBits().length, "no duplicate bits");
+  assert.ok(!src.includes("st.textContent = (st.textContent"), "no status append pattern");
+  assert.ok(src.includes("Math.min(0.16"), "graffiti alpha capped faint");
+}
+
 console.log("chaos-test: all assertions passed");

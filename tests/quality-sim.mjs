@@ -108,7 +108,7 @@ assert.ok(store.has("neon_quality_telemetry_v1"), "persisted locally");
 
 // Static integration markers.
 const html = read("index.html");
-assert.ok(html.includes("20261215-chaos2") && read("sw.js").includes("20261215-chaos2"), "version bumped");
+assert.ok(html.includes("20261215-uifix1") && read("sw.js").includes("20261215-uifix1"), "version bumped");
 assert.ok(html.includes('"quality.js"') && read("sw.js").includes('"quality.js"'), "quality.js in loader+sw");
 assert.ok(html.includes('id="tutorial-overlay"') && html.includes('id="tutorial-replay-btn"'), "tutorial UI");
 assert.ok(read("main.js").includes("recordFrame") && read("main.js").includes("consumeHitStop"), "governor+hitstop wired");

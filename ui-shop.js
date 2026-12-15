@@ -214,6 +214,7 @@ function renderSkins() {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "skin-chip" + (SaveSys.data.selectedSkin === skin.id ? " selected" : "") + (unlocked ? "" : " locked");
+    chip.dataset.rarity = skin.rarity || "BASE";
     if (!unlocked) chip.title = t("cons_unlock_hint");
     const cleanName = (isEn ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
     const pips = Array.from({ length: 6 }, (_, i) =>

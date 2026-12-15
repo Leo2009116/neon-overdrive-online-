@@ -98,3 +98,14 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs`
 - **維度錨點 DIMENSION ANCHOR**：撳 V 或 ⚓ 放錨點，再撳傳送返去並回復放低嗰刻嘅 HP/護盾/狂熱/冷卻，冷卻 45 秒。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node --test server/test.mjs`
+
+## 📱 UI Friendly (20261215-uifix1)
+手機 UI 大修（參考 Genshin 嘅乾淨 HUD + Brawl Stars 嘅大掣/稀有度色，NEON 自己配色，冇用任何原作素材）：
+- 修 bug：chaos status 每 tick append 導致重複堆疊成高柱——改 replace-only，icon+timer 最多 4 個。
+- 公告 toast / Boss bar / GOD banner 移到 HUD 下面，唔再遮 HP/SHD/AFK/GOD/小地圖。
+- HEAT / CASH OUT / status 搬左下，SPLICE / ANCHOR 手機版喺小地圖下橫排，唔再同 AUTO/WARP/NOVA/PARRY 重疊或出界；觸控版唔顯示 (C)/(G)/(V) 鍵盤提示。
+- 塗鴉改淡色細圈（alpha ≤0.16 + 幼邊），唔再遮敵人/子彈。
+- 圓形小地圖、PARRY 大圓「爆發掣」、技能圓掣 + 冷卻掃描；直屏隱藏 FPS/DIY/設置/全屏（暫停選單入面有），減少文字。
+- Build/loadout：機體卡 chunky 化 + UR/SSR 稀有度色邊、選中機體放大做 hero card、🧬⚓🔥👻 loadout slots 橫排、升級卡大圓角 + 稀有度色、基因編輯大卡揀選。
+
+Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node --test server/test.mjs`
