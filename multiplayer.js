@@ -202,7 +202,7 @@ const MP = {
       : this.aiCount + " AI";
     const matchEl = document.getElementById("mp-match-summary");
     if (matchEl && typeof t === "function") {
-      const mode = t(this.mode === "pvp" ? "mp_mode_pvp" : "mp_mode_classic")
+      const mode = t(this.mode === "pvp" ? "mp_mode_pvp" : this.mode === "coopboss" ? "mp_mode_coopboss" : "mp_mode_classic")
         .split(/[（(]/)[0].trim();
       matchEl.textContent = mode + " · " +
         (typeof NeonMaps !== "undefined" ? NeonMaps.name(this.mapId) : this.mapId) +
@@ -480,7 +480,9 @@ const MP = {
           hp: this._num(e[2], 50, 0, 99999),
           maxHp: this._num(e[3], 50, 1, 99999),
           r: this._num(e[4], 18, 4, 80),
-          angle: this._num(e[5], 0, -Math.PI * 4, Math.PI * 4) };
+          angle: this._num(e[5], 0, -Math.PI * 4, Math.PI * 4),
+          elite: !!(Number(e[6]) & 1), boss: !!(Number(e[6]) & 2),
+          type: (Number(e[6]) & 2) ? "BOSS" : undefined };
       }
       if (!e || typeof e !== "object") return null;
       return { x: this._num(e.x, 0, 0, MAP_SIZE),
@@ -730,7 +732,7 @@ const MP = {
       this.broadcastLobbyState(); this.renderLobbyPlayers();
     }, 200);
   },
-  _normalizeMode(v){ return v==="pvp" ? "pvp" : "classic"; },
+  _normalizeMode(v){ return v==="pvp" ? "pvp" : v==="coopboss" ? "coopboss" : "classic"; },
   _loadMatchOpts(){ try{ this.mode=this._normalizeMode(localStorage.getItem("neon_mp_mode")); this.afkDisabled=localStorage.getItem("neon_mp_afk_disabled")==="1"; }catch(e){} },
   _setMatchOpts(mode,afkDisabled,persist){
     const nextMode=this._normalizeMode(mode), nextAfk=!!afkDisabled;
@@ -790,7 +792,8 @@ const MP = {
       });
     seg(modeBox,
       [{ value: "classic", label: typeof t === "function" ? t("mp_mode_classic") : "CLASSIC" },
-       { value: "pvp", label: typeof t === "function" ? t("mp_mode_pvp") : "PVP" }],
+       { value: "pvp", label: typeof t === "function" ? t("mp_mode_pvp") : "PVP" },
+       { value: "coopboss", label: typeof t === "function" ? t("mp_mode_coopboss") : "Co-op Boss" }],
       this.mode, v => {
         if (!this.isHost) { this._syncHostControls(); return; }
         this._setMatchOpts(v, this.afkDisabled, true);
@@ -2221,6 +2224,14 @@ const MP = {
     this.scores = { red: 0, blue: 0 }; this.finished = false; this.bullets = [];
     this.enemies = [];
     this._enemySpawnTimer = 0;
+    this._coopBossDown = false;
+    if (this.mode === "coopboss") {
+      const n = Math.max(1, Object.keys(this.players).length);
+      const hp = 6000 + 4000 * (n - 1);
+      this.enemies.push({ id: Math.random(), x: MAP_SIZE / 2, y: MAP_SIZE / 2,
+        hp, maxHp: hp, speed: 1.6, r: 64, elite: true, boss: true,
+        type: "BOSS", _hitCooldown: 0 });
+    }
 
     const startMsg = { type: "start", seq: ++this._startSeq, obstacles: this.obstacles, players: playerList, teams, scores: { red: 0, blue: 0 }, matchStart: this.matchStart, matchEnd: this.matchEnd, remainMs: MP_CONFIG.MATCH_DURATION, mode: this.mode, afkDisabled: this.afkDisabled, allowGod: this.allowGod, mapId: this.mapId };
     this._lastStartMatchStart = this.matchStart;
@@ -2530,9 +2541,27 @@ const MP = {
       if (hit) this.bullets.splice(i, 1);
     }
 
+    if (this.mode === "coopboss" && !this._coopBossDown &&
+        !this.enemies.some(e => e.boss)) {
+      this._coopBossDown = true;
+      this.scores.red += 10; this.scores.blue += 10;
+      this.broadcastState("draw", null);
+      this.endMatch("draw", null);
+      return;
+    }
     if (this.mode === "pvp") this.enemies = [];
     this._enemySpawnTimer++;
-    if (this.mode !== "pvp" && this._enemySpawnTimer >= 123) { // 2.05s at 60Hz
+    if (this.mode === "coopboss" && this._enemySpawnTimer >= 492) {
+      this._enemySpawnTimer = 0;
+      if (this.enemies.length < 9) {
+        const boss = this.enemies.find(e => e.boss);
+        const ang = Math.random() * Math.PI * 2;
+        this.enemies.push({ id: Math.random(),
+          x: Math.max(50, Math.min(MAP_SIZE - 50, (boss ? boss.x : MAP_SIZE / 2) + Math.cos(ang) * 420)),
+          y: Math.max(50, Math.min(MAP_SIZE - 50, (boss ? boss.y : MAP_SIZE / 2) + Math.sin(ang) * 420)),
+          hp: 80, maxHp: 80, speed: 3.0, r: 18, _hitCooldown: 0 });
+      }
+    } else if (this.mode !== "pvp" && this.mode !== "coopboss" && this._enemySpawnTimer >= 123) { // 2.05s at 60Hz
       this._enemySpawnTimer = 0;
       if (this.enemies.length < 30) {
         const ang = Math.random() * Math.PI * 2;
@@ -2624,7 +2653,8 @@ const MP = {
         b.power0 ? (b.cancelHp ?? b.power0) / b.power0 : 1)) * 100)]);
     const enemiesUpd = this.enemies.slice(0, 64).map(e => [
       Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, e.r,
-      Math.round((e.angle || 0) * 1000) / 1000]);
+      Math.round((e.angle || 0) * 1000) / 1000,
+      (e.elite ? 1 : 0) | (e.boss ? 2 : 0)]);
     const fx = this._fx; this._fx = [];
     this._hostTick = (this._hostTick || 0) + 1;
     Net.broadcast({ type: "state", hz: MP_CONFIG.TICK_RATE, compact: 1,

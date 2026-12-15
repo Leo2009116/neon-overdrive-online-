@@ -17,7 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: false, glowDefaultVer: 3, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "hd", uiTransparency: 65, mapId: "neon-city", haptics: true, tutorialDone: false, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
+    settings: { sfx: true, neonGlow: false, glowDefaultVer: 3, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "hd", uiTransparency: 0, uiTransparencyVer: 1, mapId: "neon-city", haptics: true, tutorialDone: false, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
     mpFirstWin: false,
     uiLayout: {},
     // uifix2: lobby enhancements + core/thruster cosmetics.
@@ -108,8 +108,12 @@ const SaveSys = {
       autoPickUpgrade: !!ps.autoPickUpgrade,
       // uifix7: quality FORCED HD/HDR; saved auto/smooth overridden.
       qualityMode: "hd",
-      // uifix12: adjustable UI transparency 0-100 (65 = uifix9 glass).
-      uiTransparency: Math.round(num(ps.uiTransparency, 65, 0, 100)),
+      // uifix16: transparency default 0 (fully transparent);
+      // one-time migration sets existing users to 0 once, then
+      // slider changes persist.
+      uiTransparency: Math.floor(num(ps.uiTransparencyVer, 0, 0, 99)) < 1
+        ? 0 : Math.round(num(ps.uiTransparency, 0, 0, 100)),
+      uiTransparencyVer: Math.max(1, Math.floor(num(ps.uiTransparencyVer, 0, 0, 99))),
       mapId: ["neon-city", "void-rift", "solar-forge"].includes(ps.mapId) ? ps.mapId : "neon-city",
       haptics: ps.haptics !== false,
       // Existing players (bestWave>1, no flag) are not forced
