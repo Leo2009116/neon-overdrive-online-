@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix21") && sw.includes("20261215-uifix21"),
+  assert.ok(html.includes("20261215-uifix22") && sw.includes("20261215-uifix22"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -934,7 +934,13 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(html.includes("version.txt?t=") &&
               html.includes("raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/version.txt"),
       "version.txt + raw fallback (CDN-stale-proof)");
-    assert.ok(html.includes("3000"), "3s timeout, never blocks boot");
+    // uifix22 speed: parallel race, 2s hard cap, no sequential 3s+3s
+    assert.ok(html.includes("sources.forEach") && html.includes("finish(v)"),
+      "version sources raced in parallel, first newer wins");
+    assert.ok(html.includes("setTimeout(function () { finish(best); }, 2000)"),
+      "2s hard cap on boot update check");
+    assert.ok(!html.includes("for (var i = 0; i < sources.length"),
+      "no sequential source loop (was up to ~10s)");
     assert.ok(html.includes("boot-update-note"), "updating indicator");
     assert.ok(html.includes('location.replace(location.pathname + "?v="'),
       "cache-bust reload");
@@ -942,7 +948,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
               sw.includes('cache: "no-store"'), "SW version.txt network-only");
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261215-uifix21");
+    assert.equal(stamp, "20261215-uifix22");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");

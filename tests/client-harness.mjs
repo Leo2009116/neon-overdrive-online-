@@ -23,8 +23,16 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261215-uifix21') && read("sw.js").includes('20261215-uifix21'),
+assert.ok(html.includes('20261215-uifix22') && read("sw.js").includes('20261215-uifix22'),
   "VERSION bumped in index + sw");
+// uifix22: GOD in MP must not silently do nothing.
+assert.ok(read("multiplayer.js").includes("_godAllowedHere") &&
+  read("multiplayer.js").includes("mp_god_restricted") &&
+  read("multiplayer.js").includes("_godResyncAt"),
+  "god restricted toast + periodic resync (uifix22)");
+assert.ok(read("server/sim.js").includes("_godAllowed") &&
+  read("data.js").includes("mp_god_restricted"),
+  "server god gate + i18n (uifix22)");
 // NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
 assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
 assert.ok(read("multiplayer.js").includes('"settings-overlay","account-overlay","pause-overlay"'), "exitLobby overlay cleanup");

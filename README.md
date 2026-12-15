@@ -206,3 +206,7 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 - **Warp bug 根源**：開雷達地圖會暫停單機（state=PAUSE），但 inBattle 只認 PLAY，200ms 輪詢隨即當「唔喺戰鬥」取消地圖，鬆手確認亦被拒 — 單機 warp 開唔到/留唔住。修復：warp 暫停狀態計入戰鬥。另加固長按：手指漂移唔再殺死嗰次長按（重新錨定）、座標後備偵測（HUD 層食咗按鈕事件都得）、Android 長按 pointercancel 夠 250ms 照開圖、雷達 hit area 擴大兼置頂、長按進度圈顯示撳緊。
 - **熱更新根源**：舊檢查 fetch index.html，GitHub Pages CDN 會派舊版（max-age=600，cache:no-store 只繞瀏覽器 cache），永遠見到自己版本唔 reload；reload 又可能落返舊 CDN 版，之後 loop guard 擋住重試。修復：version.txt（index/sw/version.txt 三處 stamp 必須一致，測試把關）+ raw.githubusercontent 後備來源、SW 對 version.txt network-only、更新時清 SW cache 再用 ?v=<新stamp> reload、3 秒 timeout、顯示「檢查更新中…」。仍然只喺開 app 檢查，冇定期輪詢/中途 reload。build.yml 兩個 www 步驟（deploy-web + build-apk）都 cp version.txt，否則佢永遠去唔到 gh-pages/APK（.yml 本身存在，部署一直正常）。
 - **聯機大廳**：「出戰戰機」唯讀行都刪除，完全唔顯示；出戰戰機照舊靜靜跟主大廳捲動選擇，join/loadout 照帶已裝備戰機同命座。
+
+## GOD 聯機修復 + 熱更新加速 (20261215-uifix22)
+- **GOD 聯機**：之前客機開 GOD 會俾房主 allowGod gate 靜靜食咗（面板顯示 ON 但完全唔生效，好似打唔到聯機）。修復：房主自己、房主允許客機 GOD、或者得一個真人打 AI 嘅房，GOD（無敵/一擊必殺/零冷卻）照常生效，AFK 託管都識移動開火；真人 PvP 房主未允許嗰陣會彈提示講明 GOD 唔生效，正常戰鬥唔受影響。GOD flags 每 ~2 秒自動重發，唔見咗嘅訊息會自己補返。
+- **熱更新加速**：開 app 版本檢查改為兩個來源（Pages + raw）平行競速，第一個新版答案即刻用，總上限 2 秒（之前逐個等最長 ~6-10 秒）；已經係最新版就即刻入 game，唔清 cache 唔 reload。仍然只喺開 app 檢查。

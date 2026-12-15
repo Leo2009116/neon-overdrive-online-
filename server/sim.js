@@ -643,9 +643,18 @@ export class Sim {
     return this.ownerId;
   }
 
+  // uifix22: GOD gate. Owner always; non-owners only with the
+  // host's allowGod opt-in — EXCEPT a solo human vs AI room,
+  // where there is no other human to cheat against, so GOD
+  // always works (user report: god on, couldn't fight in MP
+  // vs AI because the gate silently ate the flags).
+  _godAllowed(id) {
+    if (id === this.ownerId || this.allowGod) return true;
+    return this.humans().filter(p => p.connected).length <= 1;
+  }
   _regateGod() {
     for (const p of this.players.values()) {
-      if (p.id !== this.ownerId && !this.allowGod) {
+      if (!this._godAllowed(p.id)) {
         p.godInv = p.godOhk = p.godCd = p.god = false;
       }
     }
@@ -760,11 +769,11 @@ export class Sim {
     return p.afk;
   }
 
-  // Owner may always use own GOD; non-owners only if allowGod.
+  // Owner / allowGod / solo-vs-AI may use GOD (see _godAllowed).
   setGod(id, g) {
     const p = this.players.get(id);
     if (!p || p.bot || !g || typeof g !== "object") return false;
-    const allowed = id === this.ownerId || this.allowGod;
+    const allowed = this._godAllowed(id);
     p.godInv = allowed && !!g.inv;
     p.godOhk = allowed && !!g.ohk;
     p.godCd = allowed && !!g.cd;

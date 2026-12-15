@@ -219,6 +219,36 @@ test("god gate: owner always, non-owner only with allowGod", () => {
   assert.equal(ohk.b.alive, false, "ohk one-shot");
 });
 
+test("god solo vs AI + AFK: moves, shoots, damages, invincible (uifix22)", () => {
+  // User report: GOD on in MP vs AI, couldn't fight. Solo human
+  // room must honour GOD even for a non-owner re-gate path.
+  const sim = makeSim();
+  const a = sim.addHuman({ id: "a", name: "Solo", skin: "vanguard", cons: 0 });
+  sim.setSettings("a", { aiCount: 2, mode: "pvp", afkDisabled: false, allowGod: false });
+  sim.setReady("a", true);
+  const now = 1000;
+  assert.ok(sim.startMatch("a", now), "solo match starts");
+  sim.obstacles = [];
+  sim.setGod("a", { inv: true, ohk: true, cd: true });
+  assert.equal(a.god, true, "solo-vs-AI god honoured");
+  assert.equal(sim.damagePlayer("a", 90, null), "blocked", "godInv blocks in MP");
+  // AFK brain + GOD: place an enemy bot in range, brain must
+  // move/fire and OHK must damage/kill it.
+  const bot = [...sim.players.values()].find(p => p.bot && p.team !== a.team);
+  assert.ok(bot, "enemy bot exists");
+  place(a, 1500, 1800, 0); place(bot, 1850, 1800, Math.PI);
+  sim.setAfk("a", true);
+  const x0 = a.x, botHp = bot.hp;
+  ticks(sim, now, 240);
+  assert.ok(Math.abs(a.x - x0) > 5 || sim.bullets.length > 0, "afk god brain moved/fired");
+  assert.ok(!bot.alive || bot.hp < botHp || a.kills > 0, "afk god dealt damage");
+  assert.equal(a.hp, a.maxHp, "god player took no damage");
+  // A second connected human re-gates non-owner god (PvP fairness).
+  const g = duel({ allowGod: false });
+  g.sim.setGod("b", { inv: true, ohk: true });
+  assert.equal(g.b.god, false, "real PvP non-owner god still gated");
+});
+
 test("timer finish, result/MVP, rematch reset", () => {
   const { sim, a, b } = duel({ durationMs: 2000 });
   sim.scores.red = 3; sim.scores.blue = 1; a.kills = 3; b.kills = 1; b.deaths = 3;

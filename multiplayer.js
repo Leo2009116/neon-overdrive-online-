@@ -487,12 +487,33 @@ const MP = {
     p.god = p.godInv || p.godOhk || p.godCd;
   },
 
+  // uifix22: is my GOD actually honoured in this room? Mirrors
+  // the server/host gate: owner, host allowGod opt-in, or a
+  // solo human vs AI room. Used to warn instead of silently
+  // eating the toggles (user: god on, couldn't fight in MP).
+  _godAllowedHere() {
+    if (this.isHost || (this.ownerId && this.ownerId === this.myId)) return true;
+    if (this.allowGod) return true;
+    const humans = Object.values(this.players).filter(p => p && !p.bot && p.connected !== false);
+    return humans.length <= 1;
+  },
   syncGod() {
     if (!this.active && !Net.roomCode) return;
     const me = this.players[this.myId];
     if (this._simulates()) { if (me) this._syncOwnGod(me); return; }
     if (this.serverAuth && !this._welcomed) return; // join first
     const on = typeof GodMode !== "undefined" && GodMode.promoActive;
+    const want = !!(on && (GodMode.invincible || GodMode.oneHitKill || GodMode.zeroCooldown));
+    if (want && !this._godAllowedHere()) {
+      // Restricted real-player PvP: say so once, combat stays
+      // normal — never silently break fighting.
+      if (!this._godRestrictedToasted) {
+        this._godRestrictedToasted = true;
+        try { NeonUI.toast(t("mp_god_restricted"), "danger"); } catch (e) {}
+      }
+    } else if (!want || this._godAllowedHere()) {
+      this._godRestrictedToasted = false;
+    }
     Net.send({ type: "god", inv: !!(on && GodMode.invincible), ohk: !!(on && GodMode.oneHitKill), cd: !!(on && GodMode.zeroCooldown) });
   },
 
@@ -1585,10 +1606,13 @@ const MP = {
     } else if (data.type === "god") {
       const p = this.players[conn.peer];
       if (p) {
-        // Client GOD flags are self-reported: host opt-in only.
-        const inv = this.allowGod && !!data.inv;
-        const ohk = this.allowGod && !!data.ohk;
-        const cd = this.allowGod && !!data.cd;
+        // Client GOD flags are self-reported: host opt-in, or a
+        // solo human vs AI room (uifix22, mirrors server gate).
+        const humans = Object.values(this.players).filter(p => p && !p.bot && p.connected !== false);
+        const godOk = this.allowGod || humans.length <= 1;
+        const inv = godOk && !!data.inv;
+        const ohk = godOk && !!data.ohk;
+        const cd = godOk && !!data.cd;
         if (p.godInv !== inv || p.godOhk !== ohk || p.godCd !== cd) {
           p.godInv = inv; p.godOhk = ohk; p.godCd = cd;
           p.god = inv || ohk || cd;
@@ -2715,6 +2739,15 @@ const MP = {
   clientSendInput() {
     if (!this.active || this._simulates()) return;
     this._lastInputSentAt = performance.now();
+    // uifix22: re-send GOD flags every ~2s while any is on, so
+    // a lost/rate-limited god message (or a startMatch re-gate)
+    // self-heals instead of GOD silently doing nothing all match.
+    if (typeof GodMode !== "undefined" && GodMode.promoActive &&
+        (GodMode.invincible || GodMode.oneHitKill || GodMode.zeroCooldown) &&
+        performance.now() - (this._godResyncAt || 0) > 2000) {
+      this._godResyncAt = performance.now();
+      this.syncGod();
+    }
     const me = this.players[this.myId];
     if (!me) return;
     const it = this._intent();
