@@ -102,7 +102,7 @@ Object.assign(DiySys, {
     // Near-opaque backdrop: the DIY workshop behind is dimmed out
     // and this overlay (top layer) blocks all background input.
     ov.style.cssText = "position:fixed;inset:0;z-index:300;overflow:hidden;touch-action:none;" +
-      "background:radial-gradient(ellipse at 50% 40%,rgba(16,8,42,.93),rgba(2,4,10,.97))," +
+      "background:radial-gradient(ellipse at 50% 40%,rgba(16,8,42,.40),rgba(2,4,10,.44))," +
       "repeating-linear-gradient(0deg,rgba(0,243,255,.10) 0 1px,transparent 1px 40px)," +
       "repeating-linear-gradient(90deg,rgba(0,243,255,.10) 0 1px,transparent 1px 40px)," +
       "repeating-linear-gradient(0deg,rgba(0,243,255,.035) 0 1px,transparent 1px 8px)," +
@@ -115,7 +115,7 @@ Object.assign(DiySys, {
     hint.style.cssText = "position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;" +
       "box-sizing:border-box;max-width:calc(100vw - 16px);text-align:center;color:#a5fbff;" +
       "font:700 .75rem Orbitron,'Noto Sans TC',sans-serif;letter-spacing:.06em;" +
-      "text-shadow:0 0 12px rgba(0,243,255,.8);background:rgba(6,10,20,.88);" +
+      "text-shadow:0 0 12px rgba(0,243,255,.8);background:rgba(6,10,20,.36);" +
       "border:1px solid rgba(0,243,255,.5);padding:6px 12px;pointer-events:none;";
     ov.appendChild(hint);
     this._editorBanner = hint;
@@ -126,7 +126,7 @@ Object.assign(DiySys, {
     bar.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);bottom:8px;z-index:5;" +
       "box-sizing:border-box;width:min(620px,calc(100vw - 16px));max-height:42vh;overflow-y:auto;" +
       "display:grid;gap:8px 14px;align-items:center;" +
-      "background:rgba(6,10,24,.96);border:1px solid rgba(0,243,255,.6);padding:10px 14px;" +
+      "background:rgba(6,10,24,.42);border:1px solid rgba(0,243,255,.6);padding:10px 14px;" +
       "box-shadow:0 0 24px rgba(0,243,255,.35);color:#dff9ff;" +
       "font:700 .75rem Orbitron,'Noto Sans TC',sans-serif;";
     const selName = document.createElement("span");

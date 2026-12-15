@@ -1150,7 +1150,7 @@ const NeonChaos = {
     if (!el) {
       el = document.createElement("div");
       el.id = "chaos-bounty";
-      el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 54px);z-index:7;background:rgba(4,6,12,.78);border:1px solid #ff0055;border-radius:8px;padding:4px 12px;color:#ff6b9d;font-family:'Share Tech Mono',monospace;font-size:12px;pointer-events:none";
+      el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 54px);z-index:7;background:rgba(4,6,12,.38);border:1px solid #ff0055;border-radius:8px;padding:4px 12px;color:#ff6b9d;font-family:'Share Tech Mono',monospace;font-size:12px;pointer-events:none";
       document.body.appendChild(el);
     }
     if (this.bounty) {
