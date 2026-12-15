@@ -934,7 +934,7 @@
   #chaos-status{background:rgba(4,6,12,.72);border:1px solid rgba(0,243,255,.45);
     border-radius:999px;padding:6px 11px;color:#aef4ff;font-size:12px;font-weight:800;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  /* splice/anchor: above skill arc on desktop, own row on portrait */
+  /* anchor: above skill arc on desktop, own row on portrait (splice has no battle UI, uifix3) */
   #chaos2-hud{position:fixed;right:calc(14px + var(--safe-r));
     bottom:calc(300px + var(--safe-b));z-index:8;display:flex;
     flex-direction:column;gap:8px;pointer-events:none}
@@ -944,12 +944,6 @@
     box-shadow:0 4px 0 rgba(0,120,70,.8),0 8px 16px rgba(0,0,0,.4)}
   .chaos-action-btn:active{transform:translateY(3px)}
   /* build/loadout: slots row + chunky mode buttons */
-  #chaos-loadout-slots{display:flex;gap:8px;margin:10px 0 2px}
-  .loadout-slot{flex:1 1 0;display:flex;flex-direction:column;align-items:center;
-    gap:1px;padding:9px 2px;border-radius:14px;background:rgba(10,16,30,.85);
-    border:2px solid rgba(190,240,255,.30)}
-  .loadout-slot b{font-size:1.25rem;line-height:1}
-  .loadout-slot small{font-size:.62rem;font-weight:900;letter-spacing:.12em;color:#b9e2f7}
   #chaos-menu-row button{min-height:56px;border-radius:14px!important;
     font-size:.92rem!important;font-weight:900;clip-path:none!important}
   .play-primary{border-radius:18px!important;clip-path:none!important;
@@ -1005,7 +999,7 @@
       max-width:calc(100vw - 116px);white-space:normal;text-align:center}
     body:has(#god-penalty-banner:not(.hidden)) #neon-toast-stack{top:calc(168px + var(--safe-t))}
     body:has(#boss-hud:not(.hidden)) #neon-toast-stack{top:calc(196px + var(--safe-t))}
-    /* splice/anchor row under minimap, left thumb zone */
+    /* anchor row under minimap, left thumb zone */
     #chaos2-hud{left:calc(8px + var(--safe-l));right:auto;top:calc(196px + var(--safe-t));
       bottom:auto;flex-direction:row;gap:8px}
     .chaos-action-btn{min-height:50px;padding:9px 13px;font-size:13px}
@@ -1067,22 +1061,6 @@
   .lobby-hero-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;
     font-family:var(--font-mono);font-size:.72rem;color:#cfefff;
     text-shadow:0 1px 8px rgba(0,0,0,.9)}
-  /* four enhanceable slots */
-  .lobby-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .lobby-slot{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;
-    min-height:78px;padding:8px 2px 10px;cursor:pointer;color:#eaf7ff;
-    background:linear-gradient(165deg,rgba(14,22,42,.92),rgba(6,10,20,.92));
-    border:1px solid rgba(190,240,255,.32);
-    clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
-  .lobby-slot:active{transform:scale(.96)}
-  .lobby-slot-ico{font-size:1.35rem;line-height:1.1}
-  .lobby-slot-name{font-size:.6rem;font-weight:900;letter-spacing:.14em;color:#9fd8f2}
-  .lobby-slot-lv{font-family:var(--font-mono);font-weight:900;font-size:.86rem;color:#ffe94d}
-  .lobby-slot-lv small{color:#8fb8cc;font-size:.62rem}
-  .lobby-slot-bar{width:78%;height:4px;background:rgba(255,255,255,.14);margin-top:3px}
-  .lobby-slot-bar i{display:block;height:100%;background:#f5c518}
-  .lobby-slot-plus{position:absolute;top:4px;right:8px;font-size:.62rem;font-weight:900;color:#f5c518}
-  .lobby-slot.maxed{border-color:rgba(245,197,24,.75)}
   /* mode selector: one control */
   .lobby-mode{display:flex;flex-direction:column;gap:5px}
   .lobby-mode-seg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
@@ -1176,6 +1154,34 @@
     #chaos-cashout-btn{border-radius:0;
       clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
   }
+  /* ===== UIFIX3: armory systems + splice pre-pick + skin pics ===== */
+  .chaos-armory-ico{font-size:1.25rem;line-height:1;text-align:center}
+  .chaos-armory-card .chaos-next{color:#ffe94d}
+  .chaos-armory-card[data-chaos-enh="splice"]{grid-column:1/-1}
+  .splice-picker{margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,255,157,.35)}
+  .splice-picker-head{font-weight:900;font-size:.84rem;color:#baffdf;margin-bottom:7px}
+  .splice-gene-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .splice-gene-chip{min-height:46px;padding:6px 2px;cursor:pointer;color:#cfefff;
+    font-size:.72rem;font-weight:900;background:rgba(255,255,255,.05);
+    border:1.5px solid rgba(190,240,255,.28);
+    clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px))}
+  .splice-gene-chip.picked{color:#04121a;background:linear-gradient(180deg,#5fffc0,#00d98a);
+    border-color:#00ff9d;box-shadow:0 0 12px rgba(0,255,157,.45)}
+  .splice-picker-note{margin-top:7px;font-size:.7rem;color:#8fb8cc}
+  /* skin selection pictures (AI card art, skin-art.js) */
+  .lobby-sheet .skin-bar{display:grid;grid-template-columns:repeat(3,1fr);
+    overflow:visible;gap:8px}
+  .lobby-sheet .skin-chip{min-width:0;min-height:0;padding:6px 4px 8px}
+  .lobby-sheet .skin-chip.selected{min-width:0;min-height:0}
+  .skin-pic{width:100%;aspect-ratio:1;object-fit:cover;display:block;
+    background:#05070f;border:1px solid rgba(190,240,255,.25);
+    clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+  .skin-chip.locked .skin-pic{filter:saturate(.45) brightness(.7)}
+  .lobby-cos-pic{width:100%;aspect-ratio:1;object-fit:cover;display:block;
+    background:#05070f;
+    clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+  .lobby-cos-card.locked .lobby-cos-pic{filter:saturate(.45) brightness(.7)}
+  .lobby-cos-card{min-height:0;padding:6px 6px 10px}
 </style>
 </head>
 <body data-state="MENU" class="no-glow">
@@ -1741,8 +1747,8 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix2"; // bump on every release: busts SW + CDN cache for all game JS
-  var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
+  var VERSION = "20261215-uifix3"; // bump on every release: busts SW + CDN cache for all game JS
+  var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "skin-art.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {
     return new Promise(function (res, rej) {

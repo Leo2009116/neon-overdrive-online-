@@ -1,10 +1,12 @@
 // ============================================================
-// NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix2)
-// Start-screen lobby overhaul: hero plane centre stage, ONE
-// PLAY + single mode selector, four enhanceable slots
-// (SPLICE/ANCHOR/HEAT/GHOST), plane/core/thruster skin panel,
-// tidy bottom dock. Cyberpunk angular accents + Genshin calm
-// hierarchy + PUBG lobby layout; original NEON identity only.
+// NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix3)
+// Start-screen lobby: hero plane centre stage, ONE PLAY +
+// single mode selector, plane/core/thruster skin panel with
+// AI selection-card art (skin-art.js), tidy bottom dock.
+// uifix3: SPLICE/ANCHOR/HEAT/GHOST slots REMOVED from the
+// lobby front — their enhancement lives in ARMORY (ui-shop.js)
+// and splice genes are pre-picked there. Cyberpunk angular
+// accents + Genshin calm + PUBG lobby; original NEON only.
 // AI art: NVIDIA flux.2-klein-4b only, WebP embedded as data
 // URIs (push route is UTF-8 only); every asset is optional —
 // the lobby renders fine if an image fails to decode.
@@ -98,7 +100,6 @@ const NeonLobby = {
     if (modeCard) modeCard.classList.add("lobby-hide");
     // Chaos wall-of-buttons + decorative slots: replaced below.
     $("chaos-menu-row")?.classList.add("lobby-hide");
-    $("chaos-loadout-slots")?.classList.add("lobby-hide");
     $("open-mp-btn-2")?.classList.add("lobby-hide");
     $("deploy-hint")?.classList.add("lobby-hide");
 
@@ -115,11 +116,6 @@ const NeonLobby = {
         <div class="lobby-hero-name" id="lobby-hero-name">—</div>
         <div class="lobby-hero-stats" id="lobby-hero-stats"></div>
       </div>`;
-    // ----- enhanceable slots -----
-    const slots = document.createElement("div");
-    slots.className = "lobby-slots";
-    slots.id = "lobby-slots";
-    slots.setAttribute("aria-label", "Enhanceable systems");
     // ----- mode selector (one control) -----
     const modeWrap = document.createElement("div");
     modeWrap.className = "lobby-mode";
@@ -138,10 +134,10 @@ const NeonLobby = {
     buildBtn.textContent = "🔗";
     buildBtn.onclick = () => { if (typeof NeonChaos !== "undefined") NeonChaos.buildCodeFlow(); };
 
-    // Assemble in lobby order: top, coins, hero, slots, mode,
-    // map, PLAY, dock, armory. Existing nodes are moved, never
+    // Assemble in lobby order: top, coins, hero, mode, map,
+    // PLAY, dock, armory. Existing nodes are moved, never
     // cloned, so every existing binding keeps working.
-    const order = [topBar, coinsRow, hero, slots, modeWrap];
+    const order = [topBar, coinsRow, hero, modeWrap];
     order.forEach(el => { if (el) panel.appendChild(el); });
     if (mapPicker) { mapPicker.classList.add("lobby-map"); panel.appendChild(mapPicker); }
     panel.appendChild(playRow);
@@ -153,7 +149,6 @@ const NeonLobby = {
     // Skin bar + constellation live inside the skin sheet now.
     this._buildSheet(skinBar, consPanel);
     this._buildModeSeg();
-    this._buildSlots();
     $("lobby-skin-btn").onclick = () => this.openSheet("plane");
     hero.querySelector(".lobby-hero-frame").addEventListener("click", e => {
       if (e.target.id !== "lobby-skin-btn") this.openSheet("plane");
@@ -207,31 +202,7 @@ const NeonLobby = {
       : `▶ ${this.isEn() ? "PLAY" : "出擊"} · ${this.isEn() ? cur.en : cur.zh}`;
   },
 
-  _buildSlots() {
-    const wrap = document.getElementById("lobby-slots");
-    if (!wrap || typeof CHAOS_ENH_DEFS === "undefined") return;
-    const levels = chaosEnhLevels(SaveSys?.data?.chaosEnh);
-    wrap.innerHTML = "";
-    for (const def of CHAOS_ENH_DEFS) {
-      const lvl = levels[def.id];
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "lobby-slot" + (lvl >= CHAOS_ENH_MAX ? " maxed" : "");
-      b.dataset.enh = def.id;
-      b.setAttribute("aria-label",
-        `${this.isEn() ? def.en : def.zh} Lv.${lvl}/${CHAOS_ENH_MAX}`);
-      b.innerHTML = `
-        <span class="lobby-slot-ico">${def.icon}</span>
-        <span class="lobby-slot-name">${def.id.toUpperCase()}</span>
-        <span class="lobby-slot-lv">Lv.${lvl}<small>/${CHAOS_ENH_MAX}</small></span>
-        <span class="lobby-slot-bar"><i style="width:${lvl * 10}%"></i></span>
-        <span class="lobby-slot-plus">${lvl >= CHAOS_ENH_MAX ? "MAX" : "＋"}</span>`;
-      b.onclick = () => this.openEnh(def.id);
-      wrap.appendChild(b);
-    }
-  },
-
-  // ----- bottom sheet (enhancement + skins share the shell) -----
+  // ----- bottom sheet (skin panel shell) -----
   _buildSheet(skinBar, consPanel) {
     if (document.getElementById("lobby-sheet")) return;
     const sheet = document.createElement("div");
@@ -278,52 +249,6 @@ const NeonLobby = {
   closeSheet() {
     document.getElementById("lobby-sheet")?.classList.add("hidden");
     this.refresh();
-  },
-
-  openEnh(id) {
-    const def = CHAOS_ENH_DEFS.find(d => d.id === id);
-    if (!def) return;
-    const en = this.isEn();
-    const lvl = chaosEnhLevels(SaveSys?.data?.chaosEnh)[id];
-    const cost = chaosEnhCost(id, lvl);
-    const desc = chaosEnhDescribe(id, lvl, en);
-    const maxed = lvl >= CHAOS_ENH_MAX;
-    const afford = this.coins() >= cost;
-    this._sheet(`${def.icon} ${en ? def.en : def.zh} · Lv.${lvl}/${CHAOS_ENH_MAX}`, body => {
-      const pips = Array.from({ length: CHAOS_ENH_MAX }, (_, i) =>
-        `<span class="lobby-pip${i < lvl ? " on" : ""}"></span>`).join("");
-      body.innerHTML = `
-        <div class="lobby-pips">${pips}</div>
-        <div class="lobby-enh-row"><span>${en ? "Now" : "而家"}</span><b>${desc.cur}</b></div>
-        ${maxed ? `<div class="lobby-enh-max">${en ? "MAX LEVEL" : "已滿級"} ✦</div>`
-          : `<div class="lobby-enh-row next"><span>Lv.${lvl + 1}</span><b>${desc.next}</b></div>
-             <button type="button" class="lobby-upgrade-btn" id="lobby-enh-buy"
-               ${afford ? "" : "disabled"}>
-               ${en ? "UPGRADE" : "強化"} · ₵${this.fmt(cost)}
-               ${afford ? "" : `（${en ? "need" : "差"} ₵${this.fmt(cost - this.coins())}）`}
-             </button>
-             <div class="lobby-enh-coins">₵ ${this.fmt(this.coins())}</div>`}`;
-      const buy = body.querySelector("#lobby-enh-buy");
-      if (buy) buy.onclick = () => {
-        // Fresh read at click time (coins may have changed).
-        const cur = chaosEnhLevels(SaveSys.data.chaosEnh)[id];
-        const c = chaosEnhCost(id, cur);
-        const infinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
-        if (cur >= CHAOS_ENH_MAX || (!infinite && this.coins() < c)) {
-          if (typeof AudioSys !== "undefined") AudioSys.playHit?.();
-          this.openEnh(id);
-          return;
-        }
-        if (!infinite) SaveSys.data.coins = Math.max(0, this.coins() - c);
-        if (!SaveSys.data.chaosEnh) SaveSys.data.chaosEnh = {};
-        SaveSys.data.chaosEnh[id] = cur + 1;
-        SaveSys.save();
-        if (typeof AudioSys !== "undefined") AudioSys.playPowerup?.();
-        if (typeof updateMenuText === "function") updateMenuText();
-        this._buildSlots();
-        this.openEnh(id); // stay open: chain upgrades
-      };
-    });
   },
 
   // ----- skins: 飛機 / 核心 / 噴射 tabs -----
@@ -380,8 +305,12 @@ const NeonLobby = {
       b.type = "button";
       b.className = "lobby-cos-card" + (sel ? " on" : "") + (has ? "" : " locked");
       b.style.setProperty("--cos-color", item.color);
+      const art = (typeof NEON_SKIN_ART !== "undefined")
+        ? NEON_SKIN_ART[item.id] : null;
       b.innerHTML = `
-        <span class="lobby-cos-swatch"></span>
+        ${art ? `<img class="lobby-cos-pic" src="${art}" alt="" loading="lazy"
+          onerror="this.remove()">`
+              : `<span class="lobby-cos-swatch"></span>`}
         <span class="lobby-cos-name">${en ? item.en : item.zh}</span>
         <span class="lobby-cos-state">${sel ? (en ? "Equipped" : "使用中")
           : has ? (en ? "Equip" : "裝備") : "₵" + this.fmt(item.cost)}</span>`;
@@ -438,7 +367,6 @@ const NeonLobby = {
           (jet ? `<span style="color:${jet.color}">🔥 ${en ? jet.en : jet.zh}</span>` : "");
       }
     }
-    this._buildSlots();
     this._buildModeSeg();
   },
   _startHeroLoop() {
