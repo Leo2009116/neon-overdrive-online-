@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix31");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix32");
 // ============================================================
 // NEON OVERDRIVE ONLINE // ui-shop.js
 // 商店 + 皮膚，由 ui.js 拆出

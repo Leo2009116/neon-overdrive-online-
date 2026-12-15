@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix31");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix32");
 (function () {
   const style = document.createElement("style");
   style.id = "neon-decor-theme";
@@ -428,7 +428,7 @@
       ctx.globalAlpha = alpha * 0.3; ctx.fillStyle = col; ctx.fill();
       ctx.globalAlpha = Math.min(1, alpha + 0.15);
       ctx.strokeStyle = col; ctx.lineWidth = 1.8 * k; ctx.stroke();
-      if (!lowGlow) {
+      { // uifix32: flame hot core always (lobby parity)
         ctx.beginPath();
         ctx.moveTo(cx, cy - wid * 0.45);
         ctx.quadraticCurveTo(cx - len * 0.35, cy - wid * 0.18 + splay * len * 0.3, cx - len * 0.62, cy + splay * len * 0.62);
@@ -444,14 +444,14 @@
       const flick = Math.sin(now * 0.045 + ni * 2.1) * 0.14;
       const len = engineFlameLen(r, stage, eLvl, speedFrac, flick); // uifix26 ~70% longer
       const wid = r * (0.15 + eLvl * 0.012);
-      flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, lowGlow ? 0.55 : 0.85, nz.splay);
+      flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, 0.85, nz.splay); // uifix32 lobby parity
       flame(nz.x * r, nz.y * r, len * 0.55, wid * 0.5, jetPal.light, 0.95, nz.splay);
       ctx.globalAlpha = 0.8; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4 * k;
       ctx.beginPath();
       ctx.ellipse((nz.x - 0.03) * r, nz.y * r, r * 0.06, wid * 1.05, 0, 0, Math.PI * 2);
       ctx.stroke(); ctx.globalAlpha = 1;
     }
-    if (eLvl >= 10 && !lowGlow) {
+    if (eLvl >= 10) { // uifix32 exhaust rings always
       // Max-engine exhaust rings: twin rings trailing behind
       // EACH of the two nozzles (never a centre/third nozzle).
       ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.5 * k;
@@ -495,7 +495,7 @@
       ctx.stroke();
     }
     // Panel lines + canopy glass (graphics pass, line identity).
-    if (!lowGlow) {
+    { // uifix32: always, battle = lobby detail set
       ctx.strokeStyle = pal.light; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.1 * k;
       for (const side of [-1, 1]) {
         ctx.beginPath();
@@ -644,15 +644,22 @@
       ctx.lineJoin = "round"; ctx.lineCap = "round";
       const accent = isInvincible ? paletteFor(skin.model || skin.id).light : paletteFor(skin.model || skin.id || "vanguard").primary;
       const stage = growthStage(player);
-      drawGrowth(ctx, skin.model || "vanguard", accent, player.r || 16, stage, performance.now(), lowGlow);
+      // uifix32: battle plane must match lobby hero quality
+      // (user: 選擇介面比戰鬥美). Same renderPlayerShip, but
+      // lobby drew r=62 lowGlow=false while battle drew r=16
+      // lowGlow=true (glow OFF default), shedding gradient/
+      // flame core/panel lines. Visual radius x1.35 in battle
+      // (hitbox player.r unchanged); detail layers always on,
+      // lowGlow now only sheds shadowBlur.
+      const _vr = (player.r || 16) * ((player.r || 16) <= 20 ? 1.35 : 1);
+      drawGrowth(ctx, skin.model || "vanguard", accent, _vr, stage, performance.now(), lowGlow);
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
-      const _r = player.r || 16;
+      const _r = _vr;
       drawShipModel(ctx, skin.model || "vanguard", accent, _r);
       // Layered hull (uifix5 graphics): cached gradient wash in
       // the plane palette + crisp neon outline; bullets stay
       // readable because the fill stays dark.
-      ctx.fillStyle = lowGlow ? "rgba(4,8,18,.6)"
-        : this._hullGradient(ctx, skin.model || "vanguard", _r);
+      ctx.fillStyle = this._hullGradient(ctx, skin.model || "vanguard", _r);
       ctx.fill();
       drawShipModel(ctx, skin.model || "vanguard", accent, _r);
       drawGlowStroke(ctx, accent, Math.max(2.5, _r * 0.09), 7, lowGlow);
@@ -661,12 +668,12 @@
         Number.isFinite(player._moveSpeedFrac) ? player._moveSpeedFrac : 0.4,
         player._trailScale || 1, player._trailBoost || 0);
       const shieldCol = shieldColorFor(skin.model || skin.id || "vanguard");
-      drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, shieldCol, lowGlow,
+      drawPlaneCore(ctx, skin.model || "vanguard", _r, shieldCol, lowGlow,
         player.coreLvl || 0);
       if (player.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
         drawShieldOutline(ctx, skin.model || "vanguard",
-          (player.r || 16) * (1 + stage * 0.05), shieldCol, 0.92, pulse, null, lowGlow);
+          _r * (1 + stage * 0.05), shieldCol, 0.92, pulse, null, lowGlow);
       }
       ctx.restore();
     },
@@ -723,22 +730,22 @@
       const planeCol = paletteFor(p.skin || "vanguard").primary;
       const shieldCol = shieldColorFor(p.skin || "vanguard");
       const stage = growthStage(p);
-      drawGrowth(ctx, p.skin || "vanguard", planeCol, 16, stage, performance.now(), lowGlow);
+      const _vr = 16 * 1.35; // uifix32 match local battle visual
+      drawGrowth(ctx, p.skin || "vanguard", planeCol, _vr, stage, performance.now(), lowGlow);
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
-      drawShipModel(ctx, p.skin || "vanguard", planeCol, 16);
-      ctx.fillStyle = lowGlow ? "rgba(4,8,18,.6)"
-        : this._hullGradient(ctx, p.skin || "vanguard", 16);
+      drawShipModel(ctx, p.skin || "vanguard", planeCol, _vr);
+      ctx.fillStyle = this._hullGradient(ctx, p.skin || "vanguard", _vr);
       ctx.fill();
       drawGlowStroke(ctx, planeCol, 2.5, 7, lowGlow);
       // MP: core/engine bonuses are disabled and levels are not
       // synced, so every MP ship renders base core/engine in its
       // own plane colour — never the local player's levels.
-      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, 16, stage, lowGlow, 0, 0.55, 1, p._trailBoost || 0);
-      drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol, lowGlow, 0);
+      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, _vr, stage, lowGlow, 0, 0.55, 1, p._trailBoost || 0);
+      drawPlaneCore(ctx, p.skin || "vanguard", _vr, shieldCol, lowGlow, 0);
       if (p.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
         drawShieldOutline(ctx, p.skin || "vanguard",
-          16 * (1 + stage * 0.05), shieldCol, 0.92, pulse, teamCol, lowGlow);
+          _vr * (1 + stage * 0.05), shieldCol, 0.92, pulse, teamCol, lowGlow);
       }
       ctx.restore();
       ctx.save();

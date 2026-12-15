@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261216-uifix31") && sw.includes("20261216-uifix31"),
+  assert.ok(html.includes("20261216-uifix32") && sw.includes("20261216-uifix32"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -1007,12 +1007,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix31");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix32");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261216-uifix31");
+    assert.equal(stamp, "20261216-uifix32");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
@@ -1192,6 +1192,16 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(engine.includes("player._trailBoost"), "boost feeds trail");
     assert.ok(engine.includes("particles.shift()"), "particle trail not starved");
     assert.ok(!read("chaos.js").includes("auraR"), "no charge circle");
+  }
+
+  // uifix32: battle plane = lobby detail set, visual x1.35
+  {
+    const decor = read("decor.js");
+    assert.ok(decor.includes("<= 20 ? 1.35 : 1"), "battle visual scale");
+    assert.ok(decor.includes("16 * 1.35"), "MP remote visual scale");
+    assert.ok(!decor.includes('lowGlow ? "rgba(4,8,18,.6)"'), "hull gradient always");
+    assert.ok(decor.includes("flame hot core always"), "flame core always");
+    assert.ok(decor.includes("battle = lobby detail set"), "panel lines always");
   }
 
 console.log("lobby-test: all assertions passed");
