@@ -96,60 +96,17 @@ const MP = {
     return { skin, cons };
   },
 
-  renderLoadoutSelector() {
-    const box = document.getElementById("mp-loadout-select");
-    if (!box || typeof HULL_SKINS === "undefined" ||
-        typeof NeonUI === "undefined" || !NeonUI.segmented) return;
-    const unlocked = SaveSys.data.unlockedSkins || [];
-    const isEn = SaveSys.data.lang === "en";
-    const current = this.ownLoadout().skin;
-    const owned = HULL_SKINS.filter(h => unlocked.includes(h.id));
-    const sig = owned.map(h => h.id + ":" +
-      (typeof ConstellationSys !== "undefined" ? ConstellationSys.levelOf(h.id) : 0)
-    ).join(",") + "|" + (isEn ? "en" : "zh");
-    if (box.dataset.neonSig !== sig || !box.querySelector(".neon-chip")) {
-      box.dataset.neonSig = sig;
-      NeonUI.segmented(box, owned.map(h => {
-        const cons = typeof ConstellationSys !== "undefined"
-          ? ConstellationSys.levelOf(h.id) : 0;
-        const short = String(isEn ? h.nameEn : h.nameZh)
-          .replace(/^[^\u4e00-\u9fffA-Za-z]+/, "").replace(/\s*\(.*$/, "");
-        const bulletLabel = typeof bulletIdentityLabel === "function"
-          ? bulletIdentityLabel(h.id, isEn ? "en" : "zh") : "";
-        return { value: h.id, color: h.color,
-                 label: `${short} ${h.rarity || ""} C${cons} ${bulletLabel}`,
-                 html: `<span class="mp-plane-dot" aria-hidden="true"></span>` +
-                       `<span class="mp-plane-name">${short}</span>` +
-                       `<small>${h.rarity || ""} · C${cons}</small>` +
-                       `<small class="mp-plane-bullet">${bulletLabel}</small>` };
-      }), current, () => this._onLoadoutChange());
-    } else if (NeonUI.setSegmented) {
-      NeonUI.setSegmented(box, current);
-    } else {
-      box.dataset.value = current;
-    }
-    if (NeonUI.setSegmentedDisabled) NeonUI.setSegmentedDisabled(box, !!this.active);
-    box.style.borderColor = this._skinColor(current);
+  // uifix19: no plane picker in MP lobby — the main-lobby
+  // carousel selection (selectedSkin) is the choice. This only
+  // refreshes the read-only "出戰戰機" line.
+  renderPlaneReadonly() {
     this._syncLobbySummaries();
   },
-  _onLoadoutChange() {
-    const box = document.getElementById("mp-loadout-select");
-    const value = box?.dataset?.value;
-    if (!box || this.active || !value) { this.renderLoadoutSelector(); return; }
-    const unlocked = SaveSys.data.unlockedSkins || [];
-    if (!unlocked.includes(value)) { this.renderLoadoutSelector(); return; }
-    SaveSys.data.selectedSkin = value;
-    SaveSys.save();
-    if (typeof renderSkins === "function") renderSkins();
-    if (!this.syncLoadout()) { this.renderLoadoutSelector(); this.renderLobbyPlayers(); }
-  },
 
-
-  // Lobby sections (plane / AI / match) collapse like armory +
+  // Lobby sections (AI / match) collapse like armory +
   // constellation: persisted in settings.uiCollapsed, header keeps
   // a live summary so collapsed never hides the current choice.
-  _lobbySections: [["mpPlane", "mp-plane-collapse-btn", "mp-plane-collapse-body"],
-                   ["mpAi", "mp-ai-collapse-btn", "mp-ai-collapse-body"],
+  _lobbySections: [["mpAi", "mp-ai-collapse-btn", "mp-ai-collapse-body"],
                    ["mpMatch", "mp-match-collapse-btn", "mp-match-collapse-body"]],
   _syncLobbyCollapse() {
     this._lobbySections.forEach(([key, btnId, bodyId]) => {
@@ -235,7 +192,7 @@ const MP = {
     }
   },
 
-  // Plane picker calls this after a loadout change. Wire is
+  // Syncs equipped plane (lobby carousel choice) to the room. Wire is
   // {skin, cons} only; an effective change resets my ready.
   // Button-layout edits never call this (no ready reset).
   syncLoadout() {
@@ -253,7 +210,7 @@ const MP = {
     if (this._simulates()) this.broadcastLobbyState();
     else if (typeof Net !== "undefined" && Net.roomCode)
       Net.send({ type: "loadout", ...loadout });
-    this.renderLoadoutSelector();
+    this.renderPlaneReadonly();
     this.renderLobbyPlayers();
     return true;
   },
@@ -1182,7 +1139,7 @@ const MP = {
       if (typeof bindPress === "function") bindPress("mp-start-btn", () => this.requestStart());
       else startBtn.onclick = () => this.requestStart();
     }
-    this.renderLoadoutSelector();
+    this.renderPlaneReadonly();
     bind("mp-result-return-btn", () => this.returnToLobby());
     bind("mp-result-rematch-btn", () => this.rematch());
     bind("mp-afk-btn", () => { if (typeof AfkSys !== "undefined") AfkSys.toggleAutoBattle(); });
@@ -3043,7 +3000,7 @@ const MP = {
           (names.length ? ` · ${t("mp_waiting_names")}${names.join(", ")}` : "");
       }
     }
-    this.renderLoadoutSelector();
+    this.renderPlaneReadonly();
     const box = document.getElementById("mp-player-list");
     if (!box) return;
     box.innerHTML = "";

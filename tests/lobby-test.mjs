@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix18") && sw.includes("20261215-uifix18"),
+  assert.ok(html.includes("20261215-uifix19") && sw.includes("20261215-uifix19"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -941,6 +941,42 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.equal(bctx.__b2.bootUpdateDecision("a", "a", false), "proceed");
     assert.equal(bctx.__b2.bootUpdateDecision("a", "b", true), "proceed", "loop guard");
     assert.equal(bctx.__b2.bootUpdateDecision("a", null, false), "proceed", "offline");
+  }
+
+  // uifix19: MP lobby plane picker removed, carousel choice counts
+  {
+    const html = read("index.html"), mp = read("multiplayer.js"), data = read("data.js");
+    for (const banned of ['id="mp-loadout-select"', "mp-plane-collapse-btn",
+                          "mp-plane-collapse-body", "_onLoadoutChange",
+                          "renderLoadoutSelector"])
+      assert.ok(!html.includes(banned) && !mp.includes(banned),
+        "MP picker gone: " + banned);
+    assert.ok(html.includes('id="mp-plane-readonly"') &&
+              html.includes('id="mp-plane-summary"') &&
+              html.includes('data-i18n="mp_plane_from_lobby"'),
+      "read-only plane line present");
+    assert.ok(!/<button[^>]*mp-plane-readonly/.test(html),
+      "read-only line is not a button");
+    assert.ok(mp.includes("renderPlaneReadonly()") &&
+              mp.includes("selectedSkin") && mp.includes("ownLoadout()"),
+      "equipped carousel plane drives MP loadout");
+    assert.ok(mp.includes('type: "join", name: this.myName, ...this.ownLoadout()'),
+      "join sends equipped plane + constellation");
+    assert.ok(mp.includes("mp_mode_coopboss"), "Co-op Boss MP selector remains");
+    assert.ok(data.includes('mp_my_plane: "出戰戰機"') &&
+              data.includes("（大廳捲動選擇）") &&
+              data.includes("(chosen in lobby carousel)"),
+      "zh/en read-only labels");
+    // geometry: readonly line in scroll area before player list,
+    // create/join actions after scroll (reachable, no overlap)
+    const iPlane = html.indexOf('id="mp-plane-readonly"');
+    const iPlayers = html.indexOf('id="mp-player-list"');
+    const iActions = html.indexOf('class="mp-lobby-actions"');
+    const iCreate = html.indexOf('id="mp-create-btn"');
+    assert.ok(iPlane > -1 && iPlane < iPlayers && iPlayers < iActions &&
+              iActions < iCreate, "MP lobby order plane<players<actions");
+    assert.ok(html.includes(".mp-plane-readonly{display:flex"),
+      "readonly line styled, space reclaimed");
   }
 
 console.log("lobby-test: all assertions passed");
