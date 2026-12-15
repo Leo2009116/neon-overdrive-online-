@@ -62,6 +62,24 @@ function chaosBoostSpec(heat, enh) {
     ticks: Math.min(330, ticks), fireMult: 1 - 0.08 * tier };
 }
 
+// uifix15b event 狂熱召喚 (Heat Summon): reaching HEAT T4 in a
+// classic run (wave>=3) attracts a Ghost Fleet raid. First T4
+// triggers; repeats need a 90s cooldown. 3s warning banner
+// before spawn; never overlaps an active/warning ghost. SP
+// only (classic mode; MP/ghost/coop/mirror excluded). Fragments
+// reward as normal (ghostFragBonus scales with perm level).
+const HEAT_SUMMON_CD_TICKS = 90 * 60;
+const HEAT_SUMMON_WARN_TICKS = 3 * 60;
+function chaosHeatSummonReady(st) {
+  if (!st || st.mode !== "classic") return false;
+  if (chaosHeatTier(st.heat) < 4) return false;
+  if ((st.wave || 0) < 3) return false;
+  if (st.ghostActive || st.warning) return false;
+  if (st.everTriggered && (st.tick - (st.lastTick || 0)) < HEAT_SUMMON_CD_TICKS)
+    return false;
+  return true;
+}
+
 // ----- ARMORY system enhancements (uifix2, moved uifix3) -----
 // MOD/HEAT/GHOST levels (mod 0-20, heat/ghost 0-10), bought with coins in
 // ARMORY (not on the lobby front), persisted in
@@ -1607,9 +1625,31 @@ Object.assign(NeonChaos, {
     }
     // Classic: a ghost fleet raids every 3 waves from wave 6.
     if (this.mode === "classic" && wave >= 6 && wave % 3 === 0 &&
-        this._ghostWaveSeen !== wave && !this.ghostFleet.length) {
+        this._ghostWaveSeen !== wave && !this.ghostFleet.length &&
+        !this._heatSummonWarnUntil) {
       this._ghostWaveSeen = wave;
       this.spawnGhost(this.currentBuild(), "你嘅幽靈 build");
+    }
+    // uifix15b 狂熱召喚： HEAT T4 attracts the Ghost Fleet.
+    if (this._heatSummonWarnUntil) {
+      if (this.tick >= this._heatSummonWarnUntil) {
+        this._heatSummonWarnUntil = 0;
+        if (!this.ghostFleet.length)
+          this.spawnGhost(this.currentBuild(), "狂熱召喚");
+      }
+    } else if (chaosHeatSummonReady({
+        mode: this.mode, heat: this.heat, wave,
+        ghostActive: this.ghostFleet.length > 0, warning: false,
+        everTriggered: !!this._heatSummonEver,
+        lastTick: this._heatSummonLastTick || 0, tick: this.tick })) {
+      this._heatSummonEver = true;
+      this._heatSummonLastTick = this.tick;
+      this._heatSummonWarnUntil = this.tick + HEAT_SUMMON_WARN_TICKS;
+      this.toast("狂熱召喚：幽靈艦隊被狂熱吸引，3 秒後到！",
+        "Heat Summon: the Ghost Fleet is drawn to your heat — 3s!", "pink");
+      if (player) addFloatText(player.x, player.y - 72,
+        this.isEn() ? "HEAT SUMMON!" : "狂熱召喚！", "#ff2d95");
+      AudioSys.playPowerup();
     }
   },
   async ghostFleetFlow() {
@@ -1743,6 +1783,7 @@ Object.assign(NeonChaos, {
     // Pre-picked mods apply silently from run start.
     this.activateSpliceFromSave();
     this.ghostFleet = []; this.fragments = 0; this._ghostWaveSeen = 0;
+    this._heatSummonEver = false; this._heatSummonLastTick = 0; this._heatSummonWarnUntil = 0;
     this.infection = null; this.nextVirusTick = 2100;
     this.soulSwapCdTick = 0; this.invulnTick = 0;
     if (this.mode === "ghost") {
