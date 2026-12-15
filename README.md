@@ -87,15 +87,13 @@ GitHub Actions 自動打包 → Actions → 最新 Run → Artifacts → `NeonOv
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs`
 
 ## ⏰ Chaos Pack 2 (20261215-chaos2)
-8 個新系統（`chaos.js` chaos2 section + MP server/host）：
+6 個系統（`chaos.js` chaos2 section + MP server/host；原 8 個，時空拍賣同維度錨點已於 uifix4 取消）：
 - **鬧鐘彈幕 ALARM BARRAGE**：約每30秒（wave2+）敵彈凍結一拍，再跟 128 BPM 節奏波爆發；凍結時啱 beat 格擋可震碎全場敵彈換星幣，啱 beat Warp 有 buff。
 - **靈魂互換 SOUL SWAP**：MP PvP 擊殺即刻同對手交換機體/命座/狂熱/技能冷卻/飛行中子彈歸屬，殺手 3 秒無敵（server sim + PeerJS host 雙邊權威）。SP 殺鏡像 Boss 換佢個 build。
-- **子彈基因編輯 BULLET GENE SPLICE**：撳 G 或 🧬 揀 2 個已解鎖基因（追蹤/分裂/穿透/彈射/連鎖/吸血/環繞/無人機）合成第三代子彈行為，消耗 15 狂熱。
+- **子彈基因編輯 BULLET GENE SPLICE**：喺 ARMORY 預先揀 2 個基因（追蹤/分裂/穿透/彈射/連鎖/吸血/環繞/無人機）合成第三代子彈行為，戰鬥自動生效，唔使戰鬥中途揀。
 - **霓虹塗鴉牆 NEON GRAFFITI**：擊殺/完美格擋留低發光塗鴉，企喺上面 +傷害；充能 100% 觸發 GRAFFITI NOVA。
-- **時空拍賣行 TIME AUCTION**：每逢雙數波出現 12 秒競投窗，用狂熱/HP 買 Boss 行為（封雷射/大弱點/減速）、金彈、安全回血圈或危險金圈。
 - **幽靈艦隊 GHOST FLEET**：主選單 👻 貼 Build Code 打佢嘅幽靈機體（90秒），擊破跌 build 碎片 + 升級；經典模式 wave6+ 每3波幽靈突襲。
 - **病毒感染戰 VIRAL INFECTION**：SP 病毒載體近距離擊殺/接觸令你感染，15秒內殺敵傳染出去兼解毒攞獎，唔係就爆。MP 首殺播毒，殺人傳染/解毒，過期爆炸（server/host 權威）。
-- **維度錨點 DIMENSION ANCHOR**：撳 V 或 ⚓ 放錨點，再撳傳送返去並回復放低嗰刻嘅 HP/護盾/狂熱/冷卻，冷卻 45 秒。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node --test server/test.mjs`
 
@@ -103,27 +101,34 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node --test s
 手機 UI 大修（參考 Genshin 嘅乾淨 HUD + Brawl Stars 嘅大掣/稀有度色，NEON 自己配色，冇用任何原作素材）：
 - 修 bug：chaos status 每 tick append 導致重複堆疊成高柱——改 replace-only，icon+timer 最多 4 個。
 - 公告 toast / Boss bar / GOD banner 移到 HUD 下面，唔再遮 HP/SHD/AFK/GOD/小地圖。
-- HEAT / CASH OUT / status 搬左下，SPLICE / ANCHOR 手機版喺小地圖下橫排，唔再同 AUTO/WARP/NOVA/PARRY 重疊或出界；觸控版唔顯示 (C)/(G)/(V) 鍵盤提示。
+- HEAT / CASH OUT / status 搬左下，唔再同 AUTO/WARP/NOVA/PARRY 重疊或出界；觸控版唔顯示鍵盤提示。
 - 塗鴉改淡色細圈（alpha ≤0.16 + 幼邊），唔再遮敵人/子彈。
 - 圓形小地圖、PARRY 大圓「爆發掣」、技能圓掣 + 冷卻掃描；直屏隱藏 FPS/DIY/設置/全屏（暫停選單入面有），減少文字。
-- Build/loadout：機體卡 chunky 化 + UR/SSR 稀有度色邊、選中機體放大做 hero card、🧬⚓🔥👻 loadout slots 橫排、升級卡大圓角 + 稀有度色、基因編輯大卡揀選。
+- Build/loadout：機體卡 chunky 化 + UR/SSR 稀有度色邊、選中機體放大做 hero card、升級卡大圓角 + 稀有度色、基因編輯大卡揀選。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node --test server/test.mjs`
 
 ## 🛩️ Lobby Overhaul (20261215-uifix2)
 開始界面大改（Cyberpunk 2077 切角 panel + 危害黃點綴、Genshin 乾淨層次、PUBG 大廳佈局，全部原創 NEON 設計，冇用原作素材）：
 - 大廳：飛機做主角（即時動畫預覽 + 名稱/稀有度/命座/數值）、一個大 PLAY、模式改做單一 selector（經典/90秒每日/Co-op/鏡像/幽靈/聯機）、Build Code 收做細工具掣、抽獎/強化/命座/成就做底部 dock。
-- 四格強化：SPLICE / ANCHOR / HEAT / GHOST 喺開始界面撳入去用星幣強化（Lv.0-10，效果真接 chaos 系統：編輯成本/冷卻/傷害、錨點冷卻/維持、狂熱增益/Cash Out、幽靈 HP/射速/碎片）。
+- 系統強化：SPLICE / HEAT / GHOST 用星幣強化（Lv.0-10，效果真接 chaos 系統）。
 - 新皮膚：飛機 +3（浪人/魔鬼魚/神盾，星幣解鎖，新剪影）、核心皮膚 x6（脈衝/光環/蜂巢/星芒/深淵之眼/日冕）、噴射皮膚 x6（雙子/太陽/紫焰/緋紅/翡翠/虛空），開始界面 🎨 皮膚三 tab 即時預覽，戰鬥入面反映。
-- AI 圖（只用 NVIDIA flux.2-klein-4b）：大廳背景、機身紋理、核心光暈，WebP 壓縮內嵌，載入失敗自動 fallback 程序繪圖。
+- AI 圖（只用 NVIDIA flux.2-klein-4b）：大廳背景 WebP 壓縮內嵌，載入失敗自動 fallback 程序繪圖。
 - 戰鬥 HUD 再 declutter：切角 panel、直屏隱藏 LV/星幣 pill。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node tests/lobby-test.mjs && node --test server/test.mjs`
 
 ## 🛩️ Armory Systems + Splice Pre-pick + Skin Art (20261215-uifix3)
-- 取消大廳正面 SPLICE / ANCHOR / HEAT / GHOST 四格，大廳更乾淨（飛機主角、PLAY、模式 selector、底部 dock、ARMORY）。
-- 四個系統強化搬入 ARMORY，與永久強化同款卡片（Lv.0-10、×1/×10、目前→下一級效果）；已買等級保留，summary 分開顯示「系統 x/40」，唔影響原本 ΣLv 75/75。
+- 取消大廳正面系統四格，大廳更乾淨（飛機主角、PLAY、模式 selector、底部 dock、ARMORY）。
+- 系統強化搬入 ARMORY，與永久強化同款卡片（Lv.0-10、×1/×10、目前→下一級效果）；已買等級保留，summary 分開顯示「系統 x/30」，唔影響原本 ΣLv 75/75。
 - SPLICE 基因改為開始界面預選：喺 ARMORY 基因編輯卡揀定 2 個基因，戰鬥自動生效；戰鬥入面冇 splice 掣、冇 G 鍵彈窗、冇 status 顯示。強化改為基因傷害 potency（+3%/級、上限 +30%）。
-- 皮膚選擇圖升級：12 機體 + 6 核心 + 6 噴射全部有 AI 選擇卡圖（只用 NVIDIA flux.2-klein-4b，224px WebP 內嵌約 72KB，載入失敗 fallback 色塊）；機身 pattern 按稀有度加強 + accent tint、核心光暈、航行燈、噴口 glow。
+- 皮膚選擇圖：簡約霓虹線條圖，每款不同形狀（12 機體 + 6 核心 + 6 噴射，程序 SVG，唔用 AI 相）。
+
+Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node tests/lobby-test.mjs && node --test server/test.mjs`
+
+## ✂️ 系統精簡 + 線條皮膚 (20261215-uifix4)
+- 取消維度錨點同時空拍賣兩個系統（戰鬥掣/鍵盤/ARMORY 卡/overlay 全部移除）；已買錨點強化等級按原成本曲線一次性退款入星幣，唔會重複退。
+- 皮膚同選擇圖改簡約線條：12 機體各有不同剪影、6 核心不同形狀、6 噴射不同火焰線形；戰鬥同大廳渲染都係薄霓虹線 + 淡底，唔再用 AI 相/機身 pattern。剩低 AI 資產只有大廳背景圖。
+- 修「突然 system offline」：通關顯示「🏆 通關 // 勝利」、90 秒模式時間到顯示「⏱️ 時間到」，只有真死亡先係「系統離線 // 戰敗」；限時模式最後 10 秒有倒數警告；舊局延遲結算唔會誤殺新局；REMATCH 保持同一模式（經典唔會變 90 秒每日）。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node tests/lobby-test.mjs && node --test server/test.mjs`

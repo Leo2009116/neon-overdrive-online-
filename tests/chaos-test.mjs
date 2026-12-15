@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const root = new URL("../", import.meta.url);
 const src = readFileSync(new URL("chaos.js", root), "utf8");
 const ctx = vm.createContext({ console, performance, setTimeout, Buffer });
-vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosCashoutBonus, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosAuctionLots, chaosInfectionNext, NeonChaos };", ctx);
+vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosCashoutBonus, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosInfectionNext, NeonChaos };", ctx);
 const C = ctx.__chaos;
 
 // Seeded RNG deterministic + daily seed stable
@@ -88,9 +88,6 @@ assert.ok(C.chaosGeneSplice("orbital", "drone").dmg > 1, "generic hybrid blends"
 assert.equal(C.chaosAlarmScale("freeze", 0), 0);
 assert.ok(C.chaosAlarmScale("burst", 0) > 1 && C.chaosAlarmScale("burst", 1) < 1, "rhythm burst");
 assert.equal(C.chaosGraffitiCharge(30, 90), 100, "graffiti charge capped");
-const lots = C.chaosAuctionLots(C.chaosMulberry32(9), 3);
-assert.equal(lots.length, 3);
-assert.equal(new Set(lots.map(l => l.id)).size, 3, "auction lots distinct");
 assert.equal(C.chaosInfectionNext(2), "pass");
 assert.equal(C.chaosInfectionNext(3), "explode", "infection hop cap");
 
@@ -100,8 +97,7 @@ assert.equal(C.chaosInfectionNext(3), "explode", "infection hop cap");
   const N = C.NeonChaos;
   N.modeTicksLeft = 54 * 60; N.event = null; N.stolen = null;
   N.rewindUsed = false; N.infection = null; N.alarm = null;
-  N.graffitiCharge = 68; N.splice = null; N.anchor = { x: 0, y: 0 };
-  N.anchorCdTick = 0; N.fragments = 0;
+  N.graffitiCharge = 68; N.splice = null; N.fragments = 0;
   const first = N.statusBits().join("  ");
   for (let i = 0; i < 120; i++) N.statusBits();
   assert.equal(N.statusBits().join("  "), first, "status stable over repeated calls");

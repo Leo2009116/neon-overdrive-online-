@@ -28,6 +28,13 @@ document.addEventListener("neon-ready", () => {
       NeonUI.toast(t("armory_refund") + refund, "gold");
       SaveSys.pendingArmoryRefund = 0;
     }
+    const anchorRefund = Math.floor(Number(SaveSys.pendingAnchorRefund) || 0);
+    if (anchorRefund > 0 && typeof NeonUI !== "undefined") {
+      NeonUI.toast((SaveSys.data.lang === "en"
+        ? "Anchor removed — upgrade refund +₵"
+        : "錨點系統已取消，強化退款 +₵") + anchorRefund, "gold");
+      SaveSys.pendingAnchorRefund = 0;
+    }
   });
 
   try {

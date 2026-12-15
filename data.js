@@ -43,7 +43,7 @@ const I18N = {
     help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；揀自己戰機入局，房主揀 AI 數量同模式，全員撳 Ready 準備好先可以開始。斷線會保留席位 60 秒俾你重連。再來一場要先返大廳重新全員準備。",
     help_bullet: "⬢ <strong>固定彈幕身份：</strong>每架機嘅彈幕形狀、顏色、軌跡同大小固定跟機，唔可以自選；機體介紹同聯機揀機處會顯示形狀＋軌跡＋定位。判定大小統一。",
     help_cancel: "◎ <strong>彈幕相殺：</strong>敵我子彈相撞會互相抵消，威力高嘅一邊可以穿過去但傷害會減弱；穿透彈相殺後仲會額外消耗一層穿透。同隊子彈唔會相殺。",
-    help_growth: "⬢ <strong>成長：</strong>主選單揀機體；ARMORY 永久強化同 SPLICE/ANCHOR/HEAT/GHOST 系統強化有上限，可以 ×1 或 ×10 一次買多級；SPLICE 基因喺 ARMORY 預先揀 2 個，戰鬥自動生效；抽獎抽到重複機體升命座 C1–C6。",
+    help_growth: "⬢ <strong>成長：</strong>主選單揀機體；ARMORY 永久強化同 SPLICE/HEAT/GHOST 系統強化有上限，可以 ×1 或 ×10 一次買多級；SPLICE 基因喺 ARMORY 預先揀 2 個，戰鬥自動生效；抽獎抽到重複機體升命座 C1–C6。",
     help_pick3: "✦ <strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加：多重射擊、穿透、彈射、環繞刃、無人機、閃電、飛彈、吸血等，戰鬥效果即刻睇到。開「自動選擇」就唔彈介面、系統幫你揀；AFK 時亦會自動揀。",
     help_afk: "◐ <strong>AFK 託管：</strong>撳 AUTO 俾戰機自動移動、瞄準、開火（聯機 AFK 仲會自動用技能）；離線收益最多累積 12 小時，返主選單領取。房主可以整局禁用 AFK。",
     help_ach: "♛ <strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領；成就頁會顯示獎勵同已入帳狀態。",
@@ -183,7 +183,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; bring your own hull, host picks AI count and mode, and everyone must press Ready before the host can start. Disconnects hold your seat 60s. Rematches return to the lobby for a fresh ready-up.",
     help_bullet: "⬢ <strong>Fixed bullet identity:</strong> Each hull has a fixed bullet shape, color, trajectory and size — not customizable. Hull info and the lobby plane picker show shape + trajectory + role. Hitboxes are unified.",
     help_cancel: "◎ <strong>Bullet cancel:</strong> Opposing bullets cancel each other out; the stronger one survives with reduced damage, and piercing rounds also spend a pierce layer. Same-team bullets never cancel.",
-    help_growth: "⬢ <strong>Growth:</strong> Pick a hull in the menu. ARMORY permanent + SPLICE/ANCHOR/HEAT/GHOST system upgrades have caps and can be bought ×1 or ×10. Pre-pick 2 splice genes in ARMORY; they apply automatically in battle. Duplicate gacha hulls raise constellation C1–C6.",
+    help_growth: "⬢ <strong>Growth:</strong> Pick a hull in the menu. ARMORY permanent + SPLICE/HEAT/GHOST system upgrades have caps and can be bought ×1 or ×10. Pre-pick 2 splice genes in ARMORY; they apply automatically in battle. Duplicate gacha hulls raise constellation C1–C6.",
     help_pick3: "✦ <strong>Pick 1 of 3:</strong> On level-up choose a skill card. They stack: multishot, pierce, ricochet, orbitals, drones, tesla, missiles, leech and more — effects show in battle at once. Turn on AUTO-PICK to skip the screen; AFK also auto-picks.",
     help_afk: "◐ <strong>AFK:</strong> Tap AUTO and your hull moves, aims and fires by itself (online AFK also uses skills). Offline rewards cap at 12 hours; claim in the menu. Hosts can disable AFK for a whole match.",
     help_ach: "♛ <strong>Achievements:</strong> Coin rewards are paid automatically on unlock — no manual claim. The achievements page shows reward and paid status.",
@@ -311,7 +311,7 @@ const CORE_SKINS = [
 ];
 const THRUSTER_SKINS = [
   { id: "jet-twin",    zh: "雙子噴射", en: "Twin Jet",    color: "#00f3ff", flame: "twin",   cost: 0 },
-  { id: "jet-solar",   zh: "太陽噴射", en: "Solar Jet",   color: "#ffb300", flame: "twin",   cost: 3000 },
+  { id: "jet-solar",   zh: "太陽噴射", en: "Solar Jet",   color: "#ffb300", flame: "solar",  cost: 3000 },
   { id: "jet-violet",  zh: "紫焰噴射", en: "Violet Jet",  color: "#b829ff", flame: "needle", cost: 6000 },
   { id: "jet-crimson", zh: "緋紅噴射", en: "Crimson Jet", color: "#ff0055", flame: "wide",   cost: 10000 },
   { id: "jet-emerald", zh: "翡翠噴射", en: "Emerald Jet", color: "#00ff9d", flame: "ring",   cost: 18000 },

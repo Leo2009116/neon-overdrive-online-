@@ -199,22 +199,46 @@ for (let i = 0; i < 90; i++) run(`stepSimulation()`);
 run(`NeonChaos.graffitiCharge = 95; NeonChaos.addGraffiti(player.x, player.y, 10);`);
 assert.equal(run(`NeonChaos.graffitiCharge`), 0, "graffiti nova fired + reset");
 assert.ok(run(`NeonChaos.graffiti.length`) > 0, "trails left");
-// Time auction lot payment + effect
-run(`NeonChaos.heat = 60;`);
-assert.equal(run(`NeonChaos.payAuction({ id: "boss-laser-off", zh: "x", en: "x", cost: 30, pay: "heat" })`), true);
-assert.equal(run(`NeonChaos.auctionFx.bossLaserOff`), true);
-assert.equal(run(`NeonChaos.heat`), 30);
-assert.equal(run(`NeonChaos.payAuction({ id: "boss-slow", zh: "x", en: "x", cost: 99, pay: "heat" })`), false, "cannot overbid");
-// Dimension anchor place/return restores state
-run(`player.x = 1000; player.y = 1000; player.hp = 80; NeonChaos.heat = 40;
-     NeonChaos.anchorCdTick = 0; NeonChaos.anchor = null;`);
-assert.equal(run(`NeonChaos.anchorAction()`), true);
-run(`player.x = 2000; player.y = 2000; player.hp = 30; NeonChaos.heat = 5;`);
-assert.equal(run(`NeonChaos.anchorAction()`), true);
-assert.equal(run(`player.x`), 1000, "anchor teleports back");
-assert.equal(run(`player.hp`), 80, "anchor restores HP snapshot");
-assert.equal(run(`NeonChaos.heat`), 40, "anchor restores heat");
-assert.ok(run(`NeonChaos.anchorCdTick`) > 0, "anchor long cooldown");
+// uifix4: removed systems are really gone
+assert.equal(run(`typeof NeonChaos.anchorAction`), "undefined", "no anchor action");
+assert.equal(run(`typeof NeonChaos.openAuction`), "undefined", "no auction overlay");
+assert.equal(run(`typeof NeonChaos.payAuction`), "undefined", "no auction payment");
+assert.equal(run(`NeonChaos.auctionFx`), undefined, "no auction effects state");
+assert.equal(run(`document.getElementById("chaos-anchor-btn").id`), "chaos-anchor-btn",
+  "stub element only (never created by game code)");
+// Outcome titles: win != defeat, time-up != defeat (uifix4 bug)
+run(`state = "PLAY"; NeonChaos.mode = "ghost"; score = 580; wave = 2; runCoins = 436;
+     NeonChaos.endMode(true, "win", NeonChaos.runGen);`);
+assert.equal(run(`state`), "GAMEOVER");
+assert.ok(run(`document.getElementById("go-title").textContent`).includes("通關"),
+  "win title says clear, not offline/defeat");
+assert.ok(!run(`document.getElementById("go-title").textContent`).includes("戰敗"),
+  "win title has no defeat wording");
+assert.ok(run(`document.getElementById("go-stats-text").textContent`).includes("幽靈艦隊"),
+  "win stats name the mode");
+run(`state = "PLAY"; NeonChaos.mode = "daily"; score = 100; wave = 3;
+     NeonChaos.endMode(false, "timeup", NeonChaos.runGen);`);
+assert.ok(run(`document.getElementById("go-title").textContent`).includes("時間到"),
+  "time-up title");
+assert.ok(!run(`document.getElementById("go-title").textContent`).includes("戰敗"),
+  "time-up is not defeat");
+// Stale endMode timeout cannot end a subsequent run
+run(`state = "PLAY"; NeonChaos.mode = "classic"; initRun();`);
+const genNow = run(`NeonChaos.runGen`);
+assert.equal(run(`NeonChaos.endMode(true, "win", ${genNow - 1})`), false,
+  "stale generation rejected");
+assert.equal(run(`state`), "PLAY", "new run survives stale timeout");
+// Classic after a timed mode has no timer; rematch keeps mode
+run(`NeonChaos.mode = "daily"; initRun();`);
+assert.ok(run(`NeonChaos.modeTicksLeft`) > 0, "daily is timed");
+run(`NeonChaos.mode = "classic"; initRun();`);
+assert.equal(run(`NeonChaos.modeTicksLeft`), 0, "classic has no 90s timer");
+const chaosSrc = read("chaos.js");
+assert.ok(chaosSrc.includes("btn.onclick = () => this.startMode(this.mode, this.pendingBuild)"),
+  "rematch restarts same mode");
+assert.ok(!chaosSrc.includes('this.mode === "classic" ? "daily"'),
+  "rematch never converts classic to daily");
+run(`state = "PLAY";`);
 // Viral infection: carrier kill near -> infected; kill passes + cures
 run(`NeonChaos.infection = null; const _v = NeonChaos.spawnVirus(0, player.x + 60, player.y);
      handleEnemyDeath(_v, enemies.indexOf(_v));`);

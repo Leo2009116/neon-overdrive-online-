@@ -647,6 +647,12 @@ function triggerGameOver() {
   InputSys.reset();
   bankUnbankedCoins();
   const isEn = SaveSys.data.lang === "en";
+  const title = document.getElementById("go-title");
+  if (title) {
+    title.removeAttribute?.("data-i18n");
+    title.textContent = isEn ? "SYSTEM OFFLINE // DEFEAT" : "系統離線 // 戰敗";
+    title.style.color = "var(--danger)";
+  }
   const gs = document.getElementById("go-stats-text");
   if (gs) gs.textContent = isEn
     ? `Survived until Wave ${wave} (Score: ${score})`

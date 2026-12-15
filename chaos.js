@@ -53,13 +53,12 @@ function chaosCashoutBonus(heat) {
 }
 
 // ----- ARMORY system enhancements (uifix2, moved uifix3) -----
-// SPLICE/ANCHOR/HEAT/GHOST levels 0-10, bought with coins in
+// SPLICE/HEAT/GHOST levels 0-10, bought with coins in
 // ARMORY (not on the lobby front), persisted in
 // SaveSys.data.chaosEnh. Effects modest + capped; SP only.
 const CHAOS_ENH_MAX = 10;
 const CHAOS_ENH_DEFS = [
   { id: "splice", icon: "🧬", zh: "基因編輯", en: "Splice" },
-  { id: "anchor", icon: "⚓", zh: "維度錨點", en: "Anchor" },
   { id: "heat",   icon: "🔥", zh: "狂熱引擎", en: "Heat" },
   { id: "ghost",  icon: "👻", zh: "幽靈艦隊", en: "Ghost" }
 ];
@@ -69,7 +68,7 @@ function chaosEnhClamp(v) {
 }
 function chaosEnhLevels(raw) {
   const r = (raw && typeof raw === "object") ? raw : {};
-  return { splice: chaosEnhClamp(r.splice), anchor: chaosEnhClamp(r.anchor),
+  return { splice: chaosEnhClamp(r.splice),
            heat: chaosEnhClamp(r.heat), ghost: chaosEnhClamp(r.ghost) };
 }
 // Cost to go from lvl -> lvl+1 (0 at max). Total/slot ~220k.
@@ -87,8 +86,6 @@ function chaosEnhEffects(raw) {
     // splice enhancement is pure gene potency: +3%/lvl, +30% cap
     // (compensates the removed cost/CD reductions).
     spliceDmgMult: 1 + 0.03 * L.splice,
-    anchorCdSec: 45 - 2.5 * L.anchor,                    // 45s -> 20s
-    anchorDurSec: 60 + 6 * L.anchor,                     // 60s -> 120s
     heatGainMult: 1 + 0.04 * L.heat,                     // +40% cap
     cashoutMult: 1 + 0.05 * L.heat,                      // +50% cap
     ghostHpMult: 1 + 0.08 * L.ghost,                     // +80% cap
@@ -102,8 +99,6 @@ function chaosEnhDescribe(id, lvl, en) {
   const f = {
     splice: e => en ? `Pre-picked genes · gene DMG x${e.spliceDmgMult.toFixed(2)} · auto in battle`
                     : `開始界面預選基因 · 基因傷害 x${e.spliceDmgMult.toFixed(2)} · 戰鬥自動生效`,
-    anchor: e => en ? `Anchor CD ${e.anchorCdSec.toFixed(0)}s · lasts ${e.anchorDurSec}s`
-                    : `錨點冷卻 ${e.anchorCdSec.toFixed(0)}秒 · 維持 ${e.anchorDurSec}秒`,
     heat:   e => en ? `Heat gain x${e.heatGainMult.toFixed(2)} · cash-out x${e.cashoutMult.toFixed(2)}`
                     : `狂熱增益 x${e.heatGainMult.toFixed(2)} · Cash Out x${e.cashoutMult.toFixed(2)}`,
     ghost:  e => en ? `Ghost HP x${e.ghostHpMult.toFixed(2)} · fire ${e.ghostFireTicks}t · +${e.ghostFragBonus} frags`
@@ -242,7 +237,7 @@ const NeonChaos = {
   gamble: null, nextGambleTick: 3600,
   snapshots: [], rewindUsed: false, ghost: null,
   beatStart: 0, lastBeat: -1, beatBuffTick: 0,
-  modeTicksLeft: 0, bossRef: null, won: false,
+  modeTicksLeft: 0, bossRef: null, won: false, runGen: 0, _timerWarned: 0,
   pendingBuild: null,
   bounty: null, bountySince: 0, _myKillsSeen: null, _bountyVictimId: null,
   _hudAt: 0,
@@ -286,6 +281,8 @@ const NeonChaos = {
     if (typeof DiySys !== "undefined") DiySys.applyLayout();
   },
   onRunStart() {
+    this.runGen++; // stale endMode timeouts from prior runs die here
+    this._timerWarned = 0;
     this.heat = 0; this.lastKillTick = -9999; this.tick = 0; this.cashoutCd = 0;
     this.fusions = []; this.devil = {}; this.stolen = null;
     this.event = null; this.nextEventTick = 2700; this.eventSeq = 0;
@@ -379,7 +376,9 @@ const NeonChaos = {
     if (e.type === "BOSS" && (this.mode === "coop" || this.mode === "mirror") && !this.won) {
       this.won = true;
       runCoins += this.mode === "coop" ? 500 : 400;
-      setTimeout(() => this.endMode(true), 600);
+      this.toast("🏆 Boss 擊破！通關！", "🏆 Boss down — CLEAR!");
+      const gen = this.runGen;
+      setTimeout(() => this.endMode(true, "win", gen), 900);
     }
   },
 
@@ -813,21 +812,38 @@ const NeonChaos = {
   },
 
   // ----- mode end -----
-  endMode(won) {
-    if (state === "GAMEOVER") return;
+  // outcome: "win" | "timeup" (won=false kept for compat).
+  // gen: run generation captured when the ending was scheduled;
+  // a stale timeout from a previous run must never end this one.
+  endMode(won, outcome, gen) {
+    if (gen !== undefined && gen !== this.runGen) return false;
+    if (state === "GAMEOVER") return false;
+    const result = outcome || (won ? "win" : "timeup");
     state = "GAMEOVER"; syncBodyStateAttr();
     InputSys.reset();
     bankUnbankedCoins();
     const isEn = this.isEn();
+    const modeName = { classic: isEn ? "Classic" : "經典", daily: isEn ? "Daily" : "每日挑戰",
+      build: "Build Code", coop: "Co-op Boss", mirror: isEn ? "Mirror Boss" : "鏡像Boss",
+      ghost: isEn ? "Ghost Fleet" : "幽靈艦隊" }[this.mode] || this.mode.toUpperCase();
+    const title = document.getElementById("go-title");
+    if (title) {
+      title.removeAttribute?.("data-i18n");
+      title.textContent = result === "win"
+        ? (isEn ? "🏆 VICTORY // CLEAR" : "🏆 通關 // 勝利")
+        : (isEn ? "⏱️ TIME UP // RUN COMPLETE" : "⏱️ 時間到 // 本局完成");
+      title.style.color = result === "win" ? "#00ff9d" : "#ffe94d";
+    }
     const gs = document.getElementById("go-stats-text");
-    if (gs) gs.textContent = won
-      ? (isEn ? `🏆 ${this.mode.toUpperCase()} CLEAR! Score ${score}` : `🏆 ${this.mode} 通關！分數 ${score}`)
-      : (isEn ? `⏱️ 90s done — Wave ${wave}, Score ${score}` : `⏱️ 90秒完 — 第${wave}波，分數 ${score}`);
+    if (gs) gs.textContent = result === "win"
+      ? (isEn ? `🏆 ${modeName} CLEAR! Wave ${wave}, Score ${score}` : `🏆 ${modeName} 通關！第${wave}波，分數 ${score}`)
+      : (isEn ? `⏱️ ${modeName} time up — Wave ${wave}, Score ${score}` : `⏱️ ${modeName} 時間到 — 第${wave}波，分數 ${score}`);
     const gc = document.getElementById("go-coins");
     if (gc) gc.textContent = runCoins;
     document.getElementById("gameover-overlay")?.classList.remove("hidden");
     this.ensureRematchBtn();
     this.updateHud(true);
+    return true;
   },
   ensureRematchBtn() {
     if (document.getElementById("chaos-rematch-btn")) return;
@@ -837,7 +853,10 @@ const NeonChaos = {
     btn.type = "button"; btn.id = "chaos-rematch-btn";
     btn.className = "action-btn";
     btn.textContent = "↻ 即刻再戰 REMATCH";
-    btn.onclick = () => this.startMode(this.mode === "classic" ? "daily" : this.mode, this.pendingBuild);
+    // Rematch = same mode just played (classic stays classic,
+    // no surprise 90s timer). startMode("classic") is safe:
+    // onRunStart gives classic modeTicksLeft=0.
+    btn.onclick = () => this.startMode(this.mode, this.pendingBuild);
     row.appendChild(btn);
   },
 
@@ -867,9 +886,20 @@ const NeonChaos = {
       this.ghost.idx++;
       if (this.ghost.idx >= this.ghost.path.length) this.ghost = null;
     }
-    if (this.modeTicksLeft > 0 && --this.modeTicksLeft <= 0) {
-      this.endMode(false);
-      return;
+    if (this.modeTicksLeft > 0) {
+      --this.modeTicksLeft;
+      const secsLeft = Math.ceil(this.modeTicksLeft / 60);
+      if (secsLeft <= 10 && secsLeft > 0 && this._timerWarned !== secsLeft) {
+        this._timerWarned = secsLeft;
+        if (secsLeft === 10 || secsLeft <= 3)
+          this.toast("⏱️ 剩返 " + secsLeft + " 秒！", "⏱️ " + secsLeft + "s left!", "pink");
+        if (player) addFloatText(player.x, player.y - 84, "⏱️ " + secsLeft, "#ffe94d");
+      }
+      if (this.modeTicksLeft <= 0) {
+        this.toast("⏱️ 時間到，本局完成", "⏱️ Time up — run complete");
+        this.endMode(false, "timeup", this.runGen);
+        return;
+      }
     }
     this.updateHud();
   },
@@ -1153,13 +1183,10 @@ if (typeof window !== "undefined") {
 
 
 // ============================================================
-// chaos2 pack (20261215-chaos2): Alarm Barrage, Soul Swap (SP
-// mirror/elite variant; MP swap lives in multiplayer.js +
-// server/sim.js), Bullet Gene Splice, Neon Graffiti, Time
-// Auction, Ghost Fleet, Viral Infection, Dimension Anchor.
-// NVIDIA Ultra directives adopted: atomic swap, infection hop
-// cap, gene validation/clamp, anchor state snapshot. Deviated:
-// no lockstep/ECS rewrite (conflicts global-script codebase).
+// chaos2 pack (20261215-chaos2, trimmed uifix4): Alarm
+// Barrage, Soul Swap (SP mirror/elite variant; MP swap lives
+// in multiplayer.js + server/sim.js), Bullet Gene Splice,
+// Neon Graffiti, Ghost Fleet, Viral Infection.
 // ============================================================
 
 // ---------- chaos2 pure logic ----------
@@ -1235,22 +1262,6 @@ function chaosAlarmScale(phase, beatInBurst) {
 function chaosGraffitiCharge(add, charge) {
   return Math.max(0, Math.min(100, (charge || 0) + (add || 0)));
 }
-const CHAOS_AUCTION_LOTS = [
-  { id: "boss-laser-off", zh: "👹 下隻 Boss 冇雷射", en: "👹 Next boss: no laser", cost: 30, pay: "heat" },
-  { id: "boss-weak-big", zh: "🎯 下隻 Boss 弱點變大", en: "🎯 Next boss: big weak point", cost: 25, pay: "heat" },
-  { id: "gold-bullets", zh: "🟡 金彈：傷害+15% 一波", en: "🟡 Gold bullets +15% DMG 1 wave", cost: 20, pay: "hp" },
-  { id: "safe-zone", zh: "🛡️ 安全區回血圈一波", en: "🛡️ Safe heal zone 1 wave", cost: 25, pay: "heat" },
-  { id: "danger-coins", zh: "💰 危險金圈：企入去賺星幣", en: "💰 Danger coin zone", cost: 15, pay: "hp" },
-  { id: "boss-slow", zh: "🐌 下隻 Boss 慢30%", en: "🐌 Next boss -30% speed", cost: 35, pay: "heat" }
-];
-function chaosAuctionLots(rng, n) {
-  const pool = [...CHAOS_AUCTION_LOTS];
-  const out = [];
-  while (out.length < Math.min(n || 3, pool.length)) {
-    out.push(pool.splice(Math.floor((rng || Math.random)() * pool.length), 1)[0]);
-  }
-  return out;
-}
 function chaosInfectionNext(hops) {
   // Hop cap (Ultra directive): after 3 passes it must explode/cure.
   return (hops || 0) >= 3 ? "explode" : "pass";
@@ -1261,10 +1272,8 @@ Object.assign(NeonChaos, {
   alarm: null, nextAlarmTick: 1800,
   graffiti: [], graffitiCharge: 0, graffitiBuffTick: 0,
   splice: null,
-  auction: null, lastWaveSeen: 1, auctionFx: {},
   ghostFleet: [], fragments: 0,
   infection: null, nextVirusTick: 2100,
-  anchor: null, anchorCdTick: 0,
   soulSwapCdTick: 0, invulnTick: 0,
 
   alarmBulletScale() {
@@ -1408,13 +1417,11 @@ Object.assign(NeonChaos, {
   },
   spliceStep() {
     const s = this.splice;
-    const gold = this.auctionFx.goldUntilWave >= wave;
     const _spliceDmgMult = this.enh().spliceDmgMult;
     for (const b of [...bullets]) {
       if (b.kind !== "main") continue;
       if (!b._geneTagged) {
         b._geneTagged = true;
-        if (gold) { b.color = "#ffee00"; b.dmg *= 1.15; }
         if (s) {
           if (s.homing) b.homing = Math.max(b.homing || 0, s.homing);
           if (s.pierce) { b.pierce += s.pierce; b.pierce0 = (b.pierce0 || 1) + s.pierce; }
@@ -1461,122 +1468,7 @@ Object.assign(NeonChaos, {
     }
   },
 
-  // ----- 5. Time Auction -----
-  auctionCheck() {
-    if (wave === this.lastWaveSeen) return;
-    const prev = this.lastWaveSeen;
-    this.lastWaveSeen = wave;
-    if (wave % 2 !== 0 || this.mode === "coop" || this.mode === "mirror") return;
-    if (state !== "PLAY" || !player || player.hp <= 0) return;
-    if (typeof AfkSys !== "undefined" && AfkSys.autoBattle) return;
-    this.openAuction();
-  },
-  openAuction() {
-    const lots = chaosAuctionLots(this.rng, 3);
-    this.auction = { lots, wave };
-    let ov = document.getElementById("chaos-auction-overlay");
-    if (!ov) {
-      ov = document.createElement("div");
-      ov.id = "chaos-auction-overlay";
-      ov.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 92px);z-index:30;background:rgba(3,4,10,.88);border:1px solid #ffee00;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;max-width:min(94vw,680px)";
-      document.body.appendChild(ov);
-    }
-    const isEn = this.isEn();
-    ov.innerHTML = "";
-    const title = document.createElement("div");
-    title.style.cssText = "color:#ffee00;font-weight:900;font-size:20px;text-align:center";
-    title.textContent = (isEn ? "⏳ Time Auction — Wave " : "⏳ 時空拍賣行——第") + wave +
-      (isEn ? " · bid heat/HP" : "波 · 用狂熱/HP競投");
-    ov.appendChild(title);
-    const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:640px";
-    for (const lot of lots) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "action-btn btn-secondary";
-      b.style.cssText = "flex:1 1 160px;padding:14px 8px";
-      b.textContent = (isEn ? lot.en : lot.zh) + " · " +
-        (lot.pay === "heat" ? "🔥" + lot.cost : "❤️" + lot.cost);
-      b.onclick = () => {
-        if (this.payAuction(lot)) ov.style.display = "none";
-      };
-      row.appendChild(b);
-    }
-    ov.appendChild(row);
-    const skip = document.createElement("button");
-    skip.type = "button"; skip.className = "action-btn";
-    skip.textContent = isEn ? "Skip auction" : "唔拍，跳過";
-    skip.onclick = () => { ov.style.display = "none"; };
-    ov.appendChild(skip);
-    ov.style.display = "flex";
-    // Non-pausing 12s bidding window between waves.
-    const auctionWave = wave;
-    setTimeout(() => {
-      if (this.auction && this.auction.wave === auctionWave) {
-        ov.style.display = "none";
-        this.auction = null;
-      }
-    }, 12000);
-  },
-  payAuction(lot) {
-    if (lot.pay === "heat") {
-      if (this.heat < lot.cost) {
-        this.toast("⏳ 狂熱不足", "⏳ Not enough heat", "pink");
-        return false;
-      }
-      this.heat -= lot.cost;
-    } else {
-      if (player.hp <= lot.cost + 5) {
-        this.toast("⏳ HP 太低，唔可以咁賭", "⏳ HP too low to bid", "pink");
-        return false;
-      }
-      player.hp -= lot.cost;
-    }
-    this.applyAuctionLot(lot.id);
-    this.toast("⏳ 拍賣成交：" + (this.isEn() ? lot.en : lot.zh),
-      "⏳ Auction won: " + lot.en);
-    AudioSys.playCoin();
-    return true;
-  },
-  applyAuctionLot(id) {
-    if (id === "boss-laser-off") this.auctionFx.bossLaserOff = true;
-    else if (id === "boss-weak-big") this.auctionFx.bossWeakBig = true;
-    else if (id === "boss-slow") this.auctionFx.bossSlow = true;
-    else if (id === "gold-bullets") this.auctionFx.goldUntilWave = wave;
-    else if (id === "safe-zone") {
-      this.auctionFx.safeZone = { x: player.x, y: player.y, r: 190, untilWave: wave };
-    } else if (id === "danger-coins") {
-      const a = this.rng() * Math.PI * 2;
-      this.auctionFx.dangerZone = {
-        x: clampToMap(player.x + Math.cos(a) * 380, 80),
-        y: clampToMap(player.y + Math.sin(a) * 380, 80),
-        r: 150, untilWave: wave, tick: 0
-      };
-    }
-  },
-  auctionStep() {
-    const fx = this.auctionFx;
-    if (fx.safeZone) {
-      if (wave > fx.safeZone.untilWave) fx.safeZone = null;
-      else if (Math.hypot(player.x - fx.safeZone.x, player.y - fx.safeZone.y) < fx.safeZone.r &&
-               this.tick % 30 === 0 && player.hp < player.maxHp) {
-        player.hp = Math.min(player.maxHp, player.hp + 3);
-        addFloatText(player.x, player.y - 34, "🛡️ +3 HP", "#00ff9d");
-      }
-    }
-    if (fx.dangerZone) {
-      const z = fx.dangerZone;
-      if (wave > z.untilWave) fx.dangerZone = null;
-      else if (Math.hypot(player.x - z.x, player.y - z.y) < z.r) {
-        if (++z.tick % 30 === 0) {
-          runCoins += 18;
-          addFloatText(player.x, player.y - 34, "💰 +18", "#ffee00");
-          if (z.tick % 90 === 0) damagePlayer(6);
-        }
-      }
-    }
-  },
-
-  // ----- 6. Ghost Fleet -----
+  // ----- 5. Ghost Fleet -----
   spawnGhost(build, label) {
     const counts = (build && build.counts) || {};
     const shots = Math.max(1, Math.min(5, 1 + (counts.multishot || 0)));
@@ -1646,7 +1538,7 @@ Object.assign(NeonChaos, {
     this.startMode("ghost", build);
   },
 
-  // ----- 7. Viral Infection -----
+  // ----- 6. Viral Infection -----
   spawnVirus(hops, x, y) {
     const a = this.rng() * Math.PI * 2;
     const v = {
@@ -1704,45 +1596,6 @@ Object.assign(NeonChaos, {
     }
   },
 
-  // ----- 8. Dimension Anchor -----
-  anchorAction() {
-    if (state !== "PLAY" || !player || player.hp <= 0) return false;
-    if (!this.anchor) {
-      if (this.anchorCdTick > 0) {
-        this.toast("⚓ 維度錨點冷卻中 " + Math.ceil(this.anchorCdTick / 60) + "s",
-          "⚓ Anchor cooldown " + Math.ceil(this.anchorCdTick / 60) + "s");
-        return false;
-      }
-      this.anchor = {
-        x: player.x, y: player.y, hp: player.hp, shield: player.shield,
-        heat: this.heat, dashCd: player.dashCd, burstCd: player.burstCd,
-        parryCd: (typeof ParrySys !== "undefined" ? ParrySys.cd : 0),
-        untilTick: this.tick + Math.round(this.enh().anchorDurSec * 60)
-      };
-      addFloatText(player.x, player.y - 58, "⚓ ANCHOR SET", "#00f3ff");
-      this.toast("⚓ 錨點已放——再撳 V/⚓ 傳送返嚟（連 HP/狂熱/冷卻）",
-        "⚓ Anchor set — press V/⚓ to return (HP/heat/cooldowns restored)");
-      AudioSys.playPowerup();
-      return true;
-    }
-    const a = this.anchor;
-    this.anchor = null;
-    this.anchorCdTick = Math.round(this.enh().anchorCdSec * 60);
-    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 160, color: "#00f3ff", alpha: 0.9 });
-    player.x = a.x; player.y = a.y;
-    player.hp = Math.min(player.maxHp, Math.max(player.hp, a.hp));
-    player.shield = Math.max(player.shield, a.shield);
-    this.heat = a.heat;
-    player.dashCd = a.dashCd; player.burstCd = a.burstCd;
-    if (typeof ParrySys !== "undefined") ParrySys.cd = a.parryCd;
-    player.hurtCd = Math.max(player.hurtCd, 60);
-    shockwaves.push({ x: a.x, y: a.y, r: 10, maxR: 200, color: "#00f3ff", alpha: 0.95 });
-    addFloatText(a.x, a.y - 58, "⚓ DIMENSION RETURN!", "#00f3ff");
-    AudioSys.playDash();
-    updateHUD(true);
-    return true;
-  },
-
   // ----- 2. Soul Swap (SP variant) -----
   soulSwapStep() {
     if (this.soulSwapCdTick > 0) this.soulSwapCdTick--;
@@ -1798,10 +1651,8 @@ Object.assign(NeonChaos, {
     this.graffiti = []; this.graffitiCharge = 0; this.graffitiBuffTick = 0;
     // Pre-picked splice genes apply silently from run start.
     this.activateSpliceFromSave();
-    this.auction = null; this.lastWaveSeen = wave; this.auctionFx = {};
     this.ghostFleet = []; this.fragments = 0; this._ghostWaveSeen = 0;
     this.infection = null; this.nextVirusTick = 2100;
-    this.anchor = null; this.anchorCdTick = 0;
     this.soulSwapCdTick = 0; this.invulnTick = 0;
     if (this.mode === "ghost") {
       this.modeTicksLeft = 90 * 60;
@@ -1809,7 +1660,7 @@ Object.assign(NeonChaos, {
       this.toast("👻 幽靈艦隊：90秒內擊破佢拎 build 碎片",
         "👻 Ghost Fleet: break it in 90s for build fragments");
     }
-    this.ensureChaos2Hud();
+    this.ensureHud();
   };
   const _dmgMult = NeonChaos.dmgMult.bind(NeonChaos);
   NeonChaos.dmgMult = function () {
@@ -1834,7 +1685,9 @@ Object.assign(NeonChaos, {
       if (this.mode === "ghost" && !this.won) {
         this.won = true;
         runCoins += 400;
-        setTimeout(() => this.endMode(true), 600);
+        this.toast("🏆 幽靈擊破！通關！", "🏆 Ghost broken — CLEAR!");
+        const gen = this.runGen;
+        setTimeout(() => this.endMode(true, "win", gen), 900);
       } else if (state === "PLAY") triggerLevelUp();
     }
     if (e.type === "VIRUS") {
@@ -1862,17 +1715,9 @@ Object.assign(NeonChaos, {
   NeonChaos.step = function () {
     _step();
     if (!player || state !== "PLAY") return;
-    if (this.anchorCdTick > 0) this.anchorCdTick--;
-    if (this.anchor && this.tick > this.anchor.untilTick) {
-      this.anchor = null;
-      this.toast("⚓ 錨點過期", "⚓ Anchor expired");
-    }
     this.alarmStep();
     this.graffitiStep();
     this.spliceStep();
-    this.auctionCheck();
-    if (state !== "PLAY") return;
-    this.auctionStep();
     this.ghostStep();
     this.infectionStep();
     this.soulSwapStep();
@@ -1886,7 +1731,7 @@ Object.assign(NeonChaos, {
         break;
       }
     }
-    this.updateChaos2Hud();
+    this.updateHud();
   };
   const _draw = NeonChaos.drawWorld.bind(NeonChaos);
   NeonChaos.drawWorld = function (c) {
@@ -1913,33 +1758,6 @@ Object.assign(NeonChaos, {
       c.fillText(this.alarm.phase === "warn" ? "⏰ ALARM!" :
         this.alarm.phase === "freeze" ? "⏰ FREEZE — PARRY ON BEAT!" : "⏰ BURST!",
         player.x, player.y - 110);
-      c.restore();
-    }
-    if (this.anchor) {
-      c.save();
-      c.strokeStyle = "#00f3ff"; c.lineWidth = 3;
-      c.setLineDash([10, 8]);
-      c.lineDashOffset = -performance.now() * 0.04;
-      c.beginPath(); c.arc(this.anchor.x, this.anchor.y, 34, 0, Math.PI * 2); c.stroke();
-      c.setLineDash([]);
-      c.font = "26px sans-serif"; c.textAlign = "center";
-      c.fillText("⚓", this.anchor.x, this.anchor.y + 8);
-      c.restore();
-    }
-    const fx = this.auctionFx;
-    if (fx.safeZone) {
-      c.save();
-      c.strokeStyle = "#00ff9d"; c.lineWidth = 3;
-      c.beginPath(); c.arc(fx.safeZone.x, fx.safeZone.y, fx.safeZone.r, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = "rgba(0,255,157,.07)"; c.fill();
-      c.restore();
-    }
-    if (fx.dangerZone) {
-      c.save();
-      c.strokeStyle = "#ffee00"; c.lineWidth = 3;
-      c.setLineDash([14, 10]);
-      c.beginPath(); c.arc(fx.dangerZone.x, fx.dangerZone.y, fx.dangerZone.r, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = "rgba(255,238,0,.08)"; c.fill();
       c.restore();
     }
     for (const e of enemies) {
@@ -1974,32 +1792,6 @@ Object.assign(NeonChaos, {
       c.restore();
     }
   };
-  NeonChaos.ensureChaos2Hud = function () {
-    this.ensureHud();
-    if (document.getElementById("chaos2-hud")) return;
-    const hud = document.createElement("div");
-    hud.id = "chaos2-hud";
-    const coarse = typeof matchMedia !== "undefined" &&
-      matchMedia("(pointer:coarse)").matches;
-    const mk = (id, label, key, fn) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.id = id; b.className = "chaos-action-btn";
-      b.setAttribute("aria-label", label + " (" + key + ")");
-      b.textContent = label + (coarse ? "" : " (" + key + ")");
-      b.addEventListener("pointerdown", ev => {
-        ev.preventDefault(); ev.stopPropagation(); fn();
-      });
-      hud.appendChild(b);
-      return b;
-    };
-    mk("chaos-anchor-btn", "⚓ ANCHOR", "V", () => this.anchorAction());
-    document.body.appendChild(hud);
-    window.addEventListener("keydown", e => {
-      if (e.repeat || state !== "PLAY" ||
-          (typeof MP !== "undefined" && MP.active)) return;
-      if (e.code === "KeyV") this.anchorAction();
-    });
-  };
   const _statusBits = NeonChaos.statusBits.bind(NeonChaos);
   NeonChaos.statusBits = function () {
     // Urgent first, icon+timer only, capped at 4 by updateHud.
@@ -2007,18 +1799,8 @@ Object.assign(NeonChaos, {
     if (this.infection) bits.push("🦠" + Math.ceil(this.infection.ticksLeft / 60) + "s");
     if (this.alarm) bits.push("⏰" + this.alarm.phase);
     if (this.graffitiCharge > 0) bits.push("🎨" + Math.floor(this.graffitiCharge) + "%");
-    if (this.anchor) bits.push("⚓✓");
-    else if (this.anchorCdTick > 0) bits.push("⚓" + Math.ceil(this.anchorCdTick / 60) + "s");
     if (this.fragments) bits.push("🧩" + this.fragments);
     return bits.concat(_statusBits());
-  };
-  NeonChaos.updateChaos2Hud = function () {
-    const hud = document.getElementById("chaos2-hud");
-    if (!hud) return;
-    const inSp = state === "PLAY" && !(typeof MP !== "undefined" && MP.active);
-    hud.style.display = inSp ? "flex" : "none";
-    // Status text is owned solely by updateHud (replace-only).
-    if (inSp) this.updateHud();
   };
   const _menu = NeonChaos.ensureMenuButtons.bind(NeonChaos);
   NeonChaos.ensureMenuButtons = function () {
@@ -2032,25 +1814,6 @@ Object.assign(NeonChaos, {
     b.textContent = "👻 幽靈艦隊";
     b.onclick = () => this.ghostFleetFlow();
     row.appendChild(b);
-  };
-  // Auction boss lots consumed at boss decoration.
-  const _decorate = NeonChaos.decorateBoss.bind(NeonChaos);
-  NeonChaos.decorateBoss = function (e, opts) {
-    const boss = _decorate(e, opts);
-    if (this.auctionFx.bossLaserOff) {
-      boss._laserTick = 999999;
-      this.auctionFx.bossLaserOff = false;
-      this.toast("⏳ 拍賣生效：Boss 雷射已封印", "⏳ Auction: boss laser sealed");
-    }
-    if (this.auctionFx.bossSlow) {
-      boss.speed *= 0.7;
-      this.auctionFx.bossSlow = false;
-    }
-    if (this.auctionFx.bossWeakBig && boss._weak) {
-      boss._weak.r = 26;
-      this.auctionFx.bossWeakBig = false;
-    }
-    return boss;
   };
 })();
 

@@ -26,8 +26,8 @@ function syncArmorySummary() {
   let chaosTxt = "";
   if (typeof chaosEnhLevels === "function" && typeof CHAOS_ENH_MAX !== "undefined") {
     const cl = chaosEnhLevels(SaveSys.data.chaosEnh);
-    const csum = cl.splice + cl.anchor + cl.heat + cl.ghost;
-    chaosTxt = ` · ${SaveSys.data.lang === "en" ? "SYS" : "系統"} ${csum}/${CHAOS_ENH_MAX * 4}`;
+    const csum = cl.splice + cl.heat + cl.ghost;
+    chaosTxt = ` · ${SaveSys.data.lang === "en" ? "SYS" : "系統"} ${csum}/${CHAOS_ENH_MAX * 3}`;
   }
   el.textContent = `ΣLv ${lv}/${max}${chaosTxt} · ₵${typeof fmtCompact === "function" ? fmtCompact(SaveSys.data.coins) : Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0))}`;
 }
@@ -156,7 +156,7 @@ function renderShop() {
   updateMenuText();
 }
 
-// uifix3: SPLICE/ANCHOR/HEAT/GHOST enhancement moved from the
+// uifix3: SPLICE/HEAT/GHOST enhancement moved from the
 // lobby front into ARMORY, same card style as permanent
 // upgrades. Levels persist in SaveSys.data.chaosEnh (existing
 // purchases preserved). The splice card also hosts the gene
@@ -165,7 +165,7 @@ function renderShop() {
 function renderChaosArmoryCards(box, isEn) {
   if (!box || typeof CHAOS_ENH_DEFS === "undefined" ||
       typeof chaosEnhLevels !== "function") return;
-  const accents = { splice: "#00ff9d", anchor: "#00f3ff",
+  const accents = { splice: "#00ff9d",
     heat: "#ff8a00", ghost: "#b8f4ff" };
   const quoteChaos = (id, lvl, coins, want, infinite) => {
     const room = Math.min(want, CHAOS_ENH_MAX - lvl);
@@ -370,10 +370,10 @@ function renderSkins() {
     const cleanName = (isEn ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
     const pips = Array.from({ length: 6 }, (_, i) =>
       `<span class="cons-pip${i < lvl ? " on" : ""}"></span>`).join("");
-    const art = (typeof NEON_SKIN_ART !== "undefined")
-      ? NEON_SKIN_ART[skin.id] : null;
-    chip.innerHTML = (art
-      ? `<img class="skin-pic" src="${art}" alt="" loading="lazy" onerror="this.remove()">`
+    const lineArt = (typeof NeonDecor !== "undefined" && NeonDecor.lineArtSVG)
+      ? NeonDecor.lineArtSVG("hull", skin.id, skin.color) : "";
+    chip.innerHTML = (lineArt
+      ? `<span class="skin-pic skin-line-pic">${lineArt}</span>`
       : `<span class="skin-dot"></span>`) +
       `<span class="skin-name">${cleanName}</span>` +
       (unlocked
