@@ -81,6 +81,49 @@ const OrientationMgr = {
   }
 };
 
+
+// ==================== UI transparency (uifix12) ====================
+// Slider 0-100% 界面透明度. 65% = uifix9 glass look (alpha scale 1).
+// 0% = near-opaque (scale 2.6, alphas capped .96); 100% = max
+// transparent (scale .25). Borders/text/icons never fade; the
+// background image is never touched.
+const UI_TRANSPARENCY_DEFAULT = 65;
+function uiTransparencyClamp(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : UI_TRANSPARENCY_DEFAULT;
+}
+function uiGlassScale(v) {
+  const t = uiTransparencyClamp(v);
+  return t <= 65 ? 2.6 - (t / 65) * 1.6 : 1 - ((t - 65) / 35) * 0.75;
+}
+function applyUiTransparency(v) {
+  const t = uiTransparencyClamp(
+    v === undefined ? SaveSys?.data?.settings?.uiTransparency : v);
+  const scale = uiGlassScale(t);
+  if (typeof window !== "undefined") window.__uiGlassScale = scale;
+  if (typeof document !== "undefined" && document.documentElement) {
+    const root = document.documentElement.style;
+    const a = base => Math.max(0.04, Math.min(0.96, base * scale)).toFixed(3);
+    root.setProperty("--glass-scale", scale.toFixed(3));
+    root.setProperty("--bg-panel", `rgba(6,12,24,${a(0.34)})`);
+    root.setProperty("--bg-card", `rgba(10,18,34,${a(0.28)})`);
+    root.setProperty("--glass-panel", `rgba(6,12,24,${a(0.34)})`);
+    root.setProperty("--glass-sheet", `rgba(8,14,28,${a(0.46)})`);
+    root.setProperty("--glass-card", `rgba(10,18,34,${a(0.28)})`);
+    root.setProperty("--glass-btn", `rgba(10,18,34,${a(0.24)})`);
+    root.setProperty("--glass-chip", `rgba(10,18,34,${a(0.26)})`);
+    root.setProperty("--glass-hud", `rgba(6,12,24,${a(0.30)})`);
+    root.setProperty("--glass-input", `rgba(4,8,16,${a(0.34)})`);
+  }
+  const slider = typeof document !== "undefined" &&
+    document.getElementById("set-ui-transparency");
+  if (slider && Number(slider.value) !== t) slider.value = String(t);
+  const val = typeof document !== "undefined" &&
+    document.getElementById("set-ui-transparency-val");
+  if (val) val.textContent = t + "%";
+  return t;
+}
+
 // ==================== 設置同步 ====================
 const SettingsSys = {
   // Battlefield map (SP reads settings.mapId at initRun; MP host
@@ -110,6 +153,7 @@ const SettingsSys = {
     SaveSys.data.settings.showMinimap = true;
     SaveSys.data.settings.qualityMode = "hd";
     const glowOn = SaveSys.data.settings.neonGlow === true; // default OFF (uifix8)
+    applyUiTransparency(); // uifix12 slider, live everywhere
     if (document.body) document.body.classList.toggle("no-glow", !glowOn);
     const glowBtn = document.getElementById("set-glow-btn");
     if (glowBtn) { glowBtn.textContent = glowOn ? "ON" : "OFF"; glowBtn.disabled = false; glowBtn.setAttribute("aria-pressed", glowOn ? "true" : "false"); }
@@ -157,7 +201,7 @@ function syncSettingsCollapse() {
   const summaries = {
     setGeneral: `SFX ${onOff(s.sfx)} · AUTO ${onOff(s.autoPickUpgrade)}`,
     setAccount: `${SaveSys.data.lang === "en" ? "EN" : "繁體中文"} · ${SaveSys.data.commanderName || t("btn_account")} · DIY`,
-    setDisplay: `GLOW ${onOff(s.neonGlow === true)} · ${t(orientKey)}`,
+    setDisplay: `GLOW ${onOff(s.neonGlow === true)} · ${uiTransparencyClamp(s.uiTransparency)}% · ${t(orientKey)}`,
     setPromo: `${promo} · GOD ${onOff(s.showGodBtn)}`,
     setAdvanced: hotCustom ? t("set_hot_custom") : t("set_hot_local")
   };

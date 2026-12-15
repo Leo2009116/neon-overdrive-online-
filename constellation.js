@@ -23,30 +23,6 @@ const CONSTELLATION_NODES = {
     { zh: "相位突襲", en: "Phase Ambush", dz: "WARP 後 2 秒傷害 +25%", de: "+25% damage for 2s after WARP" },
     { zh: "雙重幻影", en: "Twin Phantom", dz: "WARP 冷卻再 -25%，WARP 重置格擋冷卻", de: "WARP cooldown -25% more; WARP resets parry CD" }
   ],
-  crimson: [
-    { zh: "緋紅彈頭", en: "Crimson Warhead", dz: "傷害 +10%", de: "+10% damage" },
-    { zh: "致命稜鏡", en: "Lethal Prism", dz: "暴擊傷害 +60%", de: "+60% crit damage" },
-    { zh: "納米汲取", en: "Nano Siphon", dz: "擊殺回復 3 生命", de: "Heal 3 HP on kill" },
-    { zh: "暴擊爆裂", en: "Crit Detonation", dz: "暴擊時引發小範圍爆炸", de: "Crits explode in a small AoE" },
-    { zh: "處決協議", en: "Execution Protocol", dz: "對 30% 血以下敵人傷害 +50%", de: "+50% damage to enemies below 30% HP" },
-    { zh: "緋紅連斬", en: "Crimson Streak", dz: "每第 5 發必定暴擊，命中吸血", de: "Every 5th shot crits; hits lifesteal" }
-  ],
-  gold: [
-    { zh: "黃金磁場", en: "Golden Magnet", dz: "星幣 +25%，拾取範圍 +80", de: "+25% coins, +80 pickup radius" },
-    { zh: "僚機協議", en: "Wingman Protocol", dz: "召喚 1 架自動射擊無人機", de: "Summon 1 auto-firing drone" },
-    { zh: "財富漩渦", en: "Wealth Vortex", dz: "拾取範圍再 +170，星幣再 +15%", de: "+170 pickup radius, +15% more coins" },
-    { zh: "雙子僚機", en: "Twin Wingmen", dz: "再召喚 1 架無人機（共 2 架）", de: "Summon a 2nd drone" },
-    { zh: "黃金新星", en: "Golden Nova", dz: "NOVA 回復 15 生命", de: "NOVA heals 15 HP" },
-    { zh: "君王彈幕", en: "Sovereign Barrage", dz: "定期自動發射追蹤飛彈齊射", de: "Periodically launches homing missile volleys" }
-  ],
-  emerald: [
-    { zh: "翡翠再生", en: "Emerald Regen", dz: "每秒回復 0.6 生命", de: "Regenerate 0.6 HP/s" },
-    { zh: "緩速力場", en: "Slow Field", dz: "周圍敵機移動速度 -35%", de: "Nearby enemies move 35% slower" },
-    { zh: "疾風連射", en: "Gale Fire", dz: "速度 +8%，射速 +10%", de: "+8% speed, +10% fire rate" },
-    { zh: "生命相位", en: "Vital Phase", dz: "WARP 同完美格擋回復生命", de: "WARP and perfect parry heal you" },
-    { zh: "不息之源", en: "Eternal Spring", dz: "再生加倍，護盾 +20", de: "Double regen, +20 shield" },
-    { zh: "翡翠風暴", en: "Emerald Storm", dz: "NOVA 回復 30 生命並緩速全場敵機", de: "NOVA heals 30 and slows all enemies" }
-  ],
   starlight: [
     { zh: "貫星彈", en: "Star-piercer", dz: "子彈貫穿 +1", de: "+1 bullet pierce" },
     { zh: "星屑分裂", en: "Stardust Split", dz: "子彈命中 35% 分裂成兩發", de: "Hits have 35% chance to split into two bullets" },
@@ -63,14 +39,6 @@ const CONSTELLATION_NODES = {
     { zh: "暗物質盾", en: "Dark Matter Shield", dz: "護盾 +25，命中吸血", de: "+25 shield, hits lifesteal" },
     { zh: "事件視界", en: "Event Horizon", dz: "定期產生黑洞拉扯並傷害周圍敵機", de: "Periodically spawns a damaging black hole" }
   ],
-  tempest: [
-    { zh: "彈射稜鏡", en: "Ricochet Prism", dz: "子彈彈射 +1", de: "+1 bullet ricochet" },
-    { zh: "連鎖閃電", en: "Chain Lightning", dz: "命中 30% 觸發連鎖閃電", de: "30% chance on hit to chain lightning" },
-    { zh: "暴風射速", en: "Tempest Fire", dz: "射速 +15%", de: "+15% fire rate" },
-    { zh: "雷霆格擋", en: "Thunder Parry", dz: "完美格擋釋放連鎖閃電", de: "Perfect parry unleashes chain lightning" },
-    { zh: "風暴新星", en: "Storm Nova", dz: "NOVA 附帶連鎖閃電打擊全場", de: "NOVA also strikes with chain lightning" },
-    { zh: "天雷超載", en: "Skyfall Overload", dz: "連鎖機率升至 55%，暴擊 +10%", de: "Chain chance 55%, +10% crit" }
-  ],
   nova: [
     { zh: "新星冷卻", en: "Nova Cooldown", dz: "NOVA 冷卻 -20%", de: "-20% NOVA cooldown" },
     { zh: "超新星擴張", en: "Supernova Expansion", dz: "NOVA 傷害 +35%，範圍 +20%", de: "+35% NOVA damage, +20% radius" },
@@ -78,14 +46,6 @@ const CONSTELLATION_NODES = {
     { zh: "雙重新星", en: "Twin Nova", dz: "NOVA 後再爆一次 50% 回響", de: "NOVA echoes at 50% power" },
     { zh: "相位新星", en: "Phase Nova", dz: "WARP 原地引爆小型新星", de: "WARP detonates a mini nova at origin" },
     { zh: "終焉超新星", en: "Final Supernova", dz: "NOVA 傷害再 +30%、範圍再 +25% 並燃燒敵機", de: "NOVA +30% damage, +25% radius, ignites enemies" }
-  ],
-  ronin: [
-    { zh: "居合", en: "Iai", dz: "傷害 +8%", de: "+8% damage" },
-    { zh: "疾風步", en: "Gale Step", dz: "移動速度 +8%", de: "+8% move speed" },
-    { zh: "破甲", en: "Armor Break", dz: "暴擊率 +8%", de: "+8% crit chance" },
-    { zh: "殘心", en: "Zanshin", dz: "格擋窗口 +30%", de: "+30% parry window" },
-    { zh: "一閃", en: "Flash Slash", dz: "射速 +10%", de: "+10% fire rate" },
-    { zh: "無想", en: "Musou", dz: "傷害再 +10%，暴擊傷害 +40%", de: "+10% more damage, +40% crit damage" }
   ],
   manta: [
     { zh: "寬翼", en: "Wide Wing", dz: "護盾 +20", de: "+20 shield" },
@@ -95,14 +55,6 @@ const CONSTELLATION_NODES = {
     { zh: "巨浪", en: "Great Wave", dz: "NOVA 回復 20 護盾", de: "NOVA restores 20 shield" },
     { zh: "海神", en: "Sea God", dz: "傷害 +12%，護盾再 +20", de: "+12% damage, +20 more shield" }
   ],
-  aegis: [
-    { zh: "神盾", en: "Aegis", dz: "護盾 +30", de: "+30 shield" },
-    { zh: "壁壘", en: "Bulwark", dz: "生命 +25", de: "+25 HP" },
-    { zh: "反震", en: "Rebound", dz: "格擋反彈傷害 +50%", de: "+50% parry reflect damage" },
-    { zh: "守護", en: "Guardian", dz: "護盾存在時傷害 +10%", de: "+10% damage while shield is up" },
-    { zh: "聖域", en: "Sanctuary", dz: "NOVA 回復 25 生命", de: "NOVA heals 25 HP" },
-    { zh: "不滅", en: "Immortal", dz: "致命一擊時以 30% 生命存活（每局一次）", de: "Survive a lethal hit at 30% HP (once per run)" }
-  ]
 };
 
 const ConstellationSys = {
@@ -158,30 +110,6 @@ const ConstellationSys = {
         if (at(5)) e.afterWarpDmg = 1.25;
         if (at(6)) { e.warpCdMult *= 0.75; e.warpResetParry = true; e.speedMult *= 1.04; }
         break;
-      case "crimson":
-        if (at(1)) e.dmgMult *= 1.10;
-        if (at(2)) e.critMultAdd += 0.6;
-        if (at(3)) e.lifestealKill = 3;
-        if (at(4)) e.critBoom = 40;
-        if (at(5)) e.execute = true;
-        if (at(6)) { e.critEvery5 = true; e.lifestealHit = 0.02; }
-        break;
-      case "gold":
-        if (at(1)) { e.coinMult *= 1.25; e.magnetAdd += 80; }
-        if (at(2)) e.droneAdd += 1;
-        if (at(3)) { e.magnetAdd += 170; e.coinMult *= 1.15; }
-        if (at(4)) e.droneAdd += 1;
-        if (at(5)) e.novaHeal = Math.max(e.novaHeal, 15);
-        if (at(6)) e.periodic = "gold";
-        break;
-      case "emerald":
-        if (at(1)) e.regen += 0.6;
-        if (at(2)) e.slowAura = 0.35;
-        if (at(3)) { e.speedMult *= 1.08; e.fireDelayMult *= 0.9; }
-        if (at(4)) { e.warpHeal = 12; e.parryHeal = 10; }
-        if (at(5)) { e.regen += 0.6; e.shieldBonus += 20; }
-        if (at(6)) { e.novaHeal = Math.max(e.novaHeal, 30); e.novaSlow = true; }
-        break;
       case "starlight":
         if (at(1)) e.pierceAdd += 1;
         if (at(2)) e.splitChance = 0.35;
@@ -198,14 +126,6 @@ const ConstellationSys = {
         if (at(5)) { e.shieldBonus += 25; e.lifestealHit = Math.max(e.lifestealHit, 0.03); }
         if (at(6)) e.periodic = "void";
         break;
-      case "tempest":
-        if (at(1)) e.ricochetAdd += 1;
-        if (at(2)) e.chainChance = 0.3;
-        if (at(3)) e.fireDelayMult *= 0.85;
-        if (at(4)) e.parryChain = Math.max(e.parryChain, 70);
-        if (at(5)) e.novaChain = true;
-        if (at(6)) { e.chainChance = 0.55; e.critAdd += 0.10; }
-        break;
       case "nova":
         if (at(1)) e.novaCdMult *= 0.8;
         if (at(2)) { e.novaDmgMult *= 1.35; e.novaRadiusMult *= 1.2; }
@@ -214,14 +134,6 @@ const ConstellationSys = {
         if (at(5)) e.warpBomb = Math.max(e.warpBomb, 50);
         if (at(6)) { e.novaDmgMult *= 1.3; e.novaRadiusMult *= 1.25; e.novaBurn = true; }
         break;
-      case "ronin":
-        if (at(1)) e.dmgMult *= 1.08;
-        if (at(2)) e.speedMult *= 1.08;
-        if (at(3)) e.critAdd += 0.08;
-        if (at(4)) e.parryWindowMult = 1.3;
-        if (at(5)) e.fireDelayMult *= 0.9;
-        if (at(6)) { e.dmgMult *= 1.10; e.critMultAdd += 0.4; }
-        break;
       case "manta":
         if (at(1)) e.shieldBonus += 20;
         if (at(2)) { e.speedMult *= 1.06; e.magnetAdd += 60; }
@@ -229,14 +141,6 @@ const ConstellationSys = {
         if (at(4)) e.slowAura = Math.max(e.slowAura, 0.2);
         if (at(5)) e.novaShield = Math.max(e.novaShield, 20);
         if (at(6)) { e.dmgMult *= 1.12; e.shieldBonus += 20; }
-        break;
-      case "aegis":
-        if (at(1)) e.shieldBonus += 30;
-        if (at(2)) e.hpBonus += 25;
-        if (at(3)) e.parryReflectMult = 1.5;
-        if (at(4)) e.shieldDmg = 1.10;
-        if (at(5)) e.novaHeal = Math.max(e.novaHeal, 25);
-        if (at(6)) e.aegis = true;
         break;
     }
     // Hard caps (MP fairness + balance).

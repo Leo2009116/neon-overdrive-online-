@@ -148,6 +148,20 @@ function _toggleGlow() {
   SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles();
 }
 bindClick("set-glow-btn", _toggleGlow);
+// uifix12: adjustable UI transparency, live preview while dragging.
+(function () {
+  const slider = document.getElementById("set-ui-transparency");
+  if (!slider) return;
+  slider.addEventListener("input", () => {
+    const v = uiTransparencyClamp(slider.value);
+    SaveSys.data.settings.uiTransparency = v;
+    applyUiTransparency(v); // settings sheet itself previews live
+  });
+  slider.addEventListener("change", () => {
+    SaveSys.save();
+    if (typeof syncSettingsCollapse === "function") syncSettingsCollapse();
+  });
+})();
 // uifix11: radar option deleted from settings (radar always ON).
 bindClick("levelup-auto-toggle", () => {
   SaveSys.data.settings.autoPickUpgrade = !SaveSys.data.settings.autoPickUpgrade;

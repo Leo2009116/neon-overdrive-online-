@@ -2380,39 +2380,11 @@ const MP = {
       }
       if (fx.periodic) {
         p.constTick = (p.constTick || 0) + 1;
-        const period = (fx.periodic === "gold" ? 5 : 6) * MP_CONFIG.TICK_RATE; // seconds
+        const period = 6 * MP_CONFIG.TICK_RATE; // void event horizon, seconds
         if (p.constTick >= period) {
           p.constTick = 0;
-          if (fx.periodic === "gold") {
-            let tgt = null, bestD = 900;
-            Object.values(this.players).forEach(o => {
-              if (!o.alive || o.team === p.team) return;
-              const d = Math.hypot(o.x - p.x, o.y - p.y);
-              if (d < bestD) { bestD = d; tgt = o; }
-            });
-            this.enemies.forEach(e => {
-              const d = Math.hypot(e.x - p.x, e.y - p.y);
-              if (d < bestD) { bestD = d; tgt = e; }
-            });
-            if (tgt) {
-              const savedAngle = p.angle;
-              p.angle = Math.atan2(tgt.y - p.y, tgt.x - p.x);
-              for (let m = 0; m < 3; m++) {
-                const a = p.angle + (m - 1) * 0.3;
-                const pidn = planeBulletIdentity(p.skin);
-                this.bullets.push(BulletSys.init({ x: p.x, y: p.y,
-                  vx: Math.cos(a) * MP_CONFIG.BULLET_SPEED, vy: Math.sin(a) * MP_CONFIG.BULLET_SPEED,
-                  baseAngle: a, speed: MP_CONFIG.BULLET_SPEED, skinId: p.skin,
-                  ownerId: id, kind: "periodic", team: p.team, r: MP_CONFIG.BULLET_RADIUS + 3, alive: true,
-                  dmg: MP_CONFIG.BULLET_DMG * 1.2, dmgMult: (p.fx?.dmgMult || 1) * pidn.dmg,
-                  pierce: 1, ricochet: 0, homing: 0.09,
-                  splitChance: 0, chainChance: 0, critAdd: 0, critMult: 2, critBoom: 0,
-                  execute: false, lifestealHit: 0, slowOnHit: false, forceCrit: false, _hitIds: [] },
-                  { identity: pidn, straight: true }));
-              }
-              p.angle = savedAngle;
-            }
-          } else if (fx.periodic === "void") {
+          if (fx.periodic === "void") {
+
             this._addFx("nova", p.x, p.y, p.team, id);
             Object.entries(this.players).forEach(([oid, o]) => {
               if (!o.alive || o.team === p.team) return;
