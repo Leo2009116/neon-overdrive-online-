@@ -38,7 +38,7 @@ const I18N = {
     help_goal: "◎ <strong>目標：</strong>單機捱過一波波敵機，每 5 波打 Boss；升級揀三選一技能，賺星幣強化戰機。聯機 5 分鐘內擊殺最多嘅隊伍贏。",
     help_1: "{{icon:crosshair}} <strong>移動＋開火：</strong>手機第一指移動、第二指拖曳瞄準開火（單機同聯機一樣）；電腦 WASD 移動、滑鼠瞄準＋按住左鍵開火，F/K 向移動方向開火。自動瞄準只限 AFK。",
     help_3: "{{icon:radar}} <strong>WARP 雷達傳送：</strong>長按左上雷達小地圖放大地圖，拖曳選擇位置，鬆手傳送（拖到取消區放手取消）；電腦 Space 開圖、方向鍵揀位、Enter 確認、Esc 取消。附短暫無敵；完美格擋即刻刷新冷卻。",
-    help_heat: "{{icon:flame}} <strong>狂熱 HEAT：</strong>殺敵儲狂熱 0–100，每 25 點升 T1–T4：每級傷害 +12%（T4 +48%）、星幣倍率升至 ×3，但敵人每級快 +6%、你受傷每級 +10%。4 秒冇殺敵狂熱會跌。撳 C 或「狂熱加速」消耗全部狂熱短暫加速（速度 +45%~+110%，T4 4 秒，射速亦升），之後 5 秒儲熱減半。事件「狂熱召喚」：經典模式第 3 波起第一次上到 T4，幽靈艦隊會被狂熱吸引（3 秒警告後突襲，打碎有碎片獎勵），之後每 90 秒最多再召喚一次，唔會同現有幽靈重疊。",
+    help_heat: "{{icon:flame}} <strong>狂熱 HEAT：</strong>殺敵儲狂熱 0–100，每 25 點升 T1–T4：每級傷害 +12%（T4 +48%）、星幣倍率升至 ×3，但敵人每級快 +6%、你受傷每級 +10%。4 秒冇殺敵狂熱會跌。撳 C 或「狂熱加速」消耗全部狂熱短暫加速（速度 +45%~+110%，T4 4 秒，射速亦升），之後 5 秒儲熱減半。事件「狂熱召喚」：經典模式第 3 波起第一次上到 T4，幽靈艦隊會被狂熱吸引（3 秒警告後突襲，打碎有碎片獎勵），之後每 90 秒最多再召喚一次，唔會同現有幽靈重疊。地圖事件「毒圈收縮」：綠色安全圈 3 秒警告後 20 秒內收縮，圈外持續中毒（傷害遞增，護盾先扣），敵人喺圈外都受傷；雷達同傳送地圖會顯示安全圈，可以 WARP 入圈。",
     help_4: "<strong>PARRY 格擋：</strong>撳 J 或 PARRY。窗口內中彈＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY 同 WARP，可以連續用。",
     help_5: "<strong>NOVA：</strong>撳 E 或 NOVA 放超新星震波，清走周圍敵彈兼大傷敵機。冷卻好先再用。",
     help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；揀自己戰機入局，房主揀 AI 數量同模式，全員撳 Ready 準備好先可以開始。斷線會保留席位 60 秒俾你重連。再來一場要先返大廳重新全員準備。",
@@ -127,7 +127,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     cons_stats_spd: "速度", cons_stats_dmg: "傷害", cons_next: "下一命座", cons_unlock_hint: "抽獎解鎖呢部機體",
     lvl_pending: "仲有升級次數", lvl_stack: "目前疊層", set_auto_pick: "三選一自動選擇", lvl_auto_pick: "自動選擇", lvl_auto_picked: "系統自動選擇：", section_expand: "展開", section_collapse: "摺疊", set_group_general: "一般", set_group_account: "語言 / 帳戶 / DIY", set_account: "帳戶 / 存檔", set_diy: "DIY 按鍵佈局", set_diy_open: "開啟", set_diy_note: "只限戰鬥前調整；戰鬥中鎖定", set_group_display: "畫面與方向", set_group_promo: "特權 / Promo", set_group_advanced: "進階與存檔", set_hot_local: "只用本地", set_hot_custom: "自訂伺服器",
     map_pick: "戰場地圖", map_neon_city: "霓虹都市", map_void_rift: "虛空裂隙", map_solar_forge: "太陽熔爐",
-    event_meteor: "流星雨", event_blackhole: "黑洞", event_coin2x: "雙倍金幣", event_chest: "寶箱出現", event_elite: "精英突襲",
+    event_meteor: "流星雨", event_blackhole: "黑洞", event_coin2x: "雙倍金幣", event_chest: "寶箱出現", event_elite: "精英突襲", event_poison: "毒圈收縮",
     map_neon_city_d: "均衡掩體 · 中央廣場", map_void_rift_d: "窄巷迷宮 · 重力井密佈", map_solar_forge_d: "開闊戰場 · 加速帶同油桶密佈",
     map_host_pick: "房主揀地圖", map_guest_follow: "跟隨房主地圖",
     tut_title: "30 秒新手訓練", tut_next: "下一步 ▸", tut_start: "出擊 PLAY ▸", tut_skip: "跳過 SKIP",
@@ -179,7 +179,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     help_goal: "◎ <strong>Goal:</strong> Survive enemy waves solo, boss every 5 waves; level up, pick 1-of-3 skills, earn coins to grow your hull. Online: most team kills in 5 minutes wins.",
     help_1: "{{icon:crosshair}} <strong>Move & Fire:</strong> Phone: first finger moves, second finger drag-aims+fires (same in SP and online). PC: WASD move, mouse aim + hold LMB, F/K fire toward movement. Auto-aim is AFK-only.",
     help_3: "{{icon:radar}} <strong>RADAR WARP:</strong> Long-press the top-left radar minimap to enlarge the map, drag to choose a spot, release to teleport (release on the cancel zone to cancel). PC: Space opens, arrows choose, Enter confirms, Esc cancels. Brief invincibility; perfect parry refreshes cooldown.",
-    help_heat: "{{icon:flame}} <strong>HEAT:</strong> Kills build heat 0-100; every 25 is a tier T1-T4: +12% damage per tier (T4 +48%) and coins up to x3, but enemies move +6%/tier and you take +10% damage/tier. Heat decays after 4s without a kill. Press C or BOOST to spend all heat on brief acceleration (+45% to +110% speed, T4 for 4s, faster fire too); heat gain is halved for 5s after. Event HEAT SUMMON: in Classic from wave 3, first reaching T4 attracts a Ghost Fleet raid (3s warning, fragments on break); repeats at most once per 90s and never overlap an active ghost.",
+    help_heat: "{{icon:flame}} <strong>HEAT:</strong> Kills build heat 0-100; every 25 is a tier T1-T4: +12% damage per tier (T4 +48%) and coins up to x3, but enemies move +6%/tier and you take +10% damage/tier. Heat decays after 4s without a kill. Press C or BOOST to spend all heat on brief acceleration (+45% to +110% speed, T4 for 4s, faster fire too); heat gain is halved for 5s after. Event HEAT SUMMON: in Classic from wave 3, first reaching T4 attracts a Ghost Fleet raid (3s warning, fragments on break); repeats at most once per 90s and never overlap an active ghost. Map event POISON CIRCLE: the green safe circle shrinks over 20s after a 3s warning; outside takes escalating poison DPS (shield first), enemies outside are hurt too; radar and warp map show the circle — warp in to escape.",
     help_4: "<strong>PARRY:</strong> Press J or PARRY. Hit inside the window = no damage + reflect + bullet-time + instant PARRY & WARP cooldown reset.",
     help_5: "<strong>NOVA:</strong> Press E or NOVA for a shockwave that clears enemy bullets and heavily damages nearby enemies.",
     help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; bring your own hull, host picks AI count and mode, and everyone must press Ready before the host can start. Disconnects hold your seat 60s. Rematches return to the lobby for a fresh ready-up.",
@@ -268,7 +268,7 @@ layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     cons_stats_spd: "SPD", cons_stats_dmg: "DMG", cons_next: "NEXT", cons_unlock_hint: "Unlock this hull in gacha",
     lvl_pending: "Upgrades left", lvl_stack: "Current stack", set_auto_pick: "Auto-pick level-up", lvl_auto_pick: "AUTO-PICK", lvl_auto_picked: "Auto-picked: ", section_expand: "Expand", section_collapse: "Collapse", set_group_general: "General", set_group_account: "Language / Account / DIY", set_account: "Account / Save", set_diy: "DIY Button Layout", set_diy_open: "Open", set_diy_note: "Pre-battle only; locked in battle", set_group_display: "Display & Orientation", set_group_promo: "Privileges / Promo", set_group_advanced: "Advanced & Save", set_hot_local: "Local only", set_hot_custom: "Custom server",
     map_pick: "Battlefield Map", map_neon_city: "Neon City", map_void_rift: "Void Rift", map_solar_forge: "Solar Forge",
-    event_meteor: "Meteor Shower", event_blackhole: "Black Hole", event_coin2x: "Double Coins", event_chest: "Treasure Chest", event_elite: "Elite Raid",
+    event_meteor: "Meteor Shower", event_blackhole: "Black Hole", event_coin2x: "Double Coins", event_chest: "Treasure Chest", event_elite: "Elite Raid", event_poison: "Poison Circle",
     map_neon_city_d: "Balanced cover, central plaza", map_void_rift_d: "Narrow alleys, gravity wells everywhere", map_solar_forge_d: "Open field, boost pads & barrels galore",
     map_host_pick: "Host picks the map", map_guest_follow: "Following host map",
     tut_title: "30s TRAINING", tut_next: "NEXT ▸", tut_start: "PLAY ▸", tut_skip: "SKIP",
@@ -911,8 +911,24 @@ const EVENT_DEFS = [
   { id: "blackhole", code: 1, durationSec: 16, nameZh: "黑洞",     nameEn: "Black Hole" },
   { id: "coin2x",    code: 2, durationSec: 20, nameZh: "雙倍金幣", nameEn: "Double Coins" },
   { id: "chest",     code: 3, durationSec: 30, nameZh: "寶箱",     nameEn: "Treasure Chest" },
-  { id: "elite",     code: 4, durationSec: 25, nameZh: "精英突襲", nameEn: "Elite Raid" }
+  { id: "elite",     code: 4, durationSec: 25, nameZh: "精英突襲", nameEn: "Elite Raid" },
+  { id: "poison",    code: 5, durationSec: 30, nameZh: "毒圈收縮", nameEn: "Poison Circle" }
 ];
+// uifix15c 毒圈： 3s warning (no shrink/damage), shrink 20s
+// 1500->650, hold to 30s. Outside DPS escalates 4->20/s
+// (shield first); enemies outside take 3x. Centre biased near
+// players so the circle is reachable at base speed.
+const POISON_WARN_SEC = 3, POISON_SHRINK_SEC = 20;
+const POISON_R0 = 1500, POISON_R1 = 650;
+function poisonRadiusAt(elapsedSec) {
+  const t = Math.max(0, elapsedSec - POISON_WARN_SEC);
+  const f = Math.min(1, t / POISON_SHRINK_SEC);
+  return POISON_R0 + (POISON_R1 - POISON_R0) * f;
+}
+function poisonDpsAt(elapsedSec) {
+  if (elapsedSec < POISON_WARN_SEC) return 0;
+  return Math.min(20, 4 + (elapsedSec - POISON_WARN_SEC) * 0.8);
+}
 const EVENT_BY_CODE = EVENT_DEFS.slice().sort((a, b) => a.code - b.code);
 
 // Build synergies: pick-3 upgrade combos. `needs` uses canonical

@@ -937,9 +937,12 @@ function freeSpotSP(minC, maxC) {
   return { x: MAP_SIZE / 2, y: MAP_SIZE / 2 };
 }
 function startEventSP(forceType) {
+  // Poison never starts during a boss wave (fairness).
+  const pool = EVENT_DEFS.filter(d =>
+    d.id !== "poison" || !(typeof wave !== "undefined" && wave % 5 === 0));
   const def = forceType
     ? EVENT_DEFS.find(d => d.id === forceType)
-    : EVENT_DEFS[Math.floor(Math.random() * EVENT_DEFS.length)];
+    : pool[Math.floor(Math.random() * pool.length)];
   if (!def) return null;
   const ev = { type: def.id, code: def.code, x: 0, y: 0,
                remainTicks: def.durationSec * 60,
@@ -947,6 +950,13 @@ function startEventSP(forceType) {
   if (def.id === "blackhole" || def.id === "chest") {
     const spot = freeSpotSP(700, MAP_SIZE - 700);
     ev.x = Math.round(spot.x); ev.y = Math.round(spot.y);
+  }
+  if (def.id === "poison") {
+    // Centre biased reachable: within 900 of the player.
+    const a = Math.random() * Math.PI * 2, d = Math.random() * 900;
+    ev.x = Math.round(Math.max(700, Math.min(MAP_SIZE - 700, player.x + Math.cos(a) * d)));
+    ev.y = Math.round(Math.max(700, Math.min(MAP_SIZE - 700, player.y + Math.sin(a) * d)));
+    ev.radius = POISON_R0; ev.elapsedTicks = 0;
   }
   if (def.id === "elite") {
     for (let i = 0; i < 4; i++) spawnEnemy(false, { elite: true });
@@ -1061,6 +1071,35 @@ function eventStepSP() {
     }
   } else if (ev.type === "elite") {
     if (!enemies.some(e => e.elite)) endEventSP();
+  } else if (ev.type === "poison") {
+    ev.elapsedTicks = (ev.elapsedTicks || 0) + 1;
+    const elapsed = ev.elapsedTicks / 60;
+    ev.radius = poisonRadiusAt(elapsed);
+    const dps = poisonDpsAt(elapsed);
+    if (dps > 0 && eventTick >= ev.nextDmgTick) {
+      ev.nextDmgTick = eventTick + 30; // 0.5s ticks
+      const half = dps / 2;
+      if (Math.hypot(player.x - ev.x, player.y - ev.y) > ev.radius &&
+          !GodMode.invincible) {
+        // Shield first, bypasses parry/hurtCd (zone damage).
+        let rem = half;
+        if (player.shield > 0) {
+          const ab = Math.min(player.shield, rem);
+          player.shield -= ab; rem -= ab;
+        }
+        if (rem > 0) player.hp -= rem;
+        player.shieldRegenTick = 0;
+        addFloatText(player.x, player.y - 44, "毒圈!", "#39ff14");
+      }
+      for (let j = enemies.length - 1; j >= 0; j--) {
+        const e = enemies[j];
+        if (e.type === "BOSS") continue;
+        if (Math.hypot(e.x - ev.x, e.y - ev.y) > ev.radius) {
+          e.hp -= half * 3;
+          if (e.hp <= 0) handleEnemyDeath(e, j);
+        }
+      }
+    }
   }
   // coin2x passive via coinMult at gem pickup.
 }
@@ -1084,7 +1123,12 @@ function stepSimulation() {
   });
   let mx = intent.mx, my = intent.my;
 
-  if (mx === 0 && my === 0 && AfkSys.autoBattle) {
+  if (mx === 0 && my === 0 && AfkSys.autoBattle &&
+      activeEvent?.type === "poison" &&
+      Math.hypot(player.x - activeEvent.x, player.y - activeEvent.y) >
+        (activeEvent.radius || POISON_R1) * 0.92) {
+    mx = activeEvent.x - player.x; my = activeEvent.y - player.y;
+  } else if (mx === 0 && my === 0 && AfkSys.autoBattle) {
     let nearGem = null, minGD = 420;
     for (const g of gems) {
       const d = Math.hypot(g.x - player.x, g.y - player.y);

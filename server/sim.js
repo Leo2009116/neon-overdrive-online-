@@ -177,8 +177,21 @@ export const EVENT_DEFS = [
   { id: "blackhole", code: 1, durationSec: 16, nameZh: "黑洞",     nameEn: "Black Hole" },
   { id: "coin2x",    code: 2, durationSec: 20, nameZh: "雙倍金幣", nameEn: "Double Coins" },
   { id: "chest",     code: 3, durationSec: 30, nameZh: "寶箱",     nameEn: "Treasure Chest" },
-  { id: "elite",     code: 4, durationSec: 25, nameZh: "精英突襲", nameEn: "Elite Raid" }
+  { id: "elite",     code: 4, durationSec: 25, nameZh: "精英突襲", nameEn: "Elite Raid" },
+  { id: "poison",    code: 5, durationSec: 30, nameZh: "毒圈收縮", nameEn: "Poison Circle" }
 ];
+// uifix15c poison circle mirror of data.js helpers.
+export const POISON_WARN_SEC = 3, POISON_SHRINK_SEC = 20;
+export const POISON_R0 = 1500, POISON_R1 = 650;
+export function poisonRadiusAt(elapsedSec) {
+  const t = Math.max(0, elapsedSec - POISON_WARN_SEC);
+  const f = Math.min(1, t / POISON_SHRINK_SEC);
+  return POISON_R0 + (POISON_R1 - POISON_R0) * f;
+}
+export function poisonDpsAt(elapsedSec) {
+  if (elapsedSec < POISON_WARN_SEC) return 0;
+  return Math.min(20, 4 + (elapsedSec - POISON_WARN_SEC) * 0.8);
+}
 export const EVENT_BY_CODE = EVENT_DEFS.slice().sort((a, b) => a.code - b.code);
 
 // Build synergies: pick-3 upgrade combos. `needs` uses canonical
@@ -1743,6 +1756,17 @@ export class Sim {
       const spot = this._freeSpot(700, CONFIG.MAP_SIZE - 700);
       ev.x = spot.x; ev.y = spot.y;
     }
+    if (def.id === "poison") {
+      const alive = [...this.players.values()].filter(p => p.alive);
+      const cx = alive.length ? alive.reduce((s2, p) => s2 + p.x, 0) / alive.length
+        : CONFIG.MAP_SIZE / 2;
+      const cy = alive.length ? alive.reduce((s2, p) => s2 + p.y, 0) / alive.length
+        : CONFIG.MAP_SIZE / 2;
+      const a = this.rng() * Math.PI * 2, d = this.rng() * 900;
+      ev.x = Math.round(Math.max(700, Math.min(CONFIG.MAP_SIZE - 700, cx + Math.cos(a) * d)));
+      ev.y = Math.round(Math.max(700, Math.min(CONFIG.MAP_SIZE - 700, cy + Math.sin(a) * d)));
+      ev.startedAt = now; ev.radius = POISON_R0;
+    }
     if (def.id === "elite") {
       for (let i = 0; i < 4; i++) {
         const ang = this.rng() * Math.PI * 2;
@@ -1865,6 +1889,24 @@ export class Sim {
       }
     } else if (ev.type === "elite") {
       if (!this.enemies.some(e => e.elite)) this._endEvent();
+    } else if (ev.type === "poison") {
+      const elapsed = (now - (ev.startedAt || now)) / 1000;
+      ev.radius = poisonRadiusAt(elapsed);
+      const dps = poisonDpsAt(elapsed);
+      if (dps > 0 && now >= ev.nextDmgAt) {
+        ev.nextDmgAt = now + 500;
+        for (const [oid, o] of this.players) {
+          if (o.alive && Math.hypot(o.x - ev.x, o.y - ev.y) > ev.radius)
+            this.damagePlayer(oid, dps / 2, null); // shield first
+        }
+        for (let j = this.enemies.length - 1; j >= 0; j--) {
+          const e = this.enemies[j];
+          if (Math.hypot(e.x - ev.x, e.y - ev.y) > ev.radius) {
+            e.hp -= dps * 1.5;
+            if (e.hp <= 0) this.enemies.splice(j, 1);
+          }
+        }
+      }
     }
     // coin2x is passive (see _creditKill).
   }
@@ -1878,6 +1920,7 @@ export class Sim {
     } else if (ev.type === "blackhole") aux = 520;
     else if (ev.type === "coin2x") aux = 2;
     else if (ev.type === "elite") aux = this.enemies.filter(e => e.elite).length;
+    else if (ev.type === "poison") aux = Math.round(ev.radius || POISON_R0);
     return [ev.code, ev.x, ev.y, remainMs, aux];
   }
   // Barrel tiers packed base-4 into one integer (<=15 barrels):

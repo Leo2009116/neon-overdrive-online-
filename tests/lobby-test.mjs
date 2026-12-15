@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix15b") && sw.includes("20261215-uifix15b"),
+  assert.ok(html.includes("20261215-uifix15c") && sw.includes("20261215-uifix15c"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -836,6 +836,34 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       lastTick: 1000, tick: 1000 + H.HEAT_SUMMON_CD_TICKS }), "after cooldown retriggers");
     assert.equal(H.HEAT_SUMMON_WARN_TICKS, 180, "3s warning");
     assert.ok(read("chaos.js").includes("狂熱召喚"), "summon wired");
+  }
+
+
+  // uifix15c poison circle assertions
+  {
+    const pctx2 = vm.createContext({ console, window: {},
+      document: { addEventListener() {} } });
+    vm.runInContext(read("data.js") +
+      ";globalThis.__z = { EVENT_DEFS, poisonRadiusAt, poisonDpsAt };", pctx2);
+    const Z = pctx2.__z;
+    const def = Z.EVENT_DEFS.find(d => d.id === "poison");
+    assert.ok(def && def.code === 5 && def.durationSec === 30, "poison def code5");
+    assert.equal(Z.poisonRadiusAt(0), 1500, "warn radius");
+    assert.equal(Z.poisonRadiusAt(3), 1500, "no shrink in warning");
+    assert.ok(Z.poisonRadiusAt(13) < 1500 && Z.poisonRadiusAt(13) > 650, "shrinking");
+    assert.equal(Z.poisonRadiusAt(23), 650, "shrunk by 23s");
+    assert.equal(Z.poisonRadiusAt(30), 650, "holds");
+    assert.equal(Z.poisonDpsAt(2), 0, "no dps in warning");
+    assert.ok(Z.poisonDpsAt(10) > 4 && Z.poisonDpsAt(30) === 20, "dps escalates cap20");
+    // shrink speed escapable: 850px/20s = 42.5px/s << base speed
+    assert.ok((1500 - 650) / 20 < 60, "shrink escapable");
+    assert.ok(read("server/sim.js").includes('id: "poison",    code: 5'),
+      "server wire code mirror");
+    assert.ok(read("multiplayer.js").includes('"poison"]'), "MP decode poison");
+    assert.ok(read("engine-render.js").includes('"poison"'), "render+radar poison");
+    assert.ok(read("ui-teleport.js").includes("poison safe circle"), "warp map circle");
+    assert.ok(read("engine.js").includes("AFK") &&
+      read("engine.js").includes('activeEvent?.type === "poison"'), "AFK steers in");
   }
 
 console.log("lobby-test: all assertions passed");

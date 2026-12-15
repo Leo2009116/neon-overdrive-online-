@@ -1938,13 +1938,14 @@ const MP = {
     }
     if (data.ev === null) this.event = null;
     else if (Array.isArray(data.ev)) {
-      const types = ["meteor", "blackhole", "coin2x", "chest", "elite"];
+      const types = ["meteor", "blackhole", "coin2x", "chest", "elite", "poison"];
       const [code, x, y, remainMs, aux] = data.ev;
       this.event = { type: types[code] || "meteor", code,
         x: this._num(x, 0, 0, MAP_SIZE), y: this._num(y, 0, 0, MAP_SIZE),
         remainMs: Math.max(0, Number(remainMs) || 0),
         remainingSec: Math.max(0, (Number(remainMs) || 0) / 1000),
-        r: code === 1 ? (Number(aux) || 520) : 120,
+        r: code === 1 ? (Number(aux) || 520) : code === 5 ? (Number(aux) || 1500) : 120,
+        radius: code === 5 ? (Number(aux) || 1500) : undefined,
         pullRadius: code === 1 ? (Number(aux) || 520) : undefined,
         targets: (code === 0 && Array.isArray(aux)) ? aux.slice(0, 24).map(a =>
           Array.isArray(a) ? { x: this._num(a[0],0,0,MAP_SIZE), y: this._num(a[1],0,0,MAP_SIZE),
