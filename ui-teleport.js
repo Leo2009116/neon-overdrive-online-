@@ -121,6 +121,15 @@ const RadarWarp = {
     };
     if (this.mode === "sp" && typeof obstacles !== "undefined")
       obstacles.forEach(o => dot(o.x, o.y, Math.max(2, o.r * k / dpr), "rgba(255,128,255,.6)"));
+    // uifix15c poison safe circle on enlarged warp map.
+    const pev = this.mode === "mp" ? MP.event
+      : (typeof activeEvent !== "undefined" ? activeEvent : null);
+    if (pev && pev.type === "poison") {
+      c.strokeStyle = "rgba(57,255,20,.95)"; c.lineWidth = 2 * dpr;
+      c.beginPath();
+      c.arc(pev.x * k, pev.y * k, (pev.radius || pev.r || 650) * k, 0, Math.PI * 2);
+      c.stroke();
+    }
     const foes = this.mode === "mp" ? (MP.enemies || [])
       : (typeof enemies !== "undefined" ? enemies : []);
     foes.forEach(e => dot(e.x, e.y, e.type === "BOSS" ? 5 : 2.6,

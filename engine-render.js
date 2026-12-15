@@ -290,6 +290,7 @@ const NeonRender = (() => {
     if (/chest|treasure|supply|crate/.test(t)) return "chest";
     if (/double|coin/.test(t)) return "double-coins";
     if (/elite/.test(t)) return "elite";
+    if (/poison/.test(t)) return "poison";
     return t;
   }
   const isGone = e => !e || e.active === false || e.destroyed || e.dead ||
@@ -896,10 +897,24 @@ const NeonRender = (() => {
       else if (k === "gravity-well") drawWellCore(c, m, world.theme, now);
     }
     for (const e of world.events) {
-      if (isGone(e) || !inView(v, e.x, e.y, 320)) continue;
+      if (isGone(e) || (eventKind(e) !== "poison" && !inView(v, e.x, e.y, 320))) continue;
       const k = eventKind(e);
       if (k === "chest") drawChest(c, e, now);
       else if (k === "black-hole") drawBlackHole(c, e, world.theme, now);
+      else if (k === "poison") {
+        // Safe circle ring + green tint outside (even-odd hole).
+        const R = e.radius || e.r || 650;
+        c.save();
+        c.beginPath();
+        c.rect(v.x0 - 100, v.y0 - 100, (v.x1 - v.x0) + 200, (v.y1 - v.y0) + 200);
+        c.arc(e.x, e.y, R, 0, TAU, true);
+        c.fillStyle = "rgba(57,255,20,.13)";
+        c.fill("evenodd");
+        c.strokeStyle = `rgba(57,255,20,${0.75 + 0.25 * Math.sin(now * 0.01)})`;
+        c.lineWidth = 4;
+        c.beginPath(); c.arc(e.x, e.y, R, 0, TAU); c.stroke();
+        c.restore();
+      }
     }
     return world;
   }
@@ -975,6 +990,12 @@ const NeonRender = (() => {
       if (kind === "chest" && !e.opened) dot(e.x, e.y, 3, "#ffee00");
       else if (kind === "black-hole") dot(e.x, e.y, 3.4, "#d946ef");
       else if (kind === "meteor") dot(e.x, e.y, 2.6, "rgba(255,80,50,.95)");
+      else if (kind === "poison") {
+        c.strokeStyle = "rgba(57,255,20,.95)"; c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(x0 + e.x * k, y0 + e.y * k, (e.radius || e.r || 650) * k, 0, TAU);
+        c.stroke();
+      }
     }
   }
 
