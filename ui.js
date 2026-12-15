@@ -63,7 +63,6 @@ bindClick("set-diy-btn", () => {
   document.getElementById("settings-overlay")?.classList.add("hidden");
   if (!DiySys.open()) openSettingsModal();
 });
-bindClick("hud-diy-btn", () => { DiySys.open(); });
 bindClick("pause-diy-btn", () => { DiySys.open(); });
 
 function openSettingsModal() {
@@ -401,12 +400,7 @@ bindClick("open-mp-btn-2", () => {
 });
 
 // ===== settings quick tiles (uifix8: bottom dock removed) =====
-function _toggleHaptics() {
-  NeonHaptics.set(!NeonHaptics.enabled());
-  syncQuickTiles();
-}
-bindClick("set-haptics-btn", _toggleHaptics);
-bindClick("qt-haptics-btn", _toggleHaptics);
+// uifix14: haptics button deleted (default on, no toggle)
 bindClick("qt-glow-btn", _toggleGlow); // uifix8: glow quick tile toggles
 bindClick("qt-sfx-btn", () => {
   SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx;

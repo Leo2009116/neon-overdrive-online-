@@ -42,7 +42,7 @@ Object.assign(DiySys, {
     const S = {
       "parry-btn": [small ? 64 : 68, small ? 64 : 68], "nova-btn": [skill, skill],
 "afk-Quick-btn": [48, 48],
-      "hud-afk-btn": [96, 44], "hud-diy-btn": [68, 44],
+      "hud-afk-btn": [96, 44],
       "hud-god-btn": [76, 44], "hud-fullscreen-btn": [44, 44],
       "hud-settings-btn": [44, 44], "hud-exit-btn": [80, 44]
     };
@@ -61,7 +61,6 @@ Object.assign(DiySys, {
       "nova-btn": [a.right - w, a.bottom - h - skill - 10],
       "afk-Quick-btn": [a.right - w - skill - 10, a.bottom - h - skill - 10],
       "hud-afk-btn": [a.left, a.top],
-      "hud-diy-btn": [a.left, a.top + 52],
       "hud-god-btn": [a.left, a.top + 104],
       "hud-exit-btn": [a.right - w, a.top],
       "hud-settings-btn": [a.right - 88 - w, a.top],

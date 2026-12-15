@@ -12,7 +12,6 @@ const DiySys = {
     { id: "afk-Quick-btn", key: "layout_afk" },
     { id: "hud-exit-btn", key: "layout_pause" },
     { id: "hud-afk-btn", key: "layout_hud_afk" },
-    { id: "hud-diy-btn", key: "layout_hud_diy" },
     { id: "hud-settings-btn", key: "layout_hud_settings" },
     { id: "hud-fullscreen-btn", key: "layout_hud_fullscreen" },
     { id: "hud-god-btn", key: "layout_hud_god" }
@@ -143,7 +142,7 @@ const DiySys = {
   },
   syncLockButtons() {
     const locked = this.isBattleLocked();
-    ["hud-diy-btn", "mp-diy-btn", "pause-diy-btn"].forEach(id => {
+    ["pause-diy-btn"].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
       el.classList.toggle("diy-locked", locked);
