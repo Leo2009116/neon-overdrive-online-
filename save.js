@@ -17,7 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: true, glowDefaultVer: 2, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "hd", mapId: "neon-city", haptics: true, tutorialDone: false, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
+    settings: { sfx: true, neonGlow: false, glowDefaultVer: 3, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "hd", mapId: "neon-city", haptics: true, tutorialDone: false, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
     mpFirstWin: false,
     uiLayout: {},
     // uifix2: lobby enhancements + core/thruster cosmetics.
@@ -94,9 +94,12 @@ const SaveSys = {
       ? ps.uiCollapsed : {};
     out.settings = {
       sfx: ps.sfx !== false,
-      // uifix7: Neon Glow FORCED ON. Any saved OFF is overridden.
-      neonGlow: true,
-      glowDefaultVer: Math.max(2, Math.floor(num(ps.glowDefaultVer, 0, 0, 99))),
+      // uifix8: Neon Glow toggle restored, default OFF. One-time
+      // migration (glowDefaultVer < 3): uifix7 forced it ON, so
+      // switch OFF once on upgrade, then respect the toggle.
+      neonGlow: Math.floor(num(ps.glowDefaultVer, 0, 0, 99)) < 3
+        ? false : ps.neonGlow === true,
+      glowDefaultVer: Math.max(3, Math.floor(num(ps.glowDefaultVer, 0, 0, 99))),
       // uifix7: radar minimap FORCED ON, saved false overridden.
       showMinimap: true, showGodBtn: !!ps.showGodBtn,
       orientation: ["auto", "landscape", "portrait"].includes(ps.orientation) ? ps.orientation : "auto",

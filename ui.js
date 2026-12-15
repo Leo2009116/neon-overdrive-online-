@@ -91,7 +91,7 @@ bindClick("pause-settings-btn", () => {
   openSettingsModal();
 });
 
-bindClick("ach-btn", () => { if (typeof _menuTabFlash === "function") _menuTabFlash("ach-btn"); document.getElementById("ach-overlay")?.classList.remove("hidden"); AchievementSys.render(); });
+bindClick("ach-btn", () => { document.getElementById("ach-overlay")?.classList.remove("hidden"); AchievementSys.render(); });
 bindClick("help-btn", () => {
   document.getElementById("help-overlay")?.classList.remove("hidden");
   const telEl = document.getElementById("telemetry-line");
@@ -103,7 +103,6 @@ bindClick("help-btn", () => {
 });
 
 bindClick("open-gacha-btn", () => {
-  if (typeof _menuTabFlash === "function") _menuTabFlash("open-gacha-btn");
   document.getElementById("gacha-overlay")?.classList.remove("hidden");
   const bankTxt = document.getElementById("gacha-bank-txt");
   if (bankTxt) bankTxt.textContent = (typeof fmtCompact === "function" ? fmtCompact(SaveSys.data.coins) : SaveSys.data.coins);
@@ -143,7 +142,12 @@ bindClick("levelup-skip-x", () => {
 });
 
 bindClick("set-sfx-btn", () => { SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx; SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles(); });
-// uifix7: set-glow-btn locked ON (forced) — no toggle handler.
+// uifix8: Neon Glow toggle restored (default OFF, persists).
+function _toggleGlow() {
+  SaveSys.data.settings.neonGlow = SaveSys.data.settings.neonGlow !== true;
+  SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles();
+}
+bindClick("set-glow-btn", _toggleGlow);
 // uifix7: set-map-btn (radar minimap) locked ON — no toggle handler.
 bindClick("levelup-auto-toggle", () => {
   SaveSys.data.settings.autoPickUpgrade = !SaveSys.data.settings.autoPickUpgrade;
@@ -360,7 +364,7 @@ bindClick("god-all-upgrades-btn", () => {
     }
   });
   player.hp = player.maxHp; updateHUD();
-  if (typeof addFloatText === "function") addFloatText(player.x, player.y - 40, "✦ ALL UPGRADES!", "#00ff9d");
+  if (typeof addFloatText === "function") addFloatText(player.x, player.y - 40, "ALL UPGRADES!", "#00ff9d");
 });
 bindClick("god-boss-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); if (state === "PLAY") spawnEnemy(true); });
 bindClick("god-nuke-btn", () => { if (!requirePromoCode()) return; GodMode.markUsed(); for (let i = enemies.length - 1; i >= 0; i--) handleEnemyDeath(enemies[i], i); });
@@ -383,32 +387,14 @@ bindClick("open-mp-btn-2", () => {
   }
 });
 
-// ===== MEGA-UPDATE UI: menu tab bar + settings quick tiles =====
-function _menuTabFlash(id) {
-  document.querySelectorAll(".menu-tab").forEach(el =>
-    el.classList.toggle("tab-active", el.id === id));
-}
-bindClick("tab-armory-btn", () => {
-  _menuTabFlash("tab-armory-btn");
-  if (typeof setUiCollapsed === "function") setUiCollapsed("armory", false);
-  if (typeof syncArmoryCollapse === "function") syncArmoryCollapse();
-  document.getElementById("armory-collapse-btn")
-    ?.scrollIntoView({ block: "start", behavior: "smooth" });
-});
-bindClick("tab-cons-btn", () => {
-  _menuTabFlash("tab-cons-btn");
-  if (typeof setUiCollapsed === "function") setUiCollapsed("constellation", false);
-  if (typeof renderSkins === "function") renderSkins();
-  document.getElementById("constellation-panel")
-    ?.scrollIntoView({ block: "start", behavior: "smooth" });
-});
+// ===== settings quick tiles (uifix8: bottom dock removed) =====
 function _toggleHaptics() {
   NeonHaptics.set(!NeonHaptics.enabled());
   syncQuickTiles();
 }
 bindClick("set-haptics-btn", _toggleHaptics);
 bindClick("qt-haptics-btn", _toggleHaptics);
-// uifix7: qt-glow-btn locked ON (forced) — no toggle handler.
+bindClick("qt-glow-btn", _toggleGlow); // uifix8: glow quick tile toggles
 bindClick("qt-sfx-btn", () => {
   SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx;
   SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles();

@@ -104,15 +104,16 @@ const SettingsSys = {
       if (el) { el.textContent = on ? "ON" : "OFF"; }
     };
     setBtn("set-sfx-btn", SaveSys.data.settings.sfx);
-    // uifix7: Neon Glow + radar minimap FORCED ON (locked UI).
-    SaveSys.data.settings.neonGlow = true;
+    // uifix8: Neon Glow is a user toggle again (default OFF).
+    // Radar minimap + HD/HDR stay FORCED (uifix7, locked UI).
     SaveSys.data.settings.showMinimap = true;
     SaveSys.data.settings.qualityMode = "hd";
-    if (document.body) document.body.classList.remove("no-glow");
+    const glowOn = SaveSys.data.settings.neonGlow === true; // default OFF (uifix8)
+    if (document.body) document.body.classList.toggle("no-glow", !glowOn);
     const glowBtn = document.getElementById("set-glow-btn");
-    if (glowBtn) { glowBtn.textContent = "ON 🔒"; glowBtn.disabled = true; glowBtn.setAttribute("aria-pressed", "true"); }
+    if (glowBtn) { glowBtn.textContent = glowOn ? "ON" : "OFF"; glowBtn.disabled = false; glowBtn.setAttribute("aria-pressed", glowOn ? "true" : "false"); }
     const mapBtn = document.getElementById("set-map-btn");
-    if (mapBtn) { mapBtn.textContent = "ON 🔒"; mapBtn.disabled = true; mapBtn.setAttribute("aria-pressed", "true"); }
+    if (mapBtn) { mapBtn.innerHTML = "ON " + (typeof NeonIcon === "function" ? NeonIcon("lock", "nicon-sm") : ""); mapBtn.disabled = true; mapBtn.setAttribute("aria-pressed", "true"); }
     setBtn("set-god-vis-btn", SaveSys.data.settings.showGodBtn);
     setBtn("set-auto-pick-btn", !!SaveSys.data.settings.autoPickUpgrade);
     const autoBtn = document.getElementById("set-auto-pick-btn");
@@ -162,9 +163,9 @@ function syncSettingsCollapse() {
   const promo = (typeof GodMode !== "undefined" && GodMode.isPromoActive && GodMode.isPromoActive())
     ? t("promo_status_ok") : t("promo_status_no");
   const summaries = {
-    setGeneral: `🔊 ${onOff(s.sfx)} · ✦ ${onOff(s.autoPickUpgrade)}`,
+    setGeneral: `SFX ${onOff(s.sfx)} · AUTO ${onOff(s.autoPickUpgrade)}`,
     setAccount: `${SaveSys.data.lang === "en" ? "EN" : "繁體中文"} · ${SaveSys.data.commanderName || t("btn_account")} · DIY`,
-    setDisplay: `✨${onOff(s.neonGlow)} · 🗺️${onOff(s.showMinimap)} · ${t(qualityKey)} · ${t(orientKey)}`,
+    setDisplay: `GLOW ${onOff(s.neonGlow === true)} · RADAR ON · ${t(qualityKey)} · ${t(orientKey)}`,
     setPromo: `${promo} · GOD ${onOff(s.showGodBtn)}`,
     setAdvanced: hotCustom ? t("set_hot_custom") : t("set_hot_local")
   };

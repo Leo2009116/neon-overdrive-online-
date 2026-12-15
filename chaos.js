@@ -58,9 +58,9 @@ function chaosCashoutBonus(heat) {
 // SaveSys.data.chaosEnh. Effects modest + capped; SP only.
 const CHAOS_ENH_MAX = 10;
 const CHAOS_ENH_DEFS = [
-  { id: "splice", icon: "🧬", zh: "基因編輯", en: "Splice" },
-  { id: "heat",   icon: "🔥", zh: "狂熱引擎", en: "Heat" },
-  { id: "ghost",  icon: "👻", zh: "幽靈艦隊", en: "Ghost" }
+  { id: "splice", icon: "dna", zh: "基因編輯", en: "Splice" },
+  { id: "heat",   icon: "flame", zh: "狂熱引擎", en: "Heat" },
+  { id: "ghost",  icon: "ghost", zh: "幽靈艦隊", en: "Ghost" }
 ];
 function chaosEnhClamp(v) {
   const n = Math.floor(Number(v));
@@ -109,11 +109,11 @@ function chaosEnhDescribe(id, lvl, en) {
 
 const CHAOS_FUSIONS = [
   { id: "storm-missiles", needs: ["tesla", "missile"],
-    nameZh: "🌩️🚀 風暴飛彈", nameEn: "🌩️🚀 Storm Missiles" },
+    nameZh: "風暴飛彈", nameEn: "Storm Missiles" },
   { id: "blood-saw", needs: ["orbital", "vamp"],
-    nameZh: "🩸🛰️ 血色鋸輪", nameEn: "🩸🛰️ Blood Saw Ring" },
+    nameZh: "血色鋸輪", nameEn: "Blood Saw Ring" },
   { id: "refraction", needs: ["pierce", "ricochet"],
-    nameZh: "🗡️🪃 滿屏折射", nameEn: "🗡️🪃 Screen Refraction" }
+    nameZh: "滿屏折射", nameEn: "Screen Refraction" }
 ];
 function chaosFusionsForCounts(counts) {
   const c = counts || {};
@@ -121,13 +121,13 @@ function chaosFusionsForCounts(counts) {
 }
 
 const CHAOS_DEVIL_DEALS = [
-  { id: "devil-legendary", zh: "😈 魔鬼交易：傳說武器", en: "😈 Devil Deal: Legendary",
+  { id: "devil-legendary", zh: "魔鬼交易：傳說武器", en: "Devil Deal: Legendary",
     descZh: "即刻扣一半 HP，換多重+穿透+彈射各+1、傷害+40%",
     descEn: "Lose half HP now: +1 multishot/pierce/ricochet, +40% DMG" },
-  { id: "devil-greed", zh: "😈 魔鬼交易：貪婪詛咒", en: "😈 Devil Deal: Greed Curse",
+  { id: "devil-greed", zh: "魔鬼交易：貪婪詛咒", en: "Devil Deal: Greed Curse",
     descZh: "敵人永久快25%，但星幣 ×5（本局）",
     descEn: "Enemies +25% speed forever, star coins x5 this run" },
-  { id: "devil-glass", zh: "😈 魔鬼交易：玻璃大炮", en: "😈 Devil Deal: Glass Cannon",
+  { id: "devil-glass", zh: "魔鬼交易：玻璃大炮", en: "Devil Deal: Glass Cannon",
     descZh: "傷害 ×2，但受傷 ×2（本局）",
     descEn: "Deal x2 damage, take x2 damage this run" }
 ];
@@ -306,18 +306,18 @@ const NeonChaos = {
       }
       if (typeof refreshSynergies === "function") refreshSynergies(false);
       this.checkFusions(true);
-      this.toast("🔗 Build Code 挑戰開始（90秒）", "🔗 Build Code challenge (90s)");
+      this.toast("Build Code 挑戰開始（90秒）", "Build Code challenge (90s)");
     }
-    if (this.mode === "daily") this.toast("⚡ 每日挑戰：90秒，種子已鎖定", "⚡ Daily: 90s, seed locked");
+    if (this.mode === "daily") this.toast("每日挑戰：90秒，種子已鎖定", "Daily: 90s, seed locked");
     if (this.mode === "coop") {
       wave = 5;
       spawnEnemy(true, { coop: true });
-      this.toast("👹 Co-op Boss：打弱點，格擋反射雷射！", "👹 Co-op Boss: hit the weak point, parry the laser!");
+      this.toast("Co-op Boss：打弱點，格擋反射雷射！", "Co-op Boss: hit the weak point, parry the laser!");
     }
     if (this.mode === "mirror") {
       wave = 5;
       spawnEnemy(true, { mirror: true });
-      this.toast("🪞 鏡像 Boss 複製咗你嘅 build！", "🪞 Mirror Boss copied your build!");
+      this.toast("鏡像 Boss 複製咗你嘅 build！", "Mirror Boss copied your build!");
     }
     this.updateHud(true);
   },
@@ -330,7 +330,7 @@ const NeonChaos = {
     this.heat = Math.max(0, Math.min(100, this.heat + n));
     const after = chaosHeatTier(this.heat);
     if (after > before && player) {
-      addFloatText(player.x, player.y - 56, "🔥 HEAT T" + after, "#ff8a00");
+      addFloatText(player.x, player.y - 56, "HEAT T" + after, "#ff8a00");
       AudioSys.playPowerup();
     }
   },
@@ -338,11 +338,11 @@ const NeonChaos = {
     if (state !== "PLAY" || !player || player.hp <= 0) return false;
     const bonus = Math.round(chaosCashoutBonus(this.heat) * this.enh().cashoutMult);
     if (bonus <= 0) {
-      this.toast("🔥 狂熱未夠（要 T1+ 先 cash out）", "🔥 Heat too low (need T1+)");
+      this.toast("狂熱未夠（要 T1+ 先 cash out）", "Heat too low (need T1+)");
       return false;
     }
     runCoins += bonus;
-    addFloatText(player.x, player.y - 60, "💰 CASH OUT +" + bonus, "#ffee00");
+    addFloatText(player.x, player.y - 60, "CASH OUT +" + bonus, "#ffee00");
     shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 160, color: "#ffee00", alpha: 0.9 });
     AudioSys.playCoin();
     this.heat = 0; this.cashoutCd = 600; // 10s halved heat gain
@@ -362,21 +362,21 @@ const NeonChaos = {
           y: clampToMap(e.y + (Math.random() - 0.5) * 90, 8),
           r: 6, type: "COIN", val: Math.round(loot / 6) });
       }
-      addFloatText(e.x, e.y - 34, "💰 THIEF LOOT!", "#ffee00");
+      addFloatText(e.x, e.y - 34, "THIEF LOOT!", "#ffee00");
     }
     if (e.elite && e.type !== "BOSS") {
       const kind = e.type === "SNIPER" ? "sniper" : e.type === "TANK" ? "scatter" : "laser";
       this.stolen = { kind, untilTick: this.tick + 30 * 60, fireTick: 0 };
-      const names = { sniper: "🎯 狙擊炮", scatter: "💥 散射炮", laser: "🔦 雷射" };
-      this.toast("🕵️ 偷到精英武器：" + names[kind] + "（30秒）",
-        "🕵️ Stole elite weapon: " + kind + " (30s)");
+      const names = { sniper: "狙擊炮", scatter: "散射炮", laser: "雷射" };
+      this.toast("偷到精英武器：" + names[kind] + "（30秒）",
+        "Stole elite weapon: " + kind + " (30s)");
       addFloatText(player.x, player.y - 64, names[kind] + " 30s", "#00ff9d");
     }
     if (e.type === "BOSS" && e._weak) { const wi = enemies.indexOf(e._weak); if (wi >= 0) enemies.splice(wi, 1); }
     if (e.type === "BOSS" && (this.mode === "coop" || this.mode === "mirror") && !this.won) {
       this.won = true;
       runCoins += this.mode === "coop" ? 500 : 400;
-      this.toast("🏆 Boss 擊破！通關！", "🏆 Boss down — CLEAR!");
+      this.toast("Boss 擊破！通關！", "Boss down — CLEAR!");
       const gen = this.runGen;
       setTimeout(() => this.endMode(true, "win", gen), 900);
     }
@@ -392,8 +392,8 @@ const NeonChaos = {
         this.fusions.push(id);
         const f = CHAOS_FUSIONS.find(x => x.id === id);
         if (!silent) {
-          this.toast("✦ 武器進化：" + (this.isEn() ? f.nameEn : f.nameZh),
-            "✦ Weapon evolution: " + f.nameEn);
+          this.toast("武器進化：" + (this.isEn() ? f.nameEn : f.nameZh),
+            "Weapon evolution: " + f.nameEn);
           addFloatText(player.x, player.y - 70, this.isEn() ? f.nameEn : f.nameZh, "#ff00aa");
           AudioSys.playPowerup();
         }
@@ -417,7 +417,7 @@ const NeonChaos = {
       p.hp = Math.max(1, Math.floor(p.hp / 2));
       p.multishot++; p.pierce++; p.ricochet++; p.dmg *= 1.4;
     }
-    this.toast("😈 交易成立，唔准反悔", "😈 Deal sealed. No refunds.", "pink");
+    this.toast("交易成立，唔准反悔", "Deal sealed. No refunds.", "pink");
   },
 
   // ----- boss decoration / mechanics -----
@@ -457,7 +457,7 @@ const NeonChaos = {
     if (phase !== e._phase) {
       e._phase = phase;
       e.speed = 1.15 + 0.35 * (phase - 1);
-      addFloatText(e.x, e.y - e.r - 30, "👹 PHASE " + phase, "#ff0055");
+      addFloatText(e.x, e.y - e.r - 30, "PHASE " + phase, "#ff0055");
       screenShake = Math.max(screenShake, 10);
       // Radial burst on phase change.
       const n = 10 + phase * 4;
@@ -480,7 +480,7 @@ const NeonChaos = {
       const dealt = (wp._lastHp ?? wp.hp) - wp.hp;
       if (dealt > 0) {
         e.hp -= dealt * 3;
-        addFloatText(wp.x, wp.y - 18, "🎯 WEAK x3", "#ffee00");
+        addFloatText(wp.x, wp.y - 18, "WEAK x3", "#ffee00");
         if (e.hp <= 0) { handleEnemyDeath(e, enemies.indexOf(e)); return; }
       }
       wp._lastHp = wp.hp;
@@ -516,7 +516,7 @@ const NeonChaos = {
           if (ParrySys.active > 0 && !e._laserReflected) {
             e._laserReflected = true;
             e.hp -= getEffectivePlayerDmg() * 12;
-            addFloatText(e.x, e.y - e.r - 44, "🛡️ LASER REFLECTED!", "#00f3ff");
+            addFloatText(e.x, e.y - e.r - 44, "LASER REFLECTED!", "#00f3ff");
             this.addHeat(20);
             if (e.hp <= 0) { handleEnemyDeath(e, enemies.indexOf(e)); return; }
           } else if (!e._laserReflected && this.tick % 12 === 0) {
@@ -530,7 +530,7 @@ const NeonChaos = {
         e._laserTick = 540;
         e._laserWarn = 60;
         e._laserAngle = Math.atan2(player.y - e.y, player.x - e.x);
-        this.toast("⚠️ Boss 雷射蓄力——格擋反射佢！", "⚠️ Boss laser charging — parry to reflect!");
+        this.toast("Boss 雷射蓄力——格擋反射佢！", "Boss laser charging — parry to reflect!");
       }
     }
   },
@@ -547,9 +547,9 @@ const NeonChaos = {
     }
     this.event = { kind, phase: "warn", ticks: 180, angle: this.rng() * Math.PI };
     const names = {
-      storm: ["🌪️ 霓虹風暴縮圈 incoming", "🌪️ Neon Storm shrinking"],
-      laser: ["🔺 旋轉雷射格 incoming", "🔺 Rotating laser grid"],
-      thief: ["💰 金色小偷出現，追佢！", "💰 Golden thief — chase it!"]
+      storm: ["霓虹風暴縮圈 incoming", "Neon Storm shrinking"],
+      laser: ["旋轉雷射格 incoming", "Rotating laser grid"],
+      thief: ["金色小偷出現，追佢！", "Golden thief — chase it!"]
     };
     this.toast(names[kind][0], names[kind][1]);
     AudioSys.playPowerup();
@@ -579,7 +579,7 @@ const NeonChaos = {
       const d = Math.hypot(player.x - ev.cx, player.y - ev.cy);
       if (d > ev.radius && this.tick % 30 === 0) {
         damagePlayer(7);
-        addFloatText(player.x, player.y - 30, "🌪️ STORM!", "#b829ff");
+        addFloatText(player.x, player.y - 30, "STORM!", "#b829ff");
       }
     } else if (ev.kind === "laser") {
       ev.angle += 0.0045;
@@ -626,7 +626,7 @@ const NeonChaos = {
         y: clampToMap(player.y + Math.sin(a) * 420, 60),
         untilTick: this.tick + 20 * 60
       };
-      this.toast("🎲 Warp 賭博房出現——入唔入你揀", "🎲 Warp gamble portal — enter if you dare");
+      this.toast("Warp 賭博房出現——入唔入你揀", "Warp gamble portal — enter if you dare");
     }
     if (!this.gamble) return;
     if (this.tick > this.gamble.untilTick) {
@@ -645,13 +645,13 @@ const NeonChaos = {
         runCoins += coins;
         player.hp = Math.min(player.maxHp, player.hp + 40);
         player.pendingUpgrades++;
-        this.toast("🎲 寶藏房！+" + coins + " 星幣 +40HP +1升級",
-          "🎲 Treasure! +" + coins + " coins +40HP +1 upgrade");
+        this.toast("寶藏房！+" + coins + " 星幣 +40HP +1升級",
+          "Treasure! +" + coins + " coins +40HP +1 upgrade");
         if (state === "PLAY") triggerLevelUp();
       } else {
         this.heat = Math.max(0, this.heat - 40);
         for (let i = 0; i < 3; i++) spawnEnemy(false, { elite: true });
-        this.toast("🎲 陷阱房！精英突襲，狂熱-40", "🎲 Trap! Elite ambush, heat -40", "pink");
+        this.toast("陷阱房！精英突襲，狂熱-40", "Trap! Elite ambush, heat -40", "pink");
         damagePlayer(18);
       }
       AudioSys.playNova();
@@ -674,7 +674,7 @@ const NeonChaos = {
     if (!this.stolen) return;
     if (this.tick > this.stolen.untilTick) {
       this.stolen = null;
-      this.toast("🕵️ 偷嚟嘅武器到期", "🕵️ Stolen weapon expired");
+      this.toast("偷嚟嘅武器到期", "Stolen weapon expired");
       return;
     }
     const s = this.stolen;
@@ -765,7 +765,7 @@ const NeonChaos = {
       this.beatBuffTick = 120; // +25% dmg 2s via dmgMult()
       this.addHeat(8);
       if (player.maxShield > 0) player.shield = Math.min(player.maxShield, player.shield + 10);
-      addFloatText(player.x, player.y - 50, "🎵 ON BEAT! +DMG", "#00ff9d");
+      addFloatText(player.x, player.y - 50, "ON BEAT! +DMG", "#00ff9d");
     }
     return j;
   },
@@ -804,8 +804,8 @@ const NeonChaos = {
     enemyBullets = [];
     this.snapshots = [];
     shockwaves.push({ x: player.x, y: player.y, r: 12, maxR: 320, color: "#b829ff", alpha: 0.95 });
-    addFloatText(player.x, player.y - 60, "⏪ DEATH REWIND!", "#b829ff");
-    this.toast("⏪ 死亡倒流 5 秒（本局用完）", "⏪ Death rewind 5s (used up)");
+    addFloatText(player.x, player.y - 60, "DEATH REWIND!", "#b829ff");
+    this.toast("死亡倒流 5 秒（本局用完）", "Death rewind 5s (used up)");
     AudioSys.playNova();
     updateHUD(true);
     return true;
@@ -830,14 +830,14 @@ const NeonChaos = {
     if (title) {
       title.removeAttribute?.("data-i18n");
       title.textContent = result === "win"
-        ? (isEn ? "🏆 VICTORY // CLEAR" : "🏆 通關 // 勝利")
-        : (isEn ? "⏱️ TIME UP // RUN COMPLETE" : "⏱️ 時間到 // 本局完成");
+        ? (isEn ? "VICTORY // CLEAR" : "通關 // 勝利")
+        : (isEn ? "TIME UP // RUN COMPLETE" : "時間到 // 本局完成");
       title.style.color = result === "win" ? "#00ff9d" : "#ffe94d";
     }
     const gs = document.getElementById("go-stats-text");
     if (gs) gs.textContent = result === "win"
-      ? (isEn ? `🏆 ${modeName} CLEAR! Wave ${wave}, Score ${score}` : `🏆 ${modeName} 通關！第${wave}波，分數 ${score}`)
-      : (isEn ? `⏱️ ${modeName} time up — Wave ${wave}, Score ${score}` : `⏱️ ${modeName} 時間到 — 第${wave}波，分數 ${score}`);
+      ? (isEn ? `${modeName} CLEAR! Wave ${wave}, Score ${score}` : `${modeName} 通關！第${wave}波，分數 ${score}`)
+      : (isEn ? `${modeName} time up — Wave ${wave}, Score ${score}` : `${modeName} 時間到 — 第${wave}波，分數 ${score}`);
     const gc = document.getElementById("go-coins");
     if (gc) gc.textContent = runCoins;
     document.getElementById("gameover-overlay")?.classList.remove("hidden");
@@ -892,11 +892,11 @@ const NeonChaos = {
       if (secsLeft <= 10 && secsLeft > 0 && this._timerWarned !== secsLeft) {
         this._timerWarned = secsLeft;
         if (secsLeft === 10 || secsLeft <= 3)
-          this.toast("⏱️ 剩返 " + secsLeft + " 秒！", "⏱️ " + secsLeft + "s left!", "pink");
-        if (player) addFloatText(player.x, player.y - 84, "⏱️ " + secsLeft, "#ffe94d");
+          this.toast("剩返 " + secsLeft + " 秒！", secsLeft + "s left!", "pink");
+        if (player) addFloatText(player.x, player.y - 84, String(secsLeft), "#ffe94d");
       }
       if (this.modeTicksLeft <= 0) {
-        this.toast("⏱️ 時間到，本局完成", "⏱️ Time up — run complete");
+        this.toast("時間到，本局完成", "Time up — run complete");
         this.endMode(false, "timeup", this.runGen);
         return;
       }
@@ -968,9 +968,12 @@ const NeonChaos = {
         c.restore();
       }
       if (e.type === "THIEF") {
+        // uifix8: drawn coin marker (was emoji).
         c.save();
-        c.font = "20px sans-serif"; c.textAlign = "center";
-        c.fillText("💰", e.x, e.y - e.r - 8);
+        c.strokeStyle = "#f5c518"; c.fillStyle = "#f5c518"; c.lineWidth = 2;
+        c.beginPath(); c.arc(e.x, e.y - e.r - 12, 8, 0, Math.PI * 2); c.stroke();
+        c.font = "700 10px Orbitron, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+        c.fillText("₵", e.x, e.y - e.r - 11);
         c.restore();
       }
     }
@@ -1002,8 +1005,8 @@ const NeonChaos = {
     const coarse = typeof matchMedia !== "undefined" &&
       matchMedia("(pointer:coarse)").matches;
     hud.innerHTML =
-      '<div id="chaos-heat">🔥 HEAT T0</div>' +
-      '<button type="button" id="chaos-cashout-btn" aria-label="Cash out heat (C)">💰 CASH OUT' +
+      '<div id="chaos-heat">HEAT T0</div>' +
+      '<button type="button" id="chaos-cashout-btn" aria-label="Cash out heat (C)">CASH OUT' +
         (coarse ? "" : " (C)") + '</button>' +
       '<div id="chaos-status" role="status"></div>';
     document.body.appendChild(hud);
@@ -1029,8 +1032,8 @@ const NeonChaos = {
     const m = this.mods();
     const beat = chaosBeatPhase(now, this.beatStart) < 0.18 ? "●" : "○";
     heatEl.textContent = (typeof innerWidth !== "undefined" && innerWidth < 600)
-      ? `🔥 T${m.tier}·${Math.floor(this.heat)}  DMG×${m.dmgMult.toFixed(2)}  ₵×${this.coinMult().toFixed(1)} ${beat}`
-      : `🔥 HEAT T${m.tier} ${Math.floor(this.heat)} · DMG x${m.dmgMult.toFixed(2)} · ₵x${this.coinMult().toFixed(1)} ${beat}`;
+      ? `T${m.tier}·${Math.floor(this.heat)}  DMG×${m.dmgMult.toFixed(2)}  ₵×${this.coinMult().toFixed(1)} ${beat}`
+      : `HEAT T${m.tier} ${Math.floor(this.heat)} · DMG x${m.dmgMult.toFixed(2)} · ₵x${this.coinMult().toFixed(1)} ${beat}`;
     const st = document.getElementById("chaos-status");
     if (st) {
       // Replace, never append: appending every tick duplicated the
@@ -1042,10 +1045,10 @@ const NeonChaos = {
   },
   statusBits() {
     const bits = [];
-    if (this.modeTicksLeft > 0) bits.push("⏱️" + Math.ceil(this.modeTicksLeft / 60) + "s");
-    if (this.event) bits.push("⚠️" + this.event.kind);
-    if (this.stolen) bits.push("🕵️" + Math.ceil((this.stolen.untilTick - this.tick) / 60) + "s");
-    if (!this.rewindUsed) bits.push("⏪×1");
+    if (this.modeTicksLeft > 0) bits.push("TIME " + Math.ceil(this.modeTicksLeft / 60) + "s");
+    if (this.event) bits.push("EVENT " + this.event.kind);
+    if (this.stolen) bits.push("STEAL " + Math.ceil((this.stolen.untilTick - this.tick) / 60) + "s");
+    if (!this.rewindUsed) bits.push("REWIND ×1");
     return bits;
   },
   ensureMenuButtons() {
@@ -1063,10 +1066,10 @@ const NeonChaos = {
       b.onclick = fn;
       row.appendChild(b);
     };
-    mk("chaos-daily-btn", "⚡ 90秒每日", () => this.startMode("daily"));
-    mk("chaos-coop-btn", "👹 Co-op Boss", () => this.startMode("coop"));
-    mk("chaos-mirror-btn", "🪞 鏡像Boss", () => this.startMode("mirror"));
-    mk("chaos-build-btn", "🔗 Build Code", () => this.buildCodeFlow());
+    mk("chaos-daily-btn", "90秒每日", () => this.startMode("daily"));
+    mk("chaos-coop-btn", "Co-op Boss", () => this.startMode("coop"));
+    mk("chaos-mirror-btn", "鏡像Boss", () => this.startMode("mirror"));
+    mk("chaos-build-btn", "Build Code", () => this.buildCodeFlow());
     startBtn.parentElement.insertBefore(row, startBtn.nextSibling);
   },
   currentBuild() {
@@ -1087,7 +1090,7 @@ const NeonChaos = {
     if (!input) return;
     const build = chaosDecodeBuild(input);
     if (!build) {
-      this.toast("❌ Build Code 無效", "❌ Invalid Build Code", "pink");
+      this.toast("Build Code 無效", "Invalid Build Code", "pink");
       return;
     }
     if (build.skin && SaveSys?.data?.unlockedSkins?.includes(build.skin)) {
@@ -1116,8 +1119,8 @@ const NeonChaos = {
       if (!this.bounty || this.bounty.id !== leader.id) {
         this.bountySince = now;
         const p = MP.players[leader.id];
-        this.toast("🎯 懸賞領先者：" + (p?.name || "Player") + "（" + leader.kills + " kills）",
-          "🎯 Bounty leader: " + (p?.name || "Player") + " (" + leader.kills + " kills)", "pink");
+        this.toast("懸賞領先者：" + (p?.name || "Player") + "（" + leader.kills + " kills）",
+          "Bounty leader: " + (p?.name || "Player") + " (" + leader.kills + " kills)", "pink");
       }
       const pool = leader.pool + Math.floor((now - this.bountySince) / 1000) * 2;
       this.bounty = { ...leader, pool };
@@ -1135,7 +1138,7 @@ const NeonChaos = {
           if (typeof SaveSys !== "undefined" && !GodMode.isRewardBlocked()) {
             SaveSys.data.coins += reward; SaveSys.save();
           }
-          this.toast("🎯 懸賞到手 +" + reward + " 星幣！", "🎯 Bounty claimed +" + reward + " coins!");
+          this.toast("懸賞到手 +" + reward + " 星幣！", "Bounty claimed +" + reward + " coins!");
           this._bountyVictimId = null;
         }
       }
@@ -1153,7 +1156,7 @@ const NeonChaos = {
     if (this.bounty) {
       const p = MP.players[this.bounty.id];
       el.style.display = "";
-      el.textContent = "🎯 BOUNTY " + (p?.name || "Player") + " · ₵" + this.bounty.pool;
+      el.textContent = "BOUNTY " + (p?.name || "Player") + " · ₵" + this.bounty.pool;
     } else el.style.display = "none";
   },
   mpDrawWorld(c) {
@@ -1166,8 +1169,13 @@ const NeonChaos = {
     c.lineDashOffset = -performance.now() * 0.03;
     c.beginPath(); c.arc(p.x, p.y, 30, 0, Math.PI * 2); c.stroke();
     c.setLineDash([]);
-    c.font = "20px sans-serif"; c.textAlign = "center";
-    c.fillText("🎯", p.x, p.y - 40);
+    // uifix8: crosshair ticks above bounty target (was emoji).
+    c.lineWidth = 2.5; c.beginPath();
+    c.moveTo(p.x - 14, p.y - 44); c.lineTo(p.x - 5, p.y - 44);
+    c.moveTo(p.x + 5, p.y - 44); c.lineTo(p.x + 14, p.y - 44);
+    c.moveTo(p.x, p.y - 58); c.lineTo(p.x, p.y - 49);
+    c.moveTo(p.x, p.y - 39); c.lineTo(p.x, p.y - 30);
+    c.stroke();
     c.restore();
   }
 };
@@ -1191,14 +1199,14 @@ if (typeof window !== "undefined") {
 
 // ---------- chaos2 pure logic ----------
 const CHAOS_GENES = [
-  { id: "homing", zh: "🎯 追蹤", en: "🎯 Homing", needs: "missile" },
-  { id: "split", zh: "🔱 分裂", en: "🔱 Split", needs: null },
-  { id: "pierce", zh: "🗡️ 穿透", en: "🗡️ Pierce", needs: null },
-  { id: "bounce", zh: "🪃 彈射", en: "🪃 Bounce", needs: "ricochet" },
-  { id: "chain", zh: "🌩️ 連鎖", en: "🌩️ Chain", needs: "tesla" },
-  { id: "leech", zh: "🩸 吸血", en: "🩸 Leech", needs: "vamp" },
-  { id: "orbital", zh: "🛰️ 環繞", en: "🛰️ Orbital", needs: "orbital" },
-  { id: "drone", zh: "🤖 無人機", en: "🤖 Drone", needs: "drone" }
+  { id: "homing", zh: "追蹤", en: "Homing", needs: "missile" },
+  { id: "split", zh: "分裂", en: "Split", needs: null },
+  { id: "pierce", zh: "穿透", en: "Pierce", needs: null },
+  { id: "bounce", zh: "彈射", en: "Bounce", needs: "ricochet" },
+  { id: "chain", zh: "連鎖", en: "Chain", needs: "tesla" },
+  { id: "leech", zh: "吸血", en: "Leech", needs: "vamp" },
+  { id: "orbital", zh: "環繞", en: "Orbital", needs: "orbital" },
+  { id: "drone", zh: "無人機", en: "Drone", needs: "drone" }
 ];
 function chaosOwnedGenes(counts) {
   const c = counts || {};
@@ -1225,16 +1233,16 @@ function chaosValidSplicePair(raw) {
   return picked.slice(0, 2);
 }
 const CHAOS_GENE_COMBOS = {
-  "homing+split": { zh: "🧬 追蹤分裂彈", en: "🧬 Homing Splitter", homing: 0.13, splitAt: 24 },
-  "bounce+pierce": { zh: "🧬 折射穿心彈", en: "🧬 Refract Piercer", pierce: 2, ricochet: 2, dmg: 1.2 },
-  "chain+leech": { zh: "🧬 血電鏈", en: "🧬 Blood Chain", zap: 1, leech: 1 },
-  "homing+pierce": { zh: "🧬 鎖定穿心彈", en: "🧬 Lock-on Piercer", homing: 0.11, pierce: 3 },
-  "bounce+split": { zh: "🧬 彈射分裂彈", en: "🧬 Bounce Splitter", splitAt: 20, ricochet: 2 },
-  "chain+split": { zh: "🧬 連鎖分裂彈", en: "🧬 Chain Splitter", splitAt: 22, zap: 1 },
-  "chain+homing": { zh: "🧬 追蹤電鏈", en: "🧬 Homing Chain", homing: 0.12, zap: 1 },
-  "leech+pierce": { zh: "🧬 吸血穿心彈", en: "🧬 Leech Piercer", pierce: 2, leech: 1 },
-  "drone+homing": { zh: "🧬 蜂群導引彈", en: "🧬 Swarm Guide", homing: 0.16, splitAt: 30 },
-  "orbital+split": { zh: "🧬 環繞分裂彈", en: "🧬 Orbital Splitter", splitAt: 16, ricochet: 1 }
+  "homing+split": { zh: "追蹤分裂彈", en: "Homing Splitter", homing: 0.13, splitAt: 24 },
+  "bounce+pierce": { zh: "折射穿心彈", en: "Refract Piercer", pierce: 2, ricochet: 2, dmg: 1.2 },
+  "chain+leech": { zh: "血電鏈", en: "Blood Chain", zap: 1, leech: 1 },
+  "homing+pierce": { zh: "鎖定穿心彈", en: "Lock-on Piercer", homing: 0.11, pierce: 3 },
+  "bounce+split": { zh: "彈射分裂彈", en: "Bounce Splitter", splitAt: 20, ricochet: 2 },
+  "chain+split": { zh: "連鎖分裂彈", en: "Chain Splitter", splitAt: 22, zap: 1 },
+  "chain+homing": { zh: "追蹤電鏈", en: "Homing Chain", homing: 0.12, zap: 1 },
+  "leech+pierce": { zh: "吸血穿心彈", en: "Leech Piercer", pierce: 2, leech: 1 },
+  "drone+homing": { zh: "蜂群導引彈", en: "Swarm Guide", homing: 0.16, splitAt: 30 },
+  "orbital+split": { zh: "環繞分裂彈", en: "Orbital Splitter", splitAt: 16, ricochet: 1 }
 };
 function chaosGeneSplice(a, b) {
   if (!a || !b || a === b) return null;
@@ -1243,7 +1251,7 @@ function chaosGeneSplice(a, b) {
   if (combo) return { id: key, ...combo };
   // Generic third-gen: blend flags of both parents.
   const flags = { homing: 0.1, split: 0, pierce: 1, bounce: 1, chain: 0, leech: 0, orbital: 0, drone: 0 };
-  const out = { id: key, zh: "🧬 基因混合彈", en: "🧬 Gene Hybrid", dmg: 1.15 };
+  const out = { id: key, zh: "基因混合彈", en: "Gene Hybrid", dmg: 1.15 };
   for (const g of [a, b]) {
     if (g === "homing" || g === "drone") out.homing = Math.max(out.homing || 0, flags.homing);
     if (g === "split" || g === "orbital") out.splitAt = 22;
@@ -1285,7 +1293,7 @@ Object.assign(NeonChaos, {
     if (j.onBeat && player) {
       this.beatBuffTick = Math.max(this.beatBuffTick, 120);
       this.addHeat(6);
-      addFloatText(player.x, player.y - 50, "🎵 WARP ON BEAT!", "#00ff9d");
+      addFloatText(player.x, player.y - 50, "WARP ON BEAT!", "#00ff9d");
       this.addGraffiti(player.x, player.y, 8);
     }
     return j;
@@ -1300,7 +1308,7 @@ Object.assign(NeonChaos, {
         const n = enemyBullets.length;
         enemyBullets = [];
         runCoins += n * 3;
-        addFloatText(player.x, player.y - 64, "⏰ ALARM SHATTER +" + (n * 3), "#ffee00");
+        addFloatText(player.x, player.y - 64, "ALARM SHATTER +" + (n * 3), "#ffee00");
       }
     }
   },
@@ -1310,8 +1318,8 @@ Object.assign(NeonChaos, {
     if (!this.alarm) {
       if (this.tick >= this.nextAlarmTick && wave >= 2) {
         this.alarm = { phase: "warn", ticks: 84, beat: 0 };
-        this.toast("⏰ 鬧鐘彈幕 incoming——跟拍 Parry/Warp！",
-          "⏰ Alarm Barrage incoming — parry/warp on beat!");
+        this.toast("鬧鐘彈幕 incoming——跟拍 Parry/Warp！",
+          "Alarm Barrage incoming — parry/warp on beat!");
         AudioSys.playPowerup();
       }
       return;
@@ -1320,7 +1328,7 @@ Object.assign(NeonChaos, {
     if (--a.ticks > 0) return;
     if (a.phase === "warn") {
       a.phase = "freeze"; a.ticks = 28; // ~1 beat frozen
-      addFloatText(player.x, player.y - 70, "⏰ FREEZE!", "#00f3ff");
+      addFloatText(player.x, player.y - 70, "FREEZE!", "#00f3ff");
     } else if (a.phase === "freeze") {
       a.phase = "burst"; a.ticks = 28; a.beat = 0;
       this.alarmBurstWave();
@@ -1385,8 +1393,8 @@ Object.assign(NeonChaos, {
         if (e.hp <= 0) handleEnemyDeath(e, i);
       }
     }
-    addFloatText(player.x, player.y - 72, "🎨 GRAFFITI NOVA!", "#ff00aa");
-    this.toast("🎨 塗鴉牆填滿——GRAFFITI NOVA！", "🎨 Graffiti wall full — NOVA!");
+    addFloatText(player.x, player.y - 72, "GRAFFITI NOVA!", "#ff00aa");
+    this.toast("塗鴉牆填滿——GRAFFITI NOVA！", "Graffiti wall full — NOVA!");
     AudioSys.playNova();
     if (this.infection) this.cureInfection("graffiti");
   },
@@ -1487,8 +1495,8 @@ Object.assign(NeonChaos, {
     };
     enemies.push(ghost);
     this.ghostFleet.push(ghost);
-    this.toast("👻 幽靈艦隊出現：" + ghost._ghostLabel,
-      "👻 Ghost Fleet: " + ghost._ghostLabel);
+    this.toast("幽靈艦隊出現：" + ghost._ghostLabel,
+      "Ghost Fleet: " + ghost._ghostLabel);
     return ghost;
   },
   ghostStep() {
@@ -1531,7 +1539,7 @@ Object.assign(NeonChaos, {
     if (input) {
       build = chaosDecodeBuild(input);
       if (!build) {
-        this.toast("❌ Build Code 無效", "❌ Invalid Build Code", "pink");
+        this.toast("Build Code 無效", "Invalid Build Code", "pink");
         return;
       }
     }
@@ -1556,9 +1564,9 @@ Object.assign(NeonChaos, {
   infectPlayer(hops) {
     if (this.infection) return;
     this.infection = { ticksLeft: 15 * 60, hops: hops || 0 };
-    this.toast("🦠 你感染咗！15秒內殺敵傳染出去，唔係就爆",
-      "🦠 Infected! Kill to pass it on in 15s or explode", "pink");
-    addFloatText(player.x, player.y - 66, "🦠 INFECTED 15s", "#39ff14");
+    this.toast("你感染咗！15秒內殺敵傳染出去，唔係就爆",
+      "Infected! Kill to pass it on in 15s or explode", "pink");
+    addFloatText(player.x, player.y - 66, "INFECTED 15s", "#39ff14");
     AudioSys.playHit();
   },
   cureInfection(how) {
@@ -1566,15 +1574,15 @@ Object.assign(NeonChaos, {
     this.infection = null;
     runCoins += 120;
     this.addHeat(18);
-    this.toast("💊 感染解除 +120星幣", "💊 Cured +120 coins");
-    addFloatText(player.x, player.y - 60, "💊 CURED +120", "#39ff14");
+    this.toast("感染解除 +120星幣", "Cured +120 coins");
+    addFloatText(player.x, player.y - 60, "CURED +120", "#39ff14");
   },
   infectionStep() {
     if (!this.infection && this.tick >= this.nextVirusTick && wave >= 2 &&
         !enemies.some(e => e.type === "VIRUS")) {
       this.spawnVirus(0);
       this.nextVirusTick = this.tick + 35 * 60;
-      this.toast("🦠 病毒載體接近中", "🦠 Virus carrier incoming");
+      this.toast("病毒載體接近中", "Virus carrier incoming");
     }
     if (!this.infection) return;
     if (--this.infection.ticksLeft <= 0) {
@@ -1589,7 +1597,7 @@ Object.assign(NeonChaos, {
           if (e.hp <= 0) handleEnemyDeath(e, i);
         }
       }
-      addFloatText(player.x, player.y - 66, "🦠💥 VIRAL EXPLOSION!", "#39ff14");
+      addFloatText(player.x, player.y - 66, "VIRAL EXPLOSION!", "#39ff14");
       player.hurtCd = 0;
       damagePlayer(26);
       AudioSys.playNova();
@@ -1634,9 +1642,9 @@ Object.assign(NeonChaos, {
     player.hurtCd = Math.max(player.hurtCd, 180);
     this.soulSwapCdTick = 20 * 60;
     this.checkFusions(true);
-    addFloatText(player.x, player.y - 74, "👻 SOUL SWAP! 3s INVULN", "#b8f4ff");
-    this.toast("👻 靈魂互換：你而家用緊對方機體+build（3秒無敵）",
-      "👻 Soul Swap: you now fly their hull+build (3s invuln)");
+    addFloatText(player.x, player.y - 74, "SOUL SWAP! 3s INVULN", "#b8f4ff");
+    this.toast("靈魂互換：你而家用緊對方機體+build（3秒無敵）",
+      "Soul Swap: you now fly their hull+build (3s invuln)");
     AudioSys.playNova();
     return true;
   }
@@ -1657,8 +1665,8 @@ Object.assign(NeonChaos, {
     if (this.mode === "ghost") {
       this.modeTicksLeft = 90 * 60;
       this.spawnGhost(this.pendingBuild || this.currentBuild(), "Build Code 幽靈");
-      this.toast("👻 幽靈艦隊：90秒內擊破佢拎 build 碎片",
-        "👻 Ghost Fleet: break it in 90s for build fragments");
+      this.toast("幽靈艦隊：90秒內擊破佢拎 build 碎片",
+        "Ghost Fleet: break it in 90s for build fragments");
     }
     this.ensureHud();
   };
@@ -1680,12 +1688,12 @@ Object.assign(NeonChaos, {
           r: 7, type: "COIN", val: 60 });
       }
       player.pendingUpgrades++;
-      this.toast("👻 幽靈擊破！+" + frags + " build 碎片 +1升級",
-        "👻 Ghost broken! +" + frags + " fragments +1 upgrade");
+      this.toast("幽靈擊破！+" + frags + " build 碎片 +1升級",
+        "Ghost broken! +" + frags + " fragments +1 upgrade");
       if (this.mode === "ghost" && !this.won) {
         this.won = true;
         runCoins += 400;
-        this.toast("🏆 幽靈擊破！通關！", "🏆 Ghost broken — CLEAR!");
+        this.toast("幽靈擊破！通關！", "Ghost broken — CLEAR!");
         const gen = this.runGen;
         setTimeout(() => this.endMode(true, "win", gen), 900);
       } else if (state === "PLAY") triggerLevelUp();
@@ -1695,7 +1703,7 @@ Object.assign(NeonChaos, {
       if (!this.infection && d < 340) this.infectPlayer(e._hops || 0);
       else if (!this.infection) {
         runCoins += 80;
-        addFloatText(e.x, e.y - 30, "💊 CARRIER DOWN +80", "#39ff14");
+        addFloatText(e.x, e.y - 30, "CARRIER DOWN +80", "#39ff14");
       }
       this.nextVirusTick = this.tick + 35 * 60;
     } else if (this.infection && e.type !== "WEAKPOINT") {
@@ -1704,7 +1712,7 @@ Object.assign(NeonChaos, {
       this.cureInfection("pass");
       if (chaosInfectionNext(hops) === "pass") {
         this.spawnVirus(hops + 1, e.x, e.y);
-        addFloatText(e.x, e.y - 36, "🦠 PASSED!", "#39ff14");
+        addFloatText(e.x, e.y - 36, "PASSED!", "#39ff14");
       }
     }
     if ((e._mirror || (e.elite && e.type === "BOSS")) && this.mode !== "coop") {
@@ -1755,8 +1763,8 @@ Object.assign(NeonChaos, {
       c.font = "900 30px Orbitron, sans-serif";
       c.textAlign = "center";
       c.fillStyle = this.alarm.phase === "freeze" ? "#00f3ff" : "#ffee00";
-      c.fillText(this.alarm.phase === "warn" ? "⏰ ALARM!" :
-        this.alarm.phase === "freeze" ? "⏰ FREEZE — PARRY ON BEAT!" : "⏰ BURST!",
+      c.fillText(this.alarm.phase === "warn" ? "ALARM!" :
+        this.alarm.phase === "freeze" ? "FREEZE — PARRY ON BEAT!" : "BURST!",
         player.x, player.y - 110);
       c.restore();
     }
@@ -1771,14 +1779,32 @@ Object.assign(NeonChaos, {
         c.closePath(); c.stroke();
         c.restore();
         c.save();
-        c.font = "20px sans-serif"; c.textAlign = "center";
-        c.fillText("👻", e.x, e.y - e.r - 10);
+        // uifix8: ghost outline marker (was emoji).
+        c.strokeStyle = "#b8f4ff"; c.lineWidth = 2;
+        const gy = e.y - e.r - 14;
+        c.beginPath();
+        c.arc(e.x, gy, 7, Math.PI, 0);
+        c.lineTo(e.x + 7, gy + 9); c.lineTo(e.x + 3.5, gy + 6);
+        c.lineTo(e.x, gy + 9); c.lineTo(e.x - 3.5, gy + 6);
+        c.lineTo(e.x - 7, gy + 9); c.closePath(); c.stroke();
+        c.fillStyle = "#b8f4ff";
+        c.beginPath(); c.arc(e.x - 2.8, gy - 1, 1.1, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(e.x + 2.8, gy - 1, 1.1, 0, Math.PI * 2); c.fill();
         c.restore();
       }
       if (e.type === "VIRUS") {
+        // uifix8: spiky virus marker (was emoji).
         c.save();
-        c.font = "22px sans-serif"; c.textAlign = "center";
-        c.fillText("🦠", e.x, e.y - e.r - 8);
+        c.strokeStyle = "#39ff14"; c.lineWidth = 2;
+        const vy = e.y - e.r - 14;
+        c.beginPath(); c.arc(e.x, vy, 6, 0, Math.PI * 2); c.stroke();
+        c.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4;
+          c.moveTo(e.x + Math.cos(a) * 6, vy + Math.sin(a) * 6);
+          c.lineTo(e.x + Math.cos(a) * 10.5, vy + Math.sin(a) * 10.5);
+        }
+        c.stroke();
         c.restore();
       }
     }
@@ -1796,10 +1822,10 @@ Object.assign(NeonChaos, {
   NeonChaos.statusBits = function () {
     // Urgent first, icon+timer only, capped at 4 by updateHud.
     const bits = [];
-    if (this.infection) bits.push("🦠" + Math.ceil(this.infection.ticksLeft / 60) + "s");
-    if (this.alarm) bits.push("⏰" + this.alarm.phase);
-    if (this.graffitiCharge > 0) bits.push("🎨" + Math.floor(this.graffitiCharge) + "%");
-    if (this.fragments) bits.push("🧩" + this.fragments);
+    if (this.infection) bits.push("VIRUS " + Math.ceil(this.infection.ticksLeft / 60) + "s");
+    if (this.alarm) bits.push("ALARM " + this.alarm.phase);
+    if (this.graffitiCharge > 0) bits.push("ART " + Math.floor(this.graffitiCharge) + "%");
+    if (this.fragments) bits.push("FRAG " + this.fragments);
     return bits.concat(_statusBits());
   };
   const _menu = NeonChaos.ensureMenuButtons.bind(NeonChaos);
@@ -1811,7 +1837,7 @@ Object.assign(NeonChaos, {
     b.type = "button"; b.id = "chaos-ghost-btn";
     b.className = "action-btn btn-secondary";
     b.style.cssText = "flex:1 1 30%;min-width:104px;font-size:.8rem;padding:9px 4px";
-    b.textContent = "👻 幽靈艦隊";
+    b.textContent = "幽靈艦隊";
     b.onclick = () => this.ghostFleetFlow();
     row.appendChild(b);
   };
@@ -1826,15 +1852,15 @@ Object.assign(NeonChaos, {
     const me = MP.players[MP.myId];
     if (!me) return;
     if (this._mpSkinSeen && me.skin && me.skin !== this._mpSkinSeen) {
-      this.toast("👻 SOUL SWAP：你而家用緊對方機體（3秒無敵）",
-        "👻 Soul Swap: you fly their hull now (3s invuln)", "pink");
+      this.toast("SOUL SWAP：你而家用緊對方機體（3秒無敵）",
+        "Soul Swap: you fly their hull now (3s invuln)", "pink");
     }
     if (me.skin) this._mpSkinSeen = me.skin;
     const infected = (me.infectedMs || 0) > 0 ||
       ((me.infectedUntil || 0) > performance.now());
     if (infected && !this._mpInfectedSeen) {
-      this.toast("🦠 你感染咗！15秒內殺敵傳染/解毒，唔係就爆",
-        "🦠 Infected! Kill within 15s to pass/cure or explode", "pink");
+      this.toast("你感染咗！15秒內殺敵傳染/解毒，唔係就爆",
+        "Infected! Kill within 15s to pass/cure or explode", "pink");
     }
     this._mpInfectedSeen = infected;
   };
