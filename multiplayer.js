@@ -96,12 +96,9 @@ const MP = {
     return { skin, cons };
   },
 
-  // uifix19: no plane picker in MP lobby — the main-lobby
-  // carousel selection (selectedSkin) is the choice. This only
-  // refreshes the read-only "出戰戰機" line.
-  renderPlaneReadonly() {
-    this._syncLobbySummaries();
-  },
+  // uifix19/uifix21: no plane picker and no plane line in MP
+  // lobby — the main-lobby carousel selection (selectedSkin)
+  // is silently the choice (ownLoadout on join/loadout).
 
   // Lobby sections (AI / match) collapse like armory +
   // constellation: persisted in settings.uiCollapsed, header keeps
@@ -139,20 +136,6 @@ const MP = {
   },
   _syncLobbySummaries() {
     if (typeof document === "undefined") return;
-    const planeEl = document.getElementById("mp-plane-summary");
-    if (planeEl && typeof HULL_SKINS !== "undefined") {
-      const loadout = this.ownLoadout();
-      const h = HULL_SKINS.find(x => x.id === loadout.skin);
-      if (h) {
-        const isEn = typeof SaveSys !== "undefined" && SaveSys.data?.lang === "en";
-        const short = String(isEn ? h.nameEn : h.nameZh)
-          .replace(/^[^\u4e00-\u9fffA-Za-z]+/, "").replace(/\s*\(.*$/, "");
-        planeEl.textContent = `${short} ${h.rarity || ""} · C${loadout.cons}` +
-          (typeof bulletIdentityLabel === "function"
-            ? " · " + bulletIdentityLabel(loadout.skin, isEn ? "en" : "zh") : "");
-        planeEl.style.color = this._skinColor(loadout.skin);
-      }
-    }
     const aiEl = document.getElementById("mp-ai-summary");
     if (aiEl) aiEl.textContent = this.aiCount === "auto"
       ? (typeof t === "function" ? t("mp_ai_auto_short") : "AUTO") + " 3v3"
@@ -210,7 +193,6 @@ const MP = {
     if (this._simulates()) this.broadcastLobbyState();
     else if (typeof Net !== "undefined" && Net.roomCode)
       Net.send({ type: "loadout", ...loadout });
-    this.renderPlaneReadonly();
     this.renderLobbyPlayers();
     return true;
   },
@@ -1139,7 +1121,6 @@ const MP = {
       if (typeof bindPress === "function") bindPress("mp-start-btn", () => this.requestStart());
       else startBtn.onclick = () => this.requestStart();
     }
-    this.renderPlaneReadonly();
     bind("mp-result-return-btn", () => this.returnToLobby());
     bind("mp-result-rematch-btn", () => this.rematch());
     bind("mp-afk-btn", () => { if (typeof AfkSys !== "undefined") AfkSys.toggleAutoBattle(); });
@@ -3000,7 +2981,6 @@ const MP = {
           (names.length ? ` · ${t("mp_waiting_names")}${names.join(", ")}` : "");
       }
     }
-    this.renderPlaneReadonly();
     const box = document.getElementById("mp-player-list");
     if (!box) return;
     box.innerHTML = "";

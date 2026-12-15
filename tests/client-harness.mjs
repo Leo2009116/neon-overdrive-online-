@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261215-uifix20') && read("sw.js").includes('20261215-uifix20'),
+assert.ok(html.includes('20261215-uifix21') && read("sw.js").includes('20261215-uifix21'),
   "VERSION bumped in index + sw");
 // NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
 assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
@@ -89,8 +89,9 @@ for (const needed of ["set-account-collapse-btn", "set-account-summary",
   assert.ok(html.includes(needed), `settings missing ${needed}`);
 }
 assert.ok(!html.includes('id="mp-loadout-select"') &&
-          html.includes('id="mp-plane-readonly"'),
-  "uifix19 MP plane picker removed, read-only line instead");
+          !html.includes('id="mp-plane-readonly"') &&
+          !html.includes('id="mp-plane-summary"'),
+  "uifix21 MP plane picker + read-only line both removed");
 // Battle softlock guards: DIY from battle-settings must reopen
 // settings when locked; account close must return to settings.
 assert.ok(read("ui.js").includes("if (!DiySys.open()) openSettingsModal()"),

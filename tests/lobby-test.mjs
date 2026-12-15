@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix20") && sw.includes("20261215-uifix20"),
+  assert.ok(html.includes("20261215-uifix21") && sw.includes("20261215-uifix21"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -923,60 +923,176 @@ const read = f => readFileSync(new URL(f, root), "utf8");
 
 
 
-  // uifix17 boot-only update check
+  // uifix17 boot-only update check; uifix21 version.txt scheme
   {
-    const html = read("index.html");
+    const html = read("index.html"), sw = read("sw.js");
+    const yml = read(".github/workflows/build.yml");
     assert.ok(html.includes("NeonBootUpdate"), "boot update wired");
     assert.ok(!html.includes("hotPoll") && !html.includes("setInterval(hot"),
-      "no periodic poll");
-    assert.ok(html.includes("neon_boot_update_"), "loop guard");
-    assert.ok(html.includes("1500"), "1.5s timeout");
+      "no periodic poll (boot-only, user rejected mid-session)");
+    assert.ok(html.includes("neon_boot_update_"), "loop guard per target version");
+    assert.ok(html.includes("version.txt?t=") &&
+              html.includes("raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/version.txt"),
+      "version.txt + raw fallback (CDN-stale-proof)");
+    assert.ok(html.includes("3000"), "3s timeout, never blocks boot");
+    assert.ok(html.includes("boot-update-note"), "updating indicator");
+    assert.ok(html.includes('location.replace(location.pathname + "?v="'),
+      "cache-bust reload");
+    assert.ok(sw.includes('endsWith("/version.txt")') &&
+              sw.includes('cache: "no-store"'), "SW version.txt network-only");
+    // version.txt sync: index == sw == version.txt (release gate)
+    const stamp = read("version.txt").trim();
+    assert.equal(stamp, "20261215-uifix21");
+    assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
+              sw.includes('const VERSION = "' + stamp + '"'),
+      "index/sw/version.txt stamps match");
+    // build.yml must copy version.txt in BOTH www steps or it
+    // never reaches gh-pages/APK (user .yml hypothesis check)
+    assert.equal((yml.match(/cp version\.txt www\//g) || []).length, 2,
+      "build.yml copies version.txt (deploy-web + build-apk)");
     const bctx = vm.createContext({ console });
     vm.runInContext(
       html.match(/function bootParseVersion[\s\S]*?\n  }\n/)[0] +
+      html.match(/function bootVersionNewer[\s\S]*?\n  }\n/)[0] +
       html.match(/function bootUpdateDecision[\s\S]*?\n  }\n/)[0] +
-      ";globalThis.__b2 = { bootParseVersion, bootUpdateDecision };", bctx);
-    assert.equal(bctx.__b2.bootParseVersion('var VERSION = "x1";'), "x1");
-    assert.equal(bctx.__b2.bootUpdateDecision("a", "b", false), "reload");
-    assert.equal(bctx.__b2.bootUpdateDecision("a", "a", false), "proceed");
-    assert.equal(bctx.__b2.bootUpdateDecision("a", "b", true), "proceed", "loop guard");
-    assert.equal(bctx.__b2.bootUpdateDecision("a", null, false), "proceed", "offline");
+      ";globalThis.__b2 = { bootParseVersion, bootVersionNewer, bootUpdateDecision };", bctx);
+    const B = bctx.__b2;
+    assert.equal(B.bootParseVersion('var VERSION = "x1";'), "x1");
+    assert.equal(B.bootParseVersion("20261215-uifix21\n"), "20261215-uifix21");
+    assert.equal(B.bootParseVersion("<html>404</html>"), null, "junk rejected");
+    // stale-CDN scenario: running newer than found -> proceed
+    assert.equal(B.bootUpdateDecision("20261215-uifix21", "20261215-uifix20", false),
+      "proceed", "stale older stamp never reloads");
+    assert.equal(B.bootUpdateDecision("20261215-uifix20", "20261215-uifix21", false), "reload");
+    assert.equal(B.bootUpdateDecision("20261215-uifix21", "20261215-uifix21", false), "proceed");
+    assert.equal(B.bootUpdateDecision("20261215-uifix20", "20261215-uifix21", true),
+      "proceed", "loop guard for that version");
+    assert.equal(B.bootUpdateDecision("20261215-uifix21", "20261215-uifix22", true),
+      "proceed", "guard is per-version key (checked by caller)");
+    assert.equal(B.bootUpdateDecision("20261215-uifix20", null, false), "proceed", "offline");
+    assert.ok(B.bootVersionNewer("20261215-uifix9", "20261215-uifix21"), "numeric suffix compare");
+    assert.ok(!B.bootVersionNewer("20261215-uifix21", "20261215-uifix9"));
   }
 
-  // uifix19: MP lobby plane picker removed, carousel choice counts
+  // uifix19 picker removed; uifix21 read-only line also deleted
   {
     const html = read("index.html"), mp = read("multiplayer.js"), data = read("data.js");
     for (const banned of ['id="mp-loadout-select"', "mp-plane-collapse-btn",
                           "mp-plane-collapse-body", "_onLoadoutChange",
-                          "renderLoadoutSelector"])
-      assert.ok(!html.includes(banned) && !mp.includes(banned),
-        "MP picker gone: " + banned);
-    assert.ok(html.includes('id="mp-plane-readonly"') &&
-              html.includes('id="mp-plane-summary"') &&
-              html.includes('data-i18n="mp_plane_from_lobby"'),
-      "read-only plane line present");
-    assert.ok(!/<button[^>]*mp-plane-readonly/.test(html),
-      "read-only line is not a button");
-    assert.ok(mp.includes("renderPlaneReadonly()") &&
-              mp.includes("selectedSkin") && mp.includes("ownLoadout()"),
-      "equipped carousel plane drives MP loadout");
+                          "renderLoadoutSelector", 'id="mp-plane-readonly"',
+                          'id="mp-plane-summary"', "renderPlaneReadonly",
+                          "mp_my_plane", "mp_plane_from_lobby"])
+      assert.ok(!html.includes(banned) && !mp.includes(banned) && !data.includes(banned),
+        "MP plane UI gone: " + banned);
+    assert.ok(mp.includes("selectedSkin") && mp.includes("ownLoadout()"),
+      "equipped carousel plane drives MP loadout silently");
     assert.ok(mp.includes('type: "join", name: this.myName, ...this.ownLoadout()'),
-      "join sends equipped plane + constellation");
+      "join still sends equipped plane + constellation");
     assert.ok(mp.includes("mp_mode_coopboss"), "Co-op Boss MP selector remains");
-    assert.ok(data.includes('mp_my_plane: "出戰戰機"') &&
-              data.includes("（大廳捲動選擇）") &&
-              data.includes("(chosen in lobby carousel)"),
-      "zh/en read-only labels");
-    // geometry: readonly line in scroll area before player list,
-    // create/join actions after scroll (reachable, no overlap)
-    const iPlane = html.indexOf('id="mp-plane-readonly"');
     const iPlayers = html.indexOf('id="mp-player-list"');
     const iActions = html.indexOf('class="mp-lobby-actions"');
     const iCreate = html.indexOf('id="mp-create-btn"');
-    assert.ok(iPlane > -1 && iPlane < iPlayers && iPlayers < iActions &&
-              iActions < iCreate, "MP lobby order plane<players<actions");
-    assert.ok(html.includes(".mp-plane-readonly{display:flex"),
-      "readonly line styled, space reclaimed");
+    assert.ok(iPlayers > -1 && iPlayers < iActions && iActions < iCreate,
+      "MP lobby order players<actions, space reclaimed");
+  }
+
+  // uifix21: radar warp long-press robustness (phone bug)
+  {
+    const html = read("index.html"), tp = read("ui-teleport.js");
+    assert.ok(html.includes("z-index:30;pointer-events:auto"),
+      "radar topmost in battle");
+    assert.ok(html.includes("#radar-warp-btn::after") &&
+              html.includes("inset:-16px"), "expanded hit target");
+    assert.ok(html.includes("radar-press-ring") && tp.includes("--press-p"),
+      "long-press progress ring");
+    assert.ok(tp.includes("_inRadar(e.clientX, e.clientY)"),
+      "coordinate fallback if overlay eats button pointerdown");
+    assert.ok(tp.includes("Thumb drift while holding: re-anchor, never kill"),
+      "drift no longer kills the press");
+    assert.ok(!tp.includes("> 24"), "old 24px kill threshold gone");
+    assert.ok(tp.includes("this.open && this.paused"), "warp-paused counts as battle (poll must not cancel)");
+    assert.ok(tp.includes("heldMs >= 250"),
+      "Android pointercancel after hold opens map");
+    assert.ok(tp.includes("contextmenu"), "contextmenu preventDefault kept");
+    // Simulate the press state machine sequences in a vm with
+    // DOM stubs: drift-hold opens, cancel-hold opens, short
+    // tap does not, overlay-eaten press (window capture) opens.
+    const mkCtx = () => {
+      const listeners = { btn: {}, win: {} };
+      const btn = { _radarBound: false, classList: { add() {}, remove() {}, toggle() {} },
+        style: { setProperty() {} }, contains: () => false,
+        addEventListener: (t, f) => { listeners.btn[t] = f; },
+        getBoundingClientRect: () => ({ left: 12, top: 74, width: 86, height: 86 }),
+        querySelector: () => null };
+      const overlay = { classList: { add() {}, remove() {} }, addEventListener() {} };
+      const ctx = vm.createContext({
+        console, performance, setTimeout, clearTimeout, clearInterval,
+        setInterval: (f, ms) => { const t = setInterval(f, ms); t.unref?.(); return t; },
+        MAP_SIZE: 3000, GRID_DIV: 3, state: "PLAY",
+        player: { x: 1500, y: 1500, hp: 100, dashCd: 0 },
+        window: { innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
+          addEventListener: (t, f) => { listeners.win[t] = f; } },
+        document: { readyState: "complete",
+          getElementById: id => id === "radar-warp-btn" ? btn
+            : id === "teleport-overlay" ? overlay : null,
+          addEventListener() {} },
+        bindClick() {}, bindPress() {}, syncBodyStateAttr() {},
+        teleportToPoint: () => true, OrientationMgr: { applyOnBattleStart() {} },
+        InputSys: { reset() {} }, initRun() {},
+      });
+      vm.runInContext(tp + "\n;globalThis.__rw = RadarWarp;", ctx);
+      return { ctx, listeners, btn };
+    };
+    const ev = (id, x, y, target) => ({ pointerId: id, clientX: x, clientY: y,
+      target: target || null, preventDefault() {}, stopPropagation() {} });
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    // 1) hold with 40px thumb drift still opens (was the bug)
+    {
+      const { ctx, listeners, btn } = mkCtx();
+      listeners.btn.pointerdown(ev(1, 55, 117, btn));
+      listeners.win.pointermove(ev(1, 85, 140));
+      listeners.win.pointermove(ev(1, 60, 110));
+      await wait(600);
+      assert.ok(ctx.__rw.open, "drift-hold opens warp map");
+      ctx.__rw.cancel();
+    }
+    // 2) Android pointercancel after 300ms hold opens map
+    {
+      const { ctx, listeners, btn } = mkCtx();
+      listeners.btn.pointerdown(ev(2, 55, 117, btn));
+      await wait(300);
+      listeners.win.pointercancel(ev(2, 55, 117));
+      assert.ok(ctx.__rw.open, "cancel-after-hold opens warp map");
+      ctx.__rw.cancel();
+    }
+    // 3) short tap never opens
+    {
+      const { ctx, listeners, btn } = mkCtx();
+      listeners.btn.pointerdown(ev(3, 55, 117, btn));
+      await wait(80);
+      listeners.win.pointerup(ev(3, 55, 117));
+      await wait(600);
+      assert.ok(!ctx.__rw.open, "short tap does not open");
+    }
+    // 4) overlay eats button event: window capture coords open
+    {
+      const { ctx, listeners } = mkCtx();
+      listeners.win.pointerdown(ev(4, 55, 117, { id: "hud-overlay" }));
+      await wait(600);
+      assert.ok(ctx.__rw.open, "coordinate fallback opens despite overlay");
+      ctx.__rw.cancel();
+    }
+    // 5) press far from radar does not arm
+    {
+      const { ctx, listeners } = mkCtx();
+      listeners.win.pointerdown(ev(5, 350, 700, { id: "canvas" }));
+      await wait(600);
+      assert.ok(!ctx.__rw.open && ctx.__rw.pointerId === null,
+        "off-radar press ignored");
+    }
+    // 6) contextmenu handler present on button (no cancel)
+    assert.ok(tp.includes('btn.addEventListener("contextmenu"'),
+      "contextmenu preventDefault only");
   }
 
   // uifix20: lobby constellation panel deleted, C in hero stats

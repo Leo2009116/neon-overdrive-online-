@@ -10,7 +10,7 @@
 const RADAR_LONG_PRESS_MS = 400;
 const RadarWarp = {
   open: false, mode: "sp", pointerId: null, longTimer: 0,
-  pressX: 0, pressY: 0, lastX: 0, lastY: 0,
+  pressX: 0, pressY: 0, lastX: 0, lastY: 0, pressAt: 0, _ringTimer: 0,
   target: { x: 0, y: 0 }, paused: false, redrawTimer: 0,
   _hintAt: 0,
 
@@ -22,7 +22,12 @@ const RadarWarp = {
   inBattle() {
     const me = this.me();
     if (!me || me.alive === false || (me.hp != null && me.hp <= 0)) return false;
-    return this.isMp() || (typeof state !== "undefined" && state === "PLAY");
+    // uifix21 ROOT CAUSE: openMap pauses SP (state=PAUSE), so a
+    // plain state==="PLAY" check made the 200ms poll cancel the
+    // map within 200ms of opening (and confirm() refuse) — warp
+    // could never stay open in SP. Warp-paused counts as battle.
+    return this.isMp() || (typeof state !== "undefined" &&
+      (state === "PLAY" || (this.open && this.paused && state === "PAUSE")));
   },
   cdRemainSec() {
     if (this.isMp()) {
@@ -165,34 +170,81 @@ const RadarWarp = {
     }
   },
 
+  // uifix21: press state machine. Root causes of the phone warp
+  // bug: (1) >24px thumb drift before 400ms permanently killed
+  // that press (finger still down, no re-arm, no feedback);
+  // (2) press only registered if the button itself got the
+  // pointerdown — any overlay above it silently ate the touch;
+  // (3) Android long-press pointercancel/contextmenu could kill
+  // the timer. Now: coordinate-based window capture fallback,
+  // drift re-anchors instead of cancelling, cancel-after-hold
+  // opens the map, progress ring shows the press registering.
+  _inRadar(x, y, margin = 18) {
+    const r = this.radarRect();
+    return x >= r.x - margin && x <= r.x + r.size + margin &&
+           y >= r.y - margin && y <= r.y + r.size + margin;
+  },
+  _setRing(p) {
+    const btn = document.getElementById("radar-warp-btn");
+    if (btn) btn.style.setProperty("--press-p", String(Math.max(0, Math.min(1, p))));
+  },
+  _stopPress(btn) {
+    clearTimeout(this.longTimer);
+    clearInterval(this._ringTimer);
+    this._setRing(0);
+    btn?.classList.remove("pressing");
+  },
+  _startPress(e, btn) {
+    // multi-touch guard: one warp pointer at a time
+    if (!this.inBattle() || this.open || this.pointerId !== null) return false;
+    this.pointerId = e.pointerId;
+    this.pressX = this.lastX = e.clientX;
+    this.pressY = this.lastY = e.clientY;
+    this.pressAt = performance.now();
+    btn.classList.add("pressing");
+    clearTimeout(this.longTimer);
+    clearInterval(this._ringTimer);
+    this._setRing(0.02);
+    this._ringTimer = setInterval(() => {
+      this._setRing((performance.now() - this.pressAt) / RADAR_LONG_PRESS_MS);
+    }, 16);
+    this.longTimer = setTimeout(() => {
+      const r = this.radarRect();
+      const world = {
+        x: (this.pressX - r.x) / r.size * MAP_SIZE,
+        y: (this.pressY - r.y) / r.size * MAP_SIZE
+      };
+      this._stopPress(btn);
+      this.openMap({ world }); // clear ring even on cd fail
+    }, RADAR_LONG_PRESS_MS);
+    return true;
+  },
   bind() {
     const btn = document.getElementById("radar-warp-btn");
     if (!btn || btn._radarBound) return;
     btn._radarBound = true;
     btn.addEventListener("pointerdown", e => {
-      if (!this.inBattle() || this.open || this.pointerId !== null) return; // multi-touch guard
-      e.preventDefault(); e.stopPropagation();
-      this.pointerId = e.pointerId;
-      this.pressX = this.lastX = e.clientX;
-      this.pressY = this.lastY = e.clientY;
-      btn.classList.add("pressing");
-      clearTimeout(this.longTimer);
-      this.longTimer = setTimeout(() => {
-        const r = this.radarRect();
-        const world = {
-          x: (this.pressX - r.x) / r.size * MAP_SIZE,
-          y: (this.pressY - r.y) / r.size * MAP_SIZE
-        };
-        this.openMap({ world }); btn.classList.remove("pressing"); // clear even on cd fail
-      }, RADAR_LONG_PRESS_MS);
+      if (this._startPress(e, btn)) { e.preventDefault(); e.stopPropagation(); }
     });
+    // Overlay-proof fallback: if some HUD layer sits over the
+    // radar and eats the button's pointerdown, a press whose
+    // coordinates land on the radar still arms the long-press.
+    window.addEventListener("pointerdown", e => {
+      if (e.target === btn || btn.contains(e.target)) return;
+      if (this.inBattle() && !this.open && this._inRadar(e.clientX, e.clientY))
+        this._startPress(e, btn);
+    }, true);
     window.addEventListener("pointermove", e => {
       if (e.pointerId !== this.pointerId) return;
       if (!this.open) {
-        // Moved too far before long-press fired: not a warp press.
-        if (Math.hypot(e.clientX - this.pressX, e.clientY - this.pressY) > 24) { // thumb jitter tolerance
-          clearTimeout(this.longTimer);
-          btn.classList.remove("pressing");
+        if (this._inRadar(e.clientX, e.clientY, 44)) {
+          // Thumb drift while holding: re-anchor, never kill.
+          this.pressX = this.lastX = e.clientX;
+          this.pressY = this.lastY = e.clientY;
+        } else {
+          // Finger slid well away from radar: abandon press,
+          // but a fresh press can re-arm immediately.
+          this._stopPress(btn);
           this.pointerId = null;
         }
         return;
@@ -217,10 +269,21 @@ const RadarWarp = {
     }, { passive: true });
     const release = (e, cancelled) => {
       if (e.pointerId !== this.pointerId) return;
-      clearTimeout(this.longTimer);
-      btn.classList.remove("pressing");
+      const heldMs = performance.now() - this.pressAt;
+      this._stopPress(btn);
       if (!this.open) {
         this.pointerId = null;
+        // Android long-press can deliver pointercancel (context
+        // menu / system gesture) instead of letting the timer
+        // fire: a hold that clearly meant warp opens the map;
+        // player then taps/drags on it and releases to confirm.
+        if (cancelled && heldMs >= 250 && this.inBattle()) {
+          const r = this.radarRect();
+          this.openMap({ world: {
+            x: (this.pressX - r.x) / r.size * MAP_SIZE,
+            y: (this.pressY - r.y) / r.size * MAP_SIZE } });
+          return;
+        }
         // Short tap: hint only (throttled), never teleports.
         const now = performance.now();
         if (!cancelled && this.inBattle() && now - this._hintAt > 4000) {
@@ -276,8 +339,7 @@ const RadarWarp = {
       }
     }, true);
     window.addEventListener("blur", () => {
-      clearTimeout(this.longTimer);
-      btn.classList.remove("pressing");
+      this._stopPress(btn);
       if (this.open) this.cancel(); else this.pointerId = null;
     });
     // Radar button visibility + cooldown (cheap 200ms poll).

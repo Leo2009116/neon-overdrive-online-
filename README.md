@@ -201,3 +201,8 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 
 ## 大廳刪除命座面板 (20261215-uifix20)
 - 大廳「命座 CONSTELLATION」面板刪除；命座等級 C x/6 + 菱形照舊顯示喺捲動飛機名下面。命座機制同抽獎不變。
+
+## Warp 修復 + 開 app 熱更新修復 + 聯機刪戰機行 (20261215-uifix21)
+- **Warp bug 根源**：開雷達地圖會暫停單機（state=PAUSE），但 inBattle 只認 PLAY，200ms 輪詢隨即當「唔喺戰鬥」取消地圖，鬆手確認亦被拒 — 單機 warp 開唔到/留唔住。修復：warp 暫停狀態計入戰鬥。另加固長按：手指漂移唔再殺死嗰次長按（重新錨定）、座標後備偵測（HUD 層食咗按鈕事件都得）、Android 長按 pointercancel 夠 250ms 照開圖、雷達 hit area 擴大兼置頂、長按進度圈顯示撳緊。
+- **熱更新根源**：舊檢查 fetch index.html，GitHub Pages CDN 會派舊版（max-age=600，cache:no-store 只繞瀏覽器 cache），永遠見到自己版本唔 reload；reload 又可能落返舊 CDN 版，之後 loop guard 擋住重試。修復：version.txt（index/sw/version.txt 三處 stamp 必須一致，測試把關）+ raw.githubusercontent 後備來源、SW 對 version.txt network-only、更新時清 SW cache 再用 ?v=<新stamp> reload、3 秒 timeout、顯示「檢查更新中…」。仍然只喺開 app 檢查，冇定期輪詢/中途 reload。build.yml 兩個 www 步驟（deploy-web + build-apk）都 cp version.txt，否則佢永遠去唔到 gh-pages/APK（.yml 本身存在，部署一直正常）。
+- **聯機大廳**：「出戰戰機」唯讀行都刪除，完全唔顯示；出戰戰機照舊靜靜跟主大廳捲動選擇，join/loadout 照帶已裝備戰機同命座。

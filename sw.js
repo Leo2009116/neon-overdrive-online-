@@ -1,4 +1,4 @@
-const VERSION = "20261215-uifix20"; // keep in sync with index.html VERSION
+const VERSION = "20261215-uifix21"; // keep in sync with index.html VERSION
 const CACHE = "neon-ovd-online-v6-" + VERSION;
 const FILES = [
   "icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"
@@ -30,6 +30,12 @@ self.addEventListener("fetch", e => {
   // HTML 同 JS 用 network-first：以前 cache-first 會令聯機修復
   // 推送咗都攞唔到新版，要手動 bump cache 名先得。離線先用 cache。
   const url = new URL(e.request.url);
+  // uifix21: version.txt is network-only, never cached, so the
+  // boot update check always sees the deployed stamp.
+  if (url.pathname.endsWith("/version.txt")) {
+    e.respondWith(fetch(e.request, { cache: "no-store" }));
+    return;
+  }
   const isCode = e.request.mode === "navigate" ||
     url.pathname.endsWith(".html") ||
     url.pathname.endsWith(".js") ||
