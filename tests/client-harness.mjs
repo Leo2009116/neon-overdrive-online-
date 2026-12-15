@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261215-uifix23') && read("sw.js").includes('20261215-uifix23'),
+assert.ok(html.includes('20261215-uifix24') && read("sw.js").includes('20261215-uifix24'),
   "VERSION bumped in index + sw");
 // uifix22: GOD in MP must not silently do nothing.
 assert.ok(read("multiplayer.js").includes("_godAllowedHere") &&

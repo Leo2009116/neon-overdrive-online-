@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 
 const root = new URL("../", import.meta.url);
 const src = readFileSync(new URL("chaos.js", root), "utf8");
-const ctx = vm.createContext({ console, performance, setTimeout, Buffer });
-vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosBoostSpec, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosInfectionNext, NeonChaos };", ctx);
+const ctx = vm.createContext({ console, performance, setTimeout, Buffer, player: null, state: 'PLAY' });
+vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosBoostSpec, chaosBoostStackMods, CHAOS_HEAT_GAIN_BASE, chaosModSlots, chaosActiveMods, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosInfectionNext, NeonChaos };", ctx);
 const C = ctx.__chaos;
 
 // Seeded RNG deterministic + daily seed stable
@@ -35,6 +35,38 @@ assert.equal(C.chaosBoostSpec(100).ticks, 240);
 assert.ok(Math.abs(C.chaosBoostSpec(100).fireMult - 0.68) < 1e-9);
 const bEnh = C.chaosBoostSpec(100, { boostPowerMult: 1.3, boostDurMult: 1.4 });
 assert.ok(bEnh.speedMult <= 2.45 && bEnh.ticks <= 330, "boost capped with ARMORY Lv10");
+// uifix24: infinite boost stacks + faster heat charge
+assert.equal(C.CHAOS_HEAT_GAIN_BASE, 1.5, "base heat charge +50%");
+const st0 = C.chaosBoostStackMods(0);
+assert.deepEqual([st0.dmgMult, st0.fireMult, st0.speedMult, st0.heatGainMult], [1,1,1,1]);
+const st10 = C.chaosBoostStackMods(10);
+assert.ok(Math.abs(st10.dmgMult - 1.30) < 1e-9, "10 stacks +30% dmg");
+assert.ok(Math.abs(st10.fireMult - 1/1.20) < 1e-9, "10 stacks +20% fire rate");
+assert.ok(Math.abs(st10.speedMult - 1.15) < 1e-9, "10 stacks +15% speed");
+assert.ok(Math.abs(st10.heatGainMult - 1.40) < 1e-9, "10 stacks +40% heat gain");
+assert.ok(C.chaosBoostStackMods(1000).dmgMult > 30, "no stack cap");
+const NC = C.NeonChaos;
+NC.heat = 0; NC.boostStacks = 0; NC.boostCd = 0; NC.boostTick = 0;
+NC.addHeat(4); // normal kill
+assert.ok(Math.abs(NC.heat - 6) < 1e-9, "kill heat 4 -> 6 with +50% base");
+NC.boostStacks = 10; NC.heat = 0;
+NC.addHeat(4);
+assert.ok(Math.abs(NC.heat - 4 * 1.5 * 1.4) < 1e-9, "stacks compound heat gain");
+assert.ok(Math.abs(NC.dmgMult() - 1.30) < 1e-9, "stack dmg in pipeline at T0");
+assert.ok(Math.abs(NC.boostSpeed() - 1.15) < 1e-9, "stack speed always on");
+assert.ok(Math.abs(NC.boostFire() - 1/1.20) < 1e-9, "stack fire always on");
+NC.boostStacks = 0;
+assert.equal(NC.dmgMult(), 1, "reset stacks = no bonus");
+// uifix24: mod slots by permLvl, MP fixed 2, combo active-only
+for (const [lv, want] of [[0,2],[14,2],[15,3],[29,3],[30,4],[49,4],[50,5],[100,5]])
+  assert.equal(C.chaosModSlots(lv, false), want, `slots at Lv${lv}`);
+assert.equal(C.chaosModSlots(100, true), 2, "MP fixed 2 even at Lv100");
+const picks5 = ["split", "pierce", "chain", "leech", "homing"];
+assert.deepEqual([...C.chaosActiveMods(picks5, 0, false)], ["split", "pierce"]);
+assert.deepEqual([...C.chaosActiveMods(picks5, 50, false)], picks5, "order kept");
+const combo2 = C.chaosGeneSplice(C.chaosActiveMods(picks5, 0, false));
+assert.ok(!combo2.zap && !combo2.leech && !combo2.homing,
+  "locked mods contribute nothing to combo");
 
 // Fusions need both halves
 assert.deepEqual([...C.chaosFusionsForCounts({ tesla: 1 })], []);

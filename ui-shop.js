@@ -135,8 +135,14 @@ function buildSpliceGenePicker(isEn) {
   if (typeof CHAOS_GENES === "undefined" ||
       typeof chaosValidSplicePair !== "function") return wrap;
   const picks = chaosValidSplicePair(SaveSys.data.spliceGenes);
+  // uifix24: slots unlock by permLvl (2 base, Lv15/30/50);
+  // locked picks stay saved in order but inactive in battle.
+  const permLv = (typeof permLevel === "function")
+    ? permLevel(SaveSys.data) : (SaveSys.data.permLvl || 0);
+  const slots = (typeof chaosModSlots === "function")
+    ? chaosModSlots(permLv, false) : 5;
   const combo = (typeof chaosGeneSplice === "function")
-    ? chaosGeneSplice(picks) : null;
+    ? chaosGeneSplice(picks.slice(0, slots)) : null;
   const head = document.createElement("div");
   head.className = "splice-picker-head";
   head.textContent = (isEn ? "Pre-pick mods " : "預選改裝 ") +
@@ -152,8 +158,11 @@ function buildSpliceGenePicker(isEn) {
     b.className = "splice-gene-chip" + (pickedAt >= 0 ? " picked" : "");
     b.dataset.gene = g.id;
     b.setAttribute("aria-pressed", pickedAt >= 0 ? "true" : "false");
+    const lockedSlot = pickedAt >= slots;
+    if (lockedSlot) { b.style.opacity = "0.45"; b.classList.add("locked"); }
     b.textContent = (pickedAt >= 0 ? (pickedAt + 1) + " " : "") +
-      (isEn ? g.en : g.zh);
+      (isEn ? g.en : g.zh) +
+      (lockedSlot ? ` · Lv${CHAOS_MOD_SLOT_LV[pickedAt]}${isEn ? " unlock" : " 解鎖"}` : "");
     b.onclick = () => {
       let cur = chaosValidSplicePair(SaveSys.data.spliceGenes);
       if (cur.includes(g.id)) {
@@ -174,8 +183,8 @@ function buildSpliceGenePicker(isEn) {
   const note = document.createElement("div");
   note.className = "splice-picker-note";
   note.textContent = isEn
-    ? "Applies automatically in battle — no mid-battle picking."
-    : "戰鬥自動生效，唔使戰鬥中途揀。";
+    ? `Order matters: first 2 slots active, 3rd unlocks at Permanent Lv15, 4th Lv30, 5th Lv50 (you: Lv${permLv}, ${slots} active). Locked picks stay saved. Multiplayer: fixed 2 mods for everyone.`
+    : `順序重要：頭2槽生效，第3槽永久升級 Lv15 解鎖、第4槽 Lv30、第5槽 Lv50（你而家 Lv${permLv}，生效 ${slots} 隻）。未解鎖嘅揀咗會保留。聯機固定人人2隻。`;
   wrap.appendChild(note);
   return wrap;
 }
