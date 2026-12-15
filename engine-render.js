@@ -986,7 +986,7 @@ if (typeof window !== "undefined") window.NeonRender = NeonRender;
 
 
 function drawMinimap(world) {
-  if (!SaveSys.data.settings.showMinimap || !player) return;
+  if (!player) return; // uifix7: radar minimap forced ON
   const size = Math.min(148, W * 0.22);
   // Circular minimap top-left, below the vitals panel on portrait.
   const x0 = 12, y0 = W < 600 ? 74 : 128;
@@ -1505,7 +1505,7 @@ function draw() {
 
   // Cinematic vignette (uifix5): cached gradient, HD/Auto and
   // low VFX tier only; Smooth/tier>=2 skip it entirely.
-  if (vfxTier <= 1 && SaveSys.data.settings.qualityMode !== "smooth") {
+  if (vfxTier <= 1 && true /* uifix7 HD forced */) {
     if (!draw._vig || draw._vigW !== W || draw._vigH !== H) {
       const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42,
         W / 2, H / 2, Math.max(W, H) * 0.78);

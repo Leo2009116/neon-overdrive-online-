@@ -17,7 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: false, glowDefaultVer: 1, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", mapId: "neon-city", haptics: true, tutorialDone: false, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
+    settings: { sfx: true, neonGlow: true, glowDefaultVer: 2, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "hd", mapId: "neon-city", haptics: true, tutorialDone: false, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
     mpFirstWin: false,
     uiLayout: {},
     // uifix2: lobby enhancements + core/thruster cosmetics.
@@ -94,15 +94,15 @@ const SaveSys = {
       ? ps.uiCollapsed : {};
     out.settings = {
       sfx: ps.sfx !== false,
-      // One-time migration (glowDefaultVer < 1): glow/neon light
-      // defaults OFF for everyone once (players said it was too
-      // much); afterwards the toggle choice persists.
-      neonGlow: Math.floor(num(ps.glowDefaultVer, 0, 0, 99)) < 1 ? false : ps.neonGlow === true,
-      glowDefaultVer: Math.max(1, Math.floor(num(ps.glowDefaultVer, 0, 0, 99))),
-      showMinimap: ps.showMinimap !== false, showGodBtn: !!ps.showGodBtn,
+      // uifix7: Neon Glow FORCED ON. Any saved OFF is overridden.
+      neonGlow: true,
+      glowDefaultVer: Math.max(2, Math.floor(num(ps.glowDefaultVer, 0, 0, 99))),
+      // uifix7: radar minimap FORCED ON, saved false overridden.
+      showMinimap: true, showGodBtn: !!ps.showGodBtn,
       orientation: ["auto", "landscape", "portrait"].includes(ps.orientation) ? ps.orientation : "auto",
       autoPickUpgrade: !!ps.autoPickUpgrade,
-      qualityMode: ["hd", "auto", "smooth"].includes(ps.qualityMode) ? ps.qualityMode : "auto",
+      // uifix7: quality FORCED HD/HDR; saved auto/smooth overridden.
+      qualityMode: "hd",
       mapId: ["neon-city", "void-rift", "solar-forge"].includes(ps.mapId) ? ps.mapId : "neon-city",
       haptics: ps.haptics !== false,
       // Existing players (bestWave>1, no flag) are not forced
