@@ -905,11 +905,13 @@ const NeonChaos = {
     if (document.getElementById("chaos-hud")) return;
     const hud = document.createElement("div");
     hud.id = "chaos-hud";
-    hud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:7;display:flex;gap:8px;align-items:center;font-family:'Share Tech Mono',monospace;pointer-events:none";
+    const coarse = typeof matchMedia !== "undefined" &&
+      matchMedia("(pointer:coarse)").matches;
     hud.innerHTML =
-      '<div id="chaos-heat" style="background:rgba(4,6,12,.72);border:1px solid #ff8a00;border-radius:8px;padding:4px 10px;color:#ffb300;font-size:12px;min-width:150px;text-align:center">🔥 HEAT T0</div>' +
-      '<button type="button" id="chaos-cashout-btn" style="pointer-events:auto;background:rgba(4,6,12,.85);border:1px solid #ffee00;border-radius:8px;padding:6px 12px;color:#ffee00;font-weight:800;cursor:pointer">💰 CASH OUT (C)</button>' +
-      '<div id="chaos-status" style="background:rgba(4,6,12,.72);border:1px solid #00f3ff;border-radius:8px;padding:4px 10px;color:#00f3ff;font-size:12px;text-align:center"></div>';
+      '<div id="chaos-heat">🔥 HEAT T0</div>' +
+      '<button type="button" id="chaos-cashout-btn" aria-label="Cash out heat (C)">💰 CASH OUT' +
+        (coarse ? "" : " (C)") + '</button>' +
+      '<div id="chaos-status" role="status"></div>';
     document.body.appendChild(hud);
     document.getElementById("chaos-cashout-btn").addEventListener("pointerdown", e => {
       e.preventDefault(); e.stopPropagation(); this.cashout();
@@ -932,23 +934,38 @@ const NeonChaos = {
     if (!inSp) return;
     const m = this.mods();
     const beat = chaosBeatPhase(now, this.beatStart) < 0.18 ? "●" : "○";
-    heatEl.textContent = `🔥 HEAT T${m.tier} ${Math.floor(this.heat)} · DMG x${m.dmgMult.toFixed(2)} · ₵x${this.coinMult().toFixed(1)} ${beat}`;
+    heatEl.textContent = (typeof innerWidth !== "undefined" && innerWidth < 600)
+      ? `🔥 T${m.tier}·${Math.floor(this.heat)}  DMG×${m.dmgMult.toFixed(2)}  ₵×${this.coinMult().toFixed(1)} ${beat}`
+      : `🔥 HEAT T${m.tier} ${Math.floor(this.heat)} · DMG x${m.dmgMult.toFixed(2)} · ₵x${this.coinMult().toFixed(1)} ${beat}`;
     const st = document.getElementById("chaos-status");
     if (st) {
-      const bits = [];
-      if (this.modeTicksLeft > 0) bits.push("⏱️ " + Math.ceil(this.modeTicksLeft / 60) + "s");
-      if (this.stolen) bits.push("🕵️ " + this.stolen.kind + " " +
-        Math.ceil((this.stolen.untilTick - this.tick) / 60) + "s");
-      if (this.event) bits.push("⚠️ " + this.event.kind);
-      if (!this.rewindUsed) bits.push("⏪x1");
-      st.textContent = bits.join(" · ");
+      // Replace, never append: appending every tick duplicated the
+      // status pill into a tall repeating column (2026-12-15 bug).
+      const bits = this.statusBits().slice(0, 4);
+      st.textContent = bits.join("  ");
       st.style.display = bits.length ? "" : "none";
     }
+  },
+  statusBits() {
+    const bits = [];
+    if (this.modeTicksLeft > 0) bits.push("⏱️" + Math.ceil(this.modeTicksLeft / 60) + "s");
+    if (this.event) bits.push("⚠️" + this.event.kind);
+    if (this.stolen) bits.push("🕵️" + Math.ceil((this.stolen.untilTick - this.tick) / 60) + "s");
+    if (!this.rewindUsed) bits.push("⏪×1");
+    return bits;
   },
   ensureMenuButtons() {
     if (document.getElementById("chaos-menu-row")) return;
     const startBtn = document.getElementById("start-btn");
     if (!startBtn || !startBtn.parentElement) return;
+    if (!document.getElementById("chaos-loadout-slots")) {
+      const slots = document.createElement("div");
+      slots.id = "chaos-loadout-slots";
+      slots.setAttribute("aria-label", "Loadout slots");
+      slots.innerHTML = [["🧬","SPLICE"],["⚓","ANCHOR"],["🔥","HEAT"],["👻","GHOST"]]
+        .map(([i,l]) => `<span class="loadout-slot"><b>${i}</b><small>${l}</small></span>`).join("");
+      startBtn.parentElement.insertBefore(slots, startBtn.nextSibling);
+    }
     const row = document.createElement("div");
     row.id = "chaos-menu-row";
     row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0";
@@ -964,7 +981,9 @@ const NeonChaos = {
     mk("chaos-coop-btn", "👹 Co-op Boss", () => this.startMode("coop"));
     mk("chaos-mirror-btn", "🪞 鏡像Boss", () => this.startMode("mirror"));
     mk("chaos-build-btn", "🔗 Build Code", () => this.buildCodeFlow());
-    startBtn.parentElement.insertBefore(row, startBtn.nextSibling);
+    const slotsEl = document.getElementById("chaos-loadout-slots");
+    startBtn.parentElement.insertBefore(row,
+      slotsEl ? slotsEl.nextSibling : startBtn.nextSibling);
   },
   currentBuild() {
     return {
@@ -1261,12 +1280,12 @@ Object.assign(NeonChaos, {
     const colors = ["#ff00aa", "#00f3ff", "#ffee00", "#00ff9d", "#b829ff"];
     for (let i = 0; i < 5; i++) {
       this.graffiti.push({
-        x: x + (Math.random() - 0.5) * 70, y: y + (Math.random() - 0.5) * 70,
-        r: 16 + Math.random() * 22, life: 900,
+        x: x + (Math.random() - 0.5) * 50, y: y + (Math.random() - 0.5) * 50,
+        r: 10 + Math.random() * 14, life: 700,
         color: colors[Math.floor(Math.random() * colors.length)]
       });
     }
-    if (this.graffiti.length > 220) this.graffiti.splice(0, this.graffiti.length - 220);
+    if (this.graffiti.length > 140) this.graffiti.splice(0, this.graffiti.length - 140);
     this.graffitiCharge = chaosGraffitiCharge(charge, this.graffitiCharge);
     if (this.graffitiCharge >= 100) this.graffitiNova();
   },
@@ -1295,7 +1314,7 @@ Object.assign(NeonChaos, {
     // Standing on your graffiti: +DMG buff (teammate buff in SP
     // applies to you; MP graffiti is local-only, see report).
     const onTrail = this.graffiti.some(g =>
-      Math.hypot(g.x - player.x, g.y - player.y) < g.r + 14);
+      Math.hypot(g.x - player.x, g.y - player.y) < g.r + 22);
     this.graffitiBuffTick = onTrail ? 30 : Math.max(0, this.graffitiBuffTick - 1);
   },
 
@@ -1319,20 +1338,19 @@ Object.assign(NeonChaos, {
     ov.innerHTML = "";
     const title = document.createElement("div");
     title.style.cssText = "color:#00ff9d;font-weight:900;font-size:20px;text-align:center";
-    title.textContent = isEn ? "🧬 Bullet Gene Splice — pick 2 genes (cost 15 heat)"
-      : "🧬 子彈基因編輯——揀2個基因（消耗15狂熱）";
+    title.textContent = isEn ? "🧬 Pick 2 genes · 15🔥" : "🧬 揀 2 個基因 · 15🔥";
     ov.appendChild(title);
     const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:560px";
+    row.className = "chaos-gene-row";
     for (const gid of owned) {
       const g = CHAOS_GENES.find(x => x.id === gid);
       const b = document.createElement("button");
-      b.type = "button"; b.className = "action-btn btn-secondary";
-      b.textContent = isEn ? g.en : g.zh;
+      b.type = "button"; b.className = "chaos-gene-card";
+      b.textContent = "🧬 " + (isEn ? g.en : g.zh);
       b.onclick = () => {
         if (this._spliceSel.includes(gid)) return;
         this._spliceSel.push(gid);
-        b.style.outline = "3px solid #00ff9d";
+        b.classList.add("picked");
         if (this._spliceSel.length >= 2) {
           ov.style.display = "none";
           state = "PLAY"; syncBodyStateAttr();
@@ -1343,7 +1361,7 @@ Object.assign(NeonChaos, {
     }
     ov.appendChild(row);
     const cancel = document.createElement("button");
-    cancel.type = "button"; cancel.className = "action-btn";
+    cancel.type = "button"; cancel.className = "action-btn chaos-splice-cancel";
     cancel.textContent = isEn ? "Cancel" : "取消";
     cancel.onclick = () => { ov.style.display = "none"; state = "PLAY"; syncBodyStateAttr(); };
     ov.appendChild(cancel);
@@ -1854,9 +1872,14 @@ Object.assign(NeonChaos, {
     // Graffiti trails
     for (const g of this.graffiti) {
       c.save();
-      c.globalAlpha = Math.min(0.5, g.life / 900);
+      // Faint wash + thin ring: readable trail, never hides
+      // enemies/bullets (was alpha .5 filled discs, r up to 38).
+      c.globalAlpha = Math.min(0.16, (g.life / 700) * 0.16);
       c.fillStyle = g.color;
       c.beginPath(); c.arc(g.x, g.y, g.r, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = Math.min(0.4, (g.life / 700) * 0.4);
+      c.strokeStyle = g.color; c.lineWidth = 2;
+      c.beginPath(); c.arc(g.x, g.y, g.r, 0, Math.PI * 2); c.stroke();
       c.restore();
     }
     if (this.alarm) {
@@ -1933,20 +1956,21 @@ Object.assign(NeonChaos, {
     if (document.getElementById("chaos2-hud")) return;
     const hud = document.createElement("div");
     hud.id = "chaos2-hud";
-    hud.style.cssText = "position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:7;display:flex;flex-direction:column;gap:6px;pointer-events:none";
-    const mk = (id, label, fn) => {
+    const coarse = typeof matchMedia !== "undefined" &&
+      matchMedia("(pointer:coarse)").matches;
+    const mk = (id, label, key, fn) => {
       const b = document.createElement("button");
-      b.type = "button"; b.id = id;
-      b.style.cssText = "pointer-events:auto;background:rgba(4,6,12,.85);border:1px solid #00ff9d;border-radius:8px;padding:7px 10px;color:#00ff9d;font-weight:800;cursor:pointer;font-size:12px";
-      b.textContent = label;
+      b.type = "button"; b.id = id; b.className = "chaos-action-btn";
+      b.setAttribute("aria-label", label + " (" + key + ")");
+      b.textContent = label + (coarse ? "" : " (" + key + ")");
       b.addEventListener("pointerdown", ev => {
         ev.preventDefault(); ev.stopPropagation(); fn();
       });
       hud.appendChild(b);
       return b;
     };
-    mk("chaos-splice-btn", "🧬 SPLICE (G)", () => this.openSplice());
-    mk("chaos-anchor-btn", "⚓ ANCHOR (V)", () => this.anchorAction());
+    mk("chaos-splice-btn", "🧬 SPLICE", "G", () => this.openSplice());
+    mk("chaos-anchor-btn", "⚓ ANCHOR", "V", () => this.anchorAction());
     document.body.appendChild(hud);
     window.addEventListener("keydown", e => {
       if (e.repeat || state !== "PLAY" ||
@@ -1955,26 +1979,26 @@ Object.assign(NeonChaos, {
       if (e.code === "KeyV") this.anchorAction();
     });
   };
+  const _statusBits = NeonChaos.statusBits.bind(NeonChaos);
+  NeonChaos.statusBits = function () {
+    // Urgent first, icon+timer only, capped at 4 by updateHud.
+    const bits = [];
+    if (this.infection) bits.push("🦠" + Math.ceil(this.infection.ticksLeft / 60) + "s");
+    if (this.alarm) bits.push("⏰" + this.alarm.phase);
+    if (this.graffitiCharge > 0) bits.push("🎨" + Math.floor(this.graffitiCharge) + "%");
+    if (this.splice) bits.push("🧬" + this.splice.id);
+    if (this.anchor) bits.push("⚓✓");
+    else if (this.anchorCdTick > 0) bits.push("⚓" + Math.ceil(this.anchorCdTick / 60) + "s");
+    if (this.fragments) bits.push("🧩" + this.fragments);
+    return bits.concat(_statusBits());
+  };
   NeonChaos.updateChaos2Hud = function () {
     const hud = document.getElementById("chaos2-hud");
     if (!hud) return;
     const inSp = state === "PLAY" && !(typeof MP !== "undefined" && MP.active);
     hud.style.display = inSp ? "flex" : "none";
-    const st = document.getElementById("chaos-status");
-    if (st && inSp) {
-      const bits = [];
-      if (this.alarm) bits.push("⏰" + this.alarm.phase);
-      if (this.graffitiCharge > 0) bits.push("🎨" + Math.floor(this.graffitiCharge) + "%");
-      if (this.splice) bits.push("🧬" + this.splice.id);
-      if (this.infection) bits.push("🦠" + Math.ceil(this.infection.ticksLeft / 60) + "s");
-      if (this.anchor) bits.push("⚓set");
-      else if (this.anchorCdTick > 0) bits.push("⚓" + Math.ceil(this.anchorCdTick / 60) + "s");
-      if (this.fragments) bits.push("👻🧩" + this.fragments);
-      if (bits.length) {
-        st.textContent = (st.textContent ? st.textContent + " · " : "") + bits.join(" · ");
-        st.style.display = "";
-      }
-    }
+    // Status text is owned solely by updateHud (replace-only).
+    if (inSp) this.updateHud();
   };
   const _menu = NeonChaos.ensureMenuButtons.bind(NeonChaos);
   NeonChaos.ensureMenuButtons = function () {

@@ -964,16 +964,17 @@ if (typeof window !== "undefined") window.NeonRender = NeonRender;
 function drawMinimap(world) {
   if (!SaveSys.data.settings.showMinimap || !player) return;
   const size = Math.min(148, W * 0.22);
-  const x0 = 12, y0 = 128;
+  // Circular minimap top-left, below the vitals panel on portrait.
+  const x0 = 12, y0 = W < 600 ? 74 : 128;
   const k = size / MAP_SIZE;
 
   ctx.save();
   ctx.globalAlpha = 0.92;
-  ctx.fillStyle = "rgba(4,6,12,.82)";
-  ctx.fillRect(x0, y0, size, size);
-  ctx.strokeStyle = "rgba(0,243,255,.6)";
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(x0, y0, size, size);
+  ctx.beginPath();
+  ctx.arc(x0 + size / 2, y0 + size / 2, size / 2, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(4,6,12,.78)";
+  ctx.fill();
+  ctx.clip();
 
   ctx.strokeStyle = "rgba(184,41,255,.35)";
   ctx.lineWidth = 1;
@@ -1004,6 +1005,13 @@ function drawMinimap(world) {
   ctx.arc(x0 + player.x * k, y0 + player.y * k, 3, 0, Math.PI * 2);
   ctx.fill();
 
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = "rgba(190,240,255,.65)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x0 + size / 2, y0 + size / 2, size / 2, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 
