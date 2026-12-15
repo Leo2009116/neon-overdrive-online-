@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261216-uifix25") && sw.includes("20261216-uifix25"),
+  assert.ok(html.includes("20261216-uifix26") && sw.includes("20261216-uifix26"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -809,7 +809,35 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   const oldLen = 16 * (1.35 + 2 * 0.08 + 5 * 0.17) * (0.72 + 0.38);
   assert.ok(D.engineTrailLen(16, 2, 5, 1) > oldLen * 1.25,
     "trail longer: " + D.engineTrailLen(16, 2, 5, 1) + " vs old " + oldLen);
-  assert.ok(read("decor.js").includes("1.45 + stage"), "flame base length raised");
+  assert.ok(read("decor.js").includes("1.45 + (stage"), "flame base length raised");
+  // uifix26: flames ~70% longer, trail origin behind flame tip,
+  // trail colour darker than primary (all 6 planes/angles).
+  {
+    const lum = hex => { const n = parseInt(hex.slice(1), 16);
+      return 0.2126 * (n >> 16 & 255) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255); };
+    for (const id of ids) {
+      for (const [stage, eLvl, sf] of [[0,0,0.4],[2,5,1],[5,10,1.6]]) {
+        const oldFlame = 16 * (1.45 + stage * 0.14 + eLvl * 0.14) * (0.85 + 0.3 * Math.min(1.6, sf));
+        const ratio = D.engineFlameLen(16, stage, eLvl, sf, 0) / oldFlame;
+        assert.ok(ratio > 1.6 && ratio < 1.8, `${id} flame ~70% longer x${ratio.toFixed(2)}`);
+        const nz = D.engineNozzles(id);
+        for (let ni = 0; ni < 2; ni++) {
+          const org = D.engineTrailOrigin(id, 16, stage, eLvl, sf, ni);
+          const tipX = nz[ni].x * 16 - D.engineFlameLen(16, stage, eLvl, sf, 0.14);
+          assert.ok(org.x < tipX, `${id} trail origin behind flame tip`);
+          assert.ok(Math.abs(org.y - (nz[ni].y * 16 + nz[ni].splay * (nz[ni].x * 16 - org.x))) < 1e-9,
+            `${id} trail origin along nozzle angle`);
+        }
+      }
+      const pal = D.paletteFor(id);
+      assert.ok(lum(pal.trail) < lum(pal.primary) * 0.75, id + " trail darker");
+      assert.ok(lum(pal.trailDeep) < lum(pal.trail), id + " trailDeep darker still");
+      assert.ok(lum(pal.trail) > 18, id + " trail still visible on dark bg");
+    }
+    const eng = read("engine.js");
+    assert.ok(eng.includes("engineTrailOrigin(player.skinId"), "particles spawn behind flame");
+    assert.ok(eng.includes("_pal.trail"), "particles darker trail colour");
+  }
 }
 
 
@@ -948,7 +976,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
               sw.includes('cache: "no-store"'), "SW version.txt network-only");
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261216-uifix25");
+    assert.equal(stamp, "20261216-uifix26");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");

@@ -1166,20 +1166,29 @@ function stepSimulation() {
       // colour, longer-lived/bigger as engine level rises.
       const eLvl = Math.max(0, Math.min(10, player.engineLvl || 0));
       const ca = Math.cos(intent.angle), sa = Math.sin(intent.angle);
-      const col = currentPlanePalette().primary;
+      // uifix26: darker trail colour, particles spawn BEHIND
+      // the longer flame tip (plane -> flame -> trail).
+      const _pal = currentPlanePalette();
+      const col = _pal.trail || _pal.primary;
       const _nozzles = (typeof NeonDecor !== "undefined" && NeonDecor.engineNozzles)
         ? NeonDecor.engineNozzles(player.skinId) : [{ x: -0.55, y: -0.2 }, { x: -0.55, y: 0.2 }];
-      for (const nz of _nozzles) {
+      const _stage = (typeof NeonDecor !== "undefined" && NeonDecor.growthStage)
+        ? NeonDecor.growthStage(player) : 0;
+      _nozzles.forEach((nz, ni) => {
+        const org = (typeof NeonDecor !== "undefined" && NeonDecor.engineTrailOrigin)
+          ? NeonDecor.engineTrailOrigin(player.skinId, player.r, _stage,
+              eLvl, player._moveSpeedFrac, ni)
+          : { x: nz.x * player.r, y: nz.y * player.r };
         particles.push({
-          x: player.x + ca * nz.x * player.r - sa * nz.y * player.r * 0.86,
-          y: player.y + sa * nz.x * player.r + ca * nz.y * player.r * 0.86,
+          x: player.x + ca * org.x - sa * org.y * 0.86,
+          y: player.y + sa * org.x + ca * org.y * 0.86,
           // uifix15: particles stream along each nozzle angle.
           vx: -(ca - sa * (nz.splay || 0)) * 0.5,
           vy: -(sa + ca * (nz.splay || 0)) * 0.5,
           life: 1, decay: 0.05 - eLvl * 0.0016,
           color: col, size: 1.8 + eLvl * 0.22, trail: true
         });
-      }
+      });
     }
   } else {
     player._moveSpeedFrac = (player._moveSpeedFrac || 0) * 0.9;
