@@ -290,8 +290,35 @@ const HULL_SKINS = [
   { id: "starlight", nameZh: "✨ 星輝 (UR)",    nameEn: "✨ Starlight", color: "#ffdd00", spdBonus: 0.18, dmgBonus: 0.22, model: "starlight", rarity: "UR"   , bullet: { shape: "STAR", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 0.95, speed: 1.08, dmg: 0.96, ttl: 155, roleZh: "長射程星芒", roleEn: "Long-range star" } },
   { id: "void",      nameZh: "🌑 虛空 (UR)",    nameEn: "🌑 Void",      color: "#b829ff", spdBonus: 0.25, dmgBonus: 0.18, model: "void",      rarity: "UR"   , bullet: { shape: "CIRCLE", traj: "SPIRAL", amp: 48, period: 34, phaseMode: "alt", scale: 1.25, speed: 0.80, dmg: 1.02, ttl: 125, roleZh: "大幅螺旋重壓", roleEn: "Huge spiral pressure" } },
   { id: "tempest",   nameZh: "⚡ 暴風 (SSR)",   nameEn: "⚡ Tempest",   color: "#00f3ff", spdBonus: 0.20, dmgBonus: 0.15, model: "tempest",   rarity: "SSR"  , bullet: { shape: "LASER", traj: "WAVE", amp: 28, period: 38, phaseMode: "tri", scale: 0.95, speed: 1.10, dmg: 0.94, ttl: 125, roleZh: "三相波浪激光", roleEn: "Tri-phase wave laser" } },
-  { id: "nova",      nameZh: "💫 新星 (SSR)",   nameEn: "💫 Nova",      color: "#ff80bf", spdBonus: 0.15, dmgBonus: 0.25, model: "nova",      rarity: "SSR"  , bullet: { shape: "HEART", traj: "SPIRAL", amp: 38, period: 30, phaseMode: "alt", scale: 1.15, speed: 0.90, dmg: 1.05, ttl: 120, roleZh: "心形螺旋爆發", roleEn: "Heart spiral burst" } }
+  { id: "nova",      nameZh: "💫 新星 (SSR)",   nameEn: "💫 Nova",      color: "#ff80bf", spdBonus: 0.15, dmgBonus: 0.25, model: "nova",      rarity: "SSR"  , bullet: { shape: "HEART", traj: "SPIRAL", amp: 38, period: 30, phaseMode: "alt", scale: 1.15, speed: 0.90, dmg: 1.05, ttl: 120, roleZh: "心形螺旋爆發", roleEn: "Heart spiral burst" } },
+  // uifix2 coin-unlockable hulls (lobby skin panel). Stats stay
+  // inside the existing SSR/UR envelope; bullet identity fixed.
+  { id: "ronin",     nameZh: "🗡️ 浪人 (SSR)",   nameEn: "🗡️ Ronin",     color: "#f5c518", spdBonus: 0.19, dmgBonus: 0.17, model: "ronin",     rarity: "SSR", cost: 12000, pattern: "circuit", bullet: { shape: "LASER", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 0.92, speed: 1.14, dmg: 0.96, ttl: 130, roleZh: "居合直射", roleEn: "Iai straight shot" } },
+  { id: "manta",     nameZh: "🦋 魔鬼魚 (SSR)", nameEn: "🦋 Manta",     color: "#22d3ee", spdBonus: 0.16, dmgBonus: 0.14, model: "manta",     rarity: "SSR", cost: 20000, pattern: "circuit", bullet: { shape: "DIAMOND", traj: "WAVE", amp: 44, period: 44, phaseMode: "alt", scale: 1.02, speed: 0.98, dmg: 0.98, ttl: 145, roleZh: "寬翼波浪", roleEn: "Wide-wing wave" } },
+  { id: "aegis",     nameZh: "🛡️ 神盾 (UR)",    nameEn: "🛡️ Aegis",     color: "#a78bfa", spdBonus: 0.14, dmgBonus: 0.21, model: "aegis",     rarity: "UR",  cost: 45000, pattern: "circuit", bullet: { shape: "STAR", traj: "SPIRAL", amp: 30, period: 28, phaseMode: "tri", scale: 1.08, speed: 0.96, dmg: 1.03, ttl: 140, roleZh: "三相護盾螺旋", roleEn: "Tri-phase aegis spiral" } }
 ];
+
+// uifix2 cosmetics: core （核心） + thruster （噴射） skins. Pure
+// cosmetics — no stats. cost 0 = base/free; others coin-unlock
+// on the start screen. shape/flame drive decor.js rendering.
+const CORE_SKINS = [
+  { id: "core-pulse",  zh: "脈衝核心", en: "Pulse Core",  color: "#00f3ff", shape: "diamond", cost: 0 },
+  { id: "core-ring",   zh: "光環核心", en: "Halo Core",   color: "#ffee00", shape: "ring",    cost: 3000 },
+  { id: "core-hex",    zh: "蜂巢核心", en: "Hex Core",    color: "#00ff9d", shape: "hex",     cost: 6000 },
+  { id: "core-star",   zh: "星芒核心", en: "Star Core",   color: "#ff80bf", shape: "star",    cost: 10000 },
+  { id: "core-eye",    zh: "深淵之眼", en: "Abyss Eye",   color: "#b829ff", shape: "eye",     cost: 18000 },
+  { id: "core-solar",  zh: "日冕核心", en: "Corona Core", color: "#ff8a00", shape: "corona",  cost: 30000 }
+];
+const THRUSTER_SKINS = [
+  { id: "jet-twin",    zh: "雙子噴射", en: "Twin Jet",    color: "#00f3ff", flame: "twin",   cost: 0 },
+  { id: "jet-solar",   zh: "太陽噴射", en: "Solar Jet",   color: "#ffb300", flame: "twin",   cost: 3000 },
+  { id: "jet-violet",  zh: "紫焰噴射", en: "Violet Jet",  color: "#b829ff", flame: "needle", cost: 6000 },
+  { id: "jet-crimson", zh: "緋紅噴射", en: "Crimson Jet", color: "#ff0055", flame: "wide",   cost: 10000 },
+  { id: "jet-emerald", zh: "翡翠噴射", en: "Emerald Jet", color: "#00ff9d", flame: "ring",   cost: 18000 },
+  { id: "jet-void",    zh: "虛空噴射", en: "Void Jet",    color: "#7c3aed", flame: "void",   cost: 30000 }
+];
+function coreSkinById(id) { return CORE_SKINS.find(c => c.id === id) || CORE_SKINS[0]; }
+function thrusterSkinById(id) { return THRUSTER_SKINS.find(c => c.id === id) || THRUSTER_SKINS[0]; }
 
 const DEFAULT_SKIN = "vanguard";
 function planeBulletColor(skinId) {

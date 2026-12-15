@@ -87,6 +87,28 @@
         ctx.lineTo(-r * 0.85, -r * 0.35); ctx.lineTo(-r * 0.45, 0);
         ctx.lineTo(-r * 0.85, r * 0.35); ctx.lineTo(-r * 0.2, r * 0.95);
         ctx.closePath(); break;
+      case "ronin": // long katana nose, swept single wing pair
+        ctx.moveTo(r * 1.55, 0); ctx.lineTo(r * 0.1, -r * 0.34);
+        ctx.lineTo(-r * 0.55, -r * 1.05); ctx.lineTo(-r * 0.95, -r * 0.95);
+        ctx.lineTo(-r * 0.55, -r * 0.22); ctx.lineTo(-r * 0.9, 0);
+        ctx.lineTo(-r * 0.55, r * 0.22); ctx.lineTo(-r * 0.95, r * 0.95);
+        ctx.lineTo(-r * 0.55, r * 1.05); ctx.lineTo(r * 0.1, r * 0.34);
+        ctx.closePath(); break;
+      case "manta": // very wide curved wing, short body
+        ctx.moveTo(r * 0.95, 0); ctx.quadraticCurveTo(r * 0.2, -r * 0.55, -r * 0.35, -r * 1.45);
+        ctx.quadraticCurveTo(-r * 0.85, -r * 0.75, -r * 0.8, 0);
+        ctx.quadraticCurveTo(-r * 0.85, r * 0.75, -r * 0.35, r * 1.45);
+        ctx.quadraticCurveTo(r * 0.2, r * 0.55, r * 0.95, 0);
+        ctx.closePath(); break;
+      case "aegis": // broad shield hull, layered prow
+        ctx.moveTo(r * 1.2, 0); ctx.lineTo(r * 0.55, -r * 0.62);
+        ctx.lineTo(-r * 0.25, -r * 1.0); ctx.lineTo(-r * 0.85, -r * 0.72);
+        ctx.lineTo(-r * 0.62, 0); ctx.lineTo(-r * 0.85, r * 0.72);
+        ctx.lineTo(-r * 0.25, r * 1.0); ctx.lineTo(r * 0.55, r * 0.62);
+        ctx.closePath();
+        ctx.moveTo(r * 0.72, 0); ctx.lineTo(r * 0.15, -r * 0.42);
+        ctx.lineTo(-r * 0.38, 0); ctx.lineTo(r * 0.15, r * 0.42);
+        ctx.closePath(); break;
       default:
         ctx.moveTo(r * 1.25, 0); ctx.lineTo(-r * 0.75, -r * 0.75);
         ctx.lineTo(-r * 0.4, 0); ctx.lineTo(-r * 0.75, r * 0.75);
@@ -102,7 +124,8 @@
     crimson:{wing:"blade",trail:"#ff0055"}, gold:{wing:"crown",trail:"#ffee00"},
     emerald:{wing:"leaf",trail:"#00ff9d"}, starlight:{wing:"star",trail:"#ffdd00"},
     void:{wing:"shard",trail:"#b829ff"}, tempest:{wing:"bolt",trail:"#00f3ff"},
-    nova:{wing:"petal",trail:"#ff80bf"}
+    nova:{wing:"petal",trail:"#ff80bf"}, ronin:{wing:"blade",trail:"#f5c518"},
+    manta:{wing:"leaf",trail:"#22d3ee"}, aegis:{wing:"crown",trail:"#a78bfa"}
   };
   function growthStage(p){ const lvl=p.lvl||1, cons=p.cons||p.consLvl||0;
     return Math.max(0,Math.min(5,Math.floor((lvl-1)/3)+Math.ceil(cons/2))); }
@@ -147,7 +170,8 @@
   const SHIELD_COLORS = {
     vanguard: "#00f3ff", phantom: "#b829ff", crimson: "#ff0055",
     gold: "#ffee00", emerald: "#00ff9d", starlight: "#fff3b0",
-    void: "#7c3aed", tempest: "#38bdf8", nova: "#ff80bf"
+    void: "#7c3aed", tempest: "#38bdf8", nova: "#ff80bf",
+    ronin: "#f5c518", manta: "#22d3ee", aegis: "#a78bfa"
   };
   function shieldColorFor(model) {
     return SHIELD_COLORS[model] || SHIELD_COLORS.vanguard;
@@ -216,15 +240,80 @@
     ctx.stroke();
     ctx.restore();
   }
-  function drawPlaneCore(ctx, model, r, color, lowGlow = false) {
+  // uifix2 core skins: shape + colour from CORE_SKINS (data.js).
+  // Falls back to the classic mini-hull core for unknown ids.
+  function currentCore() {
+    try {
+      const id = (typeof SaveSys !== "undefined" && SaveSys.data?.coreSkin) || "core-pulse";
+      return (typeof coreSkinById === "function") ? coreSkinById(id)
+        : { color: "#00f3ff", shape: "diamond" };
+    } catch (e) { return { color: "#00f3ff", shape: "diamond" }; }
+  }
+  function currentThruster() {
+    try {
+      const id = (typeof SaveSys !== "undefined" && SaveSys.data?.thrusterSkin) || "jet-twin";
+      return (typeof thrusterSkinById === "function") ? thrusterSkinById(id)
+        : { color: "#00f3ff", flame: "twin" };
+    } catch (e) { return { color: "#00f3ff", flame: "twin" }; }
+  }
+  function drawPlaneCore(ctx, model, r, color, lowGlow = false, coreOverride = null) {
+    const core = coreOverride || currentCore();
+    const col = core.color || color;
+    const now = performance.now();
+    const pulse = 1 + Math.sin(now * 0.006) * 0.08;
     ctx.save();
-    ctx.fillStyle = color;
-    ctx.shadowColor = color; ctx.shadowBlur = lowGlow ? 0 : 16;
-    drawShipModel(ctx, model, color, r * 0.32);
-    ctx.fill();
-    ctx.fillStyle = "#fff";
-    drawShipModel(ctx, model, "#fff", r * 0.13);
-    ctx.fill();
+    ctx.fillStyle = col; ctx.strokeStyle = col;
+    ctx.shadowColor = col; ctx.shadowBlur = lowGlow ? 0 : 16;
+    const cr = r * 0.34 * pulse;
+    switch (core.shape) {
+      case "ring":
+        ctx.lineWidth = Math.max(2, r * 0.11);
+        ctx.beginPath(); ctx.arc(0, 0, cr * 0.82, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, cr * 0.3, 0, Math.PI * 2); ctx.fill();
+        break;
+      case "hex":
+        drawPoly(ctx, 6, cr, now * 0.0012); ctx.fill();
+        ctx.fillStyle = "#fff"; drawPoly(ctx, 6, cr * 0.42, now * 0.0012); ctx.fill();
+        break;
+      case "star":
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = (i * Math.PI) / 5 - Math.PI / 2 + now * 0.0009;
+          const rad = i % 2 === 0 ? cr * 1.15 : cr * 0.48;
+          const x = Math.cos(a) * rad, y = Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(0, 0, cr * 0.26, 0, Math.PI * 2); ctx.fill();
+        break;
+      case "eye":
+        ctx.beginPath(); ctx.ellipse(0, 0, cr * 1.15, cr * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0a0618";
+        ctx.beginPath(); ctx.arc(0, 0, cr * 0.42, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(cr * 0.12, -cr * 0.12, cr * 0.13, 0, Math.PI * 2); ctx.fill();
+        break;
+      case "corona":
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4 + now * 0.0016;
+          ctx.lineWidth = Math.max(1.6, r * 0.07); ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * cr * 0.55, Math.sin(a) * cr * 0.55);
+          ctx.lineTo(Math.cos(a) * cr * 1.25, Math.sin(a) * cr * 1.25);
+          ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(0, 0, cr * 0.58, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(0, 0, cr * 0.3, 0, Math.PI * 2); ctx.fill();
+        break;
+      default: // diamond / classic mini-hull
+        drawShipModel(ctx, model, col, cr);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        drawShipModel(ctx, model, "#fff", cr * 0.42);
+        ctx.fill();
+    }
     ctx.restore();
   }
   // Heavier hull: armor layers + spine + canopy + always-on engine
@@ -234,24 +323,56 @@
     const pal = paletteFor(model);
     const now = performance.now();
     // Engine flames (flicker; longer with growth stage).
+    // uifix2 thruster skins: colour + flame shape from
+    // THRUSTER_SKINS. Local player only (remote keeps hull colour
+    // via flameOverride=null path in renderRemotePlayer armour).
+    const jet = drawArmorLayers._jet || currentThruster();
+    const jetPal = paletteFromColor(jet.color || pal.primary);
     ctx.save();
-    for (const side of [-1, 1]) {
-      const flick = Math.sin(now * 0.045 + side * 2.1) * 0.16;
-      const len = r * (1.15 + stage * 0.16 + flick);
-      ctx.globalAlpha = lowGlow ? 0.55 : 0.8;
-      ctx.fillStyle = pal.primary;
+    const flame = (cx, cy, len, wid, col, alpha) => {
+      ctx.globalAlpha = alpha; ctx.fillStyle = col;
       ctx.beginPath();
-      ctx.moveTo(-r * 0.55, side * r * 0.34);
-      ctx.lineTo(-r * 0.55 - len, side * r * 0.1);
-      ctx.lineTo(-r * 0.55, side * r * 0.02);
+      ctx.moveTo(cx, cy - wid);
+      ctx.quadraticCurveTo(cx - len * 0.55, cy - wid * 0.35, cx - len, cy);
+      ctx.quadraticCurveTo(cx - len * 0.55, cy + wid * 0.35, cx, cy + wid);
       ctx.closePath(); ctx.fill();
-      ctx.globalAlpha = 0.95;
-      ctx.fillStyle = pal.light;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.55, side * r * 0.24);
-      ctx.lineTo(-r * 0.55 - len * 0.55, side * r * 0.1);
-      ctx.lineTo(-r * 0.55, side * r * 0.05);
-      ctx.closePath(); ctx.fill();
+    };
+    const flick0 = Math.sin(now * 0.045) * 0.16;
+    if (jet.flame === "needle" || jet.flame === "void") {
+      const len = r * (1.9 + stage * 0.2 + flick0);
+      flame(-r * 0.6, 0, len, r * 0.2, jetPal.primary, lowGlow ? 0.5 : 0.75);
+      flame(-r * 0.6, 0, len * 0.6, r * 0.1, "#ffffff", 0.95);
+      if (jet.flame === "void" && !lowGlow) {
+        ctx.globalAlpha = 0.5; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.6;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.ellipse(-r * (0.95 + i * 0.42), 0, r * 0.1, r * (0.3 - i * 0.06), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    } else if (jet.flame === "wide") {
+      const len = r * (1.05 + stage * 0.14 + flick0);
+      flame(-r * 0.55, 0, len, r * 0.52, jetPal.primary, lowGlow ? 0.5 : 0.78);
+      flame(-r * 0.55, 0, len * 0.58, r * 0.3, jetPal.light, 0.95);
+    } else if (jet.flame === "ring") {
+      for (const side of [-1, 1]) {
+        const len = r * (1.1 + stage * 0.15 + Math.sin(now * 0.045 + side * 2.1) * 0.14);
+        flame(-r * 0.55, side * r * 0.2, len, r * 0.17, jetPal.primary, lowGlow ? 0.5 : 0.8);
+        flame(-r * 0.55, side * r * 0.2, len * 0.55, r * 0.08, "#ffffff", 0.95);
+        if (!lowGlow) {
+          ctx.globalAlpha = 0.55; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(-r * 0.62, side * r * 0.2, r * 0.07, r * 0.2, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    } else { // twin (classic)
+      for (const side of [-1, 1]) {
+        const flick = Math.sin(now * 0.045 + side * 2.1) * 0.16;
+        const len = r * (1.15 + stage * 0.16 + flick);
+        flame(-r * 0.55, side * r * 0.18, len, r * 0.17, jetPal.primary, lowGlow ? 0.55 : 0.8);
+        flame(-r * 0.55, side * r * 0.18, len * 0.55, r * 0.08, jetPal.light, 0.95);
+      }
     }
     ctx.restore();
     // Inner armor plate (scaled hull, deep fill + light edge).
@@ -342,6 +463,7 @@
 
   window.NeonDecor = {
     growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, paletteFor, paletteFromColor, mixColor, withAlpha,
+    currentCore, currentThruster, drawArmorLayers,
     drawShieldOutline, drawPlaneCore, drawShipModel, enemyHullPath, drawCastShadow,
     maxDpr: 2.5,
     bgColor: "#04060c",
@@ -357,10 +479,30 @@
       const stage = growthStage(player);
       drawGrowth(ctx, skin.model || "vanguard", accent, player.r || 16, stage, performance.now(), lowGlow);
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
-      drawShipModel(ctx, skin.model || "vanguard", accent, player.r || 16);
-      ctx.fillStyle = "#060a14"; ctx.fill();
+      const _r = player.r || 16;
+      drawShipModel(ctx, skin.model || "vanguard", accent, _r);
+      // Layered hull shading: deep base -> accent-lit top edge.
+      const _grad = ctx.createLinearGradient(0, -_r, 0, _r);
+      _grad.addColorStop(0, paletteFor(skin.model || "vanguard").deep);
+      _grad.addColorStop(0.45, "#0a1224");
+      _grad.addColorStop(1, "#04060e");
+      ctx.fillStyle = _grad; ctx.fill();
+      // AI hull pattern (flux.2-klein-4b, embedded in lobby.js)
+      // clipped to the silhouette; silently absent until loaded.
+      const _pat = (typeof window !== "undefined" && window.NeonLobbyAssets)
+        ? window.NeonLobbyAssets.hullPattern(ctx) : null;
+      if (_pat) {
+        ctx.save();
+        drawShipModel(ctx, skin.model || "vanguard", accent, _r);
+        ctx.clip();
+        ctx.globalAlpha = skin.pattern ? 0.5 : 0.22;
+        ctx.fillStyle = _pat;
+        ctx.fillRect(-_r * 1.6, -_r * 1.6, _r * 3.2, _r * 3.2);
+        ctx.restore();
+      }
+      drawShipModel(ctx, skin.model || "vanguard", accent, _r);
       drawGlowStroke(ctx, accent, 3, 9, lowGlow);
-      drawArmorLayers(ctx, skin.model || "vanguard", accent, player.r || 16, stage, lowGlow);
+      drawArmorLayers(ctx, skin.model || "vanguard", accent, _r, stage, lowGlow);
       const shieldCol = shieldColorFor(skin.model || skin.id || "vanguard");
       drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, shieldCol, lowGlow);
       if (player.shield > 0) {
@@ -406,8 +548,13 @@
       drawShipModel(ctx, p.skin || "vanguard", planeCol, 16);
       ctx.fillStyle = "#060a14"; ctx.fill();
       drawGlowStroke(ctx, planeCol, 3, 9, lowGlow);
+      // Remote cosmetics are not synced: hull-colour twin jet +
+      // classic core, never the local player's skins.
+      drawArmorLayers._jet = { color: planeCol, flame: "twin" };
       drawArmorLayers(ctx, p.skin || "vanguard", planeCol, 16, stage, lowGlow);
-      drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol, lowGlow);
+      drawArmorLayers._jet = null;
+      drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol, lowGlow,
+        { color: shieldCol, shape: "diamond" });
       if (p.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
         drawShieldOutline(ctx, p.skin || "vanguard",

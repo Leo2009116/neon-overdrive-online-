@@ -64,6 +64,7 @@ function updateMenuText() {
   }
   const bestEl = document.getElementById("best-wave-txt");
   if (bestEl) bestEl.textContent = SaveSys.data.bestWave || 1;
+  if (window.NeonLobby && NeonLobby._built) NeonLobby.refresh();
 }
 
 function handleSubModalClose(modalId) {
