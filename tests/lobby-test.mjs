@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix15c") && sw.includes("20261215-uifix15c"),
+  assert.ok(html.includes("20261215-uifix15d") && sw.includes("20261215-uifix15d"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -864,6 +864,23 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(read("ui-teleport.js").includes("poison safe circle"), "warp map circle");
     assert.ok(read("engine.js").includes("AFK") &&
       read("engine.js").includes('activeEvent?.type === "poison"'), "AFK steers in");
+  }
+
+
+  // uifix15d chest retired from rotation, wire code safe
+  {
+    const cctx3 = vm.createContext({ console, window: {},
+      document: { addEventListener() {} } });
+    vm.runInContext(read("data.js") +
+      ";globalThis.__c = { EVENT_DEFS, EVENT_BY_CODE };", cctx3);
+    const C = cctx3.__c;
+    const pool = C.EVENT_DEFS.filter(d => !d.retired).map(d => d.id);
+    assert.deepEqual([...pool].sort(),
+      ["blackhole", "coin2x", "elite", "meteor", "poison"],
+      "rotation without chest");
+    assert.equal(C.EVENT_BY_CODE[3].id, "chest", "code3 decodes for old clients");
+    assert.ok(read("engine.js").includes("!d.retired"), "SP pool excludes retired");
+    assert.ok(read("server/sim.js").includes("!d.retired"), "MP pool excludes retired");
   }
 
 console.log("lobby-test: all assertions passed");
