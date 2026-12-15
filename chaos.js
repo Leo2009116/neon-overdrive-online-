@@ -53,39 +53,47 @@ function chaosCashoutBonus(heat) {
 }
 
 // ----- ARMORY system enhancements (uifix2, moved uifix3) -----
-// SPLICE/HEAT/GHOST levels 0-10, bought with coins in
+// MOD/HEAT/GHOST levels (mod 0-20, heat/ghost 0-10), bought with coins in
 // ARMORY (not on the lobby front), persisted in
 // SaveSys.data.chaosEnh. Effects modest + capped; SP only.
-const CHAOS_ENH_MAX = 10;
+const CHAOS_ENH_MAX = 10; // heat/ghost cap; mod cap raised uifix10
 const CHAOS_ENH_DEFS = [
-  { id: "splice", icon: "dna", zh: "基因編輯", en: "Splice" },
-  { id: "heat",   icon: "flame", zh: "狂熱引擎", en: "Heat" },
-  { id: "ghost",  icon: "ghost", zh: "幽靈艦隊", en: "Ghost" }
+  { id: "splice", icon: "wrench", zh: "改裝系統", en: "Mod System", max: 20 },
+  { id: "heat",   icon: "flame", zh: "狂熱引擎", en: "Heat", max: 10 },
+  { id: "ghost",  icon: "ghost", zh: "幽靈艦隊", en: "Ghost", max: 10 }
 ];
-function chaosEnhClamp(v) {
+function chaosEnhMax(id) {
+  const d = CHAOS_ENH_DEFS.find(x => x.id === id);
+  return d ? d.max : CHAOS_ENH_MAX;
+}
+function chaosEnhClamp(v, id) {
   const n = Math.floor(Number(v));
-  return Number.isFinite(n) ? Math.max(0, Math.min(CHAOS_ENH_MAX, n)) : 0;
+  return Number.isFinite(n) ? Math.max(0, Math.min(chaosEnhMax(id), n)) : 0;
 }
 function chaosEnhLevels(raw) {
   const r = (raw && typeof raw === "object") ? raw : {};
-  return { splice: chaosEnhClamp(r.splice),
-           heat: chaosEnhClamp(r.heat), ghost: chaosEnhClamp(r.ghost) };
+  return { splice: chaosEnhClamp(r.splice, "splice"),
+           heat: chaosEnhClamp(r.heat, "heat"), ghost: chaosEnhClamp(r.ghost, "ghost") };
 }
-// Cost to go from lvl -> lvl+1 (0 at max). Total/slot ~220k.
+// Cost lvl -> lvl+1 (0 at max). Lv0-10 as before (~220k total);
+// mod Lv11-20 gentler 1.35x steps from the Lv10 price (~8M more).
 function chaosEnhCost(id, lvl) {
-  const l = chaosEnhClamp(lvl);
-  if (l >= CHAOS_ENH_MAX) return 0;
-  return Math.round(1000 * Math.pow(1.65, l) / 10) * 10;
+  const l = chaosEnhClamp(lvl, id);
+  if (l >= chaosEnhMax(id)) return 0;
+  if (l < 10) return Math.round(1000 * Math.pow(1.65, l) / 10) * 10;
+  return Math.round(1000 * Math.pow(1.65, 10) *
+    Math.pow(1.35, l - 10) / 10) * 10;
 }
 function chaosEnhEffects(raw) {
   const L = chaosEnhLevels(raw);
   return {
     levels: L,
-    // uifix3: genes are pre-picked on the start screen and apply
+    // Mods are pre-picked on the start screen and apply
     // automatically in battle (no heat cost / cooldown / UI), so
-    // splice enhancement is pure gene potency: +3%/lvl, +30% cap
-    // (compensates the removed cost/CD reductions).
-    spliceDmgMult: 1 + 0.03 * L.splice,
+    // mod enhancement is pure potency: +3%/lvl to Lv10, then
+    // +2%/lvl to Lv20 (diminishing), cap x1.50.
+    spliceDmgMult: 1 + 0.03 * Math.min(10, L.splice) +
+      0.02 * Math.max(0, L.splice - 10),
     heatGainMult: 1 + 0.04 * L.heat,                     // +40% cap
     cashoutMult: 1 + 0.05 * L.heat,                      // +50% cap
     ghostHpMult: 1 + 0.08 * L.ghost,                     // +80% cap
@@ -95,10 +103,10 @@ function chaosEnhEffects(raw) {
 }
 function chaosEnhDescribe(id, lvl, en) {
   const cur = chaosEnhEffects({ [id]: lvl });
-  const nxt = chaosEnhEffects({ [id]: Math.min(CHAOS_ENH_MAX, chaosEnhClamp(lvl) + 1) });
+  const nxt = chaosEnhEffects({ [id]: Math.min(chaosEnhMax(id), chaosEnhClamp(lvl, id) + 1) });
   const f = {
-    splice: e => en ? `Pre-picked genes · gene DMG x${e.spliceDmgMult.toFixed(2)} · auto in battle`
-                    : `開始界面預選基因 · 基因傷害 x${e.spliceDmgMult.toFixed(2)} · 戰鬥自動生效`,
+    splice: e => en ? `Pre-pick up to 5 mods · mod DMG x${e.spliceDmgMult.toFixed(2)} · auto in battle`
+                    : `開始界面預選最多 5 個改裝 · 改裝傷害 x${e.spliceDmgMult.toFixed(2)} · 戰鬥自動生效`,
     heat:   e => en ? `Heat gain x${e.heatGainMult.toFixed(2)} · cash-out x${e.cashoutMult.toFixed(2)}`
                     : `狂熱增益 x${e.heatGainMult.toFixed(2)} · Cash Out x${e.cashoutMult.toFixed(2)}`,
     ghost:  e => en ? `Ghost HP x${e.ghostHpMult.toFixed(2)} · fire ${e.ghostFireTicks}t · +${e.ghostFragBonus} frags`
@@ -1193,7 +1201,7 @@ if (typeof window !== "undefined") {
 // ============================================================
 // chaos2 pack (20261215-chaos2, trimmed uifix4): Alarm
 // Barrage, Soul Swap (SP mirror/elite variant; MP swap lives
-// in multiplayer.js + server/sim.js), Bullet Gene Splice,
+// in multiplayer.js + server/sim.js), Bullet Mod System,
 // Neon Graffiti, Ghost Fleet, Viral Infection.
 // ============================================================
 
@@ -1212,25 +1220,22 @@ function chaosOwnedGenes(counts) {
   const c = counts || {};
   return CHAOS_GENES.filter(g => !g.needs || (c[g.needs] || 0) > 0).map(g => g.id);
 }
-// uifix3: splice genes are pre-selected on the start screen
-// (ARMORY splice card) and persist in SaveSys.data.spliceGenes.
-// Always exactly 2 distinct valid gene ids; junk -> default pair
-// (split+pierce: both need no run upgrade).
+// Mods are pre-selected on the start screen (ARMORY mod card)
+// and persist in SaveSys.data.spliceGenes (internal field name
+// kept for save compat). Up to 5 distinct valid mod ids; a
+// 1-2 pick save keeps working; junk/empty -> default pair.
 const CHAOS_SPLICE_DEFAULT = ["split", "pierce"];
+const CHAOS_MOD_PICK_MAX = 5;
 function chaosValidSplicePair(raw) {
   const valid = CHAOS_GENES.map(g => g.id);
   const picked = [];
   if (Array.isArray(raw)) {
     for (const id of raw) {
       if (valid.includes(id) && !picked.includes(id)) picked.push(id);
-      if (picked.length >= 2) break;
+      if (picked.length >= CHAOS_MOD_PICK_MAX) break;
     }
   }
-  for (const id of CHAOS_SPLICE_DEFAULT) {
-    if (picked.length >= 2) break;
-    if (!picked.includes(id)) picked.push(id);
-  }
-  return picked.slice(0, 2);
+  return picked.length ? picked : [...CHAOS_SPLICE_DEFAULT];
 }
 const CHAOS_GENE_COMBOS = {
   "homing+split": { zh: "追蹤分裂彈", en: "Homing Splitter", homing: 0.13, splitAt: 24 },
@@ -1244,22 +1249,62 @@ const CHAOS_GENE_COMBOS = {
   "drone+homing": { zh: "蜂群導引彈", en: "Swarm Guide", homing: 0.16, splitAt: 30 },
   "orbital+split": { zh: "環繞分裂彈", en: "Orbital Splitter", splitAt: 16, ricochet: 1 }
 };
-function chaosGeneSplice(a, b) {
-  if (!a || !b || a === b) return null;
+// Generic mod flag, hard-capped so 5-mod blends cannot run away:
+// homing <=0.18, pierce <=+4, ricochet <=+3, splitAt >=16,
+// zap/leech once, combo dmg <=x1.30 (see chaosGeneSplice).
+function chaosApplyModFlag(out, g) {
+  if (g === "homing" || g === "drone")
+    out.homing = Math.min(0.18, Math.max(out.homing || 0, 0.1));
+  if (g === "split" || g === "orbital")
+    out.splitAt = Math.max(16, Math.min(out.splitAt || 22, 22));
+  if (g === "pierce") out.pierce = Math.min(4, (out.pierce || 0) + 1);
+  if (g === "bounce") out.ricochet = Math.min(3, (out.ricochet || 0) + 1);
+  if (g === "chain") out.zap = 1;
+  if (g === "leech") out.leech = 1;
+  return out;
+}
+function chaosModPair(a, b) {
   const key = [a, b].sort().join("+");
   const combo = CHAOS_GENE_COMBOS[key];
   if (combo) return { id: key, ...combo };
-  // Generic third-gen: blend flags of both parents.
-  const flags = { homing: 0.1, split: 0, pierce: 1, bounce: 1, chain: 0, leech: 0, orbital: 0, drone: 0 };
-  const out = { id: key, zh: "基因混合彈", en: "Gene Hybrid", dmg: 1.15 };
-  for (const g of [a, b]) {
-    if (g === "homing" || g === "drone") out.homing = Math.max(out.homing || 0, flags.homing);
-    if (g === "split" || g === "orbital") out.splitAt = 22;
-    if (g === "pierce") out.pierce = (out.pierce || 0) + 1;
-    if (g === "bounce") out.ricochet = (out.ricochet || 0) + 1;
-    if (g === "chain") out.zap = 1;
-    if (g === "leech") out.leech = 1;
+  const out = { id: key, zh: "改裝混合彈", en: "Mod Hybrid", dmg: 1.15 };
+  for (const g of [a, b]) chaosApplyModFlag(out, g);
+  return out;
+}
+// Blend 1-5 mods. Strongest pair combo applies once (named
+// combo preferred, then highest dmg); every extra mod adds
+// only its capped generic flag + dmg x1.03, combo dmg hard
+// capped at x1.30. Worst case (5 mods, Lv20): mod dmg
+// x1.30 * x1.50 = x1.95 on main bullets, flags capped above.
+function chaosGeneSplice(...args) {
+  const valid = CHAOS_GENES.map(g => g.id);
+  const ids = args.flat().filter((id, i, arr) =>
+    valid.includes(id) && arr.indexOf(id) === i).slice(0, 5);
+  if (!ids.length) return null;
+  if (ids.length === 1) {
+    const out = { id: ids[0], zh: "改裝彈", en: "Mod Round", dmg: 1.05 };
+    return chaosApplyModFlag(out, ids[0]);
   }
+  if (ids.length === 2) return chaosModPair(ids[0], ids[1]);
+  let best = null, bestPair = null;
+  for (let i = 0; i < ids.length; i++)
+    for (let j = i + 1; j < ids.length; j++) {
+      const cand = chaosModPair(ids[i], ids[j]);
+      const score = (CHAOS_GENE_COMBOS[cand.id] ? 10 : 0) + (cand.dmg || 1);
+      if (!best || score > best.score) {
+        best = { ...cand, score }; bestPair = [ids[i], ids[j]];
+      }
+    }
+  const out = { ...best };
+  delete out.score;
+  for (const id of ids)
+    if (!bestPair.includes(id)) chaosApplyModFlag(out, id);
+  out.id = [...ids].sort().join("+");
+  out.dmg = Math.min(1.30, (out.dmg || 1) *
+    Math.pow(1.03, ids.length - 2));
+  if (CHAOS_GENE_COMBOS[best.id]) {
+    out.zh = best.zh + "＋改裝"; out.en = best.en + " Mod";
+  } else { out.zh = "改裝混合彈"; out.en = "Mod Hybrid"; }
   return out;
 }
 function chaosAlarmScale(phase, beatInBurst) {
@@ -1409,18 +1454,18 @@ Object.assign(NeonChaos, {
     this.graffitiBuffTick = onTrail ? 30 : Math.max(0, this.graffitiBuffTick - 1);
   },
 
-  // ----- 3. Bullet Gene Splice (pre-picked, uifix3) -----
+  // ----- 3. Bullet Mod System (pre-picked, uifix3) -----
   // Genes are chosen on the start screen (ARMORY splice card)
   // and stored in SaveSys.data.spliceGenes. In battle there is
   // NO splice button, NO G-key popup, NO status chip and NO
   // selection interruption: the combo is simply active from
   // run start. Balance: combo effects are the same capped
-  // third-gen blends as before; enhancement adds gene DMG
+  // capped blends; enhancement adds mod DMG
   // potency only (see chaosEnhEffects).
   activateSpliceFromSave() {
-    const pair = chaosValidSplicePair(
+    const picks = chaosValidSplicePair(
       typeof SaveSys !== "undefined" ? SaveSys.data?.spliceGenes : null);
-    this.splice = chaosGeneSplice(pair[0], pair[1]);
+    this.splice = chaosGeneSplice(picks);
     return this.splice;
   },
   spliceStep() {
@@ -1657,7 +1702,7 @@ Object.assign(NeonChaos, {
     _onRunStart();
     this.alarm = null; this.nextAlarmTick = 1800;
     this.graffiti = []; this.graffitiCharge = 0; this.graffitiBuffTick = 0;
-    // Pre-picked splice genes apply silently from run start.
+    // Pre-picked mods apply silently from run start.
     this.activateSpliceFromSave();
     this.ghostFleet = []; this.fragments = 0; this._ghostWaveSeen = 0;
     this.infection = null; this.nextVirusTick = 2100;
