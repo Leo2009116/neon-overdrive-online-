@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix31");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix32");
 // ============================================================
 // NEON OVERDRIVE ONLINE // afk.js
 // 成就 + AFK 系統，由 systems.js 拆出
