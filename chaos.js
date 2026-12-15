@@ -69,6 +69,39 @@ function chaosBoostStackMods(stacks) {
     heatGainMult: 1 + 0.04 * n
   };
 }
+// uifix25: compact heat HUD text. The old single nowrap line
+// overflowed narrow phones (user screenshot wave 42: text cut
+// both edges, under NOVA/PARRY). Two short lines + compact
+// multipliers keep every field visible at 360px.
+function chaosFmtMult(v) {
+  const n = Math.max(0, Number(v) || 0);
+  if (n >= 10000) {
+    const k = n / 1000;
+    return (k >= 99.95 ? String(Math.round(k)) : k.toFixed(1)) + "k";
+  }
+  if (n >= 100) return String(Math.round(n));
+  if (n >= 10) return n.toFixed(1);
+  return n.toFixed(2);
+}
+function chaosHeatHudLines(o) {
+  const en = !!o.en;
+  const coin = o.coin < 100 ? Number(o.coin || 0).toFixed(1)
+    : chaosFmtMult(o.coin);
+  const line1 = (en ? "" : "狂熱") + "T" + o.tier + "·" +
+    Math.floor(o.heat) + " DMG×" + chaosFmtMult(o.dmg) +
+    " ₵×" + coin + (o.beat || "○");
+  const bits = [];
+  if (o.picks > 0) {
+    let dots = "";
+    for (let i = 0; i < o.picks; i++) dots += i < o.active ? "●" : "○";
+    bits.push((en ? "" : "改裝") + dots);
+  }
+  if (o.stacks > 0) bits.push((en ? "STK" : "疊加") + "x" +
+    (o.stacks >= 10000 ? chaosFmtMult(o.stacks) : o.stacks));
+  if (o.boostSec > 0)
+    bits.push((en ? "BST" : "加速") + o.boostSec.toFixed(1) + "s");
+  return bits.length ? [line1, bits.join("·")] : [line1];
+}
 function chaosBoostSpec(heat, enh) {
   const tier = chaosHeatTier(heat);
   if (tier < 1) return null;
@@ -1126,18 +1159,22 @@ const NeonChaos = {
     if (!inSp) return;
     const m = this.mods();
     const beat = chaosBeatPhase(now, this.beatStart) < 0.18 ? "●" : "○";
-    const boostBit = this.boostTick > 0
-      ? ` · ${this.isEn() ? "BOOST" : "加速"} ${(this.boostTick / 60).toFixed(1)}s` : "";
-    const stackBit = this.boostStacks > 0
-      ? ` · ${this.isEn() ? "STACK" : "疊加"} x${this.boostStacks}` : "";
-    const modBit = (this.splicePicks && this.splicePicks.length)
-      ? ` · ${this.isEn() ? "MODS" : "改裝"} ` +
-        this.splicePicks.map((_, i) =>
-          i < (this.spliceActive || []).length ? "●" : "○").join("")
-      : "";
-    heatEl.textContent = (typeof innerWidth !== "undefined" && innerWidth < 600)
-      ? `狂熱 T${m.tier}·${Math.floor(this.heat)} DMG×${this.dmgMult().toFixed(2)} ₵×${this.coinMult().toFixed(1)}${modBit}${stackBit}${boostBit} ${beat}`
-      : `狂熱 HEAT T${m.tier} ${Math.floor(this.heat)} · DMG x${this.dmgMult().toFixed(2)} · ₵x${this.coinMult().toFixed(1)}${modBit}${stackBit}${boostBit} ${beat}`;
+    // uifix25: two short lines, never one overflowing nowrap line.
+    const lines = chaosHeatHudLines({
+      en: this.isEn(), tier: m.tier, heat: this.heat,
+      dmg: this.dmgMult(), coin: this.coinMult(), beat,
+      picks: (this.splicePicks || []).length,
+      active: (this.spliceActive || []).length,
+      stacks: this.boostStacks || 0,
+      boostSec: this.boostTick > 0 ? this.boostTick / 60 : 0
+    });
+    heatEl.textContent = "";
+    lines.forEach((ln, i) => {
+      const s = document.createElement("span");
+      s.className = i ? "heat-l2" : "heat-l1";
+      s.textContent = ln;
+      heatEl.appendChild(s);
+    });
     const st = document.getElementById("chaos-status");
     if (st) {
       // Replace, never append: appending every tick duplicated the

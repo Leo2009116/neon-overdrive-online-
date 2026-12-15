@@ -936,7 +936,13 @@
     font-family:var(--font-mono);pointer-events:none}
   #chaos-heat{background:rgba(4,6,12,.78);border:1px solid rgba(255,138,0,.7);
     border-radius:999px;padding:7px 12px;color:#ffb300;font-size:12px;
-    font-weight:800;white-space:nowrap}
+    font-weight:800;white-space:normal;max-width:100%;min-width:0;
+    box-sizing:border-box;line-height:1.4}
+  /* uifix25: heat HUD is two designed short lines (chaos.js),
+     each capped so it can never run under the skill buttons */
+  #chaos-heat .heat-l1,#chaos-heat .heat-l2{display:block;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #chaos-heat .heat-l2{font-size:.92em;color:#ffd166}
   #chaos-boost-btn{pointer-events:auto;min-height:48px;padding:10px 16px;
     background:linear-gradient(180deg,#ffe94d,#ffb300);border:0;border-radius:14px;
     color:#231a00;font-weight:900;font-size:14px;letter-spacing:.04em;cursor:pointer;
@@ -944,7 +950,8 @@
   #chaos-boost-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #9a6a00}
   #chaos-status{background:rgba(4,6,12,.72);border:1px solid rgba(0,243,255,.45);
     border-radius:999px;padding:6px 11px;color:#aef4ff;font-size:12px;font-weight:800;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+    white-space:normal;overflow-wrap:anywhere;line-height:1.4;
+    max-width:100%;min-width:0;box-sizing:border-box}
   /* build/loadout: slots row + chunky mode buttons */
   #chaos-menu-row button{min-height:56px;border-radius:14px!important;
     font-size:.92rem!important;font-weight:900;clip-path:none!important}
@@ -984,8 +991,10 @@
     .hud-group{padding:6px 8px;max-width:47vw}
     .hud-group:last-child{max-width:52vw}
     .vital-track,.xp-track{width:min(128px,36vw)}
-    .vital-nums{gap:6px;flex-wrap:nowrap;white-space:nowrap}
-    .vital-nums .stat-pill{font-size:.74rem}
+    /* uifix25: HP/SHD pills wrap instead of overflowing the
+       group edge when numbers get big (HP 5095/5095 SHD 360/…) */
+    .vital-nums{gap:2px 6px;flex-wrap:wrap;white-space:normal;min-width:0}
+    .vital-nums .stat-pill{font-size:.7rem;white-space:nowrap}
     .fps-pill,#hud-settings-btn,#hud-fullscreen-btn,#fire-hint{display:none!important}
     .hud-top-right{gap:4px;flex-wrap:nowrap}
     .hud-top-right .icon-btn{min-height:44px;min-width:44px;padding:4px 7px;font-size:.64rem;border-radius:12px}
@@ -1003,8 +1012,9 @@
     body:has(#boss-hud:not(.hidden)) #neon-toast-stack{top:calc(196px + var(--safe-t))}
     /* heat/cashout/status bottom-left, clear of skill arc */
     #chaos-hud{left:calc(8px + var(--safe-l));bottom:calc(10px + var(--safe-b));
-      max-width:calc(100vw - 152px);gap:6px}
-    #chaos-heat{font-size:11px;padding:6px 9px}
+      width:calc(100vw - 152px);max-width:calc(100vw - 152px);gap:6px}
+    #chaos-heat{font-size:11px;padding:6px 9px;flex:1 1 100%}
+    #chaos-status{flex:1 1 100%}
     #chaos-boost-btn{min-height:48px;padding:9px 13px;font-size:13px}
     #chaos-status{font-size:11px;padding:5px 9px}
     #active-skills-hud{right:calc(10px + var(--safe-r));bottom:calc(12px + var(--safe-b));gap:8px}
@@ -1987,7 +1997,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix24"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261216-uifix25"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const root = new URL("../", import.meta.url);
 const src = readFileSync(new URL("chaos.js", root), "utf8");
 const ctx = vm.createContext({ console, performance, setTimeout, Buffer, player: null, state: 'PLAY' });
-vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosBoostSpec, chaosBoostStackMods, CHAOS_HEAT_GAIN_BASE, chaosModSlots, chaosActiveMods, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosInfectionNext, NeonChaos };", ctx);
+vm.runInContext(src + "\n;globalThis.__chaos = { chaosMulberry32, chaosDailySeed, chaosHeatTier, chaosHeatMods, chaosBoostSpec, chaosBoostStackMods, CHAOS_HEAT_GAIN_BASE, chaosFmtMult, chaosHeatHudLines, chaosModSlots, chaosActiveMods, chaosFusionsForCounts, chaosBeatJudge, chaosBountyLeader, chaosEncodeBuild, chaosDecodeBuild, chaosBossPhase, chaosMirrorScale, chaosOwnedGenes, chaosGeneSplice, chaosAlarmScale, chaosGraffitiCharge, chaosInfectionNext, NeonChaos };", ctx);
 const C = ctx.__chaos;
 
 // Seeded RNG deterministic + daily seed stable
@@ -144,6 +144,39 @@ assert.equal(C.chaosInfectionNext(3), "explode", "infection hop cap");
   assert.equal(new Set(N.statusBits()).size, N.statusBits().length, "no duplicate bits");
   assert.ok(!src.includes("st.textContent = (st.textContent"), "no status append pattern");
   assert.ok(src.includes("Math.min(0.16"), "graffiti alpha capped faint");
+}
+
+// uifix25: heat HUD two short lines fit 360px (container inner
+// 360-152-20=188px; 11px mono ascii=6.6px, CJK/dot=11px, l2 x0.92)
+{
+  const w = (s, scale = 1) => [...s].reduce((a, ch) =>
+    a + (/[^\x00-\xff]/.test(ch) ? 11 : 6.6) * scale, 0);
+  const worst = [
+    { en: false, tier: 4, heat: 100, dmg: 10.36, coin: 3, beat: "●",
+      picks: 5, active: 5, stacks: 999, boostSec: 5.5 },
+    { en: true, tier: 4, heat: 100, dmg: 10.36, coin: 3, beat: "●",
+      picks: 5, active: 5, stacks: 999, boostSec: 5.5 },
+    { en: false, tier: 4, heat: 100, dmg: 12345, coin: 3, beat: "○",
+      picks: 5, active: 2, stacks: 100000, boostSec: 5.5 },
+    { en: false, tier: 0, heat: 0, dmg: 1, coin: 1, beat: "○",
+      picks: 0, active: 0, stacks: 0, boostSec: 0 }
+  ];
+  for (const o of worst) {
+    const lines = C.chaosHeatHudLines(o);
+    assert.ok(lines.length >= 1 && lines.length <= 2, "max two lines");
+    assert.ok(w(lines[0]) <= 188, `line1 fits 360px: ${lines[0]} ${w(lines[0])}`);
+    if (lines[1])
+      assert.ok(w(lines[1], 0.92) <= 188, `line2 fits 360px: ${lines[1]}`);
+  }
+  const zh = C.chaosHeatHudLines(worst[0]);
+  assert.ok(zh[0].includes("狂熱T4·100") && zh[0].includes("DMG×10.4"),
+    "tier/heat/dmg kept");
+  assert.ok(zh[1].includes("改裝●●●●●") && zh[1].includes("疊加x999"),
+    "mod dots + stacks kept");
+  assert.equal(C.chaosFmtMult(12345), "12.3k");
+  assert.equal(C.chaosFmtMult(999), "999");
+  assert.ok(!src.includes("heatEl.textContent = (typeof innerWidth"),
+    "old single-line heat text gone");
 }
 
 console.log("chaos-test: all assertions passed");
