@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix16") && sw.includes("20261215-uifix16"),
+  assert.ok(html.includes("20261215-uifix17") && sw.includes("20261215-uifix17"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -907,6 +907,28 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       ";globalThis.__t2 = { uiGlassScale };", sctx2);
     assert.equal(sctx2.__t2.uiGlassScale(0), 0, "0 = fully transparent");
     assert.ok(sctx2.__t2.uiGlassScale(100) > 2, "100 = opaque");
+  }
+
+
+
+  // uifix17 boot-only update check
+  {
+    const html = read("index.html");
+    assert.ok(html.includes("NeonBootUpdate"), "boot update wired");
+    assert.ok(!html.includes("hotPoll") && !html.includes("setInterval(hot"),
+      "no periodic poll");
+    assert.ok(html.includes("neon_boot_update_"), "loop guard");
+    assert.ok(html.includes("1500"), "1.5s timeout");
+    const bctx = vm.createContext({ console });
+    vm.runInContext(
+      html.match(/function bootParseVersion[\s\S]*?\n  }\n/)[0] +
+      html.match(/function bootUpdateDecision[\s\S]*?\n  }\n/)[0] +
+      ";globalThis.__b2 = { bootParseVersion, bootUpdateDecision };", bctx);
+    assert.equal(bctx.__b2.bootParseVersion('var VERSION = "x1";'), "x1");
+    assert.equal(bctx.__b2.bootUpdateDecision("a", "b", false), "reload");
+    assert.equal(bctx.__b2.bootUpdateDecision("a", "a", false), "proceed");
+    assert.equal(bctx.__b2.bootUpdateDecision("a", "b", true), "proceed", "loop guard");
+    assert.equal(bctx.__b2.bootUpdateDecision("a", null, false), "proceed", "offline");
   }
 
 console.log("lobby-test: all assertions passed");

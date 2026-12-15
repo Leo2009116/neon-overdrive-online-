@@ -191,3 +191,4 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 - 刪除鏡像Boss同幽靈艦隊獨立模式卡（幽靈艦隊事件突襲 + 狂熱召喚保留）；大廳模式得返經典波次 / 90秒每日 / 聯機三張。
 - Co-op Boss 搬入聯機：房主喺聯機大廳揀模式（經典 / 純PVP / Co-op Boss），全員打一隻 server authoritative Boss，HP 跟人數 scaling（6000 + 每多一人 +4000），小怪定期增援（上限 9），打死全員共享勝利（雙方 +10 分）即完場。PeerJS 房主路徑同樣支援。
 - 界面透明度預設改為 0（完全透明，文字/圖示/邊框照顯示，背景圖原圖）；現有玩家一次性遷移去 0，之後滑桿 0–100 自己調會保留（0 = 全透明，100 = 實心）。
+- 開 app 更新檢查 (20261215-uifix17)：只喺開 app/載入頁面嗰陣檢查新版本，有新版就 reload 一次入最新版（防 loop，1.5 秒 timeout，離線/慢網唔會阻開機）；唔會定期檢查，唔會喺大廳/戰鬥中途自動 reload。
