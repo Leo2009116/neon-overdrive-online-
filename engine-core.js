@@ -332,6 +332,14 @@ function renderBulletShape(c, b, opts = {}) {
   buildPath();
   c.fillStyle = pal.primary;
   c.fill();
+  if (!lowGlow && tier === 0 && density <= 90) {
+    // Dark keyline keeps rounds readable over bright VFX.
+    c.globalAlpha = 0.55;
+    c.strokeStyle = pal.deep;
+    c.lineWidth = 2.6;
+    c.stroke();
+    c.globalAlpha = 1;
+  }
   if (!lowGlow && opts.glow !== false && density <= 140) {
     // One clean edge stroke; the old double halo turned dense
     // spiral/multishot patterns into mush and cost fill-rate.

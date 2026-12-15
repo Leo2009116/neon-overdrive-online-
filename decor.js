@@ -240,39 +240,42 @@
     ctx.stroke();
     ctx.restore();
   }
-  // uifix2 core skins: shape + colour from CORE_SKINS (data.js).
-  // Falls back to the classic mini-hull core for unknown ids.
-  function currentCore() {
-    try {
-      const id = (typeof SaveSys !== "undefined" && SaveSys.data?.coreSkin) || "core-pulse";
-      return (typeof coreSkinById === "function") ? coreSkinById(id)
-        : { color: "#00f3ff", shape: "diamond" };
-    } catch (e) { return { color: "#00f3ff", shape: "diamond" }; }
-  }
-  function currentThruster() {
-    try {
-      const id = (typeof SaveSys !== "undefined" && SaveSys.data?.thrusterSkin) || "jet-twin";
-      return (typeof thrusterSkinById === "function") ? thrusterSkinById(id)
-        : { color: "#00f3ff", flame: "twin" };
-    } catch (e) { return { color: "#00f3ff", flame: "twin" }; }
-  }
-  function drawPlaneCore(ctx, model, r, color, lowGlow = false, coreOverride = null) {
-    const core = coreOverride || currentCore();
-    const col = core.color || color;
+  // uifix5: core/engine follow the PLANE (colour + shape family
+  // from the hull) and grow with that plane's upgrade levels.
+  // No separately chosen pattern or colour anywhere.
+  const CORE_SHAPE_BY_MODEL = {
+    vanguard: "diamond", phantom: "eye", crimson: "corona",
+    gold: "ring", emerald: "hex", starlight: "star",
+    void: "eye", tempest: "corona", nova: "star",
+    ronin: "diamond", manta: "hex", aegis: "ring"
+  };
+  function drawPlaneCore(ctx, model, r, color, lowGlow = false, coreLvl = 0) {
+    const lvl = Math.max(0, Math.min(10, Math.floor(Number(coreLvl) || 0)));
+    const pal = paletteFor(model);
+    const col = color || pal.primary;
     const now = performance.now();
-    const pulse = 1 + Math.sin(now * 0.006) * 0.08;
+    const pulse = 1 + Math.sin(now * 0.006) * (0.05 + lvl * 0.008);
+    const cr = r * (0.27 + lvl * 0.016) * pulse;
     ctx.save();
     ctx.fillStyle = col; ctx.strokeStyle = col;
-    ctx.shadowColor = col; ctx.shadowBlur = lowGlow ? 0 : 7;
-    const cr = r * 0.34 * pulse;
-    switch (core.shape) {
+    ctx.shadowColor = col; ctx.shadowBlur = lowGlow ? 0 : 6 + lvl;
+    ctx.lineWidth = Math.max(1.6, r * 0.08);
+    // Outer growth rings unlock with level (visual stage).
+    const rings = lvl >= 10 ? 3 : lvl >= 6 ? 2 : lvl >= 3 ? 1 : 0;
+    ctx.globalAlpha = 0.55;
+    for (let i = 0; i < rings; i++) {
+      ctx.beginPath();
+      ctx.arc(0, 0, cr * (1.45 + i * 0.42), now * 0.001 * (i % 2 ? -1 : 1),
+        now * 0.001 * (i % 2 ? -1 : 1) + Math.PI * 1.55);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    switch (CORE_SHAPE_BY_MODEL[model] || "diamond") {
       case "ring":
-        ctx.lineWidth = Math.max(1.6, r * 0.08);
         ctx.beginPath(); ctx.arc(0, 0, cr * 0.9, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, cr * 0.28, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, cr * 0.3, 0, Math.PI * 2); ctx.fill();
         break;
       case "hex":
-        ctx.lineWidth = Math.max(1.6, r * 0.08);
         drawPoly(ctx, 6, cr, now * 0.0012); ctx.stroke();
         drawPoly(ctx, 6, cr * 0.45, now * 0.0012); ctx.stroke();
         break;
@@ -284,113 +287,96 @@
           const x = Math.cos(a) * rad, y = Math.sin(a) * rad;
           if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
-        ctx.closePath(); ctx.lineWidth = Math.max(1.6, r * 0.08); ctx.stroke();
+        ctx.closePath(); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, cr * 0.22, 0, Math.PI * 2); ctx.fill();
         break;
       case "eye":
-        ctx.lineWidth = Math.max(1.6, r * 0.08);
         ctx.beginPath(); ctx.ellipse(0, 0, cr * 1.2, cr * 0.66, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, cr * 0.4, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, cr * 0.14, 0, Math.PI * 2); ctx.fill();
         break;
-      case "corona":
-        for (let i = 0; i < 8; i++) {
-          const a = (i * Math.PI) / 4 + now * 0.0016;
-          ctx.lineWidth = Math.max(1.6, r * 0.07); ctx.lineCap = "round";
+      case "corona": {
+        const rays = 6 + Math.floor(lvl / 2);
+        ctx.lineCap = "round";
+        for (let i = 0; i < rays; i++) {
+          const a = (i * Math.PI * 2) / rays + now * 0.0016;
           ctx.beginPath();
           ctx.moveTo(Math.cos(a) * cr * 0.55, Math.sin(a) * cr * 0.55);
           ctx.lineTo(Math.cos(a) * cr * 1.25, Math.sin(a) * cr * 1.25);
           ctx.stroke();
         }
-        ctx.lineWidth = Math.max(1.6, r * 0.08);
         ctx.beginPath(); ctx.arc(0, 0, cr * 0.58, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, cr * 0.2, 0, Math.PI * 2); ctx.fill();
         break;
-      default: // diamond pulse core (line)
-        ctx.lineWidth = Math.max(1.6, r * 0.08);
+      }
+      default:
         ctx.beginPath();
         ctx.moveTo(cr, 0); ctx.lineTo(0, -cr * 0.72);
         ctx.lineTo(-cr, 0); ctx.lineTo(0, cr * 0.72);
         ctx.closePath(); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, cr * 0.2, 0, Math.PI * 2); ctx.fill();
     }
+    // White-hot centre, brighter as the core grows.
+    ctx.globalAlpha = 0.55 + lvl * 0.045;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(0, 0, Math.max(1.2, cr * 0.16), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   // Heavier hull: armor layers + spine + canopy + always-on engine
   // flames. Silhouette-following only — no ring around the plane.
   // lowGlow (VFX tier>=2 / glow off) skips flames' outer layer.
-  function drawArmorLayers(ctx, model, accent, r, stage, lowGlow) {
+  function drawArmorLayers(ctx, model, accent, r, stage, lowGlow, engineLvl = 0) {
     const pal = paletteFor(model);
     const now = performance.now();
-    // Engine flames (flicker; longer with growth stage).
-    // uifix2 thruster skins: colour + flame shape from
-    // THRUSTER_SKINS. Local player only (remote keeps hull colour
-    // via flameOverride=null path in renderRemotePlayer armour).
-    const jet = drawArmorLayers._jet || currentThruster();
-    const jetPal = paletteFromColor(jet.color || pal.primary);
+    // Engine flames: plane colour only, length/width/nozzle
+    // count grow with THIS plane's engine level (uifix5).
+    const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
+    const jetPal = pal;
     ctx.save();
     const flame = (cx, cy, len, wid, col, alpha) => {
-      // Simple line flame: thin outline + faint wash (uifix4).
+      // Layered flame: faint wash + outline + hot inner core.
       ctx.beginPath();
       ctx.moveTo(cx, cy - wid);
       ctx.quadraticCurveTo(cx - len * 0.55, cy - wid * 0.35, cx - len, cy);
       ctx.quadraticCurveTo(cx - len * 0.55, cy + wid * 0.35, cx, cy + wid);
       ctx.closePath();
-      ctx.globalAlpha = alpha * 0.22; ctx.fillStyle = col; ctx.fill();
+      ctx.globalAlpha = alpha * 0.3; ctx.fillStyle = col; ctx.fill();
       ctx.globalAlpha = Math.min(1, alpha + 0.15);
       ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
+      if (!lowGlow) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - wid * 0.45);
+        ctx.quadraticCurveTo(cx - len * 0.35, cy - wid * 0.18, cx - len * 0.62, cy);
+        ctx.quadraticCurveTo(cx - len * 0.35, cy + wid * 0.18, cx, cy + wid * 0.45);
+        ctx.closePath();
+        ctx.globalAlpha = alpha * 0.5; ctx.fillStyle = "#ffffff"; ctx.fill();
+      }
       ctx.globalAlpha = 1;
     };
-    const flick0 = Math.sin(now * 0.045) * 0.16;
-    if (jet.flame === "needle" || jet.flame === "void") {
-      const len = r * (1.9 + stage * 0.2 + flick0);
-      flame(-r * 0.6, 0, len, r * 0.2, jetPal.primary, lowGlow ? 0.5 : 0.75);
-      flame(-r * 0.6, 0, len * 0.6, r * 0.1, "#ffffff", 0.95);
-      if (jet.flame === "void" && !lowGlow) {
-        ctx.globalAlpha = 0.5; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.6;
-        for (let i = 0; i < 3; i++) {
-          ctx.beginPath();
-          ctx.ellipse(-r * (0.95 + i * 0.42), 0, r * 0.1, r * (0.3 - i * 0.06), 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+    const nozzles = eLvl >= 6 ? [-0.34, 0, 0.34] : [-0.2, 0.2];
+    for (let ni = 0; ni < nozzles.length; ni++) {
+      const side = nozzles[ni];
+      const flick = Math.sin(now * 0.045 + ni * 2.1) * 0.14;
+      const len = r * (0.95 + stage * 0.12 + eLvl * 0.09 + flick);
+      const wid = r * (0.15 + eLvl * 0.012);
+      flame(-r * 0.55, side * r, len, wid, jetPal.primary, lowGlow ? 0.55 : 0.85);
+      flame(-r * 0.55, side * r, len * 0.55, wid * 0.5, jetPal.light, 0.95);
+      // Nozzle ring at the exhaust mouth.
+      ctx.globalAlpha = 0.8; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.58, side * r, r * 0.06, wid * 1.05, 0, 0, Math.PI * 2);
+      ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    if (eLvl >= 10 && !lowGlow) {
+      // Max-engine exhaust rings trailing behind.
+      ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 3; i++) {
+        ctx.globalAlpha = 0.45 - i * 0.12;
+        ctx.beginPath();
+        ctx.ellipse(-r * (1.5 + i * 0.5), 0, r * 0.09, r * (0.42 - i * 0.08), 0, 0, Math.PI * 2);
+        ctx.stroke();
       }
-    } else if (jet.flame === "solar") {
-      const len = r * (1.25 + stage * 0.15 + flick0);
-      flame(-r * 0.55, 0, len, r * 0.4, jetPal.primary, lowGlow ? 0.5 : 0.8);
-      flame(-r * 0.55, 0, len * 0.55, r * 0.2, jetPal.light, 0.9);
-      if (!lowGlow) {
-        ctx.globalAlpha = 0.7; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4;
-        for (const a of [-0.9, -0.45, 0.45, 0.9]) {
-          ctx.beginPath();
-          ctx.moveTo(-r * 0.5, Math.sin(a) * r * 0.42);
-          ctx.lineTo(-r * 0.5 - Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.72);
-          ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-      }
-    } else if (jet.flame === "wide") {
-      const len = r * (1.05 + stage * 0.14 + flick0);
-      flame(-r * 0.55, 0, len, r * 0.52, jetPal.primary, lowGlow ? 0.5 : 0.78);
-      flame(-r * 0.55, 0, len * 0.58, r * 0.3, jetPal.light, 0.95);
-    } else if (jet.flame === "ring") {
-      for (const side of [-1, 1]) {
-        const len = r * (1.1 + stage * 0.15 + Math.sin(now * 0.045 + side * 2.1) * 0.14);
-        flame(-r * 0.55, side * r * 0.2, len, r * 0.17, jetPal.primary, lowGlow ? 0.5 : 0.8);
-        flame(-r * 0.55, side * r * 0.2, len * 0.55, r * 0.08, "#ffffff", 0.95);
-        if (!lowGlow) {
-          ctx.globalAlpha = 0.55; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.ellipse(-r * 0.62, side * r * 0.2, r * 0.07, r * 0.2, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
-    } else { // twin (classic)
-      for (const side of [-1, 1]) {
-        const flick = Math.sin(now * 0.045 + side * 2.1) * 0.16;
-        const len = r * (1.15 + stage * 0.16 + flick);
-        flame(-r * 0.55, side * r * 0.18, len, r * 0.17, jetPal.primary, lowGlow ? 0.55 : 0.8);
-        flame(-r * 0.55, side * r * 0.18, len * 0.55, r * 0.08, jetPal.light, 0.95);
-      }
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
     // Inner armor plate (scaled hull, deep fill + light edge).
@@ -413,6 +399,23 @@
       ctx.lineTo(-r * 0.62, side * r * 0.82);
       ctx.lineTo(-r * 0.78, side * r * 0.5);
       ctx.stroke();
+    }
+    // Panel lines + canopy glass (graphics pass, line identity).
+    if (!lowGlow) {
+      ctx.strokeStyle = pal.light; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.1;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(r * 0.72, side * r * 0.16);
+        ctx.lineTo(-r * 0.18, side * r * 0.62);
+        ctx.lineTo(-r * 0.52, side * r * 0.3);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.5; ctx.fillStyle = pal.light;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.46, 0); ctx.lineTo(r * 0.16, -r * 0.14);
+      ctx.lineTo(-r * 0.04, 0); ctx.lineTo(r * 0.16, r * 0.14);
+      ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
@@ -512,22 +515,6 @@
     aegis:     { d: "M44 0 L20 -24 L-10 -38 L-32 -26 L-24 0 L-32 26 L-10 38 L20 24 Z",
                  detail: "M26 0 L10 -14 L-8 -22 L-20 -14 L-14 0 L-20 14 L-8 22 L10 14 Z" }
   };
-  const CORE_LINE = {
-    "core-pulse": '<path d="M0 -36 L26 0 L0 36 L-26 0 Z"/><path d="M0 -16 L12 0 L0 16 L-12 0 Z"/>',
-    "core-ring": '<circle cx="0" cy="0" r="32"/><circle cx="0" cy="0" r="9"/>',
-    "core-hex": '<path d="M0 -36 L31 -18 L31 18 L0 36 L-31 18 L-31 -18 Z"/><path d="M0 -17 L15 -8 L15 8 L0 17 L-15 8 L-15 -8 Z"/>',
-    "core-star": '<path d="M0 -40 L10 -13 L38 -12 L16 5 L24 34 L0 17 L-24 34 L-16 5 L-38 -12 L-10 -13 Z"/><circle cx="0" cy="0" r="6"/>',
-    "core-eye": '<path d="M-42 0 Q0 -30 42 0 Q0 30 -42 0 Z"/><circle cx="0" cy="0" r="13"/><circle cx="0" cy="0" r="4"/>',
-    "core-solar": '<circle cx="0" cy="0" r="17"/><path d="M0 -42 L0 -27 M30 -30 L19 -19 M42 0 L27 0 M30 30 L19 19 M0 42 L0 27 M-30 30 L-19 19 M-42 0 L-27 0 M-30 -30 L-19 -19"/>'
-  };
-  const JET_LINE = {
-    "jet-twin": '<path d="M-15 -30 Q-26 4 -15 40 Q-4 4 -15 -30 Z"/><path d="M15 -30 Q4 4 15 40 Q26 4 15 -30 Z"/><path d="M-26 -34 L26 -34"/>',
-    "jet-solar": '<path d="M0 46 Q-32 12 -20 -22 L20 -22 Q32 12 0 46 Z"/><path d="M0 -44 L0 -32 M-34 -38 L-25 -28 M34 -38 L25 -28 M-42 -12 L-30 -16 M42 -12 L30 -16"/>',
-    "jet-violet": '<path d="M0 50 L-8 -32 L8 -32 Z"/><path d="M0 34 L0 -32"/>',
-    "jet-crimson": '<path d="M0 42 Q-40 8 -32 -30 L32 -30 Q40 8 0 42 Z"/><path d="M0 28 Q-20 4 -16 -30 M0 28 Q20 4 16 -30"/>',
-    "jet-emerald": '<ellipse cx="-16" cy="2" rx="13" ry="34"/><ellipse cx="16" cy="2" rx="13" ry="34"/><path d="M-16 -16 Q-22 8 -16 26 Q-10 8 -16 -16 Z M16 -16 Q10 8 16 26 Q22 8 16 -16 Z"/>',
-    "jet-void": '<circle cx="0" cy="-6" r="30"/><circle cx="0" cy="-6" r="19"/><path d="M0 48 Q-14 22 -6 6 Q0 18 6 6 Q14 22 0 48 Z"/>'
-  };
   function lineArtSVG(kind, id, color) {
     const col = /^#[0-9a-f]{6}$/i.test(String(color || "")) ? color : "#00f3ff";
     const open = '<svg class="skin-line-art" viewBox="-50 -50 100 100" ' +
@@ -540,18 +527,31 @@
         '<path d="' + h.detail + '" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.6"/>' +
         '</g></svg>';
     }
-    const inner = (kind === "core" ? CORE_LINE[id] : JET_LINE[id]) || "";
-    return open + inner + '</svg>';
+    return open + '</svg>';
   }
 
   window.NeonDecor = {
     growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, paletteFor, paletteFromColor, mixColor, withAlpha,
-    currentCore, currentThruster, drawArmorLayers,
-    lineArtSVG, lineArtPaths: { hull: HULL_LINE, core: CORE_LINE, jet: JET_LINE },
+    drawArmorLayers,
+    lineArtSVG, lineArtPaths: { hull: HULL_LINE },
     drawShieldOutline, drawPlaneCore, drawShipModel, enemyHullPath, drawCastShadow,
     maxDpr: 2.5,
     bgColor: "#04060c",
 
+    _hullGradCache: new Map(),
+    _hullGradient(ctx, model, r) {
+      const key = model + ":" + Math.round(r);
+      let g = this._hullGradCache.get(key);
+      if (g) return g;
+      const pal = paletteFor(model);
+      g = ctx.createLinearGradient(r, -r, -r, r);
+      g.addColorStop(0, pal.deep);
+      g.addColorStop(0.55, "rgba(4,8,18,.72)");
+      g.addColorStop(1, pal.faint);
+      if (this._hullGradCache.size > 40) this._hullGradCache.clear();
+      this._hullGradCache.set(key, g);
+      return g;
+    },
     renderPlayerShip(ctx, player, skin, _legacy, lowGlow, isInvincible) {
       drawGroundShadow(ctx, player.x, player.y, player.r || 16, 0.32);
       ctx.save();
@@ -565,14 +565,19 @@
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       const _r = player.r || 16;
       drawShipModel(ctx, skin.model || "vanguard", accent, _r);
-      // Simple line hull (uifix4): faint dark wash so bullets
-      // stay readable, thin neon outline, no photo pattern.
-      ctx.fillStyle = "rgba(4,8,18,.55)"; ctx.fill();
+      // Layered hull (uifix5 graphics): cached gradient wash in
+      // the plane palette + crisp neon outline; bullets stay
+      // readable because the fill stays dark.
+      ctx.fillStyle = lowGlow ? "rgba(4,8,18,.6)"
+        : this._hullGradient(ctx, skin.model || "vanguard", _r);
+      ctx.fill();
       drawShipModel(ctx, skin.model || "vanguard", accent, _r);
       drawGlowStroke(ctx, accent, 2.5, 7, lowGlow);
-      drawArmorLayers(ctx, skin.model || "vanguard", accent, _r, stage, lowGlow);
+      drawArmorLayers(ctx, skin.model || "vanguard", accent, _r, stage, lowGlow,
+        player.engineLvl || 0);
       const shieldCol = shieldColorFor(skin.model || skin.id || "vanguard");
-      drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, shieldCol, lowGlow);
+      drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, shieldCol, lowGlow,
+        player.coreLvl || 0);
       if (player.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
         drawShieldOutline(ctx, skin.model || "vanguard",
@@ -592,9 +597,31 @@
       enemyHullPath(ctx, e);
       ctx.fillStyle = "#060a14"; ctx.fill();
       drawGlowStroke(ctx, eCol, 2, 5, lowGlow);
+      if (!lowGlow) {
+        // Inner plate + spine detail (graphics pass).
+        ctx.save(); ctx.scale(0.62, 0.62);
+        enemyHullPath(ctx, e);
+        ctx.strokeStyle = eCol; ctx.globalAlpha = 0.45; ctx.lineWidth = 2.4;
+        ctx.stroke(); ctx.restore();
+        ctx.strokeStyle = eCol; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(e.r * 0.85, 0); ctx.lineTo(-e.r * 0.6, 0); ctx.stroke();
+        ctx.globalAlpha = 1;
+        if (e.elite || e.type === "BOSS") {
+          ctx.fillStyle = eCol;
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(-e.r * 0.2, side * e.r * 0.7);
+            ctx.lineTo(-e.r * 0.75, side * e.r * 1.15);
+            ctx.lineTo(-e.r * 0.85, side * e.r * 0.55);
+            ctx.closePath(); ctx.fill();
+          }
+        }
+      }
       // Cockpit core so heading reads at a glance.
       ctx.beginPath(); ctx.arc(e.r * 0.25, 0, Math.max(2, e.r * 0.22), 0, Math.PI * 2);
       ctx.fillStyle = eCol; ctx.fill();
+      ctx.beginPath(); ctx.arc(e.r * 0.25, 0, Math.max(1, e.r * 0.09), 0, Math.PI * 2);
+      ctx.fillStyle = "#fff"; ctx.fill();
       ctx.restore();
     },
 
@@ -614,15 +641,15 @@
       drawGrowth(ctx, p.skin || "vanguard", planeCol, 16, stage, performance.now(), lowGlow);
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       drawShipModel(ctx, p.skin || "vanguard", planeCol, 16);
-      ctx.fillStyle = "rgba(4,8,18,.55)"; ctx.fill();
+      ctx.fillStyle = lowGlow ? "rgba(4,8,18,.6)"
+        : this._hullGradient(ctx, p.skin || "vanguard", 16);
+      ctx.fill();
       drawGlowStroke(ctx, planeCol, 2.5, 7, lowGlow);
-      // Remote cosmetics are not synced: hull-colour twin jet +
-      // classic core, never the local player's skins.
-      drawArmorLayers._jet = { color: planeCol, flame: "twin" };
-      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, 16, stage, lowGlow);
-      drawArmorLayers._jet = null;
-      drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol, lowGlow,
-        { color: shieldCol, shape: "diamond" });
+      // MP: core/engine bonuses are disabled and levels are not
+      // synced, so every MP ship renders base core/engine in its
+      // own plane colour — never the local player's levels.
+      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, 16, stage, lowGlow, 0);
+      drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol, lowGlow, 0);
       if (p.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
         drawShieldOutline(ctx, p.skin || "vanguard",

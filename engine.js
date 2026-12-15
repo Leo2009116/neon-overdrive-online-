@@ -70,6 +70,14 @@ function teleportTo(i, j) {
   if (wfx.warpHeal > 0) player.hp = Math.min(player.maxHp, player.hp + wfx.warpHeal);
   if (wfx.warpResetParry && typeof ParrySys !== "undefined") ParrySys.cd = 0;
   player.afterWarpTick = 120;
+  // uifix5 engine mechanics (SP only; MP never sets these).
+  if (player.upgFx?.warpShockwave)
+    constAoe(player.x, player.y, 160, getEffectivePlayerDmg() * 0.8,
+      currentPlanePalette().primary, {});
+  if (player.upgFx?.warpParryReset) {
+    if (typeof ParrySys !== "undefined") ParrySys.cd = 0;
+    player.hurtCd = Math.max(player.hurtCd, 30);
+  }
 
   player.x = tx; player.y = ty;
   player.dashCd = GodMode.zeroCooldown ? 0 : player.dashMaxCd;
@@ -100,25 +108,36 @@ function initRun() {
   const fx = typeof ConstellationSys !== "undefined" ? ConstellationSys.effects(skin.id, consLvl)
     : { dmgMult:1, speedMult:1, hpBonus:0, shieldBonus:0, critAdd:0, critMultAdd:0, fireDelayMult:1,
         pierceAdd:0, ricochetAdd:0, magnetAdd:0, droneAdd:0, novaCdMult:1, warpCdMult:1 };
+  // uifix5 per-plane core/engine upgrades (SP only — MP builds
+  // its own players server-side and never reads these levels).
+  const upg = (typeof planeUpgLevels === "function")
+    ? planeUpgLevels(d, skin.id) : { core: 0, engine: 0 };
+  const upgFx = (typeof planeUpgFx === "function")
+    ? planeUpgFx(upg.core, upg.engine) : planeUpgFx(0, 0);
+  fx.shieldRegenMult = (fx.shieldRegenMult || 1) * upgFx.shieldRegenMult;
+  fx.novaCdMult = (fx.novaCdMult || 1) * upgFx.novaCdMult;
+  fx.novaRadiusMult = (fx.novaRadiusMult || 1) * upgFx.novaRadiusMult;
   player = {
     x: MAP_SIZE / 2, y: MAP_SIZE / 2, r: 16, angle: -Math.PI / 2, lastDirX: 0, lastDirY: -1,
     skinColor: planePalette(skin.id).primary, skinId: skin.id, consLvl, fx,
+    coreLvl: upg.core, engineLvl: upg.engine, upgFx,
+    corePulseTick: 0, engineTrailTick: 0,
     maxHp: 100 + (d.hpLvl || 0) * 25 + fx.hpBonus,
     hp: 100 + (d.hpLvl || 0) * 25 + fx.hpBonus,
-    maxShield: (d.shieldLvl || 0) * 20 + fx.shieldBonus,
-    shield: (d.shieldLvl || 0) * 20 + fx.shieldBonus,
+    maxShield: (d.shieldLvl || 0) * 20 + fx.shieldBonus + upgFx.shieldBonus,
+    shield: (d.shieldLvl || 0) * 20 + fx.shieldBonus + upgFx.shieldBonus,
     shieldRegenTick: 0,
-    speed: 4.3 * (1 + (d.speedLvl || 0) * 0.08 + skin.spdBonus) * fx.speedMult,
-    dmg: 22 * (1 + (d.dmgLvl || 0) * 0.15 + skin.dmgBonus) * fx.dmgMult,
-    critChance: Math.min(0.85, 0.05 + (d.critLvl || 0) * 0.05 + fx.critAdd), critMult: 2.2 + fx.critMultAdd,
-    fireDelay: Math.max(6, 21 * fx.fireDelayMult), fireTick: 0, shotCount: 0,
+    speed: 4.3 * (1 + (d.speedLvl || 0) * 0.08 + skin.spdBonus) * fx.speedMult * upgFx.speedMult,
+    dmg: 22 * (1 + (d.dmgLvl || 0) * 0.15 + skin.dmgBonus) * fx.dmgMult * upgFx.dmgMult,
+    critChance: Math.min(0.85, 0.05 + (d.critLvl || 0) * 0.05 + fx.critAdd + upgFx.critAdd), critMult: 2.2 + fx.critMultAdd,
+    fireDelay: Math.max(6, 21 * fx.fireDelayMult * upgFx.fireDelayMult), fireTick: 0, shotCount: 0,
     multishot: 1, pierce: 1 + fx.pierceAdd, ricochet: fx.ricochetAdd, orbitals: 0, orbitalAngle: 0,
     teslaLvl: 0, missileLvl: 0, missileTick: 0, empLvl: 0, empTick: 0,
     droneLvl: fx.droneAdd, droneAngle: 0, droneTick: 0, vampLvl: 0,
-    dashCd: 0, dashMaxCd: Math.round(300 * fx.warpCdMult), dashActive: 0, hurtCd: 0,
+    dashCd: 0, dashMaxCd: Math.round(300 * fx.warpCdMult * upgFx.warpCdMult), dashActive: 0, hurtCd: 0,
     burstCd: 0, burstMaxCd: Math.round(420 * fx.novaCdMult),
     afterWarpTick: 0, aegisUsed: false, constTick: 0,
-    overdriveBuffTick: 0, magnetRadius: 150 + fx.magnetAdd, xp: 0, nextXp: 10, lvl: 1, pendingUpgrades: 0,
+    overdriveBuffTick: 0, magnetRadius: 150 + fx.magnetAdd + upgFx.magnetAdd, xp: 0, nextXp: 10, lvl: 1, pendingUpgrades: 0,
     upgradeCounts: {}, _heat: 0, _vampFloatAcc: 0, _vampFloatTick: 0, _orbitalSparkCd: [],
     portalCdTick: 0, boostTick: 0, boostAngle: 0, synergyMask: 0, synergies: []
   };
@@ -1135,6 +1154,26 @@ function stepSimulation() {
     }
   }
 
+  // uifix5 threshold mechanics.
+  if (player.upgFx?.corePulse) {
+    player.corePulseTick = (player.corePulseTick || 0) + 1;
+    if (player.corePulseTick >= 300) {
+      player.corePulseTick = 0;
+      constAoe(player.x, player.y, 150, getEffectivePlayerDmg() * 1.2,
+        currentPlanePalette().primary, {});
+      addFloatText(player.x, player.y - 44, "◎ CORE PULSE", currentPlanePalette().light);
+    }
+  }
+  if (player.upgFx?.afterburner && len > 0) {
+    player.engineTrailTick = (player.engineTrailTick || 0) + 1;
+    if (player.engineTrailTick >= 30) {
+      player.engineTrailTick = 0;
+      const bx = player.x - player.lastDirX * 34;
+      const by = player.y - player.lastDirY * 34;
+      constAoe(bx, by, 70, getEffectivePlayerDmg() * 0.35,
+        currentPlanePalette().primary, {});
+    }
+  }
   if (player.maxShield > 0 && player.shield < player.maxShield) {
     player.shieldRegenTick++;
     if (player.shieldRegenTick > 150 / (player.fx?.shieldRegenMult || 1)) {

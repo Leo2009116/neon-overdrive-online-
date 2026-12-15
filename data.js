@@ -43,7 +43,7 @@ const I18N = {
     help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；揀自己戰機入局，房主揀 AI 數量同模式，全員撳 Ready 準備好先可以開始。斷線會保留席位 60 秒俾你重連。再來一場要先返大廳重新全員準備。",
     help_bullet: "⬢ <strong>固定彈幕身份：</strong>每架機嘅彈幕形狀、顏色、軌跡同大小固定跟機，唔可以自選；機體介紹同聯機揀機處會顯示形狀＋軌跡＋定位。判定大小統一。",
     help_cancel: "◎ <strong>彈幕相殺：</strong>敵我子彈相撞會互相抵消，威力高嘅一邊可以穿過去但傷害會減弱；穿透彈相殺後仲會額外消耗一層穿透。同隊子彈唔會相殺。",
-    help_growth: "⬢ <strong>成長：</strong>主選單揀機體；ARMORY 永久強化同 SPLICE/HEAT/GHOST 系統強化有上限，可以 ×1 或 ×10 一次買多級；SPLICE 基因喺 ARMORY 預先揀 2 個，戰鬥自動生效；抽獎抽到重複機體升命座 C1–C6。",
+    help_growth: "⬢ <strong>成長：</strong>主選單揀機體；每隻機有自己嘅核心同引擎升級（Lv0–10，顏色跟機體，增加數值同機制）；ARMORY 永久強化同 SPLICE/HEAT/GHOST 系統強化有上限，可以 ×1 或 ×10 一次買多級；SPLICE 基因喺 ARMORY 預先揀 2 個，戰鬥自動生效；抽獎抽到重複機體升命座 C1–C6。",
     help_pick3: "✦ <strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加：多重射擊、穿透、彈射、環繞刃、無人機、閃電、飛彈、吸血等，戰鬥效果即刻睇到。開「自動選擇」就唔彈介面、系統幫你揀；AFK 時亦會自動揀。",
     help_afk: "◐ <strong>AFK 託管：</strong>撳 AUTO 俾戰機自動移動、瞄準、開火（聯機 AFK 仲會自動用技能）；離線收益最多累積 12 小時，返主選單領取。房主可以整局禁用 AFK。",
     help_ach: "♛ <strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領；成就頁會顯示獎勵同已入帳狀態。",
@@ -183,7 +183,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; bring your own hull, host picks AI count and mode, and everyone must press Ready before the host can start. Disconnects hold your seat 60s. Rematches return to the lobby for a fresh ready-up.",
     help_bullet: "⬢ <strong>Fixed bullet identity:</strong> Each hull has a fixed bullet shape, color, trajectory and size — not customizable. Hull info and the lobby plane picker show shape + trajectory + role. Hitboxes are unified.",
     help_cancel: "◎ <strong>Bullet cancel:</strong> Opposing bullets cancel each other out; the stronger one survives with reduced damage, and piercing rounds also spend a pierce layer. Same-team bullets never cancel.",
-    help_growth: "⬢ <strong>Growth:</strong> Pick a hull in the menu. ARMORY permanent + SPLICE/HEAT/GHOST system upgrades have caps and can be bought ×1 or ×10. Pre-pick 2 splice genes in ARMORY; they apply automatically in battle. Duplicate gacha hulls raise constellation C1–C6.",
+    help_growth: "⬢ <strong>Growth:</strong> Pick a hull in the menu. Each plane has its own Core + Engine upgrades (Lv0-10, colour follows the plane, stats + mechanics). ARMORY permanent + SPLICE/HEAT/GHOST system upgrades have caps and can be bought ×1 or ×10. Pre-pick 2 splice genes in ARMORY; they apply automatically in battle. Duplicate gacha hulls raise constellation C1–C6.",
     help_pick3: "✦ <strong>Pick 1 of 3:</strong> On level-up choose a skill card. They stack: multishot, pierce, ricochet, orbitals, drones, tesla, missiles, leech and more — effects show in battle at once. Turn on AUTO-PICK to skip the screen; AFK also auto-picks.",
     help_afk: "◐ <strong>AFK:</strong> Tap AUTO and your hull moves, aims and fires by itself (online AFK also uses skills). Offline rewards cap at 12 hours; claim in the menu. Hosts can disable AFK for a whole match.",
     help_ach: "♛ <strong>Achievements:</strong> Coin rewards are paid automatically on unlock — no manual claim. The achievements page shows reward and paid status.",
@@ -293,32 +293,86 @@ const HULL_SKINS = [
   { id: "nova",      nameZh: "💫 新星 (SSR)",   nameEn: "💫 Nova",      color: "#ff80bf", spdBonus: 0.15, dmgBonus: 0.25, model: "nova",      rarity: "SSR"  , bullet: { shape: "HEART", traj: "SPIRAL", amp: 38, period: 30, phaseMode: "alt", scale: 1.15, speed: 0.90, dmg: 1.05, ttl: 120, roleZh: "心形螺旋爆發", roleEn: "Heart spiral burst" } },
   // uifix2 coin-unlockable hulls (lobby skin panel). Stats stay
   // inside the existing SSR/UR envelope; bullet identity fixed.
-  { id: "ronin",     nameZh: "🗡️ 浪人 (SSR)",   nameEn: "🗡️ Ronin",     color: "#f5c518", spdBonus: 0.19, dmgBonus: 0.17, model: "ronin",     rarity: "SSR", cost: 12000, pattern: "circuit", bullet: { shape: "LASER", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 0.92, speed: 1.14, dmg: 0.96, ttl: 130, roleZh: "居合直射", roleEn: "Iai straight shot" } },
-  { id: "manta",     nameZh: "🦋 魔鬼魚 (SSR)", nameEn: "🦋 Manta",     color: "#22d3ee", spdBonus: 0.16, dmgBonus: 0.14, model: "manta",     rarity: "SSR", cost: 20000, pattern: "circuit", bullet: { shape: "DIAMOND", traj: "WAVE", amp: 44, period: 44, phaseMode: "alt", scale: 1.02, speed: 0.98, dmg: 0.98, ttl: 145, roleZh: "寬翼波浪", roleEn: "Wide-wing wave" } },
-  { id: "aegis",     nameZh: "🛡️ 神盾 (UR)",    nameEn: "🛡️ Aegis",     color: "#a78bfa", spdBonus: 0.14, dmgBonus: 0.21, model: "aegis",     rarity: "UR",  cost: 45000, pattern: "circuit", bullet: { shape: "STAR", traj: "SPIRAL", amp: 30, period: 28, phaseMode: "tri", scale: 1.08, speed: 0.96, dmg: 1.03, ttl: 140, roleZh: "三相護盾螺旋", roleEn: "Tri-phase aegis spiral" } }
+  { id: "ronin",     nameZh: "🗡️ 浪人 (SSR)",   nameEn: "🗡️ Ronin",     color: "#f5c518", spdBonus: 0.19, dmgBonus: 0.17, model: "ronin",     rarity: "SSR", cost: 12000, bullet: { shape: "LASER", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 0.92, speed: 1.14, dmg: 0.96, ttl: 130, roleZh: "居合直射", roleEn: "Iai straight shot" } },
+  { id: "manta",     nameZh: "🦋 魔鬼魚 (SSR)", nameEn: "🦋 Manta",     color: "#22d3ee", spdBonus: 0.16, dmgBonus: 0.14, model: "manta",     rarity: "SSR", cost: 20000, bullet: { shape: "DIAMOND", traj: "WAVE", amp: 44, period: 44, phaseMode: "alt", scale: 1.02, speed: 0.98, dmg: 0.98, ttl: 145, roleZh: "寬翼波浪", roleEn: "Wide-wing wave" } },
+  { id: "aegis",     nameZh: "🛡️ 神盾 (UR)",    nameEn: "🛡️ Aegis",     color: "#a78bfa", spdBonus: 0.14, dmgBonus: 0.21, model: "aegis",     rarity: "UR",  cost: 45000, bullet: { shape: "STAR", traj: "SPIRAL", amp: 30, period: 28, phaseMode: "tri", scale: 1.08, speed: 0.96, dmg: 1.03, ttl: 140, roleZh: "三相護盾螺旋", roleEn: "Tri-phase aegis spiral" } }
 ];
 
-// uifix2 cosmetics: core （核心） + thruster （噴射） skins. Pure
-// cosmetics — no stats. cost 0 = base/free; others coin-unlock
-// on the start screen. shape/flame drive decor.js rendering.
-const CORE_SKINS = [
-  { id: "core-pulse",  zh: "脈衝核心", en: "Pulse Core",  color: "#00f3ff", shape: "diamond", cost: 0 },
-  { id: "core-ring",   zh: "光環核心", en: "Halo Core",   color: "#ffee00", shape: "ring",    cost: 3000 },
-  { id: "core-hex",    zh: "蜂巢核心", en: "Hex Core",    color: "#00ff9d", shape: "hex",     cost: 6000 },
-  { id: "core-star",   zh: "星芒核心", en: "Star Core",   color: "#ff80bf", shape: "star",    cost: 10000 },
-  { id: "core-eye",    zh: "深淵之眼", en: "Abyss Eye",   color: "#b829ff", shape: "eye",     cost: 18000 },
-  { id: "core-solar",  zh: "日冕核心", en: "Corona Core", color: "#ff8a00", shape: "corona",  cost: 30000 }
-];
-const THRUSTER_SKINS = [
-  { id: "jet-twin",    zh: "雙子噴射", en: "Twin Jet",    color: "#00f3ff", flame: "twin",   cost: 0 },
-  { id: "jet-solar",   zh: "太陽噴射", en: "Solar Jet",   color: "#ffb300", flame: "solar",  cost: 3000 },
-  { id: "jet-violet",  zh: "紫焰噴射", en: "Violet Jet",  color: "#b829ff", flame: "needle", cost: 6000 },
-  { id: "jet-crimson", zh: "緋紅噴射", en: "Crimson Jet", color: "#ff0055", flame: "wide",   cost: 10000 },
-  { id: "jet-emerald", zh: "翡翠噴射", en: "Emerald Jet", color: "#00ff9d", flame: "ring",   cost: 18000 },
-  { id: "jet-void",    zh: "虛空噴射", en: "Void Jet",    color: "#7c3aed", flame: "void",   cost: 30000 }
-];
-function coreSkinById(id) { return CORE_SKINS.find(c => c.id === id) || CORE_SKINS[0]; }
-function thrusterSkinById(id) { return THRUSTER_SKINS.find(c => c.id === id) || THRUSTER_SKINS[0]; }
+// uifix5: core + engine are NOT separate skins. Each plane has
+// its own 核心 Core / 引擎 Engine upgrade track (Lv0-10); colour
+// and shape follow the plane + level, never a chosen pattern.
+// Legacy cosmetic unlock costs kept ONLY for the one-time
+// refund migration in save.js.
+const LEGACY_COSMETIC_COSTS = {
+  "core-pulse": 0, "core-ring": 3000, "core-hex": 6000,
+  "core-star": 10000, "core-eye": 18000, "core-solar": 30000,
+  "jet-twin": 0, "jet-solar": 3000, "jet-violet": 6000,
+  "jet-crimson": 10000, "jet-emerald": 18000, "jet-void": 30000
+};
+const PLANE_UPG_MAX = 10;
+function planeUpgClamp(v) {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(PLANE_UPG_MAX, n)) : 0;
+}
+function planeUpgCost(lvl) {
+  const l = planeUpgClamp(lvl);
+  if (l >= PLANE_UPG_MAX) return 0;
+  return Math.round(800 * Math.pow(1.55, l) / 10) * 10;
+}
+function planeUpgLevels(saveData, skinId) {
+  const raw = (saveData && saveData.planeUpgrades &&
+    typeof saveData.planeUpgrades === "object")
+    ? saveData.planeUpgrades[skinId] : null;
+  if (!raw || typeof raw !== "object") return { core: 0, engine: 0 };
+  return { core: planeUpgClamp(raw.core), engine: planeUpgClamp(raw.engine) };
+}
+// Capped stats + threshold mechanics. Multiplicative with
+// constellation/ARMORY/chaos, each contribution small.
+function planeUpgFx(core, engine) {
+  const c = planeUpgClamp(core), e = planeUpgClamp(engine);
+  return {
+    core: c, engine: e,
+    dmgMult: 1 + 0.02 * c,            // +20% cap
+    shieldBonus: 6 * c,               // +60 cap
+    critAdd: 0.005 * c,               // +5% cap
+    fireDelayMult: 1 - 0.01 * c,      // -10% cap
+    shieldRegenMult: c >= 3 ? 1.5 : 1,
+    novaCdMult: c >= 6 ? 0.85 : 1,
+    novaRadiusMult: c >= 6 ? 1.15 : 1,
+    corePulse: c >= 10,               // 5s AoE pulse
+    speedMult: 1 + 0.015 * e,         // +15% cap
+    warpCdMult: 1 - 0.03 * e,         // -30% cap
+    magnetAdd: 6 * e,                 // +60 cap
+    afterburner: e >= 3,              // damaging trail while moving
+    warpShockwave: e >= 6,            // warp departure blast
+    warpParryReset: e >= 10           // warp resets parry + brief guard
+  };
+}
+function planeUpgDescribe(track, lvl, en) {
+  const l = planeUpgClamp(lvl);
+  const at = n => {
+    if (track === "core") {
+      const bits = en
+        ? [`DMG +${n * 2}%`, `Shield +${n * 6}`, `Crit +${(n * 0.5).toFixed(1)}%`, `Fire delay -${n}%`]
+        : [`傷害 +${n * 2}%`, `護盾 +${n * 6}`, `暴擊 +${(n * 0.5).toFixed(1)}%`, `射擊間隔 -${n}%`];
+      if (n >= 3) bits.push(en ? "Shield regen x1.5" : "護盾回復 x1.5");
+      if (n >= 6) bits.push(en ? "NOVA CD -15% / radius +15%" : "NOVA 冷卻 -15% / 範圍 +15%");
+      if (n >= 10) bits.push(en ? "Core Pulse AoE / 5s" : "核心脈衝範圍傷害 / 5秒");
+      return bits.join(" · ");
+    }
+    const bits = en
+      ? [`Speed +${(n * 1.5).toFixed(1)}%`, `WARP CD -${n * 3}%`, `Magnet +${n * 6}`]
+      : [`速度 +${(n * 1.5).toFixed(1)}%`, `WARP 冷卻 -${n * 3}%`, `拾取範圍 +${n * 6}`];
+    if (n >= 3) bits.push(en ? "Afterburner trail" : "後燃尾焰傷害");
+    if (n >= 6) bits.push(en ? "Warp shockwave" : "WARP 衝擊波");
+    if (n >= 10) bits.push(en ? "Warp resets parry + guard" : "WARP 重置格擋 + 短暫守護");
+    return bits.join(" · ");
+  };
+  return {
+    cur: l === 0 ? (en ? "Base core/engine" : "基礎核心/引擎") : at(l),
+    next: l >= PLANE_UPG_MAX ? (en ? "MAX" : "已滿級") : at(l + 1)
+  };
+}
 
 const DEFAULT_SKIN = "vanguard";
 function planeBulletColor(skinId) {
