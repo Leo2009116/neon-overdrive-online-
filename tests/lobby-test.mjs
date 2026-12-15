@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261216-uifix27") && sw.includes("20261216-uifix27"),
+  assert.ok(html.includes("20261216-uifix28") && sw.includes("20261216-uifix28"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -422,7 +422,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "trail longer at Lv10");
   assert.ok(D.engineTrailLen(16, 0, 5, 1.6) > D.engineTrailLen(16, 0, 5, 0),
     "trail longer when fast");
-  assert.ok(D.engineTrailLen(16, 5, 10, 99) < 16 * 7, "trail length capped (uifix15 longer)");
+  assert.ok(D.engineTrailLen(16, 5, 10, 99) < 16 * 18, "trail length capped (uifix28 longer than flame)");
   // Battle particle trail wiring + shedding.
   const engine = read("engine.js");
   for (const needle of ["NeonDecor.engineNozzles(player.skinId)", "_moveSpeedFrac",
@@ -834,6 +834,16 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       assert.ok(lum(pal.trailDeep) < lum(pal.trail), id + " trailDeep darker still");
       assert.ok(lum(pal.trail) > 18, id + " trail still visible on dark bg");
     }
+    // uifix28: trail longer than flame, all 6 planes/combos
+    for (const id of ids) {
+      for (const [stage, eLvl, sf] of [[0,0,0.4],[2,5,1],[5,10,1.6],[0,0,0],[5,10,0.4]]) {
+        const ratio = D.engineTrailLen(16, stage, eLvl, sf) /
+          D.engineFlameLen(16, stage, eLvl, sf, 0.14);
+        assert.ok(ratio >= 1.8 && ratio <= 2.5,
+          `${id} trail/flame ${ratio.toFixed(2)} stage${stage} e${eLvl} sf${sf}`);
+      }
+    }
+    assert.ok(read("engine.js").includes("decay: 0.022"), "particle trail longer-lived");
     const eng = read("engine.js");
     assert.ok(eng.includes("engineTrailOrigin(player.skinId"), "particles spawn behind flame");
     assert.ok(eng.includes("_pal.trail"), "particles darker trail colour");
@@ -976,7 +986,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
               sw.includes('cache: "no-store"'), "SW version.txt network-only");
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261216-uifix27");
+    assert.equal(stamp, "20261216-uifix28");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");

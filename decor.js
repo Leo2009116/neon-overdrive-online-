@@ -314,11 +314,15 @@
             { x: n.x, y: n.y, splay: n.splay }];
   }
   const ENGINE_NOZZLES = [-0.2, 0.2]; // legacy spacing (vanguard)
+  // uifix28: trail must be LONGER than the jet flame (user:
+  // 「拖尾要比噴射長」). Defined off the flame length so the
+  // ratio holds at every stage/engine level/speed: ~2.15x the
+  // base flame (~1.95x even at max flicker), starting behind
+  // the flame tip (uifix26 origin), darker colour kept.
+  const TRAIL_FLAME_RATIO = 2.15;
   function engineTrailLen(r, stage, engineLvl, speedFrac) {
-    const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
-    const sf = Number.isFinite(speedFrac)
-      ? Math.max(0, Math.min(1.6, speedFrac)) : 0.4;
-    return r * (1.85 + (stage || 0) * 0.10 + eLvl * 0.24) * (0.72 + 0.38 * sf); // uifix15 longer
+    return engineFlameLen(r, stage, engineLvl, speedFrac, 0) *
+      TRAIL_FLAME_RATIO;
   }
   // uifix26: jet flames ~70% longer than uifix25 (same scaling
   // with stage/engine level/speed/boost via speedFrac, same
@@ -590,7 +594,7 @@
 
   window.NeonDecor = {
     growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, paletteFor, paletteFromColor, mixColor, withAlpha,
-    drawArmorLayers, drawEngineTrail, engineTrailLen, engineFlameLen, engineTrailOrigin,
+    drawArmorLayers, drawEngineTrail, engineTrailLen, engineFlameLen, engineTrailOrigin, TRAIL_FLAME_RATIO,
     engineNozzles: model => engineNozzlesFor(model),
     lineArtSVG, lineArtPaths: { hull: HULL_LINE },
     drawShieldOutline, drawPlaneCore, drawShipModel, enemyHullPath, drawCastShadow,
