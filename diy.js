@@ -1,3 +1,4 @@
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix30");
 // ============================================================
 // NEON OVERDRIVE ONLINE // diy.js
 // DIY 工坊：純按鍵佈局（戰前限定），彈幕固定跟隨機體身份

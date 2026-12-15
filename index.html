@@ -2008,7 +2008,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261216-uifix29"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261216-uifix30"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.
@@ -2138,7 +2138,31 @@
     }
     try {
       for (var i = 0; i < FILES.length; i++) {
+        window.__NEON_ASSET_VERSION__ = null;
         await loadWithRetry(FILES[i]);
+        // uifix30 anti-mix: every asset carries its build stamp.
+        // A stale index + fresh JS (or vice versa) must never run
+        // mixed — clear caches and reload the pinned build once.
+        if (window.__NEON_ASSET_VERSION__ !== VERSION) {
+          var mk = "neon_mix_reloaded_" + VERSION;
+          var mtried = false;
+          try { mtried = sessionStorage.getItem(mk) === "1"; } catch (e) {}
+          if (!mtried) {
+            try { sessionStorage.setItem(mk, "1"); } catch (e) {}
+            try {
+              if ("caches" in window) {
+                var mkeys = await caches.keys();
+                await Promise.all(mkeys
+                  .filter(function (k) { return k.startsWith("neon-ovd-online-"); })
+                  .map(function (k) { return caches.delete(k); }));
+              }
+            } catch (e) {}
+            location.replace(HOT_BASE + "?v=" + encodeURIComponent(VERSION));
+            return;
+          }
+          throw new Error("mixed build assets: " + FILES[i] + " is " +
+            window.__NEON_ASSET_VERSION__ + ", index is " + VERSION);
+        }
       }
       if (!bootHealthy()) throw new Error("boot health check failed");
       document.dispatchEvent(new Event("neon-ready"));
