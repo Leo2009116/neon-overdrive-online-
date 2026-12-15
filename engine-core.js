@@ -37,9 +37,12 @@ function clearCanvasFrame() {
 // Clarity modes: HD prioritizes sharpness, Auto is the default
 // balance, Smooth is for weak devices. The governor sheds VFX
 // tiers first and only then lowers DPR toward the mode floor.
+// uifix6 pixel raise: hd/auto render at higher backing
+// resolution (sharper on DPR-3 phones); smooth unchanged.
+// Governor still sheds VFX tiers first, DPR last toward floor.
 const QUALITY_MODES = {
-  hd:     { cap: 2.5, floor: 2.0 },
-  auto:   { cap: 2.0, floor: 1.5 },
+  hd:     { cap: 3.0, floor: 2.5 },
+  auto:   { cap: 2.5, floor: 2.0 },
   smooth: { cap: 1.5, floor: 1.0 }
 };
 function savedQualityMode() {
@@ -131,7 +134,7 @@ window.NeonQuality = {
   cap: () => QUALITY_MODES[qualityMode].cap
 };
 function setDprCap(cap) {
-  cap = Math.max(1, Math.min(2.5, cap));
+  cap = Math.max(1, Math.min(3, cap));
   if (Math.abs(cap - dprCap) < 0.01) return;
   dprCap = cap;
   resizeCanvas();

@@ -99,7 +99,7 @@ function _qualityGovernor(frameMs) {
   }
   if (typeof setDprCap !== "function" || typeof setVfxTier !== "function") return;
   const mode = (typeof QUALITY_MODES !== "undefined" && QUALITY_MODES[qualityMode])
-    ? QUALITY_MODES[qualityMode] : { cap: 2, floor: 1.5 };
+    ? QUALITY_MODES[qualityMode] : { cap: 2.5, floor: 2.0 };
   const inPlay = (typeof state !== "undefined" && state === "PLAY") ||
     (typeof MP !== "undefined" && MP.active && state !== "PAUSE");
   const p95Ms = window.__neonFrameStats?.p95Ms || _frameEmaMs;

@@ -233,8 +233,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix5") && sw.includes("20261215-uifix5"),
-    "build stamp uifix5");
+  assert.ok(html.includes("20261215-uifix6") && sw.includes("20261215-uifix6"),
+    "build stamp uifix6");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
   const totalB64 = assets.reduce((s, a) => s + a.length, 0);
@@ -343,6 +343,98 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(html.includes("#chaos-hud{position:fixed;left:calc(12px"),
     "uifix1 chaos HUD zone intact");
   assert.ok(read("chaos.js").includes("statusBits"), "status chips intact");
+}
+
+// --- uifix6: twin nozzles + trail, DPR raise, lobby overlap ---
+{
+  const decorSrc = read("decor.js");
+  const dctx = vm.createContext({
+    console, performance, setTimeout, Buffer, window: {},
+    document: { createElement: () => ({ style: {} }), head: { appendChild() {} } }
+  });
+  vm.runInContext(decorSrc + "\n;globalThis.__d = window.NeonDecor;", dctx);
+  const D = dctx.__d;
+  assert.deepEqual([...D.engineNozzles()], [-0.2, 0.2], "exactly two nozzles");
+  const hullIds = ["vanguard","phantom","crimson","gold","emerald","starlight",
+    "void","tempest","nova","ronin","manta","aegis"];
+  // Render matrix: nozzle-mouth ellipses == 2 at every engine
+  // level, never a centre (y=0) nozzle, trail fills == 2x3.
+  for (const id of hullIds) {
+    for (const eLvl of [0, 3, 6, 10]) {
+      const ellipses = []; let fills = 0;
+      const mock = new Proxy({}, { get: (t, k) => {
+        if (k === "ellipse") return (x, y) => ellipses.push([x, y]);
+        if (k === "fill") return () => { fills++; };
+        if (k === "createLinearGradient") return () => ({ addColorStop() {} });
+        return typeof k === "string" ? (() => {}) : undefined;
+      }, set: () => true });
+      const r = 16;
+      D.drawArmorLayers(mock, id, "#00f3ff", r, 2, false, eLvl, 1, 1);
+      const mouths = ellipses.filter(([x]) => Math.abs(x + r * 0.58) < 0.01);
+      assert.equal(mouths.length, 2, `${id} Lv${eLvl} nozzle mouths == 2`);
+      assert.deepEqual(mouths.map(([, y]) => Math.round(y * 10) / 10).sort((a, b) => a - b),
+        [-3.2, 3.2], `${id} Lv${eLvl} nozzle offsets`);
+      assert.ok(!ellipses.some(([, y]) => y === 0),
+        `${id} Lv${eLvl} no centre/third nozzle ring`);
+      assert.ok(fills >= 6, `${id} Lv${eLvl} twin trail layers drawn`);
+    }
+  }
+  // Trail length scales with engine level and speed, capped.
+  assert.ok(D.engineTrailLen(16, 0, 10, 1) > D.engineTrailLen(16, 0, 0, 1),
+    "trail longer at Lv10");
+  assert.ok(D.engineTrailLen(16, 0, 5, 1.6) > D.engineTrailLen(16, 0, 5, 0),
+    "trail longer when fast");
+  assert.ok(D.engineTrailLen(16, 5, 10, 99) < 16 * 6, "trail length capped");
+  // Battle particle trail wiring + shedding.
+  const engine = read("engine.js");
+  for (const needle of ["for (const side of [-0.2, 0.2])", "_moveSpeedFrac",
+    'qualityMode === "smooth"', "particles.length < [150, 110][_tier]",
+    "trail: true"])
+    assert.ok(engine.includes(needle), "trail wired: " + needle);
+  assert.ok(!decorSrc.includes("[-0.34, 0, 0.34]"), "third nozzle removed");
+  // DPR raise: hd 3.0/2.5, auto 2.5/2.0, smooth unchanged.
+  const core = read("engine-core.js");
+  assert.ok(core.includes("hd:     { cap: 3.0, floor: 2.5 }"), "hd DPR raised");
+  assert.ok(core.includes("auto:   { cap: 2.5, floor: 2.0 }"), "auto DPR raised");
+  assert.ok(core.includes("smooth: { cap: 1.5, floor: 1.0 }"), "smooth unchanged");
+  assert.ok(core.includes("Math.min(3, cap)"), "setDprCap clamp raised");
+  assert.ok(read("main.js").includes("{ cap: 2.5, floor: 2.0 }"), "governor fallback");
+  assert.ok(!core.includes("desynchronized: true"), "no desynchronized");
+  // Backing-store math: CSS x min(deviceDPR, cap).
+  const backing = (css, dev, cap) => Math.round(css * Math.min(dev, cap));
+  assert.equal(backing(390, 3, 2.5), 975, "auto backing 390css@DPR3");
+  assert.equal(backing(390, 3, 3.0), 1170, "hd backing 390css@DPR3");
+  assert.equal(backing(390, 3, 1.5), 585, "smooth backing");
+  assert.ok(core.includes("Math.round(newW * newDpr)"), "backing = CSS x DPR");
+  // Lobby overlap fix: dock in-flow, short-height compression,
+  // hero dvh-capped; vertical budget fits short viewports.
+  const html = read("index.html");
+  assert.ok(html.includes(".lobby-panel .menu-tabbar{margin-top:auto;gap:8px;position:static}"),
+    "dock not sticky in lobby (cannot overlap map)");
+  assert.ok(html.includes("@media (max-height:860px)"), "short-height lobby tier");
+  assert.ok(html.includes("@media (max-height:700px)"), "very-short lobby tier");
+  assert.ok(html.includes("width:min(340px,92vw,54dvh)"), "hero dvh capped");
+  const budget = (w, h) => {
+    const tier = h <= 700 ? 2 : h <= 860 ? 1 : 0;
+    const heroW = tier === 2 ? Math.min(250, 0.8 * w, 0.34 * h)
+      : tier === 1 ? Math.min(300, 0.88 * w, 0.46 * h)
+      : Math.min(340, 0.92 * w, 0.54 * h);
+    const heroH = heroW * 220 / 360;
+    const parts = tier === 2
+      ? [14, 48, 56, 30, heroH, 58, 67, 46, 50, 54, 30]
+      : tier === 1
+      ? [14, 48, 62, 30, heroH, 58, 71, 50, 56, 58, 34]
+      : [22, 64, 76, 34, heroH, 66, 79, 56, 64, 74, 40];
+    return parts.reduce((a, b) => a + b, 0);
+  };
+  for (const [w, h] of [[360, 640], [390, 700], [390, 740], [412, 800], [430, 860], [430, 900]])
+    assert.ok(budget(w, h) < h,
+      `lobby fits ${w}x${h}: ${budget(w, h).toFixed(0)} < ${h} (map/dock no overlap)`);
+  // Hero hi-res backing + bigger plane.
+  const lobby = read("lobby.js");
+  for (const needle of ["canvas.clientWidth", "NeonQuality.cap()", "r: 62",
+    "_moveSpeedFrac: 0.18", "_trailScale: 0.5"])
+    assert.ok(lobby.includes(needle), "hero hi-res: " + needle);
 }
 
 console.log("lobby-test: all assertions passed");

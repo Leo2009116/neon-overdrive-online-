@@ -121,7 +121,7 @@ function initRun() {
     x: MAP_SIZE / 2, y: MAP_SIZE / 2, r: 16, angle: -Math.PI / 2, lastDirX: 0, lastDirY: -1,
     skinColor: planePalette(skin.id).primary, skinId: skin.id, consLvl, fx,
     coreLvl: upg.core, engineLvl: upg.engine, upgFx,
-    corePulseTick: 0, engineTrailTick: 0,
+    corePulseTick: 0, engineTrailTick: 0, _moveSpeedFrac: 0, _trailTick: 0,
     maxHp: 100 + (d.hpLvl || 0) * 25 + fx.hpBonus,
     hp: 100 + (d.hpLvl || 0) * 25 + fx.hpBonus,
     maxShield: (d.shieldLvl || 0) * 20 + fx.shieldBonus + upgFx.shieldBonus,
@@ -1098,6 +1098,31 @@ function stepSimulation() {
     player.y = clampToMap(player.y + normY * spd, player.r);
     player.lastDirX = normX; player.lastDirY = normY;
     collideObstacles(player, player.r);
+    // uifix6 twin engine trail: speed fraction drives ribbon
+    // length (decor) + particle emission below.
+    player._moveSpeedFrac = Math.min(1, len) * (player.dashActive > 0 ? 1.6 : 1);
+    const _tier = (typeof window !== "undefined" && window.__neonVfxTier) || 0;
+    const _smooth = typeof SaveSys !== "undefined" &&
+      SaveSys.data?.settings?.qualityMode === "smooth";
+    if (_tier <= 1 && !_smooth && ((player._trailTick = (player._trailTick || 0) + 1) % 2 === 0) &&
+        particles.length < [150, 110][_tier]) {
+      // One particle per nozzle (always exactly two), plane
+      // colour, longer-lived/bigger as engine level rises.
+      const eLvl = Math.max(0, Math.min(10, player.engineLvl || 0));
+      const ca = Math.cos(intent.angle), sa = Math.sin(intent.angle);
+      const col = currentPlanePalette().primary;
+      for (const side of [-0.2, 0.2]) {
+        particles.push({
+          x: player.x - ca * player.r * 0.55 - sa * side * player.r * 0.86,
+          y: player.y - sa * player.r * 0.55 + ca * side * player.r * 0.86,
+          vx: -ca * 0.5, vy: -sa * 0.5,
+          life: 1, decay: 0.05 - eLvl * 0.0016,
+          color: col, size: 1.8 + eLvl * 0.22, trail: true
+        });
+      }
+    }
+  } else {
+    player._moveSpeedFrac = (player._moveSpeedFrac || 0) * 0.9;
   }
 
   player.x = clampToMap(player.x, player.r);
