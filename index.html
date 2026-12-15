@@ -1107,12 +1107,22 @@
   .lobby-upgrade-btn:disabled{opacity:.45;cursor:not-allowed}
   .lobby-enh-coins{text-align:center;margin-top:8px;font-family:var(--font-mono);
     color:#ffe94d;font-size:.82rem}
-  .lobby-skin-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
-  .lobby-skin-tabs button{min-height:50px;font-weight:900;font-size:.92rem;cursor:pointer;
-    color:#b9e2f7;background:rgba(255,255,255,.05);border:1px solid rgba(190,240,255,.3);
-    clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
-  .lobby-skin-tabs button.on{color:#04121a;background:linear-gradient(180deg,#5ff2ff,#00c2e8)}
   .lobby-cos-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .lobby-upg-title{margin:14px 0 8px;font-weight:900;text-align:center}
+  .lobby-upg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .lobby-upg-card{border:1px solid var(--upg-color);border-radius:14px;padding:10px;
+    background:rgba(6,12,24,.72);display:flex;flex-direction:column;gap:6px;min-width:0}
+  .lobby-upg-head{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:space-between}
+  .lobby-upg-pips{display:inline-flex;gap:2px}
+  .lobby-upg-pip{width:7px;height:7px;border-radius:50%;border:1px solid var(--upg-color);opacity:.45}
+  .lobby-upg-pip.on{background:var(--upg-color);opacity:1}
+  .lobby-upg-now{font-size:.78rem;color:#cfe9ff;overflow-wrap:anywhere}
+  .lobby-upg-next{font-size:.78rem;color:#ffe94d;overflow-wrap:anywhere}
+  .lobby-upg-btns{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:auto}
+  .lobby-upg-btns button{min-height:44px;font-weight:900;cursor:pointer;border-radius:10px;
+    border:1px solid var(--upg-color);background:rgba(10,20,38,.9);color:#fff;padding:6px 8px}
+  .lobby-upg-btns button:disabled{opacity:.45;cursor:default}
+  @media (max-width:430px){.lobby-upg-grid{grid-template-columns:1fr}}
   .lobby-cos-card{display:flex;flex-direction:column;align-items:center;gap:5px;
     min-height:104px;padding:12px 4px;cursor:pointer;color:#eaf7ff;
     background:linear-gradient(165deg,rgba(20,28,52,.95),rgba(6,10,20,.95));
@@ -1736,7 +1746,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix4"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261215-uifix5"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {

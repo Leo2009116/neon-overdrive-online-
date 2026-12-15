@@ -122,7 +122,7 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 - 取消大廳正面系統四格，大廳更乾淨（飛機主角、PLAY、模式 selector、底部 dock、ARMORY）。
 - 系統強化搬入 ARMORY，與永久強化同款卡片（Lv.0-10、×1/×10、目前→下一級效果）；已買等級保留，summary 分開顯示「系統 x/30」，唔影響原本 ΣLv 75/75。
 - SPLICE 基因改為開始界面預選：喺 ARMORY 基因編輯卡揀定 2 個基因，戰鬥自動生效；戰鬥入面冇 splice 掣、冇 G 鍵彈窗、冇 status 顯示。強化改為基因傷害 potency（+3%/級、上限 +30%）。
-- 皮膚選擇圖：簡約霓虹線條圖，每款不同形狀（12 機體 + 6 核心 + 6 噴射，程序 SVG，唔用 AI 相）。
+- 皮膚選擇圖：簡約霓虹線條圖，每款不同形狀（程序 SVG，唔用 AI 相）。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node tests/lobby-test.mjs && node --test server/test.mjs`
 
@@ -132,3 +132,11 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 - 修「突然 system offline」：通關顯示「🏆 通關 // 勝利」、90 秒模式時間到顯示「⏱️ 時間到」，只有真死亡先係「系統離線 // 戰敗」；限時模式最後 10 秒有倒數警告；舊局延遲結算唔會誤殺新局；REMATCH 保持同一模式（經典唔會變 90 秒每日）。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node tests/lobby-test.mjs && node --test server/test.mjs`
+
+## ◎🔥 每隻機核心/引擎升級 + 畫質增強 (20261215-uifix5)
+- 取消核心皮膚同噴射皮膚：唔再分開揀 pattern/顏色。已買解鎖一次性全額退星幣（唔會重複退）。
+- 每隻機有自己嘅核心 Lv0–10 同引擎 Lv0–10（🎨 飛機 · 升級入面升，×1/×10，顏色同形狀跟機體，等級愈高核心愈大/多環、尾焰愈長/多噴口）。成本 ₵800 起每級 ×1.55，每條 track 滿級約 ₵115k。
+- 核心：每級傷害 +2%、護盾 +6、暴擊 +0.5%、射擊間隔 -1%；Lv3 護盾回復 x1.5、Lv6 NOVA 冷卻 -15%/範圍 +15%、Lv10 每 5 秒核心脈衝範圍傷害。
+- 引擎：每級速度 +1.5%、WARP 冷卻 -3%、拾取範圍 +6；Lv3 後燃尾焰傷害、Lv6 WARP 衝擊波、Lv10 WARP 重置格擋 + 短暫守護。
+- 核心/引擎加成只喺單人模式生效；聯機模式停用（唔同步等級，伺服器權威唔受 client 數值影響），聯機機體顯示基礎核心/引擎。
+- 畫質：機體漸變機身 + 面板線/座艙、核心光暈、引擎分層尾焰；敵人內層裝甲、子彈深色描邊、寶石菱形、粒子拖尾、衝擊波回聲環、背景星塵/格點、電影暗角。全部跟 qualityMode（hd/auto/smooth）同 VFX tier：Smooth 同高 tier 自動減效果保流暢，子彈/敵人永遠最清楚。

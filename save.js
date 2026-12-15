@@ -24,8 +24,8 @@ const SaveSys = {
     chaosEnh: { splice: 0, heat: 0, ghost: 0 },
     // uifix3: splice genes pre-picked on the start screen.
     spliceGenes: ["split", "pierce"],
-    coreSkin: "core-pulse", thrusterSkin: "jet-twin",
-    unlockedCores: ["core-pulse"], unlockedThrusters: ["jet-twin"]
+    // uifix5: per-plane core/engine levels (no separate skins).
+    planeUpgrades: {}
   },
 
   // Validate/clamp every field before it touches this.data, so a
@@ -172,18 +172,19 @@ const SaveSys = {
       if (out.spliceGenes.length >= 2) break;
       if (!out.spliceGenes.includes(id)) out.spliceGenes.push(id);
     }
-    // uifix2 cosmetics: whitelist ids, base always owned, the
-    // selected one must be owned (import exploit guard).
-    const coreIds = (typeof CORE_SKINS !== "undefined" ? CORE_SKINS : []).map(c => c.id);
-    const jetIds = (typeof THRUSTER_SKINS !== "undefined" ? THRUSTER_SKINS : []).map(c => c.id);
-    out.unlockedCores = Array.isArray(parsed.unlockedCores)
-      ? [...new Set(parsed.unlockedCores.filter(id => coreIds.includes(id)))] : [];
-    if (coreIds.length && !out.unlockedCores.includes(coreIds[0])) out.unlockedCores.push(coreIds[0]);
-    out.unlockedThrusters = Array.isArray(parsed.unlockedThrusters)
-      ? [...new Set(parsed.unlockedThrusters.filter(id => jetIds.includes(id)))] : [];
-    if (jetIds.length && !out.unlockedThrusters.includes(jetIds[0])) out.unlockedThrusters.push(jetIds[0]);
-    out.coreSkin = out.unlockedCores.includes(parsed.coreSkin) ? parsed.coreSkin : (coreIds[0] || "core-pulse");
-    out.thrusterSkin = out.unlockedThrusters.includes(parsed.thrusterSkin) ? parsed.thrusterSkin : (jetIds[0] || "jet-twin");
+    // uifix5 per-plane core/engine levels: known hulls only,
+    // each track clamped 0-10, junk -> 0. Legacy core/thruster
+    // skin fields are dropped (load() refunds unlocks once).
+    out.planeUpgrades = {};
+    const rawUpg = (parsed.planeUpgrades &&
+      typeof parsed.planeUpgrades === "object" &&
+      !Array.isArray(parsed.planeUpgrades)) ? parsed.planeUpgrades : {};
+    validIds.forEach(id => {
+      const v = rawUpg[id];
+      if (!v || typeof v !== "object" || Array.isArray(v)) return;
+      const core = lvl(v.core, 10), engine = lvl(v.engine, 10);
+      if (core > 0 || engine > 0) out.planeUpgrades[id] = { core, engine };
+    });
     // Selected plane must actually be unlocked (import exploit).
     if (!out.unlockedSkins.includes(out.selectedSkin)) out.selectedSkin = DEFAULT_SKIN;
     return out;
@@ -232,6 +233,27 @@ const SaveSys = {
             if (refund > 0) {
               this.data.coins = Math.min(999999999, this.data.coins + refund);
               this.pendingAnchorRefund = refund;
+              this.save();
+            }
+          }
+        } catch (e) {}
+        // One-time refund for removed core/thruster skins
+        // (uifix5): sum of legacy unlock costs for owned items.
+        // Flag outside the save: re-import cannot farm it.
+        try {
+          if (!localStorage.getItem("neon_cosmetic_refund_v1")) {
+            let refund = 0;
+            const owned = new Set([
+              ...(Array.isArray(parsed.unlockedCores) ? parsed.unlockedCores : []),
+              ...(Array.isArray(parsed.unlockedThrusters) ? parsed.unlockedThrusters : [])
+            ]);
+            if (typeof LEGACY_COSMETIC_COSTS !== "undefined") {
+              owned.forEach(id => { refund += LEGACY_COSMETIC_COSTS[id] || 0; });
+            }
+            localStorage.setItem("neon_cosmetic_refund_v1", "1");
+            if (refund > 0) {
+              this.data.coins = Math.min(999999999, this.data.coins + refund);
+              this.pendingCosmeticRefund = refund;
               this.save();
             }
           }

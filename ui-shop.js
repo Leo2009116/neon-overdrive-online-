@@ -377,7 +377,7 @@ function renderSkins() {
       : `<span class="skin-dot"></span>`) +
       `<span class="skin-name">${cleanName}</span>` +
       (unlocked
-        ? `<span class="skin-cons">C${lvl}/6</span><span class="cons-pips">${pips}</span>`
+        ? `<span class="skin-cons">C${lvl}/6 ◎${(typeof planeUpgLevels === "function" ? planeUpgLevels(SaveSys.data, skin.id).core : 0)} 🔥${(typeof planeUpgLevels === "function" ? planeUpgLevels(SaveSys.data, skin.id).engine : 0)}</span><span class="cons-pips">${pips}</span>`
         : `<span class="skin-lock" aria-label="${t("cons_locked")}">◇</span><span class="skin-cons">${skin.cost ? "₵" + (typeof fmtCompact === "function" ? fmtCompact(skin.cost) : skin.cost) : (skin.rarity || "")}</span>`);
     chip.style.setProperty("--skin-color", skin.color);
     if (unlocked) chip.style.borderColor = skin.color;
@@ -393,6 +393,7 @@ function renderSkins() {
           SaveSys.data.selectedSkin = skin.id;
           SaveSys.save();
           renderSkins();
+          if (window.NeonLobby) { NeonLobby.refresh(); NeonLobby._renderUpgrades?.(); }
           if (typeof updateMenuText === "function") updateMenuText();
           AudioSys.playPowerup();
           return;
@@ -407,7 +408,7 @@ function renderSkins() {
       SaveSys.data.selectedSkin = skin.id;
       SaveSys.save();
       renderSkins();
-      if (window.NeonLobby) NeonLobby.refresh();
+      if (window.NeonLobby) { NeonLobby.refresh(); NeonLobby._renderUpgrades?.(); }
       AudioSys.playPowerup();
     };
     bar.appendChild(chip);

@@ -1,5 +1,5 @@
 // ============================================================
-// NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix4)
+// NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix5)
 // Start-screen lobby: hero plane centre stage, ONE PLAY +
 // single mode selector, plane/core/thruster skin panel with
 // minimalist line-art selection pics (decor.js lineArtSVG).
@@ -137,9 +137,9 @@ const NeonLobby = {
     // Skin bar + constellation live inside the skin sheet now.
     this._buildSheet(skinBar, consPanel);
     this._buildModeSeg();
-    $("lobby-skin-btn").onclick = () => this.openSheet("plane");
+    $("lobby-skin-btn").onclick = () => this.openSheet();
     hero.querySelector(".lobby-hero-frame").addEventListener("click", e => {
-      if (e.target.id !== "lobby-skin-btn") this.openSheet("plane");
+      if (e.target.id !== "lobby-skin-btn") this.openSheet();
     });
     // PLAY dispatches by selected mode; classic falls through
     // to the original start-btn binding untouched.
@@ -239,92 +239,84 @@ const NeonLobby = {
     this.refresh();
   },
 
-  // ----- skins: 飛機 / 核心 / 噴射 tabs -----
-  openSheet(tab) {
+  // ----- plane selection + per-plane core/engine upgrades -----
+  // uifix5: no core/thruster skin tabs or pattern choice; each
+  // plane's own core/engine grow by upgrade, colour follows it.
+  openSheet() {
     const en = this.isEn();
-    this._sheet(en ? "🎨 Skins" : "🎨 皮膚", body => {
-      const tabs = document.createElement("div");
-      tabs.className = "lobby-skin-tabs";
-      const defs = [
-        ["plane", en ? "✈️ Plane" : "✈️ 飛機"],
-        ["core", en ? "◎ Core" : "◎ 核心"],
-        ["thruster", en ? "🔥 Thruster" : "🔥 噴射"]
-      ];
+    this._sheet(en ? "🎨 Plane · Core/Engine Upgrades" : "🎨 飛機 · 核心/引擎升級", body => {
       const content = document.createElement("div");
       content.className = "lobby-skin-content";
-      const render = t => {
-        tabs.querySelectorAll("button").forEach(b =>
-          b.classList.toggle("on", b.dataset.tab === t));
-        const holder = document.getElementById("lobby-plane-holder");
-        if (holder && t !== "plane") {
-          holder.classList.add("hidden");
-          document.querySelector(".lobby-sheet-panel")?.appendChild(holder);
-        }
-        content.innerHTML = "";
-        if (t === "plane") {
-          if (holder) { holder.classList.remove("hidden"); content.appendChild(holder); }
-          if (typeof renderSkins === "function") renderSkins();
-        } else if (t === "core") {
-          this._renderCosmetics(content, CORE_SKINS, "coreSkin", "unlockedCores");
-        } else {
-          this._renderCosmetics(content, THRUSTER_SKINS, "thrusterSkin", "unlockedThrusters");
-        }
-      };
-      for (const [id, label] of defs) {
-        const b = document.createElement("button");
-        b.type = "button"; b.dataset.tab = id; b.textContent = label;
-        b.onclick = () => render(id);
-        tabs.appendChild(b);
-      }
-      body.appendChild(tabs);
+      const holder = document.getElementById("lobby-plane-holder");
+      if (holder) { holder.classList.remove("hidden"); content.appendChild(holder); }
+      const upg = document.createElement("div");
+      upg.id = "lobby-upg-holder";
+      content.appendChild(upg);
       body.appendChild(content);
-      render(tab || "plane");
+      if (typeof renderSkins === "function") renderSkins();
+      this._renderUpgrades();
     });
   },
-  _renderCosmetics(wrap, list, selKey, ownedKey) {
+  _renderUpgrades() {
+    const holder = document.getElementById("lobby-upg-holder");
+    if (!holder || typeof planeUpgLevels !== "function") return;
     const en = this.isEn();
-    const owned = SaveSys.data[ownedKey] || [];
-    const grid = document.createElement("div");
-    grid.className = "lobby-cos-grid";
-    for (const item of list) {
-      const has = owned.includes(item.id);
-      const sel = SaveSys.data[selKey] === item.id;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "lobby-cos-card" + (sel ? " on" : "") + (has ? "" : " locked");
-      b.style.setProperty("--cos-color", item.color);
-      const kind = selKey === "coreSkin" ? "core" : "jet";
-      const lineArt = (typeof NeonDecor !== "undefined" && NeonDecor.lineArtSVG)
-        ? NeonDecor.lineArtSVG(kind, item.id, item.color) : "";
-      b.innerHTML = `
-        ${lineArt ? `<span class="lobby-cos-pic skin-line-pic">${lineArt}</span>`
-              : `<span class="lobby-cos-swatch"></span>`}
-        <span class="lobby-cos-name">${en ? item.en : item.zh}</span>
-        <span class="lobby-cos-state">${sel ? (en ? "Equipped" : "使用中")
-          : has ? (en ? "Equip" : "裝備") : "₵" + this.fmt(item.cost)}</span>`;
-      b.onclick = () => {
+    const d = SaveSys.data;
+    const skin = HULL_SKINS.find(x => x.id === d.selectedSkin) || HULL_SKINS[0];
+    const pal = planePalette(skin.id);
+    const upg = planeUpgLevels(d, skin.id);
+    const clean = (en ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
+    const trackCard = track => {
+      const lvl = upg[track];
+      const desc = planeUpgDescribe(track, lvl, en);
+      const maxed = lvl >= PLANE_UPG_MAX;
+      let cost10 = 0, lv10 = 0;
+      for (let l = lvl; l < PLANE_UPG_MAX && lv10 < 10; l++) { cost10 += planeUpgCost(l); lv10++; }
+      const title = track === "core" ? (en ? "◎ Core" : "◎ 核心") : (en ? "🔥 Engine" : "🔥 引擎");
+      const pips = Array.from({ length: PLANE_UPG_MAX },
+        (_, i) => `<span class="lobby-upg-pip${i < lvl ? " on" : ""}"></span>`).join("");
+      return `<div class="lobby-upg-card" style="--upg-color:${pal.primary}">
+        <div class="lobby-upg-head"><strong>${title} Lv${lvl}/${PLANE_UPG_MAX}</strong>
+        <span class="lobby-upg-pips">${pips}</span></div>
+        <div class="lobby-upg-now">${desc.cur}</div>
+        <div class="lobby-upg-next">${maxed ? desc.next : "→ " + desc.next}</div>
+        <div class="lobby-upg-btns">
+          <button type="button" data-upg="${track}" data-n="1" ${maxed ? "disabled" : ""}>${maxed ? "MAX" : (en ? "Upgrade" : "升級") + " ₵" + this.fmt(planeUpgCost(lvl))}</button>
+          <button type="button" data-upg="${track}" data-n="10" ${maxed ? "disabled" : ""}>×${lv10} ₵${this.fmt(cost10)}</button>
+        </div></div>`;
+    };
+    holder.innerHTML =
+      `<div class="lobby-upg-title" style="color:${pal.primary}">${clean} · ${en ? "colour follows the plane" : "顏色跟機體"}</div>` +
+      `<div class="lobby-upg-grid">${trackCard("core")}${trackCard("engine")}</div>`;
+    holder.querySelectorAll("[data-upg]").forEach(btn => {
+      btn.onclick = () => {
+        const track = btn.dataset.upg;
+        const n = Math.max(1, Math.min(10, Number(btn.dataset.n) || 1));
         const infinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
-        if (!SaveSys.data[ownedKey].includes(item.id)) {
-          if (!infinite && this.coins() < item.cost) {
-            if (typeof AudioSys !== "undefined") AudioSys.playHit?.();
-            if (typeof NeonUI !== "undefined")
-              NeonUI.toast((en ? "Need ₵" : "星幣不足 ₵") + this.fmt(item.cost - this.coins()), "danger");
-            return;
+        const cur = planeUpgLevels(d, skin.id);
+        let lvl = cur[track], bought = 0;
+        while (bought < n && lvl < PLANE_UPG_MAX) {
+          const cost = planeUpgCost(lvl);
+          if (!infinite && this.coins() < cost) {
+            if (bought === 0 && typeof NeonUI !== "undefined")
+              NeonUI.toast((en ? "Need ₵" : "星幣不足 ₵") + this.fmt(cost - this.coins()), "danger");
+            break;
           }
-          if (!infinite) SaveSys.data.coins = Math.max(0, this.coins() - item.cost);
-          SaveSys.data[ownedKey].push(item.id);
+          if (!infinite) d.coins = Math.max(0, this.coins() - cost);
+          lvl++; bought++;
         }
-        SaveSys.data[selKey] = item.id;
-        SaveSys.save();
-        if (typeof AudioSys !== "undefined") AudioSys.playPowerup?.();
-        if (typeof updateMenuText === "function") updateMenuText();
-        this._renderCosmetics(wrap, list, selKey, ownedKey);
+        if (bought > 0) {
+          if (!d.planeUpgrades || typeof d.planeUpgrades !== "object") d.planeUpgrades = {};
+          d.planeUpgrades[skin.id] = { core: cur.core, engine: cur.engine, [track]: lvl };
+          SaveSys.save();
+          if (typeof AudioSys !== "undefined") AudioSys.playPowerup?.();
+          if (typeof updateMenuText === "function") updateMenuText();
+          if (typeof renderSkins === "function") renderSkins();
+        }
+        this._renderUpgrades();
         this.refresh();
       };
-      grid.appendChild(b);
-    }
-    wrap.innerHTML = "";
-    wrap.appendChild(grid);
+    });
   },
 
   // ----- hero preview -----
@@ -336,23 +328,23 @@ const NeonLobby = {
     const nameEl = document.getElementById("lobby-hero-name");
     const statsEl = document.getElementById("lobby-hero-stats");
     const skinBtn = document.getElementById("lobby-skin-btn");
-    if (skinBtn) skinBtn.textContent = en ? "🎨 Skins" : "🎨 皮膚";
+    if (skinBtn) skinBtn.textContent = en ? "🎨 Plane · Upgrades" : "🎨 飛機 · 升級";
     if (skin && nameEl) {
       const clean = (en ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
       const cons = (typeof ConstellationSys !== "undefined")
         ? ConstellationSys.levelOf(skin.id) : 0;
       nameEl.innerHTML = `${clean} <span class="lobby-rarity" data-rarity="${skin.rarity || "BASE"}">${skin.rarity || "BASE"}</span>`;
       if (statsEl) {
-        const core = (typeof coreSkinById === "function")
-          ? coreSkinById(SaveSys.data.coreSkin) : null;
-        const jet = (typeof thrusterSkinById === "function")
-          ? thrusterSkinById(SaveSys.data.thrusterSkin) : null;
+        const upg = (typeof planeUpgLevels === "function")
+          ? planeUpgLevels(SaveSys.data, skin.id) : { core: 0, engine: 0 };
+        const pal = (typeof planePalette === "function")
+          ? planePalette(skin.id) : { primary: "#00f3ff" };
         statsEl.innerHTML =
           `<span>C${cons}/6 ${"⬢".repeat(cons)}${"⬡".repeat(6 - cons)}</span>` +
           `<span>${en ? "SPD" : "速度"} +${Math.round((skin.spdBonus || 0) * 100)}%</span>` +
           `<span>${en ? "DMG" : "傷害"} +${Math.round((skin.dmgBonus || 0) * 100)}%</span>` +
-          (core ? `<span style="color:${core.color}">◎ ${en ? core.en : core.zh}</span>` : "") +
-          (jet ? `<span style="color:${jet.color}">🔥 ${en ? jet.en : jet.zh}</span>` : "");
+          `<span style="color:${pal.primary}">◎ ${en ? "Core" : "核心"} Lv${upg.core}</span>` +
+          `<span style="color:${pal.primary}">🔥 ${en ? "Engine" : "引擎"} Lv${upg.engine}</span>`;
       }
     }
     this._buildModeSeg();
@@ -368,13 +360,26 @@ const NeonLobby = {
       const W = canvas.width, H = canvas.height;
       ctx.clearRect(0, 0, W, H);
       const now = performance.now();
-      // Minimal line halo behind the plane (uifix4): two thin
-      // rings, no photo glow.
+      const heroSkin = (typeof HULL_SKINS !== "undefined"
+        ? HULL_SKINS.find(s => s.id === SaveSys?.data?.selectedSkin) : null)
+        || { id: "vanguard", model: "vanguard" };
+      const heroPal = (typeof planePalette === "function")
+        ? planePalette(heroSkin.id) : { primary: "#00f3ff", faint: "rgba(0,243,255,.14)" };
+      const heroUpg = (typeof planeUpgLevels === "function" && SaveSys?.data)
+        ? planeUpgLevels(SaveSys.data, heroSkin.id) : { core: 0, engine: 0 };
+      // Line halo in the plane's own colour; high core level
+      // adds a dashed ring so growth reads in the lobby.
       ctx.save();
-      ctx.strokeStyle = "rgba(0,243,255,.28)"; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = heroPal.faint; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(W / 2, H / 2, 86 + Math.sin(now * 0.002) * 4, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = "rgba(0,243,255,.14)";
+      ctx.strokeStyle = heroPal.faint;
       ctx.beginPath(); ctx.arc(W / 2, H / 2, 104 + Math.sin(now * 0.002 + 1) * 5, 0, Math.PI * 2); ctx.stroke();
+      if (heroUpg.core >= 6) {
+        ctx.strokeStyle = heroPal.primary; ctx.globalAlpha = 0.35;
+        ctx.setLineDash([6, 8]); ctx.lineDashOffset = -now * 0.02;
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, 68, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]); ctx.globalAlpha = 1;
+      }
       ctx.restore();
       const skin = (typeof HULL_SKINS !== "undefined"
         ? HULL_SKINS.find(s => s.id === SaveSys?.data?.selectedSkin) : null)
@@ -386,7 +391,8 @@ const NeonLobby = {
       if (typeof NeonDecor !== "undefined" && NeonDecor.renderPlayerShip) {
         NeonDecor.renderPlayerShip(ctx,
           { x: W / 2, y: H / 2 + bob, r: 52, angle: -Math.PI / 2 + bank,
-            lvl: 13, cons, shield: 0 },
+            lvl: 13, cons, shield: 0,
+            coreLvl: heroUpg.core, engineLvl: heroUpg.engine },
           skin, null, false, false);
       }
     };

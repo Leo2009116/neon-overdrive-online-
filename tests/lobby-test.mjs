@@ -84,7 +84,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     window: {}
   });
   vm.runInContext(read("data.js") + "\n" + read("constellation.js") + "\n" + read("save.js") +
-    "\n;globalThis.__s = { HULL_SKINS, CORE_SKINS, THRUSTER_SKINS, SaveSys, ConstellationSys, coreSkinById, thrusterSkinById };", ctx);
+    "\n;globalThis.__s = { HULL_SKINS, SaveSys, ConstellationSys, PLANE_UPG_MAX, planeUpgCost, planeUpgLevels, planeUpgFx, planeUpgDescribe, LEGACY_COSMETIC_COSTS };", ctx);
   const S = ctx.__s;
   assert.equal(S.HULL_SKINS.length, 12, "9 original + 3 new hulls");
   for (const id of ["ronin", "manta", "aegis"]) {
@@ -95,10 +95,42 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     const eff = S.ConstellationSys.effects(id, 6);
     assert.ok(eff.dmgMult <= 1.35 && eff.speedMult <= 1.25, id + " C6 capped");
   }
-  assert.equal(S.CORE_SKINS.length, 6); assert.equal(S.THRUSTER_SKINS.length, 6);
-  assert.equal(S.CORE_SKINS[0].cost, 0); assert.equal(S.THRUSTER_SKINS[0].cost, 0);
-  assert.equal(new Set(S.CORE_SKINS.map(c => c.shape)).size, 6, "distinct core shapes");
-  assert.ok(new Set(S.THRUSTER_SKINS.map(c => c.flame)).size >= 4, "distinct flames");
+  // uifix5 per-plane core/engine upgrades: cost/effects/caps
+  assert.equal(S.PLANE_UPG_MAX, 10);
+  let upgTotal = 0;
+  for (let l = 0; l < 10; l++) {
+    assert.ok(S.planeUpgCost(l) > 0, "upg cost positive " + l);
+    if (l > 0) assert.ok(S.planeUpgCost(l) > S.planeUpgCost(l - 1), "upg cost rises " + l);
+    upgTotal += S.planeUpgCost(l);
+  }
+  assert.equal(S.planeUpgCost(10), 0, "maxed cost 0");
+  assert.ok(upgTotal > 80000 && upgTotal < 200000, "track total sane: " + upgTotal);
+  const fx0 = S.planeUpgFx(0, 0), fx10 = S.planeUpgFx(10, 10), fxJunk = S.planeUpgFx(99, -5);
+  assert.equal(fx0.dmgMult, 1); assert.equal(fx0.speedMult, 1);
+  assert.ok(Math.abs(fx10.dmgMult - 1.2) < 1e-9 && fx10.shieldBonus === 60);
+  assert.ok(Math.abs(fx10.critAdd - 0.05) < 1e-9 && Math.abs(fx10.fireDelayMult - 0.9) < 1e-9);
+  assert.ok(Math.abs(fx10.speedMult - 1.15) < 1e-9 && Math.abs(fx10.warpCdMult - 0.7) < 1e-9);
+  assert.ok(fx10.corePulse && fx10.afterburner && fx10.warpShockwave && fx10.warpParryReset);
+  assert.ok(!S.planeUpgFx(2, 2).afterburner && S.planeUpgFx(3, 3).afterburner, "Lv3 threshold");
+  assert.ok(!S.planeUpgFx(5, 5).warpShockwave && S.planeUpgFx(6, 6).warpShockwave, "Lv6 threshold");
+  assert.equal(fxJunk.core, 10); assert.equal(fxJunk.engine, 0, "junk clamped");
+  for (const track of ["core", "engine"]) {
+    const d0 = S.planeUpgDescribe(track, 0, false);
+    assert.ok(d0.cur && d0.next && d0.cur !== d0.next, track + " describe");
+    assert.ok(S.planeUpgDescribe(track, 10, true).next === "MAX", track + " max describe");
+  }
+  // per-plane isolation + junk-save safety
+  const iso = S.SaveSys.sanitize({ planeUpgrades: {
+    vanguard: { core: 10, engine: 7 }, phantom: { core: 1, engine: 0 },
+    bogus: { core: 10, engine: 10 }, nova: { core: 99, engine: "x" },
+    gold: "junk", ronin: { core: 3.7, engine: -2 } } });
+  assert.deepEqual({ ...iso.planeUpgrades.vanguard }, { core: 10, engine: 7 });
+  assert.deepEqual({ ...iso.planeUpgrades.phantom }, { core: 1, engine: 0 },
+    "upgrading vanguard does not upgrade phantom");
+  assert.ok(!("bogus" in iso.planeUpgrades) && !("gold" in iso.planeUpgrades), "junk planes dropped");
+  assert.deepEqual({ ...iso.planeUpgrades.nova }, { core: 10, engine: 0 }, "levels clamped");
+  assert.deepEqual({ ...iso.planeUpgrades.ronin }, { core: 3, engine: 0 }, "floored/clamped");
+  assert.deepEqual({ ...S.planeUpgLevels(iso, "aegis") }, { core: 0, engine: 0 }, "untouched plane 0");
   // old save (pre-uifix2) migrates with defaults, nothing lost
   const old = S.SaveSys.sanitize({
     coins: 100000000, selectedSkin: "nova",
@@ -107,7 +139,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   });
   assert.deepEqual({ ...old.chaosEnh }, { splice: 0, heat: 0, ghost: 0 });
   assert.deepEqual([...old.spliceGenes], ["split", "pierce"], "default gene pair");
-  assert.equal(old.coreSkin, "core-pulse"); assert.equal(old.thrusterSkin, "jet-twin");
+  assert.ok(!("coreSkin" in old) && !("thrusterSkin" in old), "legacy cosmetic fields dropped");
+  assert.deepEqual({ ...old.planeUpgrades }, {}, "no upgrades by default");
   assert.equal(old.selectedSkin, "nova", "owned hull kept");
   assert.equal(old.coins, 100000000, "coins kept");
   // junk / exploit save clamped
@@ -117,16 +150,13 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     thrusterSkin: "jet-void", unlockedThrusters: []
   });
   assert.equal(junk.chaosEnh.splice, 10); assert.ok(!("anchor" in junk.chaosEnh), "anchor dropped");
-  assert.equal(junk.coreSkin, "core-pulse", "unowned core rejected");
-  assert.equal(junk.thrusterSkin, "jet-twin", "unowned thruster rejected");
-  assert.ok(junk.unlockedCores.includes("core-pulse"));
-  // owned cosmetics persist
+  assert.ok(!("coreSkin" in junk) && !("unlockedCores" in junk), "junk cosmetics dropped, no crash");
   const owned = S.SaveSys.sanitize({
     coins: 1, coreSkin: "core-eye", unlockedCores: ["core-pulse", "core-eye"],
     thrusterSkin: "jet-void", unlockedThrusters: ["jet-twin", "jet-void"],
     chaosEnh: { splice: 3, heat: 5, ghost: 1 }
   });
-  assert.equal(owned.coreSkin, "core-eye"); assert.equal(owned.thrusterSkin, "jet-void");
+  assert.ok(!("coreSkin" in owned) && !("thrusterSkin" in owned), "owned cosmetics retired");
   assert.deepEqual({ ...owned.chaosEnh }, { splice: 3, heat: 5, ghost: 1 },
     "existing chaosEnh purchases preserved");
   // splice gene save: valid kept, junk topped up, dupes removed
@@ -168,6 +198,31 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(!ctx2.__s2b.pendingAnchorRefund, "no double refund");
     assert.equal(ctx2.__s2b.data.coins, 1000, "coins unchanged on reload");
   }
+  // uifix5 cosmetic refund: one-time, full unlock sum, no farm
+  {
+    const store3 = {};
+    const mkCtx = () => {
+      const c = vm.createContext({ console, performance, setTimeout, Buffer, window: {},
+        localStorage: { getItem: k => store3[k] ?? null,
+          setItem: (k, v) => { store3[k] = String(v); },
+          removeItem: k => { delete store3[k]; } } });
+      vm.runInContext(read("data.js") + "\n" + read("constellation.js") + "\n" +
+        read("save.js") + "\n;globalThis.__s3 = SaveSys;", c);
+      return c.__s3;
+    };
+    const legacy = JSON.stringify({ coins: 500,
+      coreSkin: "core-solar", unlockedCores: ["core-pulse", "core-ring", "core-solar", "core-solar"],
+      thrusterSkin: "jet-void", unlockedThrusters: ["jet-twin", "jet-void", "bogus"] });
+    store3["neon_overdrive_online_save_v1"] = legacy;
+    const first = mkCtx();
+    assert.equal(first.pendingCosmeticRefund, 3000 + 30000 + 30000, "refund = unique unlock sum");
+    assert.equal(first.data.coins, 500 + 63000, "refund credited");
+    assert.ok(!("coreSkin" in first.data), "fields retired after load");
+    store3["neon_overdrive_online_save_v1"] = legacy; // re-import farm attempt
+    const second = mkCtx();
+    assert.ok(!second.pendingCosmeticRefund, "no double cosmetic refund");
+    assert.equal(second.data.coins, 500, "coins unchanged on re-import");
+  }
 }
 
 // --- lobby structure / assets / geometry ---
@@ -178,16 +233,32 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix4") && sw.includes("20261215-uifix4"),
-    "build stamp uifix4");
+  assert.ok(html.includes("20261215-uifix5") && sw.includes("20261215-uifix5"),
+    "build stamp uifix5");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
   const totalB64 = assets.reduce((s, a) => s + a.length, 0);
   assert.ok(totalB64 < 90000, "AI assets light: " + totalB64 + " b64 chars");
   for (const needle of ["lobby-hero-canvas", "lobby-mode-seg",
-    "openSheet", "CORE_SKINS", "THRUSTER_SKINS",
+    "openSheet", "_renderUpgrades", "planeUpgLevels", "planeUpgCost",
     "lineArtSVG", "renderPlayerShip"])
     assert.ok(lobby.includes(needle), "lobby has " + needle);
+  // no core/thruster skin selection anywhere in client code
+  for (const f of ["lobby.js", "data.js", "decor.js", "ui-shop.js", "engine.js"]) {
+    const src = read(f);
+    for (const banned of ["CORE_SKINS", "THRUSTER_SKINS", "coreSkinById",
+      "thrusterSkinById", "_renderCosmetics", "lobby-skin-tabs"])
+      assert.ok(!src.includes(banned), f + " no " + banned);
+  }
+  assert.ok(!html.includes("lobby-skin-tabs"), "tab CSS removed");
+  assert.ok(html.includes(".lobby-upg-card{"), "upgrade card CSS");
+  assert.ok(html.includes("@media (max-width:430px){.lobby-upg-grid{grid-template-columns:1fr}}"),
+    "upgrade cards stack on phones");
+  // engine wiring: SP stats/mechanics + MP disabled note
+  const engine = read("engine.js");
+  for (const needle of ["planeUpgLevels(d, skin.id)", "upgFx.dmgMult", "upgFx.speedMult",
+    "corePulse", "afterburner", "warpShockwave", "warpParryReset", "coreLvl", "engineLvl"])
+    assert.ok(engine.includes(needle), "engine wired " + needle);
   // four slots gone from lobby front (uifix3)
   for (const banned of ["lobby-slots", "openEnh", "_buildSlots", "lobby-slot"])
     assert.ok(!lobby.includes(banned), "lobby decluttered: " + banned);
@@ -216,13 +287,9 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     const hullShapes = hullIds.map(id => D.lineArtPaths.hull[id]?.d);
     assert.ok(hullShapes.every(Boolean), "line shape for every hull");
     assert.equal(new Set(hullShapes).size, 12, "12 distinct hull silhouettes");
-    const coreIds = ["core-pulse","core-ring","core-hex","core-star","core-eye","core-solar"];
-    assert.equal(new Set(coreIds.map(id => D.lineArtPaths.core[id])).size, 6,
-      "6 distinct core line shapes");
-    const jetIds = ["jet-twin","jet-solar","jet-violet","jet-crimson","jet-emerald","jet-void"];
-    assert.equal(new Set(jetIds.map(id => D.lineArtPaths.jet[id])).size, 6,
-      "6 distinct thruster line shapes");
-    for (const [kind, id] of [["hull","ronin"],["core","core-eye"],["jet","jet-void"]]) {
+    assert.ok(!("core" in D.lineArtPaths) && !("jet" in D.lineArtPaths),
+      "no selectable core/jet line art");
+    for (const [kind, id] of [["hull","ronin"],["hull","aegis"]]) {
       const svg = D.lineArtSVG(kind, id, "#00f3ff");
       assert.ok(svg.startsWith("<svg") && svg.includes('stroke="#00f3ff"') &&
         svg.includes('fill="none"'), kind + " line svg " + id);
@@ -236,8 +303,11 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   // decor: new silhouettes + core/thruster rendering + remote guard
   const decor = read("decor.js");
   for (const needle of ['case "ronin"', 'case "manta"', 'case "aegis"',
-    "currentCore", "currentThruster", "lineArtSVG", "_jet"])
+    "CORE_SHAPE_BY_MODEL", "drawPlaneCore", "engineLvl", "coreLvl",
+    "_hullGradient", "lineArtSVG"])
     assert.ok(decor.includes(needle), "decor has " + needle);
+  for (const banned of ["currentCore", "currentThruster", "_jet"])
+    assert.ok(!decor.includes(banned), "decor no " + banned);
   // portrait geometry: lobby without slots, armory cards,
   // splice gene grid, skin sheet pics fit 360-430px.
   for (const w of [360, 390, 412, 430]) {
@@ -258,6 +328,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     // vertical budget without slots: top~54 + coins~34 +
     // hero~250 + mode~84 + map~44 + play~72 + dock~66 +
     // armory~44 + gaps (slots ~86 removed in uifix3)
+    const upgW = inner; // stacked full-width on <=430px
+    assert.ok(upgW >= 320, `upgrade card ${upgW} @${w}`);
     const est = 54 + 34 + 250 + 84 + 44 + 72 + 66 + 44 + 7 * 8;
     assert.ok(est < 800, "calmer lobby fits portrait: " + est);
   }

@@ -35,6 +35,13 @@ document.addEventListener("neon-ready", () => {
         : "錨點系統已取消，強化退款 +₵") + anchorRefund, "gold");
       SaveSys.pendingAnchorRefund = 0;
     }
+    const cosmeticRefund = Math.floor(Number(SaveSys.pendingCosmeticRefund) || 0);
+    if (cosmeticRefund > 0 && typeof NeonUI !== "undefined") {
+      NeonUI.toast((SaveSys.data.lang === "en"
+        ? "Core/thruster skins removed — refund +₵"
+        : "核心/噴射皮膚已取消，改為每隻機升級，退款 +₵") + cosmeticRefund, "gold");
+      SaveSys.pendingCosmeticRefund = 0;
+    }
   });
 
   try {

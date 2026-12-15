@@ -385,6 +385,30 @@ const NeonRender = (() => {
       c.moveTo(x0, i * cell); c.lineTo(x1, i * cell);
     }
     c.stroke();
+    // uifix5 depth pass: deterministic star specks + grid node
+    // dots (hash of cell, zero allocation). Shed first on high
+    // VFX tiers / smooth so Smooth stays genuinely smooth.
+    const tier = (typeof window !== "undefined" ? (window.__neonVfxTier || 0) : 0);
+    const mode = (typeof NeonQuality !== "undefined" && NeonQuality.mode)
+      ? NeonQuality.mode() : "auto";
+    if (tier <= 1 && mode !== "smooth") {
+      c.fillStyle = rgba(theme.accent, glow ? 0.35 : 0.22);
+      const step = mode === "hd" && tier === 0 ? 100 : 200;
+      for (let gx = Math.floor(x0 / step) * step; gx <= x1; gx += step)
+        for (let gy = Math.floor(y0 / step) * step; gy <= y1; gy += step) {
+          let h = (gx * 374761393 + gy * 668265263) | 0;
+          h = ((h ^ (h >> 13)) * 1274126177) | 0;
+          const sx = gx + ((h >>> 8) % 80) + 10;
+          const sy = gy + ((h >>> 18) % 80) + 10;
+          if (sx < x0 || sx > x1 || sy < y0 || sy > y1) continue;
+          c.fillRect(sx, sy, (h & 3) === 0 ? 2.4 : 1.4, (h & 3) === 0 ? 2.4 : 1.4);
+        }
+      c.fillStyle = rgba(theme.gridMajor, glow ? 0.5 : 0.35);
+      for (let gx = Math.ceil(x0 / 100) * 100; gx <= x1; gx += 100)
+        for (let gy = Math.ceil(y0 / 100) * 100; gy <= y1; gy += 100) {
+          c.beginPath(); c.arc(gx, gy, 1.8, 0, Math.PI * 2); c.fill();
+        }
+    }
     c.strokeStyle = rgba(theme.border, 0.95);
     c.lineWidth = 4;
     c.strokeRect(0, 0, MAP_SIZE, MAP_SIZE);
@@ -1276,7 +1300,15 @@ function draw() {
     ctx.ellipse(g.x, g.y + g.r * 0.7, g.r * 0.9, g.r * 0.32, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = g.type === "XP" ? "#00f3ff" : "#ffee00";
-    ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(g.x, g.y - g.r * 1.25); ctx.lineTo(g.x + g.r * 0.8, g.y);
+    ctx.lineTo(g.x, g.y + g.r * 1.25); ctx.lineTo(g.x - g.r * 0.8, g.y);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(4,6,12,.85)"; ctx.lineWidth = 1.2; ctx.stroke();
+    if (glowOn) {
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(g.x, g.y, g.r * 0.3, 0, Math.PI * 2); ctx.fill();
+    }
   });
 
   obstacles.forEach(o => {
@@ -1379,9 +1411,18 @@ function draw() {
   // --- VFX layer, all before enemy bullets ---
   particles.slice(-[180,130,80,45][vfxTier]).forEach(p => {
     if (!inView(p.x, p.y)) return;
-    ctx.fillStyle = p.color;
     ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    if (vfxTier <= 1 && (p.vx || p.vy)) {
+      // Motion streaks read better than dots (HD/Auto only).
+      ctx.strokeStyle = p.color; ctx.lineWidth = Math.max(1, p.size * 0.8);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(p.x - (p.vx || 0) * 2.2, p.y - (p.vy || 0) * 2.2);
+      ctx.lineTo(p.x, p.y); ctx.stroke();
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.globalAlpha = 1;
   });
   shockwaves.slice(-[18,14,9,5][vfxTier]).forEach(s => {
@@ -1396,6 +1437,11 @@ function draw() {
     ctx.globalAlpha = Math.max(0, Math.min(1, s.alpha));
     ctx.lineWidth = 2.8;
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke();
+    if (glowOn && s.r > 26) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, s.alpha)) * 0.45;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 0.78, 0, Math.PI * 2); ctx.stroke();
+    }
     ctx.globalAlpha = 1;
   });
   drawLightningBolts(glowOn);
@@ -1457,6 +1503,19 @@ function draw() {
     ctx.restore();
   }
 
+  // Cinematic vignette (uifix5): cached gradient, HD/Auto and
+  // low VFX tier only; Smooth/tier>=2 skip it entirely.
+  if (vfxTier <= 1 && SaveSys.data.settings.qualityMode !== "smooth") {
+    if (!draw._vig || draw._vigW !== W || draw._vigH !== H) {
+      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42,
+        W / 2, H / 2, Math.max(W, H) * 0.78);
+      g.addColorStop(0, "rgba(0,0,10,0)");
+      g.addColorStop(1, "rgba(0,0,10,.34)");
+      draw._vig = g; draw._vigW = W; draw._vigH = H;
+    }
+    ctx.fillStyle = draw._vig;
+    ctx.fillRect(0, 0, W, H);
+  }
   // Hurt flash (edge vignette, never full-screen white).
   const hurtA = window.NeonQualityPack ? NeonQualityPack.hurtFlashAlpha(nowMs) : 0;
   if (hurtA > 0) {
