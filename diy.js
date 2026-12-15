@@ -9,7 +9,6 @@ const DiySys = {
   LAYOUT_BUTTONS: [
     { id: "parry-btn", key: "layout_parry" },
     { id: "nova-btn", key: "layout_nova" },
-    { id: "dash-btn", key: "layout_warp" },
     { id: "afk-Quick-btn", key: "layout_afk" },
     { id: "hud-exit-btn", key: "layout_pause" },
     { id: "hud-afk-btn", key: "layout_hud_afk" },

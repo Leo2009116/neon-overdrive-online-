@@ -46,10 +46,19 @@ function chaosHeatMods(heat) {
     vulnMult: 1 + 0.10 * tier        // +40% damage taken
   };
 }
-function chaosCashoutBonus(heat) {
+// uifix11: CASH OUT replaced by 狂熱加速 BOOST. Pressing at
+// T1+ consumes ALL heat for a brief acceleration: move speed
+// +25%/+37%/+49%/+60% at T1..T4 for 2.0/2.7/3.3/4.0s, plus
+// fire-rate +8%/tier. No coin payout (holding heat still
+// multiplies coins). ARMORY 狂熱引擎 scales potency/duration.
+function chaosBoostSpec(heat, enh) {
   const tier = chaosHeatTier(heat);
-  if (tier < 1) return 0;
-  return Math.round(heat * 2 * tier); // tier4/100 heat -> 800 coins
+  if (tier < 1) return null;
+  const e = enh || {};
+  const speedMult = 1 + [0, 0.25, 0.37, 0.49, 0.60][tier] * (e.boostPowerMult || 1);
+  const ticks = Math.round([0, 120, 160, 200, 240][tier] * (e.boostDurMult || 1));
+  return { tier, speedMult: Math.min(1.85, speedMult),
+    ticks: Math.min(330, ticks), fireMult: 1 - 0.08 * tier };
 }
 
 // ----- ARMORY system enhancements (uifix2, moved uifix3) -----
@@ -95,7 +104,8 @@ function chaosEnhEffects(raw) {
     spliceDmgMult: 1 + 0.03 * Math.min(10, L.splice) +
       0.02 * Math.max(0, L.splice - 10),
     heatGainMult: 1 + 0.04 * L.heat,                     // +40% cap
-    cashoutMult: 1 + 0.05 * L.heat,                      // +50% cap
+    boostPowerMult: 1 + 0.03 * L.heat,                   // +30% cap
+    boostDurMult: 1 + 0.04 * L.heat,                     // +40% cap
     ghostHpMult: 1 + 0.08 * L.ghost,                     // +80% cap
     ghostFireTicks: Math.max(60, 105 - 3 * L.ghost),     // 105 -> 75
     ghostFragBonus: Math.floor(L.ghost / 3)              // +0..3 frags
@@ -107,8 +117,8 @@ function chaosEnhDescribe(id, lvl, en) {
   const f = {
     splice: e => en ? `Pre-pick up to 5 mods · mod DMG x${e.spliceDmgMult.toFixed(2)} · auto in battle`
                     : `開始界面預選最多 5 個改裝 · 改裝傷害 x${e.spliceDmgMult.toFixed(2)} · 戰鬥自動生效`,
-    heat:   e => en ? `Heat gain x${e.heatGainMult.toFixed(2)} · cash-out x${e.cashoutMult.toFixed(2)}`
-                    : `狂熱增益 x${e.heatGainMult.toFixed(2)} · Cash Out x${e.cashoutMult.toFixed(2)}`,
+    heat:   e => en ? `Heat gain x${e.heatGainMult.toFixed(2)} · boost power x${e.boostPowerMult.toFixed(2)} · boost time x${e.boostDurMult.toFixed(2)}`
+                    : `狂熱增益 x${e.heatGainMult.toFixed(2)} · 加速威力 x${e.boostPowerMult.toFixed(2)} · 加速時間 x${e.boostDurMult.toFixed(2)}`,
     ghost:  e => en ? `Ghost HP x${e.ghostHpMult.toFixed(2)} · fire ${e.ghostFireTicks}t · +${e.ghostFragBonus} frags`
                     : `幽靈 HP x${e.ghostHpMult.toFixed(2)} · 射速 ${e.ghostFireTicks}t · 碎片 +${e.ghostFragBonus}`
   }[id];
@@ -238,7 +248,7 @@ function chaosMirrorScale(playerDmg, multishot) {
 const NeonChaos = {
   mode: "classic", // classic | daily | coop | mirror | build
   seed: 0, rng: Math.random,
-  heat: 0, lastKillTick: -9999, tick: 0, cashoutCd: 0,
+  heat: 0, lastKillTick: -9999, tick: 0, boostCd: 0, boostTick: 0, boostSpeedMult: 1, boostFireMult: 1,
   fusions: [], devil: {}, // devil flags: greed/glass
   stolen: null, // {kind, untilTick, fireTick}
   event: null, nextEventTick: 2700, eventSeq: 0,
@@ -291,7 +301,7 @@ const NeonChaos = {
   onRunStart() {
     this.runGen++; // stale endMode timeouts from prior runs die here
     this._timerWarned = 0;
-    this.heat = 0; this.lastKillTick = -9999; this.tick = 0; this.cashoutCd = 0;
+    this.heat = 0; this.lastKillTick = -9999; this.tick = 0; this.boostCd = 0; this.boostTick = 0; this.boostSpeedMult = 1; this.boostFireMult = 1;
     this.fusions = []; this.devil = {}; this.stolen = null;
     this.event = null; this.nextEventTick = 2700; this.eventSeq = 0;
     this.gamble = null; this.nextGambleTick = 3600;
@@ -330,10 +340,10 @@ const NeonChaos = {
     this.updateHud(true);
   },
 
-  // ----- heat / cashout -----
+  // ----- heat / boost (uifix11) -----
   addHeat(n) {
     if (n > 0) n *= this.enh().heatGainMult;
-    if (this.cashoutCd > 0) n *= 0.5;
+    if (this.boostCd > 0) n *= 0.5; // post-boost heat-gain penalty
     const before = chaosHeatTier(this.heat);
     this.heat = Math.max(0, Math.min(100, this.heat + n));
     const after = chaosHeatTier(this.heat);
@@ -342,21 +352,31 @@ const NeonChaos = {
       AudioSys.playPowerup();
     }
   },
-  cashout() {
+  boost() {
     if (state !== "PLAY" || !player || player.hp <= 0) return false;
-    const bonus = Math.round(chaosCashoutBonus(this.heat) * this.enh().cashoutMult);
-    if (bonus <= 0) {
-      this.toast("狂熱未夠（要 T1+ 先 cash out）", "Heat too low (need T1+)");
+    const spec = chaosBoostSpec(this.heat, this.enh());
+    if (!spec) {
+      this.toast("狂熱未夠（要 T1+ 先加速）", "Heat too low (need T1+ to boost)");
       return false;
     }
-    runCoins += bonus;
-    addFloatText(player.x, player.y - 60, "CASH OUT +" + bonus, "#ffee00");
-    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 160, color: "#ffee00", alpha: 0.9 });
-    AudioSys.playCoin();
-    this.heat = 0; this.cashoutCd = 600; // 10s halved heat gain
+    this.heat = 0;
+    this.boostTick = spec.ticks;
+    this.boostSpeedMult = spec.speedMult;
+    this.boostFireMult = spec.fireMult;
+    this.boostCd = 300; // 5s halved heat gain after boost
+    addFloatText(player.x, player.y - 60,
+      (this.isEn() ? "BOOST +" : "狂熱加速 +") +
+        Math.round((spec.speedMult - 1) * 100) + "%", "#ff8a00");
+    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 150, color: "#ff8a00", alpha: 0.9 });
+    if (typeof addParticles === "function")
+      addParticles(player.x, player.y, "#ff8a00", 16);
+    AudioSys.playPowerup();
     this.updateHud(true);
     return true;
   },
+  // Speed/fire multipliers consumed by engine.js movement+fire.
+  boostSpeed() { return this.boostTick > 0 ? this.boostSpeedMult : 1; },
+  boostFire() { return this.boostTick > 0 ? this.boostFireMult : 1; },
 
   // ----- kills: heat, thief, steal, boss win -----
   onKill(e) {
@@ -872,7 +892,8 @@ const NeonChaos = {
   step() {
     if (!player || state !== "PLAY") return;
     this.tick++;
-    if (this.cashoutCd > 0) this.cashoutCd--;
+    if (this.boostCd > 0) this.boostCd--;
+    if (this.boostTick > 0) this.boostTick--;
     if (this.beatBuffTick > 0) this.beatBuffTick--;
     // Heat decay after 4s without a kill.
     if (this.tick - this.lastKillTick > 240 && this.heat > 0) {
@@ -1013,17 +1034,20 @@ const NeonChaos = {
     const coarse = typeof matchMedia !== "undefined" &&
       matchMedia("(pointer:coarse)").matches;
     hud.innerHTML =
-      '<div id="chaos-heat">HEAT T0</div>' +
-      '<button type="button" id="chaos-cashout-btn" aria-label="Cash out heat (C)">CASH OUT' +
+       '<div id="chaos-heat">狂熱 HEAT T0</div>' +
+      '<button type="button" id="chaos-boost-btn" aria-label="Heat boost (C)">' +
+        '<span data-icon="flame"></span>' +
+        (this.isEn() ? "BOOST" : "狂熱加速") +
         (coarse ? "" : " (C)") + '</button>' +
       '<div id="chaos-status" role="status"></div>';
     document.body.appendChild(hud);
-    document.getElementById("chaos-cashout-btn").addEventListener("pointerdown", e => {
-      e.preventDefault(); e.stopPropagation(); this.cashout();
+    if (typeof NeonIconHydrate === "function") NeonIconHydrate(hud);
+    document.getElementById("chaos-boost-btn").addEventListener("pointerdown", e => {
+      e.preventDefault(); e.stopPropagation(); this.boost();
     });
     window.addEventListener("keydown", e => {
       if (!e.repeat && e.code === "KeyC" && state === "PLAY" &&
-          !(typeof MP !== "undefined" && MP.active)) this.cashout();
+          !(typeof MP !== "undefined" && MP.active)) this.boost();
     });
     this.ensureMenuButtons();
   },
@@ -1039,9 +1063,11 @@ const NeonChaos = {
     if (!inSp) return;
     const m = this.mods();
     const beat = chaosBeatPhase(now, this.beatStart) < 0.18 ? "●" : "○";
+    const boostBit = this.boostTick > 0
+      ? ` · ${this.isEn() ? "BOOST" : "加速"} ${(this.boostTick / 60).toFixed(1)}s` : "";
     heatEl.textContent = (typeof innerWidth !== "undefined" && innerWidth < 600)
-      ? `T${m.tier}·${Math.floor(this.heat)}  DMG×${m.dmgMult.toFixed(2)}  ₵×${this.coinMult().toFixed(1)} ${beat}`
-      : `HEAT T${m.tier} ${Math.floor(this.heat)} · DMG x${m.dmgMult.toFixed(2)} · ₵x${this.coinMult().toFixed(1)} ${beat}`;
+      ? `狂熱 T${m.tier}·${Math.floor(this.heat)} DMG×${m.dmgMult.toFixed(2)} ₵×${this.coinMult().toFixed(1)}${boostBit} ${beat}`
+      : `狂熱 HEAT T${m.tier} ${Math.floor(this.heat)} · DMG x${m.dmgMult.toFixed(2)} · ₵x${this.coinMult().toFixed(1)}${boostBit} ${beat}`;
     const st = document.getElementById("chaos-status");
     if (st) {
       // Replace, never append: appending every tick duplicated the

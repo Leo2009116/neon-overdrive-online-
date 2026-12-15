@@ -41,14 +41,14 @@ bindClick("pause-quit-btn", backToMainMenuFromRun);
 bindClick("return-menu-btn", backToMainMenuFromRun);
 bindClick("gameover-close-x", backToMainMenuFromRun);
 
-bindPress("dash-btn", () => { if (typeof MP !== "undefined" && MP.active) MP.useSkill("warp"); else openTeleportGrid(); });
+// uifix11: WARP button removed — warp lives on the radar map (ui-teleport.js).
 bindPress("nova-btn", () => { if (typeof MP !== "undefined" && MP.active) MP.useSkill("nova"); else triggerOverdriveBurst(); });
 bindPress("parry-btn", () => { if (typeof MP !== "undefined" && MP.active) MP.useSkill("parry"); else ParrySys.start(); });
 bindPress("hud-afk-btn", () => AfkSys.toggleAutoBattle());
 bindPress("afk-Quick-btn", () => AfkSys.toggleAutoBattle());
 bindClick("pause-afk-btn", () => { AfkSys.toggleAutoBattle(); resumeFromPause(); });
 
-bindClick("tp-close-btn", closeTeleportGrid);
+// tp-close handled by RadarWarp.bind() (ui-teleport.js).
 
 document.querySelectorAll("[data-close]").forEach(btn => {
   btn.onclick = () => handleSubModalClose(btn.getAttribute("data-close"));
@@ -148,7 +148,7 @@ function _toggleGlow() {
   SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles();
 }
 bindClick("set-glow-btn", _toggleGlow);
-// uifix7: set-map-btn (radar minimap) locked ON — no toggle handler.
+// uifix11: radar option deleted from settings (radar always ON).
 bindClick("levelup-auto-toggle", () => {
   SaveSys.data.settings.autoPickUpgrade = !SaveSys.data.settings.autoPickUpgrade;
   SaveSys.save();
@@ -174,8 +174,7 @@ bindClick("set-god-vis-btn", () => {
 document.querySelectorAll("[data-orient]").forEach(btn => {
   btn.onclick = () => OrientationMgr.setMode(btn.getAttribute("data-orient"));
 });
-// uifix7: quality locked HD/HDR — the single [data-quality]
- // button is disabled; no selector handler.
+// uifix11: clarity selector deleted; HD/HDR forced underneath.
 bindClick("set-god-off-btn", () => {
   GodMode.disableAll();
   const msg = document.getElementById("set-pass-msg");
@@ -399,7 +398,7 @@ bindClick("qt-sfx-btn", () => {
   SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx;
   SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles();
 });
-// uifix7: qt-quality-btn locked HD/HDR — no cycle handler.
+// uifix11: clarity option deleted from settings (HD/HDR forced).
 
 // Map pickers + quick tiles initial paint (menu visible at boot).
 if (typeof NeonMaps !== "undefined") NeonMaps.syncPickers();

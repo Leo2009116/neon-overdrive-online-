@@ -830,7 +830,6 @@
   .skill-btn{width:60px;height:60px;font-size:.6rem}
   #parry-btn{width:68px;height:68px}
   #nova-btn{margin-right:34px}
-  #dash-btn{margin-right:72px}
   .skill-btn.afk-active{width:48px;height:48px;margin-right:104px;align-self:flex-end}
   .skill-cd-overlay{display:none}
   .skill-btn::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
@@ -874,7 +873,7 @@
   .upgrade-card .price{font-size:.72rem;color:#b9e2f7}
   .levelup-auto-row .auto-state{font-family:var(--font-mono);font-weight:900;color:var(--warning)}
   /* ---- settings quick tiles (first screen) ---- */
-  .quick-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 12px}
+  .quick-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:2px 0 12px}
   .quick-tile{min-height:64px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;
     justify-content:center;gap:3px;background:rgba(12,18,34,.95);border:1.5px solid var(--border-subtle);
     color:#eafcff;font-family:var(--font-cyber);font-weight:900;font-size:.7rem;cursor:pointer;
@@ -886,7 +885,6 @@
     .skill-btn{width:56px;height:56px}
     #parry-btn{width:64px;height:64px}
     #nova-btn{margin-right:26px}
-    #dash-btn{margin-right:56px}
     .skill-btn.afk-active{width:48px;height:48px;margin-right:82px}
     #active-skills-hud{flex-direction:column;gap:8px;
       bottom:calc(16px + var(--safe-b));right:calc(16px + var(--safe-r))}
@@ -941,11 +939,11 @@
   #chaos-heat{background:rgba(4,6,12,.78);border:1px solid rgba(255,138,0,.7);
     border-radius:999px;padding:7px 12px;color:#ffb300;font-size:12px;
     font-weight:800;white-space:nowrap}
-  #chaos-cashout-btn{pointer-events:auto;min-height:48px;padding:10px 16px;
+  #chaos-boost-btn{pointer-events:auto;min-height:48px;padding:10px 16px;
     background:linear-gradient(180deg,#ffe94d,#ffb300);border:0;border-radius:14px;
     color:#231a00;font-weight:900;font-size:14px;letter-spacing:.04em;cursor:pointer;
     box-shadow:0 4px 0 #9a6a00,0 8px 16px rgba(0,0,0,.45)}
-  #chaos-cashout-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #9a6a00}
+  #chaos-boost-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #9a6a00}
   #chaos-status{background:rgba(4,6,12,.72);border:1px solid rgba(0,243,255,.45);
     border-radius:999px;padding:6px 11px;color:#aef4ff;font-size:12px;font-weight:800;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -1009,13 +1007,12 @@
     #chaos-hud{left:calc(8px + var(--safe-l));bottom:calc(10px + var(--safe-b));
       max-width:calc(100vw - 152px);gap:6px}
     #chaos-heat{font-size:11px;padding:6px 9px}
-    #chaos-cashout-btn{min-height:48px;padding:9px 13px;font-size:13px}
+    #chaos-boost-btn{min-height:48px;padding:9px 13px;font-size:13px}
     #chaos-status{font-size:11px;padding:5px 9px}
     #active-skills-hud{right:calc(10px + var(--safe-r));bottom:calc(12px + var(--safe-b));gap:8px}
     .skill-btn{width:56px;height:56px}
     #parry-btn{width:70px;height:70px}
     .skill-btn.afk-active{width:50px;height:50px;margin-right:76px}
-    #dash-btn{margin-right:50px}
     #nova-btn{margin-right:24px}
     .chaos-gene-row{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
@@ -1192,7 +1189,7 @@
     .hud-badge:has(#coin-text){display:none}
     #chaos-heat,#chaos-status{border-radius:0;
       clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
-    #chaos-cashout-btn{border-radius:0;
+    #chaos-boost-btn{border-radius:0;
       clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
   }
   /* ===== UIFIX3: armory systems + splice pre-pick + skin pics ===== */
@@ -1360,7 +1357,7 @@
   .skill-cd-overlay{background:rgba(0,0,0,.46)}
   #chaos-heat{background:rgba(4,6,12,.34)}
   #chaos-status{background:rgba(4,6,12,.32)}
-  #chaos-cashout-btn{background:linear-gradient(180deg,rgba(255,233,77,.46),rgba(255,179,0,.36));
+  #chaos-boost-btn{background:linear-gradient(180deg,rgba(255,233,77,.46),rgba(255,179,0,.36));
     color:#fff8d6;border:2px solid #ffe94d;text-shadow:0 1px 8px rgba(0,0,0,.8)}
   #god-panel{background:rgba(6,12,24,.42)}
   .stat-pill,.hud-badge,.fps-pill{text-shadow:0 1px 8px rgba(0,0,0,.85)}
@@ -1388,6 +1385,33 @@
   .shop-icon{background:radial-gradient(circle at 50% 38%,rgba(255,255,255,.20),rgba(4,6,16,.40) 72%)}
   .skill-btn::after{background:conic-gradient(rgba(2,6,14,.44) var(--cd-deg,0deg),transparent var(--cd-deg,0deg))}
 
+
+  /* uifix11 radar warp + boost */
+  #radar-warp-btn{position:fixed;left:12px;top:74px;z-index:11;
+    width:min(148px,22vw);aspect-ratio:1/1;border-radius:50%;
+    background:transparent;border:1.5px solid transparent;color:#aef4ff;
+    cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;
+    font-family:var(--font-cyber);font-weight:900}
+  @media (min-width:600px){#radar-warp-btn{top:128px}}
+  #radar-warp-btn .radar-warp-label{position:absolute;left:50%;bottom:2px;
+    transform:translateX(-50%);font-size:.55rem;letter-spacing:.14em;
+    color:rgba(174,244,255,.85);text-shadow:0 1px 4px #000;pointer-events:none}
+  #radar-warp-btn .radar-cd-sec{position:absolute;inset:0;display:flex;
+    align-items:center;justify-content:center;font-family:var(--font-mono);
+    font-size:1.1rem;color:#fff;text-shadow:0 1px 6px #000;pointer-events:none}
+  #radar-warp-btn.on-cd{border-color:rgba(255,0,85,.35)}
+  #radar-warp-btn.pressing{border-color:var(--accent);
+    box-shadow:0 0 18px rgba(0,243,255,.55),inset 0 0 24px rgba(0,243,255,.18)}
+  #warp-map{display:block;margin:0 auto;border:1.5px solid rgba(0,243,255,.5);
+    background:rgba(4,8,18,.34);touch-action:none;cursor:crosshair}
+  #warp-map-cd{min-height:1em;text-align:center;color:#ff4d88;
+    font-family:var(--font-mono);font-weight:900;font-size:.8rem}
+  #warp-cancel-zone{margin-top:8px;padding:12px;text-align:center;
+    border:1.5px dashed rgba(255,0,85,.6);color:#ff8fb3;font-weight:900;
+    background:rgba(255,0,85,.10);font-family:var(--font-cyber);font-size:.8rem}
+  .tp-panel{width:min(560px,94vw)}
+  #chaos-boost-btn{display:inline-flex;align-items:center;gap:6px}
+  #chaos-boost-btn .neon-icon{width:16px;height:16px}
 </style>
 </head>
 <body data-state="MENU">
@@ -1496,9 +1520,9 @@
   </div>
 </div>
 
+<button type="button" id="radar-warp-btn" class="hidden" aria-label="長按雷達地圖傳送 Long-press radar to warp"><span class="radar-cd-sec" aria-hidden="true"></span><span class="radar-warp-label">WARP</span></button>
 <div id="active-skills-hud" class="hidden">
   <button type="button" class="skill-btn afk-active" id="afk-Quick-btn"><svg class="neon-icon" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11"/><path d="M12 8V4M8 4h8M9 13h.01M15 13h.01M9 17h6"/></svg><span style="font-size:.5rem;">AUTO</span></button>
-  <button type="button" class="skill-btn" id="dash-btn"><div class="skill-cd-overlay" id="dash-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 2a10 10 0 0 1 10 10M12 6a6 6 0 0 1 6 6M12 22A10 10 0 0 1 2 12M12 18a6 6 0 0 1-6-6"/></svg><span>WARP</span><span class="skill-cd-sec" aria-hidden="true"></span></button>
   <button type="button" class="skill-btn nova" id="nova-btn"><div class="skill-cd-overlay" id="nova-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/><circle cx="12" cy="12" r="3"/></svg><span>NOVA</span><span class="skill-cd-sec" aria-hidden="true"></span></button>
   <button type="button" class="skill-btn parry" id="parry-btn"><div class="skill-cd-overlay" id="parry-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>PARRY</span><span class="skill-cd-sec" aria-hidden="true"></span></button>
 </div>
@@ -1506,9 +1530,11 @@
 <div id="teleport-overlay" class="hidden">
   <div class="tp-panel">
     <button type="button" class="tp-close" id="tp-close-btn">✕</button>
-    <div class="tp-head" data-i18n="tp_head">座標傳送 // GRID WARP</div>
-    <div class="tp-sub" data-i18n="tp_sub">選擇 Xi + Zj 星區座標進行相位跳躍</div>
-    <div class="tp-grid" id="tp-grid"></div>
+    <div class="tp-head" data-i18n="tp_head">雷達傳送 // RADAR WARP</div>
+    <div class="tp-sub" data-i18n="tp_sub">拖曳選擇位置，鬆手傳送</div>
+    <canvas id="warp-map" aria-label="Warp destination map"></canvas>
+    <div id="warp-map-cd" aria-hidden="true"></div>
+    <div id="warp-cancel-zone" data-i18n="tp_cancel">拖到呢度取消</div>
   </div>
 </div>
 
@@ -1710,7 +1736,6 @@
         <button type="button" class="quick-tile" id="qt-glow-btn" aria-pressed="false"><span data-icon="glow"></span><span data-i18n="qt_glow">光效</span><span class="quick-tile-state">ON</span></button>
         <button type="button" class="quick-tile" id="qt-sfx-btn" aria-pressed="true"><span data-icon="sound"></span><span data-i18n="qt_sfx">音效</span><span class="quick-tile-state">ON</span></button>
         <button type="button" class="quick-tile" id="qt-haptics-btn" aria-pressed="true"><span data-icon="vibrate"></span><span data-i18n="qt_haptics">震動</span><span class="quick-tile-state">ON</span></button>
-        <button type="button" class="quick-tile qt-on" id="qt-quality-btn" aria-pressed="true" disabled title="強制 HD/HDR"><span data-icon="expand"></span><span data-i18n="qt_quality">清晰度</span><span class="quick-tile-state">HD/HDR</span><span data-icon="lock"></span></button>
       </div>
       <div class="settings-section">
         <button type="button" class="section-collapse-btn settings-section-btn" id="set-general-collapse-btn" aria-expanded="false" aria-controls="set-general-collapse-body"><span class="settings-section-title"><span data-icon="gear"></span><span data-i18n="set_group_general">一般</span></span><span class="settings-section-summary" id="set-general-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
@@ -1734,15 +1759,6 @@
         <div class="collapsible-body collapsed" id="set-display-collapse-body"><div class="settings-section-inner">
     <div class="setting-row"><span><span data-icon="glow"></span><span data-i18n="set_glow">霓虹光效 Neon Glow</span></span><button type="button" class="icon-btn" id="set-glow-btn" aria-pressed="false">OFF</button></div>
       <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_glow_note">預設關閉；開啟後回復全部霓虹光暈同特效光</div>
-    <div class="setting-row"><span><span data-icon="radar"></span><span data-i18n="set_map">顯示雷達小地圖</span></span><button type="button" class="icon-btn" id="set-map-btn" aria-pressed="true" disabled>ON <span data-icon="lock"></span></button></div>
-      <div style="font-size:.7rem;color:var(--text-muted);">雷達小地圖已強制開啟，唔可以關閉</div>
-    <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
-      <span><span data-icon="expand"></span><span data-i18n="set_quality">畫面清晰度</span></span>
-      <div class="orient-group" role="group" aria-label="Display clarity">
-        <button type="button" class="orient-btn selected" data-quality="hd" aria-pressed="true" disabled data-i18n="set_quality_hd">清晰 HD/HDR</button>
-      </div>
-      <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_quality_note">已強制清晰 HD/HDR：最高解像度同光影常開，唔可以切換</div>
-    </div>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
       <span data-i18n="set_orientation">螢幕方向（戰鬥中可自由旋轉）</span>
       <div class="orient-group" role="group" aria-label="Screen orientation">
@@ -1896,7 +1912,8 @@
     <div class="help-list">
       <div class="help-item" data-i18n="help_goal">◎ <strong>目標：</strong>單機捱過一波波敵機，每 5 波打 Boss；升級揀三選一技能，賺星幣強化戰機。聯機 5 分鐘內擊殺最多嘅隊伍贏。</div>
       <div class="help-item" data-i18n="help_1">{{icon:crosshair}} <strong>手動瞄準開火：</strong>WASD 移動，滑鼠瞄準＋按住左鍵開火；觸控雙搖桿第二指開火；F/K 向移動方向開火。自動只限 AFK。</div>
-      <div class="help-item" data-i18n="help_3">◎ <strong>座標傳送 (WARP)：</strong>點 WARP 或按 Space 開啟九宮格，選 Xi + Zj 瞬移到對應星區，附短暫無敵。</div>
+      <div class="help-item" data-i18n="help_3">長按雷達小地圖放大，拖曳揀位，鬆手傳送。</div>
+      <div class="help-item" data-i18n="help_heat">狂熱 HEAT：殺敵儲熱升 T1–T4，傷害同星幣升但更脆；撳 C 狂熱加速。</div>
       <div class="help-item" data-i18n="help_4"><strong>完美格擋 (PARRY)：</strong>J / PARRY，窗口內受擊＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY/WARP 冷卻。</div>
       <div class="help-item" data-i18n="help_5"><strong>NOVA：</strong>E 鍵釋放超新星震波清彈幕。</div>
       <div class="help-item" data-i18n="help_6">◎ <strong>多人對戰：</strong>主選單 → 聯機 → 創建/加入房間 → 選陣營 → 主機開始，5 分鐘擊殺最多贏。</div>
@@ -1947,7 +1964,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix10"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261215-uifix11"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {
