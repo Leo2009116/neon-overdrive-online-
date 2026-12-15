@@ -1250,3 +1250,15 @@ test("chaos2 soul swap + viral infection (server authoritative)", () => {
   assert.equal(a.infectedUntil, 0, "infection expired");
   assert.ok(a.hp < hpBefore || !a.alive, "viral explosion damages carrier");
 });
+
+test("uifix16 coopboss: boss spawns scaled, kill finishes shared win", () => {
+  const { sim, now } = duel({ mode: "coopboss" });
+  const boss = sim.enemies.find(e => e.boss);
+  assert.ok(boss, "boss spawned");
+  assert.equal(boss.maxHp, 10000, "HP scales 6000+4000*(2-1)");
+  boss.hp = 0;
+  sim.enemies = sim.enemies.filter(e => e !== boss);
+  sim.tick(now + 17);
+  assert.ok(sim.finished, "boss down finishes match");
+  assert.ok(sim.scores.red >= 10 && sim.scores.blue >= 10, "shared reward scores");
+});

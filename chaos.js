@@ -311,6 +311,9 @@ const NeonChaos = {
 
   // ----- run lifecycle -----
   startMode(mode, build) {
+    // uifix16: mirror/ghost standalone modes deleted (ghost
+    // EVENT raids remain); co-op boss moved into multiplayer.
+    if (["mirror", "ghost", "coop"].includes(mode)) mode = "classic";
     this.mode = mode;
     this.pendingBuild = build || null;
     if (mode === "daily") {

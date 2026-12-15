@@ -158,18 +158,13 @@ assert.equal(outcome, "rewound", "death rewind intercepts");
 assert.ok(run(`player.hp`) > 0 && run(`state`) === "PLAY", "alive after rewind");
 assert.ok(run(`!!NeonChaos.ghost`), "ghost replay queued");
 
-// Co-op boss mode: weakpoint + phases + laser
+// uifix16: coop/mirror/ghost SP modes retired -> classic
 run(`NeonChaos.startMode("coop");`);
-assert.ok(run(`enemies.some(e => e.type === "BOSS" && e._chaosBoss)`), "coop boss spawned");
-assert.ok(run(`enemies.some(e => e.type === "WEAKPOINT")`), "weakpoint spawned");
-run(`const _b = enemies.find(e => e.type === "BOSS"); _b.hp = _b.maxHp * 0.5;`);
-for (let i = 0; i < 120; i++) run(`stepSimulation()`);
-assert.equal(run(`enemies.find(e => e.type === "BOSS")?._phase`), 2, "boss phase 2");
-
-// Mirror boss copies build
+assert.ok(run(`NeonChaos.mode === "classic"`), "coop SP retired");
 run(`NeonChaos.startMode("mirror");`);
-assert.ok(run(`enemies.some(e => e.type === "BOSS" && e._mirror)`), "mirror boss spawned");
-for (let i = 0; i < 200; i++) run(`stepSimulation()`);
+assert.ok(run(`NeonChaos.mode === "classic"`), "mirror mode deleted");
+run(`NeonChaos.startMode("ghost");`);
+assert.ok(run(`NeonChaos.mode === "classic"`), "ghost mode deleted (event remains)");
 
 // Daily 90s mode timer ends run
 run(`NeonChaos.startMode("daily");`);
@@ -260,19 +255,17 @@ run(`spawnEnemy(false, {}); const _e2 = enemies[enemies.length - 1];
      handleEnemyDeath(_e2, enemies.length - 1);`);
 assert.equal(run(`NeonChaos.infection`), null, "kill passes infection + cures");
 assert.ok(run(`enemies.some(e => e.type === "VIRUS")`), "new carrier spawned");
-// Ghost fleet mode + fragments
-run(`NeonChaos.startMode("ghost", chaosDecodeBuild(chaosEncodeBuild(
-  { seed: 5, skin: "phantom", map: "neon-city", counts: { multishot: 2 } })));`);
-assert.ok(run(`enemies.some(e => e.type === "GHOST")`), "ghost hull spawned");
-for (let i = 0; i < 130; i++) run(`stepSimulation()`);
+// Ghost fleet EVENT raid (mode deleted uifix16, event remains)
+run(`NeonChaos.startMode("classic"); NeonChaos.spawnGhost(NeonChaos.currentBuild(), "test");`);
+assert.ok(run(`enemies.some(e => e.type === "GHOST")`), "ghost raid hull spawned");
+for (let i = 0; i < 60; i++) run(`stepSimulation()`);
 run(`const _g = enemies.find(e => e.type === "GHOST");
      if (_g) handleEnemyDeath(_g, enemies.indexOf(_g));`);
 assert.ok(run(`NeonChaos.fragments`) >= 3, "ghost drops build fragments");
-// Soul swap SP: mirror kill swaps build + invuln
-run(`NeonChaos.startMode("mirror"); NeonChaos.soulSwapCdTick = 0;`);
-for (let i = 0; i < 30; i++) run(`stepSimulation()`);
-run(`const _m = enemies.find(e => e.type === "BOSS" && e._mirror);
-     if (_m) handleEnemyDeath(_m, enemies.indexOf(_m));`);
+// Soul swap SP still works via elite boss kill path
+run(`NeonChaos.soulSwapCdTick = 0; spawnEnemy(true, {});
+     const _m = enemies[enemies.length - 1]; _m.elite = true; _m.type = "BOSS";
+     handleEnemyDeath(_m, enemies.indexOf(_m));`);
 assert.ok(run(`NeonChaos.invulnTick`) > 0, "soul swap grants invuln");
 
 console.log("chaos-smoke: all assertions passed");

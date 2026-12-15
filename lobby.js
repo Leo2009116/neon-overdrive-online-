@@ -49,14 +49,8 @@ const NeonLobby = {
       dz: "經典波次 + 大Boss · 每 5 波出首領", de: "Classic waves + boss every 5" },
     { id: "daily", icon: "bolt", zh: "90秒每日", en: "Daily 90s",
       dz: "90 秒每日挑戰 · 種子鎖定", de: "90s daily challenge · locked seed" },
-    { id: "coop", icon: "boss", zh: "Co-op Boss", en: "Co-op Boss",
-      dz: "打 Boss 弱點 · 格擋反射雷射", de: "Hit the weak point · parry the laser" },
-    { id: "mirror", icon: "mirror", zh: "鏡像Boss", en: "Mirror Boss",
-      dz: "鏡像複製你嘅 build 嚟打你", de: "Mirror copies your build" },
-    { id: "ghost", icon: "ghost", zh: "幽靈艦隊", en: "Ghost Fleet",
-      dz: "90 秒擊破幽靈 build 拎碎片", de: "Break the ghost build in 90s" },
     { id: "mp", icon: "globe", zh: "聯機", en: "Online",
-      dz: "多人團隊對戰 · PVE + PVP", de: "Multiplayer team battle" }
+      dz: "多人團隊對戰 / Co-op Boss · 房主揀模式", de: "Team battle / Co-op Boss · host picks" }
   ],
 
   init() {
@@ -155,8 +149,7 @@ const NeonLobby = {
       if (typeof AudioSys !== "undefined") AudioSys.init?.();
       if (this.mode === "mp") { $("open-mp-btn-2")?.click(); return; }
       if (typeof NeonChaos === "undefined") return;
-      if (this.mode === "ghost") NeonChaos.ghostFleetFlow();
-      else NeonChaos.startMode(this.mode);
+      NeonChaos.startMode(this.mode);
     }, true);
     this.refresh();
     this._startHeroLoop();

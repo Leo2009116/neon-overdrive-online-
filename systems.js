@@ -83,18 +83,17 @@ const OrientationMgr = {
 
 
 // ==================== UI transparency (uifix12) ====================
-// Slider 0-100% 界面透明度. 65% = uifix9 glass look (alpha scale 1).
-// 0% = near-opaque (scale 2.6, alphas capped .96); 100% = max
-// transparent (scale .25). Borders/text/icons never fade; the
-// background image is never touched.
-const UI_TRANSPARENCY_DEFAULT = 65;
+// uifix16: slider 0-100, DEFAULT 0 = fully transparent UI
+// surfaces (alpha scale 0); 100 = near-opaque (scale 2.6).
+// Borders/text/icons never fade; background image untouched.
+const UI_TRANSPARENCY_DEFAULT = 0;
 function uiTransparencyClamp(v) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : UI_TRANSPARENCY_DEFAULT;
 }
 function uiGlassScale(v) {
   const t = uiTransparencyClamp(v);
-  return t <= 65 ? 2.6 - (t / 65) * 1.6 : 1 - ((t - 65) / 35) * 0.75;
+  return (t / 100) * 2.6; // 0 = fully transparent, 100 = opaque
 }
 function applyUiTransparency(v) {
   const t = uiTransparencyClamp(
@@ -103,7 +102,7 @@ function applyUiTransparency(v) {
   if (typeof window !== "undefined") window.__uiGlassScale = scale;
   if (typeof document !== "undefined" && document.documentElement) {
     const root = document.documentElement.style;
-    const a = base => Math.max(0.04, Math.min(0.96, base * scale)).toFixed(3);
+    const a = base => Math.max(0, Math.min(0.96, base * scale)).toFixed(3);
     root.setProperty("--glass-scale", scale.toFixed(3));
     root.setProperty("--bg-panel", `rgba(6,12,24,${a(0.34)})`);
     root.setProperty("--bg-card", `rgba(10,18,34,${a(0.28)})`);

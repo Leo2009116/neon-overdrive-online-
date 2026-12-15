@@ -153,7 +153,7 @@ export function normalizeAiCount(v) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(0, Math.min(5, Math.round(n))) : "auto";
 }
-export function normalizeMode(v) { return v === "pvp" ? "pvp" : "classic"; }
+export function normalizeMode(v) { return v === "pvp" ? "pvp" : v === "coopboss" ? "coopboss" : "classic"; }
 
 // ---- Maps / mechanisms / events / synergies (mega-update) ----
 // Mirror of the MAPS/MECH/EVENT_DEFS/SYNERGIES definitions in
@@ -709,6 +709,22 @@ export class Sim {
     this.result = null;
     this.scores = { red: 0, blue: 0 };
     this.bullets = []; this.enemies = []; this.fx = [];
+    this._coopBossDown = false;
+    if (this.mode === "coopboss") {
+      // uifix16 Co-op Boss: server-authoritative, HP scales
+      // with player count; adds spawn periodically (see tick).
+      const n = Math.max(1, this.players.size);
+      const hp = 6000 + 4000 * (n - 1);
+      this.enemies.push({
+        x: CONFIG.MAP_SIZE / 2, y: CONFIG.MAP_SIZE / 2,
+        hp, maxHp: hp, speed: 1.6, r: 64, angle: 0,
+        hitCooldown: 0, slowUntil: 0, burnTick: 0, burnDmg: 0,
+        elite: true, boss: true, type: "BOSS", contactDmg: 35,
+        flank: 1, dodgeUntilTick: 0, dodgeCdTick: 0, dodgeDir: 1,
+        retreatUntilTick: 0, retreatCdTick: 0, _bossShotTick: 0
+      });
+      this._addFx("event", CONFIG.MAP_SIZE / 2, CONFIG.MAP_SIZE / 2, "", "coopboss");
+    }
     this.barrels = []; this.event = null;
     this.matchStart = 0; this.matchEnd = 0;
     for (const p of this.players.values()) {
@@ -871,6 +887,22 @@ export class Sim {
     }
     this.scores = { red: 0, blue: 0 };
     this.bullets = []; this.enemies = []; this.fx = [];
+    this._coopBossDown = false;
+    if (this.mode === "coopboss") {
+      // uifix16 Co-op Boss: server-authoritative, HP scales
+      // with player count; adds spawn periodically (see tick).
+      const n = Math.max(1, this.players.size);
+      const hp = 6000 + 4000 * (n - 1);
+      this.enemies.push({
+        x: CONFIG.MAP_SIZE / 2, y: CONFIG.MAP_SIZE / 2,
+        hp, maxHp: hp, speed: 1.6, r: 64, angle: 0,
+        hitCooldown: 0, slowUntil: 0, burnTick: 0, burnDmg: 0,
+        elite: true, boss: true, type: "BOSS", contactDmg: 35,
+        flank: 1, dodgeUntilTick: 0, dodgeCdTick: 0, dodgeDir: 1,
+        retreatUntilTick: 0, retreatCdTick: 0, _bossShotTick: 0
+      });
+      this._addFx("event", CONFIG.MAP_SIZE / 2, CONFIG.MAP_SIZE / 2, "", "coopboss");
+    }
     this._enemySpawnTimer = 0;
     this.tickCount = 0;
     this.matchStart = now;
@@ -1983,8 +2015,38 @@ export class Sim {
 
     this._stepBullets(dt);
 
+    if (this.mode === "coopboss" && !this._coopBossDown &&
+        !this.enemies.some(e => e.boss)) {
+      // Boss killed: shared victory, rewards via scores+fx.
+      this._coopBossDown = true;
+      this.scores.red += 10; this.scores.blue += 10;
+      this._addFx("event", CONFIG.MAP_SIZE / 2, CONFIG.MAP_SIZE / 2, "", "coopboss-clear");
+      this._finish(now);
+      return true;
+    }
     if (this.mode === "pvp") {
       if (this.enemies.length) this.enemies = [];
+    } else if (this.mode === "coopboss") {
+      // Adds trickle in while boss lives (cap keeps it fair).
+      this._enemySpawnTimer++;
+      if (this._enemySpawnTimer >= CONFIG.ENEMY_SPAWN_TICKS * 4) {
+        this._enemySpawnTimer = 0;
+        if (this.enemies.length < 9) {
+          const boss = this.enemies.find(e => e.boss);
+          const ang = this.rng() * Math.PI * 2;
+          this.enemies.push({
+            x: Math.max(50, Math.min(CONFIG.MAP_SIZE - 50,
+              (boss ? boss.x : CONFIG.MAP_SIZE / 2) + Math.cos(ang) * 420)),
+            y: Math.max(50, Math.min(CONFIG.MAP_SIZE - 50,
+              (boss ? boss.y : CONFIG.MAP_SIZE / 2) + Math.sin(ang) * 420)),
+            hp: 80, maxHp: 80, speed: 3.0, r: 18, angle: 0,
+            hitCooldown: 0, slowUntil: 0, burnTick: 0, burnDmg: 0,
+            elite: false, contactDmg: 20, flank: 1,
+            dodgeUntilTick: 0, dodgeCdTick: 0, dodgeDir: 1,
+            retreatUntilTick: 0, retreatCdTick: 0
+          });
+        }
+      }
     } else {
       this._enemySpawnTimer++;
       if (this._enemySpawnTimer >= CONFIG.ENEMY_SPAWN_TICKS) {
@@ -2227,7 +2289,7 @@ export class Sim {
       ]),
       enemies: this.enemies.slice(0, 64).map(e => [
         Math.round(e.x), Math.round(e.y), Math.round(e.hp), e.maxHp, e.r,
-        Math.round((e.angle || 0) * 1000) / 1000, e.elite ? 1 : 0
+        Math.round((e.angle || 0) * 1000) / 1000, (e.elite ? 1 : 0) | (e.boss ? 2 : 0)
       ]),
       mapId: this.mapId, mech: this._mechWire(), ev: this._eventWire(now),
       scores: { ...this.scores },

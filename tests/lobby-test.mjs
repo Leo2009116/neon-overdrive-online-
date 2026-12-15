@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix15d") && sw.includes("20261215-uifix15d"),
+  assert.ok(html.includes("20261215-uifix16") && sw.includes("20261215-uifix16"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -656,22 +656,22 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "slider bound with live apply");
   assert.ok(systems.includes("uiGlassScale") && systems.includes("--glass-scale"),
     "glass scale applied");
-  assert.ok(save.includes("uiTransparency: 65"), "default 65 = uifix9 look");
-  assert.ok(save.includes("ps.uiTransparency, 65, 0, 100"), "sanitize clamp 0-100");
+  assert.ok(save.includes("uiTransparency: 0"), "uifix16 default 0 transparent");
+  assert.ok(save.includes("uiTransparencyVer"), "transparency migration flag");
   assert.ok(html.includes(".lobby-bg{opacity:1}"), "background image never faded");
   // mapping values via systems functions in vm
   const sctx = vm.createContext({ console, window: {}, document: {
     documentElement: { style: { setProperty() {} } },
     getElementById: () => null } });
-  vm.runInContext("const UI_TRANSPARENCY_DEFAULT = 65;\n" + systems.match(/function uiTransparencyClamp[\s\S]*?\n}\n/)[0] +
+  vm.runInContext("const UI_TRANSPARENCY_DEFAULT = 0;\n" + systems.match(/function uiTransparencyClamp[\s\S]*?\n}\n/)[0] +
     systems.match(/function uiGlassScale[\s\S]*?\n}\n/)[0] +
     ";globalThis.__t = { uiTransparencyClamp, uiGlassScale };", sctx);
-  assert.equal(sctx.__t.uiGlassScale(65), 1, "65% scale 1");
-  assert.equal(sctx.__t.uiGlassScale(0), 2.6, "0% near-opaque scale");
-  assert.equal(sctx.__t.uiGlassScale(100), 0.25, "100% max glass scale");
+  assert.ok(Math.abs(sctx.__t.uiGlassScale(38) - 0.988) < 0.01, "mid scale");
+  assert.equal(sctx.__t.uiGlassScale(0), 0, "0% fully transparent");
+  assert.equal(sctx.__t.uiGlassScale(100), 2.6, "100% opaque scale");
   assert.equal(sctx.__t.uiTransparencyClamp(999), 100);
   assert.equal(sctx.__t.uiTransparencyClamp(-5), 0);
-  assert.equal(sctx.__t.uiTransparencyClamp("junk"), 65);
+  assert.equal(sctx.__t.uiTransparencyClamp("junk"), 0);
   // carousel markup + behaviour wiring
   for (const n of ['id="lobby-hero-frame"', 'id="lobby-car-prev"', 'id="lobby-car-next"',
                    'id="lobby-car-dots"', 'id="lobby-hero-unlock"'])
@@ -881,6 +881,32 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.equal(C.EVENT_BY_CODE[3].id, "chest", "code3 decodes for old clients");
     assert.ok(read("engine.js").includes("!d.retired"), "SP pool excludes retired");
     assert.ok(read("server/sim.js").includes("!d.retired"), "MP pool excludes retired");
+  }
+
+
+  // uifix16 modes + coop boss + transparency default
+  {
+    const lobby = read("lobby.js");
+    for (const banned of ['id: "mirror"', 'id: "ghost"', 'id: "coop"',
+                          "鏡像Boss", "ghostFleetFlow()"])
+      assert.ok(!lobby.includes(banned), "mode card gone: " + banned);
+    assert.ok(lobby.includes('id: "classic"') && lobby.includes('id: "daily"') &&
+      lobby.includes('id: "mp"'), "3 lobby modes");
+    assert.ok(read("chaos.js").includes("chaosHeatSummonReady"),
+      "ghost event summon remains");
+    assert.ok(read("server/sim.js").includes('"coopboss"'), "server coopboss mode");
+    assert.ok(read("multiplayer.js").includes("mp_mode_coopboss"),
+      "MP lobby coopboss selectable");
+    const sys = read("systems.js");
+    assert.ok(sys.includes("UI_TRANSPARENCY_DEFAULT = 0"), "transparency default 0");
+    const sctx2 = vm.createContext({ console, window: {},
+      document: { addEventListener() {} } });
+    vm.runInContext("const UI_TRANSPARENCY_DEFAULT = 0;\n" +
+      sys.match(/function uiTransparencyClamp[\s\S]*?\n}\n/)[0] +
+      sys.match(/function uiGlassScale[\s\S]*?\n}\n/)[0] +
+      ";globalThis.__t2 = { uiGlassScale };", sctx2);
+    assert.equal(sctx2.__t2.uiGlassScale(0), 0, "0 = fully transparent");
+    assert.ok(sctx2.__t2.uiGlassScale(100) > 2, "100 = opaque");
   }
 
 console.log("lobby-test: all assertions passed");
