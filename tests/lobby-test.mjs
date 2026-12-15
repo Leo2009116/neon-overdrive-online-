@@ -233,7 +233,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix8") && sw.includes("20261215-uifix8"),
+  assert.ok(html.includes("20261215-uifix9") && sw.includes("20261215-uifix9"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -513,6 +513,39 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   // Minimap always rendered (no showMinimap gate)
   assert.ok(!render.includes("settings.showMinimap"), "minimap render ungated");
   assert.ok(systems.includes("SaveSys.data.settings.showMinimap = true"), "syncUI forces minimap");
+}
+
+// --- uifix9: transparent glass UI, background image full strength ---
+{
+  const html = read("index.html");
+  const glassAt = html.indexOf("UIFIX9: transparent glass UI");
+  assert.ok(glassAt > 0, "uifix9 glass block present");
+  const glass = html.slice(glassAt, html.indexOf("</style>", glassAt));
+  for (const n of ["--glass-panel:rgba(6,12,24,.34)", "--glass-sheet:rgba(8,14,28,.46)",
+                   "--glass-card:rgba(10,18,34,.28)", "--glass-btn:rgba(10,18,34,.24)",
+                   ".lobby-bg{opacity:1}", ".lobby-mode-chip.on", ".map-card.selected",
+                   "#start-btn", ".skill-btn", ".hud-group", ".neon-modal-panel",
+                   ".lobby-sheet-panel", "backdrop-filter:none"])
+    assert.ok(glass.includes(n), "glass: " + n);
+  // No opaque/high-alpha surface fills inside the glass layer
+  // (bar/pip/dot fills are documented exceptions, not in this block).
+  const bgDecls = [...glass.matchAll(/background:[^;}]+/g)].map(m => m[0]).join(";");
+  const alphas = [...bgDecls.matchAll(/rgba\([^)]*?,\s*(\.?\d+(?:\.\d+)?)\)/g)]
+    .map(m => parseFloat(m[1]));
+  assert.ok(alphas.length > 40 && Math.max(...alphas) <= 0.55,
+    "glass alphas capped: max " + Math.max(...alphas));
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(bgDecls),
+    "no opaque hex surface fill in glass layer");
+  // Background image kept, scrim lightened (image itself untouched)
+  assert.ok(html.includes("rgba(4,6,12,.26),rgba(4,6,12,.38) 60%,rgba(4,6,12,.50)"),
+    "menu bg image scrim lightened");
+  assert.ok(html.includes('url("data:image/jpeg;base64,'), "background image intact");
+  // Canvas minimap glass fill; inline JS UI surfaces translucent
+  assert.ok(read("engine-render.js").includes('rgba(4,6,12,.34)"; // uifix9 glass minimap'),
+    "minimap glass fill");
+  for (const [f, banned] of [["layout-editor.js", ".93"], ["multiplayer.js", "rgba(12,18,34,.9)"],
+                             ["chaos.js", "background:rgba(4,6,12,.78)"]])
+    assert.ok(!read(f).includes(banned), `inline opaque UI removed ${f}: ${banned}`);
 }
 
 console.log("lobby-test: all assertions passed");

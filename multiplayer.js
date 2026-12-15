@@ -3035,7 +3035,7 @@ const MP = {
     box.innerHTML = "";
     Object.entries(this.players).forEach(([id, p]) => {
       const div = document.createElement("div");
-      div.style.cssText = `padding:8px;border-radius:8px;margin-bottom:6px;border:1.5px solid ${p.team === "red" ? "#ff0055" : "#00aaff"};background:rgba(12,18,34,.9);font-size:.82rem;display:flex;justify-content:space-between;align-items:center;gap:8px;`;
+      div.style.cssText = `padding:8px;border-radius:8px;margin-bottom:6px;border:1.5px solid ${p.team === "red" ? "#ff0055" : "#00aaff"};background:rgba(12,18,34,.34);font-size:.82rem;display:flex;justify-content:space-between;align-items:center;gap:8px;`;
       // 玩家名係遠端輸入，唔可以用 innerHTML，否則可以注入 HTML。
       if (p.connected === false) div.style.opacity = "0.55";
       const nameSpan = document.createElement("span");

@@ -996,7 +996,7 @@ function drawMinimap(world) {
   ctx.globalAlpha = 0.92;
   ctx.beginPath();
   ctx.arc(x0 + size / 2, y0 + size / 2, size / 2, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(4,6,12,.78)";
+  ctx.fillStyle = "rgba(4,6,12,.34)"; // uifix9 glass minimap
   ctx.fill();
   ctx.clip();
 
