@@ -83,10 +83,10 @@ const OrientationMgr = {
 
 
 // ==================== UI transparency (uifix12) ====================
-// uifix16: slider 0-100, DEFAULT 0 = fully transparent UI
-// surfaces (alpha scale 0); 100 = near-opaque (scale 2.6).
+// uifix18: slider 0-100, DEFAULT 100 = solid UI surfaces
+// (alpha scale 2.6, capped 0.96); 0 = fully transparent.
 // Borders/text/icons never fade; background image untouched.
-const UI_TRANSPARENCY_DEFAULT = 0;
+const UI_TRANSPARENCY_DEFAULT = 100;
 function uiTransparencyClamp(v) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : UI_TRANSPARENCY_DEFAULT;
