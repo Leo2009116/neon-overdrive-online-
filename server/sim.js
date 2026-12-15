@@ -42,10 +42,9 @@ export const SKILL = {
   WARP_CD: 5000, WARP_DIST: 300
 };
 
+// uifix12: six-plane roster; removed ids sanitize to vanguard.
 export const SKINS = [
-  "vanguard", "phantom", "crimson", "gold", "emerald",
-  "starlight", "void", "tempest", "nova",
-  "ronin", "manta", "aegis" // uifix2 coin-unlockable hulls
+  "vanguard", "phantom", "nova", "manta", "starlight", "void"
 ];
 const SKIN_SET = new Set(SKINS);
 export const BOT_NAMES = ["VEX", "JUNO", "ORION", "NOVA-7", "KAIRO", "LYRA",
@@ -59,11 +58,10 @@ export function clampCons(v) {
 
 // Hull identity bonuses (mirror HULL_SKINS in data.js): bringing
 // your own plane into MP includes its speed/damage character.
+// uifix12 balance: role-distinct, budget-comparable (see README).
 export const HULL_BONUS = {
-  vanguard: [0, 0], phantom: [0.15, 0], crimson: [0, 0.20],
-  gold: [0.12, 0.15], emerald: [0.22, 0.10], starlight: [0.18, 0.22],
-  void: [0.25, 0.18], tempest: [0.20, 0.15], nova: [0.15, 0.25],
-  ronin: [0.19, 0.17], manta: [0.16, 0.14], aegis: [0.14, 0.21]
+  vanguard: [0.12, 0.10], phantom: [0.24, 0.12], nova: [0.14, 0.22],
+  manta: [0.15, 0.12], starlight: [0.17, 0.21], void: [0.22, 0.18]
 };
 
 export function constellationEffects(skinId, level) {
@@ -102,30 +100,6 @@ export function constellationEffects(skinId, level) {
       if (at(5)) e.afterWarpDmg = 1.25;
       if (at(6)) { e.warpCdMult *= 0.75; e.warpResetParry = true; e.speedMult *= 1.04; }
       break;
-    case "crimson":
-      if (at(1)) e.dmgMult *= 1.10;
-      if (at(2)) e.critMultAdd += 0.6;
-      if (at(3)) e.lifestealKill = 3;
-      if (at(4)) e.critBoom = 40;
-      if (at(5)) e.execute = true;
-      if (at(6)) { e.critEvery5 = true; e.lifestealHit = 0.02; }
-      break;
-    case "gold":
-      if (at(1)) { e.coinMult *= 1.25; e.magnetAdd += 80; }
-      if (at(2)) e.droneAdd += 1;
-      if (at(3)) { e.magnetAdd += 170; e.coinMult *= 1.15; }
-      if (at(4)) e.droneAdd += 1;
-      if (at(5)) e.novaHeal = Math.max(e.novaHeal, 15);
-      if (at(6)) e.periodic = "gold";
-      break;
-    case "emerald":
-      if (at(1)) e.regen += 0.6;
-      if (at(2)) e.slowAura = 0.35;
-      if (at(3)) { e.speedMult *= 1.08; e.fireDelayMult *= 0.9; }
-      if (at(4)) { e.warpHeal = 12; e.parryHeal = 10; }
-      if (at(5)) { e.regen += 0.6; e.shieldBonus += 20; }
-      if (at(6)) { e.novaHeal = Math.max(e.novaHeal, 30); e.novaSlow = true; }
-      break;
     case "starlight":
       if (at(1)) e.pierceAdd += 1;
       if (at(2)) e.splitChance = 0.35;
@@ -142,14 +116,6 @@ export function constellationEffects(skinId, level) {
       if (at(5)) { e.shieldBonus += 25; e.lifestealHit = Math.max(e.lifestealHit, 0.03); }
       if (at(6)) e.periodic = "void";
       break;
-    case "tempest":
-      if (at(1)) e.ricochetAdd += 1;
-      if (at(2)) e.chainChance = 0.3;
-      if (at(3)) e.fireDelayMult *= 0.85;
-      if (at(4)) e.parryChain = Math.max(e.parryChain, 70);
-      if (at(5)) e.novaChain = true;
-      if (at(6)) { e.chainChance = 0.55; e.critAdd += 0.10; }
-      break;
     case "nova":
       if (at(1)) e.novaCdMult *= 0.8;
       if (at(2)) { e.novaDmgMult *= 1.35; e.novaRadiusMult *= 1.2; }
@@ -158,14 +124,6 @@ export function constellationEffects(skinId, level) {
       if (at(5)) e.warpBomb = Math.max(e.warpBomb, 50);
       if (at(6)) { e.novaDmgMult *= 1.3; e.novaRadiusMult *= 1.25; e.novaBurn = true; }
       break;
-    case "ronin":
-      if (at(1)) e.dmgMult *= 1.08;
-      if (at(2)) e.speedMult *= 1.08;
-      if (at(3)) e.critAdd += 0.08;
-      if (at(4)) e.parryWindowMult = 1.3;
-      if (at(5)) e.fireDelayMult *= 0.9;
-      if (at(6)) { e.dmgMult *= 1.10; e.critMultAdd += 0.4; }
-      break;
     case "manta":
       if (at(1)) e.shieldBonus += 20;
       if (at(2)) { e.speedMult *= 1.06; e.magnetAdd += 60; }
@@ -173,14 +131,6 @@ export function constellationEffects(skinId, level) {
       if (at(4)) e.slowAura = Math.max(e.slowAura, 0.2);
       if (at(5)) e.novaShield = Math.max(e.novaShield, 20);
       if (at(6)) { e.dmgMult *= 1.12; e.shieldBonus += 20; }
-      break;
-    case "aegis":
-      if (at(1)) e.shieldBonus += 30;
-      if (at(2)) e.hpBonus += 25;
-      if (at(3)) e.parryReflectMult = 1.5;
-      if (at(4)) e.shieldDmg = 1.10;
-      if (at(5)) e.novaHeal = Math.max(e.novaHeal, 25);
-      if (at(6)) e.aegis = true;
       break;
   }
   e.dmgMult = Math.min(e.dmgMult, 1.65);
@@ -267,17 +217,17 @@ export function synergiesForCounts(counts) {
 // server from constellation effects only (skin+cons clamped, so
 // nothing client-forged can unlock a synergy). Mapping:
 // splitChance->multishot, pierceAdd->pierce, ricochetAdd->
-// ricochet, chainChance->tesla, droneAdd->drone, gold periodic /
-// magnet field->orbital, lifesteal/regen->vamp, fireDelayMult<1
-// ->rapid. Reachable: starlight C2 pierce-fan, tempest C2
-// bounce-lightning, gold C3 escort-link, emerald C3 vamp-rapid.
+// ricochet, chainChance->tesla, droneAdd->drone, magnet
+// field->orbital, lifesteal/regen->vamp, fireDelayMult<1
+// ->rapid. Reachable (uifix12 six-plane roster): starlight C2
+// pierce-fan only; other synergies stay generic fx derivations.
 export function buildCountsForFx(fx) {
   const f = fx || {};
   return {
     multishot: f.splitChance > 0 ? 1 : 0,
     pierce: f.pierceAdd || 0,
     ricochet: f.ricochetAdd || 0,
-    orbital: (f.periodic === "gold" || (f.magnetAdd || 0) >= 170) ? 1 : 0,
+    orbital: (f.magnetAdd || 0) >= 170 ? 1 : 0,
     drone: f.droneAdd || 0,
     tesla: f.chainChance > 0 ? 1 : 0,
     missile: 0,
@@ -384,15 +334,12 @@ export function mapDef(id) { return MAPS[normalizeMapId(id)]; }
 // data.js). Shape/colour/trajectory/scale derive from the owner's
 // plane only; legacy diy payload fields are ignored everywhere.
 export const SKIN_BULLET = {
-  vanguard:  { shape: "CIRCLE",  traj: "STRAIGHT", amp: 0,  period: 0,  phaseMode: "sync", scale: 1.10, speed: 1.00, dmg: 1.00, ttl: 150 },
-  phantom:   { shape: "STAR",    traj: "WAVE",     amp: 18, period: 36, phaseMode: "alt",  scale: 0.90, speed: 1.12, dmg: 0.92, ttl: 120 },
-  crimson:   { shape: "LASER",   traj: "STRAIGHT", amp: 0,  period: 0,  phaseMode: "sync", scale: 1.20, speed: 0.92, dmg: 1.08, ttl: 135 },
-  gold:      { shape: "DIAMOND", traj: "WAVE",     amp: 36, period: 52, phaseMode: "sync", scale: 1.05, speed: 0.88, dmg: 0.95, ttl: 140 },
-  emerald:   { shape: "DIAMOND", traj: "SPIRAL",   amp: 26, period: 24, phaseMode: "sync", scale: 0.92, speed: 1.02, dmg: 0.90, ttl: 115 },
-  starlight: { shape: "STAR",    traj: "STRAIGHT", amp: 0,  period: 0,  phaseMode: "sync", scale: 0.95, speed: 1.08, dmg: 0.96, ttl: 155 },
-  void:      { shape: "CIRCLE",  traj: "SPIRAL",   amp: 48, period: 34, phaseMode: "alt",  scale: 1.25, speed: 0.80, dmg: 1.02, ttl: 125 },
-  tempest:   { shape: "LASER",   traj: "WAVE",     amp: 28, period: 38, phaseMode: "tri",  scale: 0.95, speed: 1.10, dmg: 0.94, ttl: 125 },
-  nova:      { shape: "HEART",   traj: "SPIRAL",   amp: 38, period: 30, phaseMode: "alt",  scale: 1.15, speed: 0.90, dmg: 1.05, ttl: 120 }
+  vanguard:  { shape: "CIRCLE",  traj: "STRAIGHT", amp: 0,  period: 0,  phaseMode: "sync", scale: 1.10, speed: 1.02, dmg: 1.02, ttl: 150 },
+  phantom:   { shape: "STAR",    traj: "WAVE",     amp: 18, period: 36, phaseMode: "alt",  scale: 0.92, speed: 1.15, dmg: 0.96, ttl: 125 },
+  starlight: { shape: "STAR",    traj: "STRAIGHT", amp: 0,  period: 0,  phaseMode: "sync", scale: 0.95, speed: 1.08, dmg: 0.97, ttl: 155 },
+  void:      { shape: "CIRCLE",  traj: "SPIRAL",   amp: 48, period: 34, phaseMode: "alt",  scale: 1.18, speed: 0.85, dmg: 1.01, ttl: 130 },
+  nova:      { shape: "HEART",   traj: "SPIRAL",   amp: 38, period: 30, phaseMode: "alt",  scale: 1.12, speed: 0.92, dmg: 1.03, ttl: 125 },
+  manta:     { shape: "DIAMOND", traj: "WAVE",     amp: 44, period: 44, phaseMode: "alt",  scale: 1.02, speed: 0.98, dmg: 0.99, ttl: 145 }
 };
 export function bulletIdentity(skin) {
   return SKIN_BULLET[sanitizeSkin(skin)];
@@ -1679,37 +1626,11 @@ export class Sim {
     const fx = p.fx || {};
     if (!fx.periodic) return;
     p.constTick++;
-    const period = (fx.periodic === "gold" ? 5 : 6) * CONFIG.TICK_RATE; // seconds
+    const period = 6 * CONFIG.TICK_RATE; // void event horizon, seconds
     if (p.constTick < period) return;
     p.constTick = 0;
-    if (fx.periodic === "gold") {
-      let tgt = null, bestD = 900;
-      for (const o of this.players.values()) {
-        if (!o.alive || o.team === p.team) continue;
-        const d = Math.hypot(o.x - p.x, o.y - p.y);
-        if (d < bestD) { bestD = d; tgt = o; }
-      }
-      for (const e of this.enemies) {
-        const d = Math.hypot(e.x - p.x, e.y - p.y);
-        if (d < bestD) { bestD = d; tgt = e; }
-      }
-      if (tgt) {
-        const base = Math.atan2(tgt.y - p.y, tgt.x - p.x);
-        for (let m = 0; m < 3; m++) {
-          const a = base + (m - 1) * 0.3;
-          const pidn = bulletIdentity(p.skin);
-          this.bullets.push(initBullet({ x: p.x, y: p.y,
-            vx: Math.cos(a) * CONFIG.BULLET_SPEED, vy: Math.sin(a) * CONFIG.BULLET_SPEED,
-            baseAngle: a, speed: CONFIG.BULLET_SPEED, skin: p.skin,
-            ownerId: id, kind: "periodic", team: p.team, r: CONFIG.BULLET_RADIUS, alive: true,
-            dmg: CONFIG.BULLET_DMG * 1.2, dmgMult: (p.fx?.dmgMult || 1) * pidn.dmg,
-            pierce: 1, ricochet: 0, homing: 0.09,
-            splitChance: 0, chainChance: 0, critAdd: 0, critMult: 2, critBoom: 0,
-            execute: false, lifestealHit: 0, slowOnHit: false, forceCrit: false, _hitIds: [] },
-            pidn, { straight: true }));
-        }
-      }
-    } else if (fx.periodic === "void") {
+    if (fx.periodic === "void") {
+
       this._addFx("nova", p.x, p.y, p.team, id);
       for (const [oid, o] of this.players) {
         if (!o.alive || o.team === p.team) continue;

@@ -48,16 +48,17 @@ function chaosHeatMods(heat) {
 }
 // uifix11: CASH OUT replaced by 狂熱加速 BOOST. Pressing at
 // T1+ consumes ALL heat for a brief acceleration: move speed
-// +25%/+37%/+49%/+60% at T1..T4 for 2.0/2.7/3.3/4.0s, plus
+// +45%/+65%/+85%/+110% at T1..T4 for 2.0/2.7/3.3/4.0s (uifix12
+// faster boost; ARMORY 狂熱引擎 x1.30 cap -> +143% max), plus
 // fire-rate +8%/tier. No coin payout (holding heat still
 // multiplies coins). ARMORY 狂熱引擎 scales potency/duration.
 function chaosBoostSpec(heat, enh) {
   const tier = chaosHeatTier(heat);
   if (tier < 1) return null;
   const e = enh || {};
-  const speedMult = 1 + [0, 0.25, 0.37, 0.49, 0.60][tier] * (e.boostPowerMult || 1);
+  const speedMult = 1 + [0, 0.45, 0.65, 0.85, 1.10][tier] * (e.boostPowerMult || 1);
   const ticks = Math.round([0, 120, 160, 200, 240][tier] * (e.boostDurMult || 1));
-  return { tier, speedMult: Math.min(1.85, speedMult),
+  return { tier, speedMult: Math.min(2.45, speedMult),
     ticks: Math.min(330, ticks), fireMult: 1 - 0.08 * tier };
 }
 

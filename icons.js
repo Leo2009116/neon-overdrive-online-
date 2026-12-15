@@ -111,6 +111,9 @@ const NEON_ICON_PATHS = {
   pill: '<rect x="4" y="9" width="16" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="m9 8 6 7"/>',
   tornado: '<path d="M4 4.5h16M6.5 8.5h11M8.5 12.5h7M10.5 16.5h3.5M11.5 20h1.5"/>',
   orbit: '<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-24 12 12)"/>',
+  chevL: '<path d="m14.5 4.5-7.5 7.5 7.5 7.5"/>',
+  chevR: '<path d="m9.5 4.5 7.5 7.5-7.5 7.5"/>',
+  transparency: '<rect x="3.5" y="3.5" width="12" height="12"/><rect x="8.5" y="8.5" width="12" height="12"/><path d="M8.5 8.5h7v7"/>',
   trident: '<path d="M12 21v-9M6 3.5V9a6 6 0 0 0 12 0V3.5M6 3.5 4.5 6M6 3.5 7.5 6M18 3.5 16.5 6M18 3.5 19.5 6M12 8V4"/>'
 };
 

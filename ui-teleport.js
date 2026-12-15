@@ -34,6 +34,10 @@ const RadarWarp = {
   },
   // Radar minimap geometry — must match engine-render drawMinimap.
   radarRect() {
+    // uifix12: use the button's real rect (safe-area/layout proof)
+    const btn = document.getElementById("radar-warp-btn");
+    const r = btn?.getBoundingClientRect?.();
+    if (r && r.width > 0) return { x: r.left, y: r.top, size: r.width };
     const size = Math.min(148, window.innerWidth * 0.22);
     return { x: 12, y: window.innerWidth < 600 ? 74 : 128, size };
   },
@@ -83,6 +87,7 @@ const RadarWarp = {
   cancel() { if (this.open) this.closeMap(true); },
   confirm() {
     if (!this.open) return false;
+    if (!this.inBattle()) { this.cancel(); return false; } // died/ended while open
     const t = this.clampTarget(this.target.x, this.target.y);
     const mode = this.mode;
     this.closeMap(true);
@@ -156,7 +161,7 @@ const RadarWarp = {
     if (!btn || btn._radarBound) return;
     btn._radarBound = true;
     btn.addEventListener("pointerdown", e => {
-      if (!this.inBattle() || this.open) return;
+      if (!this.inBattle() || this.open || this.pointerId !== null) return; // multi-touch guard
       e.preventDefault(); e.stopPropagation();
       this.pointerId = e.pointerId;
       this.pressX = this.lastX = e.clientX;
@@ -169,14 +174,14 @@ const RadarWarp = {
           x: (this.pressX - r.x) / r.size * MAP_SIZE,
           y: (this.pressY - r.y) / r.size * MAP_SIZE
         };
-        if (this.openMap({ world })) btn.classList.remove("pressing");
+        this.openMap({ world }); btn.classList.remove("pressing"); // clear even on cd fail
       }, RADAR_LONG_PRESS_MS);
     });
     window.addEventListener("pointermove", e => {
       if (e.pointerId !== this.pointerId) return;
       if (!this.open) {
         // Moved too far before long-press fired: not a warp press.
-        if (Math.hypot(e.clientX - this.pressX, e.clientY - this.pressY) > 16) {
+        if (Math.hypot(e.clientX - this.pressX, e.clientY - this.pressY) > 24) { // thumb jitter tolerance
           clearTimeout(this.longTimer);
           btn.classList.remove("pressing");
           this.pointerId = null;
@@ -220,7 +225,8 @@ const RadarWarp = {
       const inCancel = cr && e.clientX >= cr.left && e.clientX <= cr.right &&
         e.clientY >= cr.top && e.clientY <= cr.bottom;
       this.pointerId = null;
-      if (cancelled || inCancel) this.cancel();
+      if (cancelled) return; // pointercancel after open: keep map, re-touch to drag
+      if (inCancel) this.cancel();
       else this.confirm();
     };
     window.addEventListener("pointerup", e => release(e, false));
@@ -228,7 +234,7 @@ const RadarWarp = {
     // Mouse click-drag directly on enlarged map (keyboard-opened).
     const cv = document.getElementById("warp-map");
     cv?.addEventListener("pointerdown", e => {
-      if (!this.open) return;
+      if (!this.open || this.pointerId !== null) return; // second finger cannot hijack
       e.preventDefault();
       this.pointerId = e.pointerId;
       this.lastX = e.clientX; this.lastY = e.clientY;
@@ -238,8 +244,11 @@ const RadarWarp = {
         (e.clientY - rect.top) / rect.height * MAP_SIZE);
       this.draw();
     });
+    // uifix12 warp bug: Android long-press fires contextmenu (with
+    // haptic vibrate) — preventDefault ONLY, never cancel the warp.
     document.getElementById("teleport-overlay")
-      ?.addEventListener("contextmenu", e => { e.preventDefault(); this.cancel(); });
+      ?.addEventListener("contextmenu", e => e.preventDefault());
+    btn.addEventListener("contextmenu", e => e.preventDefault());
     document.getElementById("tp-close-btn")
       ?.addEventListener("click", () => this.cancel());
     window.addEventListener("keydown", e => {
@@ -257,10 +266,16 @@ const RadarWarp = {
         this.draw();
       }
     }, true);
+    window.addEventListener("blur", () => {
+      clearTimeout(this.longTimer);
+      btn.classList.remove("pressing");
+      if (this.open) this.cancel(); else this.pointerId = null;
+    });
     // Radar button visibility + cooldown (cheap 200ms poll).
     setInterval(() => {
       const b = document.getElementById("radar-warp-btn");
       if (!b) return;
+      if (this.open && !this.inBattle()) this.cancel(); // death/end leak guard
       const show = this.inBattle() || this.open;
       b.classList.toggle("hidden", !show);
       const remain = this.cdRemainSec();

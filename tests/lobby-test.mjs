@@ -110,8 +110,10 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   vm.runInContext(read("data.js") + "\n" + read("constellation.js") + "\n" + read("save.js") +
     "\n;globalThis.__s = { HULL_SKINS, SaveSys, ConstellationSys, PLANE_UPG_MAX, planeUpgCost, planeUpgLevels, planeUpgFx, planeUpgDescribe, LEGACY_COSMETIC_COSTS };", ctx);
   const S = ctx.__s;
-  assert.equal(S.HULL_SKINS.length, 12, "9 original + 3 new hulls");
-  for (const id of ["ronin", "manta", "aegis"]) {
+  assert.equal(S.HULL_SKINS.length, 6, "uifix12 six-plane roster");
+  assert.deepEqual([...S.HULL_SKINS.map(x => x.id)],
+    ["vanguard","phantom","nova","manta","starlight","void"], "final six");
+  for (const id of ["manta"]) {
     const skin = S.HULL_SKINS.find(s => s.id === id);
     assert.ok(skin && skin.cost > 0, id + " coin-unlockable");
     assert.ok(skin.spdBonus <= 0.25 && skin.dmgBonus <= 0.25, id + " stats in envelope");
@@ -147,14 +149,15 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   const iso = S.SaveSys.sanitize({ planeUpgrades: {
     vanguard: { core: 10, engine: 7 }, phantom: { core: 1, engine: 0 },
     bogus: { core: 10, engine: 10 }, nova: { core: 99, engine: "x" },
-    gold: "junk", ronin: { core: 3.7, engine: -2 } } });
+    gold: "junk", ronin: { core: 3.7, engine: -2 }, void: { core: 3.7, engine: -2 } } });
   assert.deepEqual({ ...iso.planeUpgrades.vanguard }, { core: 10, engine: 7 });
   assert.deepEqual({ ...iso.planeUpgrades.phantom }, { core: 1, engine: 0 },
     "upgrading vanguard does not upgrade phantom");
   assert.ok(!("bogus" in iso.planeUpgrades) && !("gold" in iso.planeUpgrades), "junk planes dropped");
   assert.deepEqual({ ...iso.planeUpgrades.nova }, { core: 10, engine: 0 }, "levels clamped");
-  assert.deepEqual({ ...iso.planeUpgrades.ronin }, { core: 3, engine: 0 }, "floored/clamped");
-  assert.deepEqual({ ...S.planeUpgLevels(iso, "aegis") }, { core: 0, engine: 0 }, "untouched plane 0");
+  assert.ok(!("ronin" in iso.planeUpgrades), "removed plane upgrades dropped");
+  assert.deepEqual({ ...iso.planeUpgrades.void }, { core: 3, engine: 0 }, "floored/clamped");
+  assert.deepEqual({ ...S.planeUpgLevels(iso, "starlight") }, { core: 0, engine: 0 }, "untouched plane 0");
   // old save (pre-uifix2) migrates with defaults, nothing lost
   const old = S.SaveSys.sanitize({
     coins: 100000000, selectedSkin: "nova",
@@ -260,7 +263,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix11") && sw.includes("20261215-uifix11"),
+  assert.ok(html.includes("20261215-uifix12") && sw.includes("20261215-uifix12"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -309,14 +312,13 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     });
     vm.runInContext(decorSrc + "\n;globalThis.__d = window.NeonDecor;", dctx);
     const D = dctx.__d;
-    const hullIds = ["vanguard","phantom","crimson","gold","emerald","starlight",
-      "void","tempest","nova","ronin","manta","aegis"];
+    const hullIds = ["vanguard","phantom","nova","manta","starlight","void"];
     const hullShapes = hullIds.map(id => D.lineArtPaths.hull[id]?.d);
     assert.ok(hullShapes.every(Boolean), "line shape for every hull");
-    assert.equal(new Set(hullShapes).size, 12, "12 distinct hull silhouettes");
+    assert.equal(new Set(hullShapes).size, 6, "6 distinct hull silhouettes");
     assert.ok(!("core" in D.lineArtPaths) && !("jet" in D.lineArtPaths),
       "no selectable core/jet line art");
-    for (const [kind, id] of [["hull","ronin"],["hull","aegis"]]) {
+    for (const [kind, id] of [["hull","manta"],["hull","void"]]) {
       const svg = D.lineArtSVG(kind, id, "#00f3ff");
       assert.ok(svg.startsWith("<svg") && svg.includes('stroke="#00f3ff"') &&
         svg.includes('fill="none"'), kind + " line svg " + id);
@@ -329,7 +331,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(saveSrc.includes('"' + id + '"'), "save gene whitelist " + id);
   // decor: new silhouettes + core/thruster rendering + remote guard
   const decor = read("decor.js");
-  for (const needle of ['case "ronin"', 'case "manta"', 'case "aegis"',
+  for (const needle of ['case "manta"', 'case "void"',
     "CORE_SHAPE_BY_MODEL", "drawPlaneCore", "engineLvl", "coreLvl",
     "_hullGradient", "lineArtSVG"])
     assert.ok(decor.includes(needle), "decor has " + needle);
@@ -381,8 +383,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   vm.runInContext(decorSrc + "\n;globalThis.__d = window.NeonDecor;", dctx);
   const D = dctx.__d;
   assert.deepEqual([...D.engineNozzles()], [-0.2, 0.2], "exactly two nozzles");
-  const hullIds = ["vanguard","phantom","crimson","gold","emerald","starlight",
-    "void","tempest","nova","ronin","manta","aegis"];
+  const hullIds = ["vanguard","phantom","nova","manta","starlight","void"];
   // Render matrix: nozzle-mouth ellipses == 2 at every engine
   // level, never a centre (y=0) nozzle, trail fills == 2x3.
   for (const id of hullIds) {
@@ -438,13 +439,13 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes("menu-tabbar"), "bottom dock removed (uifix8)");
   assert.ok(html.includes("@media (max-height:860px)"), "short-height lobby tier");
   assert.ok(html.includes("@media (max-height:700px)"), "very-short lobby tier");
-  assert.ok(html.includes("width:min(340px,92vw,54dvh)"), "hero dvh capped");
+  assert.ok(html.includes(".lobby-hero-frame{width:min(560px,100%,92vw)"), "carousel frame wide");
   const budget = (w, h) => {
     const tier = h <= 700 ? 2 : h <= 860 ? 1 : 0;
-    const heroW = tier === 2 ? Math.min(250, 0.8 * w, 0.34 * h)
-      : tier === 1 ? Math.min(300, 0.88 * w, 0.46 * h)
-      : Math.min(340, 0.92 * w, 0.54 * h);
-    const heroH = heroW * 220 / 360;
+    const heroW = tier === 2 ? Math.min(460, w - 28, 0.92 * w)
+      : tier === 1 ? Math.min(520, w - 28, 0.92 * w)
+      : Math.min(560, w - 28, 0.92 * w);
+    const heroH = heroW * 220 / 720;
     // uifix8: no dock row (~54-74px freed vs uifix7 budget)
     const parts = tier === 2
       ? [14, 48, 56, 30, heroH, 58, 67, 46, 50, 30]
@@ -458,7 +459,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       `lobby fits ${w}x${h}: ${budget(w, h).toFixed(0)} < ${h} (no overlap, no dock)`);
   // Hero hi-res backing + bigger plane.
   const lobby = read("lobby.js");
-  for (const needle of ["canvas.clientWidth", "NeonQuality.cap()", "r: 62",
+  for (const needle of ["canvas.clientWidth", "NeonQuality.cap()", "62 - Math.min(34, ad * 20)",
     "_moveSpeedFrac: 0.18", "_trailScale: 0.5"])
     assert.ok(lobby.includes(needle), "hero hi-res: " + needle);
 }
@@ -526,9 +527,10 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   }
   // Plane names carry no emoji; ids unchanged
   const data = read("data.js");
-  for (const id of ["vanguard","phantom","crimson","gold","emerald","starlight",
-                    "void","tempest","nova","ronin","manta","aegis"])
+  for (const id of ["vanguard","phantom","nova","manta","starlight","void"])
     assert.ok(data.includes(`id: "${id}"`), "hull id intact: " + id);
+  for (const id of ["crimson","gold","emerald","tempest","ronin","aegis"])
+    assert.ok(!data.includes(`id: "${id}"`), "removed hull gone: " + id);
   // Engine forcing: savedQualityMode/setQualityMode always hd, lighting full
   assert.ok(core.includes('return "hd"; // forced HD/HDR'), "savedQualityMode forced hd");
   assert.ok(core.includes('mode = "hd"; // forced HD/HDR (uifix7): no-op lock'), "setQualityMode lock");
@@ -554,7 +556,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   // No opaque/high-alpha surface fills inside the glass layer
   // (bar/pip/dot fills are documented exceptions, not in this block).
   const bgDecls = [...glass.matchAll(/background:[^;}]+/g)].map(m => m[0]).join(";");
-  const alphas = [...bgDecls.matchAll(/rgba\([^)]*?,\s*(\.?\d+(?:\.\d+)?)\)/g)]
+  const alphas = [...bgDecls.matchAll(/rgba\(\d+,\d+,\d+,(?:calc\()?(\.?\d+(?:\.\d+)?)/g)]
     .map(m => parseFloat(m[1]));
   assert.ok(alphas.length > 40 && Math.max(...alphas) <= 0.55,
     "glass alphas capped: max " + Math.max(...alphas));
@@ -565,7 +567,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "menu bg image scrim lightened");
   assert.ok(html.includes('url("data:image/jpeg;base64,'), "background image intact");
   // Canvas minimap glass fill; inline JS UI surfaces translucent
-  assert.ok(read("engine-render.js").includes('rgba(4,6,12,.34)"; // uifix9 glass minimap'),
+  assert.ok(read("engine-render.js").includes("window.__uiGlassScale"),
     "minimap glass fill");
   for (const [f, banned] of [["layout-editor.js", ".93"], ["multiplayer.js", "rgba(12,18,34,.9)"],
                              ["chaos.js", "background:rgba(4,6,12,.78)"]])
@@ -624,6 +626,93 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(read("save.js").includes("showMinimap: true") &&
             read("save.js").includes('qualityMode: "hd"'),
     "forced HD + radar in save sanitize");
+}
+
+// --- uifix12: adjustable transparency, plane carousel, six-plane
+// roster + refund, balance, constellation chart only ---
+{
+  const html = read("index.html"), lobby = read("lobby.js"), ui = read("ui.js");
+  const systems = read("systems.js"), save = read("save.js"), shop = read("ui-shop.js");
+  // transparency slider markup + binding + mapping
+  assert.ok(html.includes('id="set-ui-transparency" type="range"') ||
+            html.includes('type="range" id="set-ui-transparency"') ||
+            html.includes('id="set-ui-transparency"'), "transparency slider present");
+  assert.ok(html.includes('min="0" max="100"'), "slider 0-100");
+  assert.ok(html.includes("set_ui_transparency"), "slider i18n label");
+  assert.ok(read("data.js").includes("界面透明度") && read("data.js").includes("UI Transparency"),
+    "slider zh/en labels");
+  assert.ok(ui.includes("set-ui-transparency") && ui.includes("applyUiTransparency"),
+    "slider bound with live apply");
+  assert.ok(systems.includes("uiGlassScale") && systems.includes("--glass-scale"),
+    "glass scale applied");
+  assert.ok(save.includes("uiTransparency: 65"), "default 65 = uifix9 look");
+  assert.ok(save.includes("ps.uiTransparency, 65, 0, 100"), "sanitize clamp 0-100");
+  assert.ok(html.includes(".lobby-bg{opacity:1}"), "background image never faded");
+  // mapping values via systems functions in vm
+  const sctx = vm.createContext({ console, window: {}, document: {
+    documentElement: { style: { setProperty() {} } },
+    getElementById: () => null } });
+  vm.runInContext("const UI_TRANSPARENCY_DEFAULT = 65;\n" + systems.match(/function uiTransparencyClamp[\s\S]*?\n}\n/)[0] +
+    systems.match(/function uiGlassScale[\s\S]*?\n}\n/)[0] +
+    ";globalThis.__t = { uiTransparencyClamp, uiGlassScale };", sctx);
+  assert.equal(sctx.__t.uiGlassScale(65), 1, "65% scale 1");
+  assert.equal(sctx.__t.uiGlassScale(0), 2.6, "0% near-opaque scale");
+  assert.equal(sctx.__t.uiGlassScale(100), 0.25, "100% max glass scale");
+  assert.equal(sctx.__t.uiTransparencyClamp(999), 100);
+  assert.equal(sctx.__t.uiTransparencyClamp(-5), 0);
+  assert.equal(sctx.__t.uiTransparencyClamp("junk"), 65);
+  // carousel markup + behaviour wiring
+  for (const n of ['id="lobby-hero-frame"', 'id="lobby-car-prev"', 'id="lobby-car-next"',
+                   'id="lobby-car-dots"', 'id="lobby-hero-unlock"'])
+    assert.ok(html.includes(n) || lobby.includes(n.replace('id="','').replace('"','')),
+      "carousel: " + n);
+  assert.ok(lobby.includes('width="720" height="220"'), "carousel canvas 720x220");
+  assert.ok(html.includes("touch-action:pan-y"), "vertical scroll preserved");
+  for (const n of ["_initCarousel", "_carGo", "_carUnlock", "ArrowLeft", "ArrowRight",
+                   "wheel", "pointerdown", "Math.round(this._carPos)"])
+    assert.ok(lobby.includes(n), "carousel wiring: " + n);
+  assert.ok(lobby.includes("/${HULL_SKINS.length}"), "counter x/6 from roster");
+  // roster + refund migration
+  assert.ok(save.includes("neon_roster6_refund_v1"), "refund flag outside save");
+  assert.ok(save.includes("pendingRosterRefund"), "refund toast pending");
+  assert.ok(read("data.js").includes("aegis: { unlock: 45000"), "aegis refund 45000");
+  assert.ok(read("main.js").includes("pendingRosterRefund"), "boot refund toast");
+  // constellation: chart only, no descriptions
+  assert.ok(shop.includes("cons-chart") && shop.includes("cons-star"), "star chart rendered");
+  assert.ok(!shop.includes("cons-node-body") && !shop.includes("n.dz") && !shop.includes("n.de"),
+    "no constellation descriptions in sheet");
+  // balance proxy spread within 15% at C0 and C6
+  const bctx = vm.createContext({ console, window: {} });
+  vm.runInContext(read("data.js") + "\n" + read("constellation.js") +
+    ";globalThis.__b = { HULL_SKINS, ConstellationSys };", bctx);
+  const pow = lvl => bctx.__b.HULL_SKINS.map(sk => {
+    const dps0 = (1 + sk.dmgBonus) * sk.bullet.dmg;
+    if (!lvl) return dps0 * (1 + sk.spdBonus * 0.35);
+    const fx = bctx.__b.ConstellationSys.effects(sk.id, 6);
+    const dps6 = dps0 * fx.dmgMult * (1 + fx.critAdd) * (fx.shieldDmg || 1);
+    const surv = 1 + (fx.shieldBonus + fx.hpBonus) / 600 + fx.regen * 0.04 + (fx.aegis ? 0.05 : 0);
+    return dps6 * surv * (1 + sk.spdBonus * 0.35 + (fx.speedMult - 1) * 0.35);
+  });
+  for (const lvl of [0, 6]) {
+    const v = pow(lvl), spread = Math.max(...v) / Math.min(...v);
+    assert.ok(spread <= 1.15, `balance C${lvl} spread ${(spread*100-100).toFixed(1)}% <= 15%`);
+  }
+
+  // uifix12 boost faster + warp bug fixes
+  const chaosSrc = read("chaos.js");
+  assert.ok(chaosSrc.includes("[0, 0.45, 0.65, 0.85, 1.10]"), "boost +45..+110%");
+  assert.ok(chaosSrc.includes("Math.min(2.45, speedMult)"), "boost cap documented");
+  const tp = read("ui-teleport.js");
+  for (const n of ["getBoundingClientRect", "multi-touch guard", "second finger cannot hijack",
+                   "death/end leak guard", "window.addEventListener(\"blur\""])
+    assert.ok(tp.includes(n), "warp fix: " + n);
+  assert.ok(html.includes("-webkit-touch-callout:none"), "iOS long-press callout blocked");
+  assert.ok(!tp.includes("contextmenu\", e => { e.preventDefault(); this.cancel(); }"),
+    "contextmenu never cancels warp (Android long-press vibrate bug)");
+  assert.ok(tp.includes("pointercancel after open: keep map"), "pointercancel keeps warp open");
+  // gacha pools derive from six
+  const gacha = read("gacha.js");
+  assert.ok(gacha.includes("HULL_SKINS"), "gacha pool from roster");
 }
 
 console.log("lobby-test: all assertions passed");

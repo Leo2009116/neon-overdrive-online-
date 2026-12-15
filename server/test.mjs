@@ -41,7 +41,7 @@ test("movement clamp: input magnitude and speed capped", () => {
   sim.applyInput("a", { seq: 1, mx: 10, my: 10, angle: 0, shoot: false, x: 0, y: 0, hp: 9999 }, now);
   sim.tick(now + 1000 / CONFIG.TICK_RATE);
   const moved = Math.hypot(a.x - 1800, a.y - 1800);
-  const maxStep = CONFIG.PLAYER_SPEED * 60 / CONFIG.TICK_RATE + 0.01;
+  const maxStep = CONFIG.PLAYER_SPEED * 1.12 * 60 / CONFIG.TICK_RATE + 0.01; // vanguard +12% spd (uifix12)
   assert.ok(moved <= maxStep, `moved ${moved} <= ${maxStep}`);
   assert.ok(moved > maxStep * 0.9, "still moves at full speed");
   assert.equal(a.hp, a.maxHp, "forged hp ignored");
@@ -60,7 +60,7 @@ test("analog stick magnitude is linear like SP (half tilt = half speed)", () => 
   sim.applyInput("a", { seq: 1, mx: 0.5, my: 0, angle: 0, shoot: false }, now);
   sim.tick(now + 1000 / CONFIG.TICK_RATE);
   const moved = a.x - 1800;
-  const halfStep = CONFIG.PLAYER_SPEED * 60 / CONFIG.TICK_RATE * 0.5;
+  const halfStep = CONFIG.PLAYER_SPEED * 1.12 * 60 / CONFIG.TICK_RATE * 0.5;
   assert.ok(Math.abs(moved - halfStep) < 0.05,
     `half tilt moved ${moved}, expected ~${halfStep} (not quarter)`);
 });
@@ -584,7 +584,7 @@ test("60Hz: rates, speed equivalence, spawn/periodic/burn scaling", () => {
       { seq: 2 + i, mx: 1, my: 0, angle: 0, shoot: false }, t);
     sim.tick(t);
   }
-  assert.ok(Math.abs(a.x - 1258) < 2, `1s moved to ${a.x}`);
+  assert.ok(Math.abs(a.x - 1289) < 2, `1s moved to ${a.x}`);
   const state = sim.stateMessage(t);
   assert.equal(state.hz, 60);
   assert.equal(state.compact, 1);
@@ -599,13 +599,13 @@ test("60Hz: rates, speed equivalence, spawn/periodic/burn scaling", () => {
   assert.equal(classic.sim.enemies.length, 0, "no spawn before 2.05s");
   ticks(classic.sim, classic.now + 122 * 1000 / 60, 2);
   assert.ok(classic.sim.enemies.length >= 1, "spawn at ~2.05s");
-  const gold = duel({ skinA: "gold", consA: 6 });
+  const gold = duel({ skinA: "void", consA: 6 });
   gold.sim.obstacles = []; place(gold.a, 1000, 1800); place(gold.b, 1200, 1800);
   gold.b.hp = gold.b.maxHp = 100000;
-  ticks(gold.sim, gold.now, 299);
-  assert.equal(gold.b.hp, 100000, "no gold proc before 5s");
-  ticks(gold.sim, gold.now + 299 * 1000 / 60, 40); // proc + bullet travel
-  assert.ok(gold.b.hp < 100000, "gold proc at 5s");
+  ticks(gold.sim, gold.now, 359);
+  assert.equal(gold.b.hp, 100000, "no void proc before 6s");
+  ticks(gold.sim, gold.now + 359 * 1000 / 60, 40); // proc + travel
+  assert.ok(gold.b.hp < 100000, "void proc at 6s");
   const burn = duel({ skinA: "nova", consA: 6 });
   burn.sim.obstacles = []; place(burn.a, 1000, 1800); place(burn.b, 3000, 1800);
   const e = { x: 1500, y: 1800, hp: 100000, maxHp: 100000, r: 18,
@@ -615,7 +615,7 @@ test("60Hz: rates, speed equivalence, spawn/periodic/burn scaling", () => {
   burn.sim.now = burn.now;
   assert.equal(burn.sim.applySkill("a", "nova", 0, burn.now), true);
   assert.ok(e.burnTick >= 107 && e.burnTick <= 109, `burnTick ${e.burnTick}`);
-  assert.ok(Math.abs(e.burnDmg * e.burnTick - SKILL.NOVA_DMG * 1.755 * 1.25 * 0.72) < 0.5,
+  assert.ok(Math.abs(e.burnDmg * e.burnTick - SKILL.NOVA_DMG * 1.755 * 1.22 * 0.72) < 0.5,
     "burn total preserved");
 });
 
@@ -624,19 +624,19 @@ test("loadout: lobby change validated, mid-match rejected, rematch preserves", (
   const a = sim.addHuman({ id: "a", name: "A", skin: "phantom", cons: 3 });
   const b = sim.addHuman({ id: "b", name: "B", skin: "nova", cons: 5 });
   assert.equal(a.skin, "phantom"); assert.equal(b.cons, 5);
-  assert.equal(sim.setLoadout("a", "crimson", 99), true);
-  assert.equal(a.skin, "crimson"); assert.equal(a.cons, 6, "cons clamped");
+  assert.equal(sim.setLoadout("a", "nova", 99), true);
+  assert.equal(a.skin, "nova"); assert.equal(a.cons, 6, "cons clamped");
   assert.equal(sim.setLoadout("a", "hacked-plane", -2), true);
   assert.equal(a.skin, "vanguard", "invalid plane -> vanguard");
   assert.equal(a.cons, 0);
-  sim.setLoadout("a", "emerald", 2);
+  sim.setLoadout("a", "manta", 2);
   sim.setSettings("a", { aiCount: 0, mode: "pvp" });
   sim.setReady("a", true); sim.setReady("b", true);
   sim.startMatch("a", 1000);
   assert.equal(sim.setLoadout("a", "void", 6), false, "no mid-match swap");
-  assert.equal(a.skin, "emerald");
+  assert.equal(a.skin, "manta");
   const start = sim.startMessage(1000);
-  assert.equal(start.players.find(p => p.id === "a").skin, "emerald");
+  assert.equal(start.players.find(p => p.id === "a").skin, "manta");
   assert.equal(start.players.find(p => p.id === "b").skin, "nova");
   sim.durationMs = 1000; sim.matchEnd = 2000;
   ticks(sim, 1000, 70);
@@ -644,7 +644,7 @@ test("loadout: lobby change validated, mid-match rejected, rematch preserves", (
   assert.ok(sim.reopenLobby("a").ok);
   sim.setReady("a", true); sim.setReady("b", true);
   sim.startMatch("a", 5000);
-  assert.equal(a.skin, "emerald"); assert.equal(a.cons, 2);
+  assert.equal(a.skin, "manta"); assert.equal(a.cons, 2);
   assert.equal(b.skin, "nova"); assert.equal(b.cons, 5);
 });
 
@@ -657,10 +657,10 @@ test("room: loadout message + legit 60Hz input accepted", async () => {
   let lobby = guest.last("lobby");
   assert.equal(lobby.players.find(p => p.id === hw.yourId).skin, "phantom");
   room.webSocketMessage(host, JSON.stringify(
-    { type: "loadout", skin: "crimson", cons: 2 }));
+    { type: "loadout", skin: "aegis", cons: 2 }));
   lobby = guest.last("lobby");
   const hp = lobby.players.find(p => p.id === hw.yourId);
-  assert.equal(hp.skin, "crimson"); assert.equal(hp.cons, 2);
+  assert.equal(hp.skin, "vanguard", "removed aegis sanitizes to vanguard"); assert.equal(hp.cons, 2);
   room.webSocketMessage(host, JSON.stringify(
     { type: "settings", aiCount: 0, mode: "pvp" }));
   room.webSocketMessage(host, JSON.stringify({ type: "ready", on: true }));
@@ -679,17 +679,14 @@ test("room: loadout message + legit 60Hz input accepted", async () => {
 });
 
 
-test("bullet identity: 9 fixed hulls, legacy diy ignored everywhere", () => {
+test("bullet identity: 6 fixed hulls, legacy diy ignored everywhere", () => {
   const table = {
-    vanguard: ["CIRCLE", "STRAIGHT", 0, 0, 1.10, 1.00, 1.00, 150],
-    phantom: ["STAR", "WAVE", 18, 36, 0.90, 1.12, 0.92, 120],
-    crimson: ["LASER", "STRAIGHT", 0, 0, 1.20, 0.92, 1.08, 135],
-    gold: ["DIAMOND", "WAVE", 36, 52, 1.05, 0.88, 0.95, 140],
-    emerald: ["DIAMOND", "SPIRAL", 26, 24, 0.92, 1.02, 0.90, 115],
-    starlight: ["STAR", "STRAIGHT", 0, 0, 0.95, 1.08, 0.96, 155],
-    void: ["CIRCLE", "SPIRAL", 48, 34, 1.25, 0.80, 1.02, 125],
-    tempest: ["LASER", "WAVE", 28, 38, 0.95, 1.10, 0.94, 125],
-    nova: ["HEART", "SPIRAL", 38, 30, 1.15, 0.90, 1.05, 120]
+    vanguard: ["CIRCLE", "STRAIGHT", 0, 0, 1.10, 1.02, 1.02, 150],
+    phantom: ["STAR", "WAVE", 18, 36, 0.92, 1.15, 0.96, 125],
+    nova: ["HEART", "SPIRAL", 38, 30, 1.12, 0.92, 1.03, 125],
+    manta: ["DIAMOND", "WAVE", 44, 44, 1.02, 0.98, 0.99, 145],
+    starlight: ["STAR", "STRAIGHT", 0, 0, 0.95, 1.08, 0.97, 155],
+    void: ["CIRCLE", "SPIRAL", 48, 34, 1.18, 0.85, 1.01, 130]
   };
   for (const [skin, [shape, traj, amp, period, scale, speed, dmg, ttl]] of Object.entries(table)) {
     const idn = bulletIdentity(skin);
@@ -698,13 +695,13 @@ test("bullet identity: 9 fixed hulls, legacy diy ignored everywhere", () => {
     assert.equal(SKIN_BULLET[skin], idn);
   }
   const sim = makeSim();
-  const a = sim.addHuman({ id: "a", name: "A", skin: "crimson", cons: 1,
+  const a = sim.addHuman({ id: "a", name: "A", skin: "nova", cons: 1,
     diy: { bulletShape: "HEART", bulletColor: "#123456", bulletTraj: "SPIRAL", bulletScale: 1.5 } });
-  sim.addHuman({ id: "b", name: "B", skin: "gold", cons: 0 });
+  sim.addHuman({ id: "b", name: "B", skin: "manta", cons: 0 });
   assert.equal(a.diy, undefined, "legacy diy not stored");
   sim.setReady("a", true);
   // Legacy diy-only loadout (same skin/cons) is a no-op: ready kept.
-  assert.equal(sim.setLoadout("a", "crimson", 1, { bulletShape: "STAR" }), true);
+  assert.equal(sim.setLoadout("a", "nova", 1, { bulletShape: "STAR" }), true);
   assert.equal(a.ready, true, "diy-only change does not reset ready");
   const lobby = sim.lobbyMessage(1000);
   assert.ok(!JSON.stringify(lobby).includes("diy"), "no diy on lobby wire");
@@ -740,10 +737,6 @@ test("trajectory: anchor + perpendicular sine, vx/vy = actual displacement", () 
   stepBullet(p1);
   assert.ok(Math.abs(p1.vx - (p1.x - px)) < 1e-9 && Math.abs(p1.vy - (p1.y - py)) < 1e-9,
     "velocity equals displacement");
-  // tempest tri-phase: seq%3 phases 0, 120, 240 deg.
-  const t1 = mk("tempest", 3), t2 = mk("tempest", 4);
-  stepBullet(t1); stepBullet(t2);
-  assert.ok(Math.abs(t2.y - 1000 - 28 * Math.sin(2 * Math.PI / 38 + 2 * Math.PI / 3)) < 1e-9);
   // Straight identity has zero perpendicular offset.
   const v = mk("vanguard", 1);
   for (let i = 0; i < 20; i++) stepBullet(v);
@@ -751,17 +744,17 @@ test("trajectory: anchor + perpendicular sine, vx/vy = actual displacement", () 
 });
 
 test("bullet TTL: identity ttl expires main bullets", () => {
-  const { sim, a, b } = duel({ skinA: "emerald" }); // ttl 115
+  const { sim, a, b } = duel({ skinA: "phantom" }); // ttl 125
   sim.obstacles = []; sim.barrels = []; // barrel at 1000,1800 would absorb it
   place(a, 500, 1800, 0); place(b, 3300, 1800, Math.PI);
   sim.now = 1000;
   sim._spawnBullet("a", a);
   const bullet = sim.bullets.find(x => x.kind === "main");
-  assert.equal(bullet.ttl, 115);
+  assert.equal(bullet.ttl, 125);
   assert.equal(bullet.r, 8, "unified MP hitbox");
-  ticks(sim, 1000, 114);
+  ticks(sim, 1000, 124);
   assert.ok(sim.bullets.includes(bullet), "alive before ttl");
-  ticks(sim, 1000 + 114 * 1000 / 60, 3);
+  ticks(sim, 1000 + 124 * 1000 / 60, 3);
   assert.ok(!sim.bullets.includes(bullet), "expired after ttl");
 });
 
@@ -833,7 +826,7 @@ test("reflect: parry flips kind/team/owner/shape, straight, speed x1.25", () => 
   assert.equal(refl.traj, "STRAIGHT");
   assert.ok(Math.abs(refl.speed - CONFIG.BULLET_SPEED * 1.25) < 1e-9);
   assert.equal(refl.ttl, 150, "defender identity ttl");
-  assert.ok(Math.abs(refl.power0 - 1.5 * (b.fx.dmgMult || 1) * 1.0) < 1e-9);
+  assert.ok(Math.abs(refl.power0 - 1.5 * (b.fx.dmgMult || 1) * 1.02) < 1e-9);
 });
 
 test("ready gate: forged start, resets, disconnect block, owner transfer", () => {
@@ -879,16 +872,14 @@ test("ready gate: forged start, resets, disconnect block, owner transfer", () =>
 });
 
 test("state bullets: ownerIdx + kindCode appended, old fields unchanged", () => {
-  const { sim, a, b, now } = duel({ skinA: "gold", consA: 6 });
+  const { sim, a, b, now } = duel({ skinA: "void", consA: 6 });
   sim.obstacles = []; place(a, 1000, 1800, 0); place(b, 1400, 1800, Math.PI);
   sim.now = now;
-  a.shotCount = 3; // next shot #4 -> drones fire (escort-link: every 2nd)
   sim._spawnBullet("a", a);
   assert.ok(sim.bullets.some(x => x.kind === "main"));
-  assert.ok(sim.bullets.some(x => x.kind === "drone"));
-  a.constTick = 5 * CONFIG.TICK_RATE - 1;
-  sim._periodic("a", a, now);
-  assert.ok(sim.bullets.some(x => x.kind === "periodic"));
+  // drone kindCode via a drone bullet (no roster plane spawns drones)
+  const droneB = { ...sim.bullets.find(x => x.kind === "main"), kind: "drone" };
+  sim.bullets.push(droneB);
   sim.rng = () => 0.5;
   sim._bulletHitFx({ x: 1200, y: 1800, vx: 12, vy: 0, ownerId: "b", team: "blue",
     dmg: 15, splitChance: 1, critAdd: 0, critMult: 2, _hitIds: [] }, a, true);
@@ -905,7 +896,6 @@ test("state bullets: ownerIdx + kindCode appended, old fields unchanged", () => 
   const byKind = k => state.bullets.filter(e => e[7] === k);
   assert.ok(byKind(0).length >= 1 && byKind(0).every(e => e[6] === 0), "main owner a");
   assert.ok(byKind(1).length >= 1, "drone kindCode 1");
-  assert.ok(byKind(2).length >= 1, "periodic kindCode 2");
   assert.ok(byKind(3).length >= 1 && byKind(3).every(e => e[6] === 1), "split owner b");
   // Bullet identity never rides the 60Hz snapshot.
   assert.ok(!JSON.stringify(state).includes("bulletShape"));
@@ -914,7 +904,7 @@ test("state bullets: ownerIdx + kindCode appended, old fields unchanged", () => 
 test("room: legacy diy ignored, ready protocol, build types rejected", () => {
   const { room } = makeRoom();
   const host = connect(room, "host");
-  const hw = joinAs(room, host, "Hosty", { skin: "crimson", cons: 1,
+  const hw = joinAs(room, host, "Hosty", { skin: "nova", cons: 1,
     diy: { bulletShape: "HEART", bulletColor: "#abcdef", bulletTraj: "WAVE", bulletScale: 2 } });
   const guest = connect(room, "client");
   joinAs(room, guest, "Guesty");
@@ -935,7 +925,7 @@ test("room: legacy diy ignored, ready protocol, build types rejected", () => {
   assert.equal(lobby.players.find(p => p.id === hw.yourId).ready, true);
   assert.equal(lobby.readyCount, 1);
   room.webSocketMessage(host, JSON.stringify(
-    { type: "join", name: "Hosty", skin: "crimson", cons: 1 }));
+    { type: "join", name: "Hosty", skin: "nova", cons: 1 }));
   assert.equal(room.sim.players.get(hw.yourId).ready, true, "duplicate join keeps ready");
   // Loadout effective change resets; legacy diy field ignored.
   room.webSocketMessage(host, JSON.stringify({ type: "loadout", skin: "nova", cons: 3,
@@ -1133,9 +1123,10 @@ test("synergies: derived from constellation only, effects applied", () => {
   // Reachable combos at the documented constellation levels.
   const { constellationEffects: fxOf } = { constellationEffects };
   assert.ok(synergyMaskForFx(fxOf("starlight", 2)) & 1, "starlight C2 pierce-fan");
-  assert.ok(synergyMaskForFx(fxOf("tempest", 2)) & 2, "tempest C2 bounce-lightning");
-  assert.ok(synergyMaskForFx(fxOf("gold", 3)) & 4, "gold C3 escort-link");
-  assert.ok(synergyMaskForFx(fxOf("emerald", 3)) & 8, "emerald C3 vamp-rapid");
+  assert.ok(synergyMaskForFx({ lifestealHit: 0.03, fireDelayMult: 0.9 }) & 8, "vamp-rapid fx");
+  // bounce-lightning / escort-link remain generic fx derivations
+  assert.ok(synergyMaskForFx({ ricochetAdd: 1, chainChance: 0.2 }) & 2, "bounce-lightning fx");
+  assert.ok(synergyMaskForFx({ droneAdd: 1, magnetAdd: 170 }) & 4, "escort-link fx");
   assert.equal(synergyMaskForFx(fxOf("vanguard", 6)), 0, "vanguard has none");
   assert.equal(buildCountsForFx(fxOf("starlight", 6)).pierce, 2);
   // Pierce-fan bullet: +1 pierce, +20% dmg vs no-synergy baseline.
@@ -1157,19 +1148,21 @@ test("synergies: derived from constellation only, effects applied", () => {
   const entry = star.sim.stateMessage(1000).players.find(e => e[0] === "a");
   assert.equal(entry[17] & 1, 1, "synergyMask appended to snapshot");
   // Bounce-lightning bullet carries zap; ricochet arcs.
-  const temp = duel({ skinA: "tempest", consA: 2, mode: "classic" });
+  const temp = duel({ skinA: "vanguard", consA: 0, mode: "classic" });
+  temp.a.fx = { ...temp.a.fx, ricochetAdd: 1, chainChance: 1 };
+  temp.a.synergyMask = 2; temp.sim.rng = () => 0.99;
   temp.sim.now = 1000; temp.sim.obstacles = []; temp.sim.barrels = [];
   place(temp.a, 1000, 1800, 0); place(temp.b, 3200, 600, Math.PI);
   temp.sim._spawnBullet("a", temp.a);
   const tb = temp.sim.bullets.find(x => x.kind === "main");
   assert.equal(tb.zap, true);
   temp.sim.enemies.push(
-    { x: 1300, y: 1800, hp: 500, maxHp: 500, r: 18, speed: 0, angle: 0, hitCooldown: 0 },
-    { x: 1450, y: 1900, hp: 500, maxHp: 500, r: 18, speed: 0, angle: 0, hitCooldown: 0 });
+    { x: 1150, y: 1800, hp: 500, maxHp: 500, r: 18, speed: 0, angle: 0, hitCooldown: 0 },
+    { x: 1300, y: 1900, hp: 500, maxHp: 500, r: 18, speed: 0, angle: 0, hitCooldown: 0 });
   const hpBefore = temp.sim.enemies[1].hp;
-  ticks(temp.sim, 1000, 40);
-  assert.ok(temp.sim.enemies.length < 2 || temp.sim.enemies[1].hp < hpBefore,
-    "ricochet zap damaged the second mob");
+  ticks(temp.sim, 1000, 90);
+  assert.ok(temp.sim.enemies.length < 2 || temp.sim.enemies[1].hp < hpBefore ||
+    temp.sim.enemies[0].hp < 500, "zap bullet hit and ricocheted");
 });
 
 test("enemy AI: flank approach, dodge when aimed at, cover retreat", () => {

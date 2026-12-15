@@ -26,15 +26,15 @@ assert.ok(Math.abs(m4.dmgMult - 1.48) < 1e-9, "heat dmg x1.48");
 assert.equal(m4.coinMult, 3);
 assert.ok(Math.abs(m4.enemySpeedMult - 1.24) < 1e-9);
 assert.ok(Math.abs(m4.vulnMult - 1.4) < 1e-9);
-// uifix11 boost spec: T1 +25%/2s ... T4 +60%/4s, capped
+// uifix12 boost spec: T1 +45%/2s ... T4 +110%/4s, capped
 assert.equal(C.chaosBoostSpec(10), null, "no boost below T1");
-assert.ok(Math.abs(C.chaosBoostSpec(25).speedMult - 1.25) < 1e-9);
+assert.ok(Math.abs(C.chaosBoostSpec(25).speedMult - 1.45) < 1e-9);
 assert.equal(C.chaosBoostSpec(25).ticks, 120);
-assert.ok(Math.abs(C.chaosBoostSpec(100).speedMult - 1.6) < 1e-9);
+assert.ok(Math.abs(C.chaosBoostSpec(100).speedMult - 2.10) < 1e-9);
 assert.equal(C.chaosBoostSpec(100).ticks, 240);
 assert.ok(Math.abs(C.chaosBoostSpec(100).fireMult - 0.68) < 1e-9);
 const bEnh = C.chaosBoostSpec(100, { boostPowerMult: 1.3, boostDurMult: 1.4 });
-assert.ok(bEnh.speedMult <= 1.85 && bEnh.ticks <= 330, "boost capped with ARMORY Lv10");
+assert.ok(bEnh.speedMult <= 2.45 && bEnh.ticks <= 330, "boost capped with ARMORY Lv10");
 
 // Fusions need both halves
 assert.deepEqual([...C.chaosFusionsForCounts({ tesla: 1 })], []);

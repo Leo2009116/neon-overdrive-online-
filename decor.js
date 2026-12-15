@@ -61,10 +61,6 @@
         ctx.moveTo(r * 0.55, 0); ctx.lineTo(0, -r * 0.38);
         ctx.lineTo(-r * 0.55, 0); ctx.lineTo(0, r * 0.38);
         ctx.closePath(); break;
-      case "tempest":
-        ctx.moveTo(r * 1.3, 0); ctx.lineTo(-r * 0.3, -r * 0.9);
-        ctx.lineTo(-r * 0.05, 0); ctx.lineTo(-r * 0.3, r * 0.9);
-        ctx.closePath(); ctx.moveTo(-r * 0.95, 0); ctx.lineTo(r * 0.05, 0); break;
       case "nova":
         for (let i = 0; i < 8; i++) {
           const a = (i * Math.PI) / 4;
@@ -77,37 +73,11 @@
         ctx.moveTo(r * 1.25, 0); ctx.lineTo(0, -r * 0.95);
         ctx.lineTo(-r * 0.85, 0); ctx.lineTo(0, r * 0.95);
         ctx.closePath(); break;
-      case "crimson":
-        ctx.moveTo(r * 1.35, 0); ctx.lineTo(-r * 0.55, -r * 0.85);
-        ctx.lineTo(-r * 0.2, 0); ctx.lineTo(-r * 0.55, r * 0.85);
-        ctx.closePath(); break;
-      case "gold": drawPoly(ctx, 6, r * 1.1, Math.PI / 6); break;
-      case "emerald":
-        ctx.moveTo(r * 1.1, 0); ctx.lineTo(-r * 0.2, -r * 0.95);
-        ctx.lineTo(-r * 0.85, -r * 0.35); ctx.lineTo(-r * 0.45, 0);
-        ctx.lineTo(-r * 0.85, r * 0.35); ctx.lineTo(-r * 0.2, r * 0.95);
-        ctx.closePath(); break;
-      case "ronin": // long katana nose, swept single wing pair
-        ctx.moveTo(r * 1.55, 0); ctx.lineTo(r * 0.1, -r * 0.34);
-        ctx.lineTo(-r * 0.55, -r * 1.05); ctx.lineTo(-r * 0.95, -r * 0.95);
-        ctx.lineTo(-r * 0.55, -r * 0.22); ctx.lineTo(-r * 0.9, 0);
-        ctx.lineTo(-r * 0.55, r * 0.22); ctx.lineTo(-r * 0.95, r * 0.95);
-        ctx.lineTo(-r * 0.55, r * 1.05); ctx.lineTo(r * 0.1, r * 0.34);
-        ctx.closePath(); break;
       case "manta": // very wide curved wing, short body
         ctx.moveTo(r * 0.95, 0); ctx.quadraticCurveTo(r * 0.2, -r * 0.55, -r * 0.35, -r * 1.45);
         ctx.quadraticCurveTo(-r * 0.85, -r * 0.75, -r * 0.8, 0);
         ctx.quadraticCurveTo(-r * 0.85, r * 0.75, -r * 0.35, r * 1.45);
         ctx.quadraticCurveTo(r * 0.2, r * 0.55, r * 0.95, 0);
-        ctx.closePath(); break;
-      case "aegis": // broad shield hull, layered prow
-        ctx.moveTo(r * 1.2, 0); ctx.lineTo(r * 0.55, -r * 0.62);
-        ctx.lineTo(-r * 0.25, -r * 1.0); ctx.lineTo(-r * 0.85, -r * 0.72);
-        ctx.lineTo(-r * 0.62, 0); ctx.lineTo(-r * 0.85, r * 0.72);
-        ctx.lineTo(-r * 0.25, r * 1.0); ctx.lineTo(r * 0.55, r * 0.62);
-        ctx.closePath();
-        ctx.moveTo(r * 0.72, 0); ctx.lineTo(r * 0.15, -r * 0.42);
-        ctx.lineTo(-r * 0.38, 0); ctx.lineTo(r * 0.15, r * 0.42);
         ctx.closePath(); break;
       default:
         ctx.moveTo(r * 1.25, 0); ctx.lineTo(-r * 0.75, -r * 0.75);
@@ -120,12 +90,10 @@
   // Growth appearance: stage 0-5 from run level + constellation.
   // Each plane evolves differently: wing shape, halo, trail, decals.
   const GROWTH = {
-    vanguard:{wing:"swept",trail:"#00f3ff"}, phantom:{wing:"bat",trail:"#b829ff"},
-    crimson:{wing:"blade",trail:"#ff0055"}, gold:{wing:"crown",trail:"#ffee00"},
-    emerald:{wing:"leaf",trail:"#00ff9d"}, starlight:{wing:"star",trail:"#ffdd00"},
-    void:{wing:"shard",trail:"#b829ff"}, tempest:{wing:"bolt",trail:"#00f3ff"},
-    nova:{wing:"petal",trail:"#ff80bf"}, ronin:{wing:"blade",trail:"#f5c518"},
-    manta:{wing:"leaf",trail:"#22d3ee"}, aegis:{wing:"crown",trail:"#a78bfa"}
+    vanguard:{wing:"swept",trail:"#00f3ff"}, phantom:{wing:"bat",trail:"#b829ff"}, starlight:{wing:"star",trail:"#ffdd00"},
+    void:{wing:"shard",trail:"#b829ff"},
+    nova:{wing:"petal",trail:"#ff80bf"},
+    manta:{wing:"leaf",trail:"#22d3ee"},
   };
   function growthStage(p){ const lvl=p.lvl||1, cons=p.cons||p.consLvl||0;
     return Math.max(0,Math.min(5,Math.floor((lvl-1)/3)+Math.ceil(cons/2))); }
@@ -165,13 +133,10 @@
 
 
   // Shield color follows each plane's own palette. Variants are
-  // distinct per plane where base hull colors repeat (phantom/void,
-  // vanguard/tempest, gold/starlight).
+  // distinct per plane where base hull colors repeat (phantom/void).
   const SHIELD_COLORS = {
-    vanguard: "#00f3ff", phantom: "#b829ff", crimson: "#ff0055",
-    gold: "#ffee00", emerald: "#00ff9d", starlight: "#fff3b0",
-    void: "#7c3aed", tempest: "#38bdf8", nova: "#ff80bf",
-    ronin: "#f5c518", manta: "#22d3ee", aegis: "#a78bfa"
+    vanguard: "#00f3ff", phantom: "#b829ff", starlight: "#fff3b0",
+    void: "#7c3aed", nova: "#ff80bf", manta: "#22d3ee",
   };
   function shieldColorFor(model) {
     return SHIELD_COLORS[model] || SHIELD_COLORS.vanguard;
@@ -244,10 +209,8 @@
   // from the hull) and grow with that plane's upgrade levels.
   // No separately chosen pattern or colour anywhere.
   const CORE_SHAPE_BY_MODEL = {
-    vanguard: "diamond", phantom: "eye", crimson: "corona",
-    gold: "ring", emerald: "hex", starlight: "star",
-    void: "eye", tempest: "corona", nova: "star",
-    ronin: "diamond", manta: "hex", aegis: "ring"
+    vanguard: "diamond", phantom: "eye", starlight: "star",
+    void: "eye", nova: "star", manta: "hex",
   };
   function drawPlaneCore(ctx, model, r, color, lowGlow = false, coreLvl = 0) {
     const lvl = Math.max(0, Math.min(10, Math.floor(Number(coreLvl) || 0)));
@@ -545,26 +508,14 @@
                  detail: "M44 0 L-14 0 M8 -11 L-8 0 L8 11" },
     phantom:   { d: "M46 0 L2 -36 L-32 0 L2 36 Z",
                  detail: "M20 0 L2 -16 L-14 0 L2 16 Z" },
-    crimson:   { d: "M48 0 L-22 -32 L-8 0 L-22 32 Z",
-                 detail: "M26 0 L-36 -20 M26 0 L-36 20" },
-    gold:      { d: "M38 0 L19 -33 L-19 -33 L-38 0 L-19 33 L19 33 Z",
-                 detail: "M21 0 L10 -18 L-10 -18 L-21 0 L-10 18 L10 18 Z" },
-    emerald:   { d: "M42 0 Q2 -42 -34 -14 Q-22 0 -34 14 Q2 42 42 0 Z",
-                 detail: "M42 0 Q0 -14 -28 0 Q0 14 42 0" },
     starlight: { d: "M46 0 L17 -10 L23 -40 L6 -18 L-14 -44 L-12 -16 L-42 -24 L-22 -4 L-44 10 L-16 12 L-20 42 L-2 20 L16 44 L14 14 Z",
                  detail: "M10 0 L0 -10 L-10 0 L0 10 Z" },
     void:      { d: "M46 0 L10 -26 L-20 -40 L-12 -10 L-38 0 L-12 10 L-20 40 L10 26 Z",
                  detail: "M20 0 L0 -14 L-20 0 L0 14 Z" },
-    tempest:   { d: "M46 0 L-12 -36 L2 -4 L-34 0 L2 4 L-12 36 Z",
-                 detail: "M32 0 L-24 0" },
     nova:      { d: "M48 0 L12 -12 L0 -42 L-12 -12 L-42 0 L-12 12 L0 42 L12 12 Z",
                  detail: "M14 0 L0 -14 L-14 0 L0 14 Z" },
-    ronin:     { d: "M52 0 L6 -12 L-20 -40 L-34 -36 L-20 -8 L-32 0 L-20 8 L-34 36 L-20 40 L6 12 Z",
-                 detail: "M52 0 L-32 0" },
     manta:     { d: "M34 0 Q8 -20 -14 -48 Q-34 -26 -30 0 Q-34 26 -14 48 Q8 20 34 0 Z",
                  detail: "M20 0 Q2 -12 -16 -30 M20 0 Q2 12 -16 30" },
-    aegis:     { d: "M44 0 L20 -24 L-10 -38 L-32 -26 L-24 0 L-32 26 L-10 38 L20 24 Z",
-                 detail: "M26 0 L10 -14 L-8 -22 L-20 -14 L-14 0 L-20 14 L-8 22 L10 14 Z" }
   };
   function lineArtSVG(kind, id, color) {
     const col = /^#[0-9a-f]{6}$/i.test(String(color || "")) ? color : "#00f3ff";

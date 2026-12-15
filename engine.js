@@ -1162,20 +1162,6 @@ function stepSimulation() {
   }
   if (cfx.periodic) {
     player.constTick = (player.constTick || 0) + 1;
-    if (cfx.periodic === "gold" && player.constTick >= 300) {
-      player.constTick = 0;
-      const tgt = findNearestEnemy(player.x, player.y, 900);
-      if (tgt) for (let m = 0; m < 3; m++) {
-        const a = Math.atan2(tgt.y - player.y, tgt.x - player.x) + (m - 1) * 0.3;
-        const pidn = planeBulletIdentity(player.skinId);
-        bullets.push(BulletSys.init({ x: player.x, y: player.y, vx: Math.cos(a) * 12, vy: Math.sin(a) * 12,
-          baseAngle: a, speed: 12, r: 5, visualR: bulletVisualR(pidn, "periodic"),
-          dmg: getEffectivePlayerDmg() * 1.2, dmgMult: pidn.dmg * (player.dmg / 22),
-          pierce: 1, ricochet: 0, color: currentPlanePalette().light, homing: 0.09, kind: "periodic",
-          team: "player", ownerId: "player", skinId: player.skinId },
-          { identity: pidn, straight: true }));
-      }
-    }
     if (cfx.periodic === "void" && player.constTick >= 360) {
       player.constTick = 0;
       const tgt = findNearestEnemy(player.x, player.y, 700);

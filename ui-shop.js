@@ -325,16 +325,12 @@ function renderConstellationPanel(skinId) {
     `<span class="cons-stat">${t("cons_stats_spd")} <b>+${spd}%</b></span>` +
     `<span class="cons-stat">${t("cons_stats_dmg")} <b>+${dmg}%</b></span>` +
     `<span class="cons-stat"><b>C${lvl}/6</b></span></div>`;
-  const hint = unlocked ? "" :
-    `<div class="cons-locked-hint">◇ ${t("cons_locked")} · ${t("cons_unlock_hint")}</div>`;
-  const nodes = ConstellationSys.nodes(skin.id).map((n, i) => {
+  // uifix12: constellation intro/descriptions cut — only the
+  // star chart itself (6 nodes, lit/unlit) + C level.
+  const nodes = Array.from({ length: 6 }, (_, i) => {
     const on = unlocked && lvl >= i + 1;
     const next = unlocked && lvl < 6 && i === lvl;
-    return `<div class="cons-node${on ? " on" : ""}${next ? " next" : ""}">
-      <span class="cons-node-lvl">C${i + 1}</span>
-      <span class="cons-node-body"><strong>${isEn ? n.en : n.zh}${next ? `<span class="cons-node-next-tag">${t("cons_next")}</span>` : ""}</strong><small>${isEn ? n.de : n.dz}</small></span>
-      <span class="cons-node-state">${on ? (typeof NeonIcon === "function" ? NeonIcon("check", "nicon-sm") : "◆") : next ? "◇" : _LOCK_SVG}</span>
-    </div>`;
+    return `<span class="cons-star${on ? " on" : ""}${next ? " next" : ""}"><i></i><small>C${i + 1}</small></span>`;
   }).join("");
   panel.style.setProperty("--skin-color", skin.color);
   const collapsed = uiCollapsed("constellation");
@@ -351,8 +347,7 @@ function renderConstellationPanel(skinId) {
     ${stats}
     <div class="cons-bullet-line" style="font-family:var(--font-mono);font-size:.72rem;color:var(--accent);padding:2px 10px 6px">${t("cons_bullet")}: ${bulletIdentityLabel(skin.id, isEn ? "en" : "zh")}</div>
     <div class="collapsible-body${collapsed ? " collapsed" : ""}" id="cons-collapse-body"><div>
-      ${hint}
-      <div class="cons-nodes">${nodes}</div>
+      <div class="cons-chart">${nodes}</div>
     </div></div>`;
   const consBtn = document.getElementById("cons-collapse-btn");
   if (consBtn) consBtn.onclick = () => {

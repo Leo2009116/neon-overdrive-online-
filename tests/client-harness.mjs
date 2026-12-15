@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261215-uifix11') && read("sw.js").includes('20261215-uifix11'),
+assert.ok(html.includes('20261215-uifix12') && read("sw.js").includes('20261215-uifix12'),
   "VERSION bumped in index + sw");
 // NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
 assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
@@ -180,22 +180,16 @@ const testCode = `
   const sent = globalThis.__sent;
   const elements = globalThis.__elements;
 
-  // --- 12 fixed identities (9 original + 3 uifix2) ---
+  // --- 6 fixed identities (uifix12 roster) ---
   const table = {
-    vanguard: ["CIRCLE","STRAIGHT",0,0,1.10,1.00,1.00,150],
-    phantom: ["STAR","WAVE",18,36,0.90,1.12,0.92,120],
-    crimson: ["LASER","STRAIGHT",0,0,1.20,0.92,1.08,135],
-    gold: ["DIAMOND","WAVE",36,52,1.05,0.88,0.95,140],
-    emerald: ["DIAMOND","SPIRAL",26,24,0.92,1.02,0.90,115],
-    starlight: ["STAR","STRAIGHT",0,0,0.95,1.08,0.96,155],
-    void: ["CIRCLE","SPIRAL",48,34,1.25,0.80,1.02,125],
-    tempest: ["LASER","WAVE",28,38,0.95,1.10,0.94,125],
-    nova: ["HEART","SPIRAL",38,30,1.15,0.90,1.05,120],
-    ronin: ["LASER","STRAIGHT",0,0,0.92,1.14,0.96,130],
-    manta: ["DIAMOND","WAVE",44,44,1.02,0.98,0.98,145],
-    aegis: ["STAR","SPIRAL",30,28,1.08,0.96,1.03,140]
+    vanguard: ["CIRCLE","STRAIGHT",0,0,1.10,1.02,1.02,150],
+    phantom: ["STAR","WAVE",18,36,0.92,1.15,0.96,125],
+    nova: ["HEART","SPIRAL",38,30,1.12,0.92,1.03,125],
+    manta: ["DIAMOND","WAVE",44,44,1.02,0.98,0.99,145],
+    starlight: ["STAR","STRAIGHT",0,0,0.95,1.08,0.97,155],
+    void: ["CIRCLE","SPIRAL",48,34,1.18,0.85,1.01,130]
   };
-  assert.equal(HULL_SKINS.length, 12);
+  assert.equal(HULL_SKINS.length, 6);
   for (const [skin, exp] of Object.entries(table)) {
     const i = planeBulletIdentity(skin);
     assert.deepEqual([i.shape,i.traj,i.amp,i.period,i.scale,i.speed,i.dmg,i.ttl], exp, skin);
@@ -326,7 +320,7 @@ const testCode = `
   MP.players = {
     me: { name: "Me", team: "red", skin: "vanguard", cons: 0, ready: false, bot: false, connected: true, owner: true },
     guest: { name: "G", team: "blue", skin: "nova", cons: 1, ready: false, bot: false, connected: true },
-    bot1: { name: "[AI]", team: "blue", skin: "gold", cons: 0, ready: true, bot: true, connected: true }
+    bot1: { name: "[AI]", team: "blue", skin: "nova", cons: 0, ready: true, bot: true, connected: true }
   };
   assert.deepEqual(MP._readySummary(), { ready: 0, total: 2, allReady: false });
   MP.renderLobbyPlayers();

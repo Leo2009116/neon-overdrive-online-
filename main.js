@@ -35,6 +35,13 @@ document.addEventListener("neon-ready", () => {
         : "錨點系統已取消，強化退款 +₵") + anchorRefund, "gold");
       SaveSys.pendingAnchorRefund = 0;
     }
+    const rosterRefund = Math.floor(Number(SaveSys.pendingRosterRefund) || 0);
+    if (rosterRefund > 0 && typeof NeonUI !== "undefined") {
+      NeonUI.toast((SaveSys.data.lang === "en"
+        ? "Roster trimmed to 6 planes — refund +₵"
+        : "機隊精簡至六隻，移除機體退款 +₵") + rosterRefund, "gold");
+      SaveSys.pendingRosterRefund = 0;
+    }
     const cosmeticRefund = Math.floor(Number(SaveSys.pendingCosmeticRefund) || 0);
     if (cosmeticRefund > 0 && typeof NeonUI !== "undefined") {
       NeonUI.toast((SaveSys.data.lang === "en"

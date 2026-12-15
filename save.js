@@ -17,7 +17,7 @@ const SaveSys = {
     parryCount: 0,
     lastAfkClaimTime: Date.now(),
     lang: "zh",
-    settings: { sfx: true, neonGlow: false, glowDefaultVer: 3, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "hd", mapId: "neon-city", haptics: true, tutorialDone: false, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
+    settings: { sfx: true, neonGlow: false, glowDefaultVer: 3, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "hd", uiTransparency: 65, mapId: "neon-city", haptics: true, tutorialDone: false, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
     mpFirstWin: false,
     uiLayout: {},
     // uifix2: lobby enhancements + core/thruster cosmetics.
@@ -106,6 +106,8 @@ const SaveSys = {
       autoPickUpgrade: !!ps.autoPickUpgrade,
       // uifix7: quality FORCED HD/HDR; saved auto/smooth overridden.
       qualityMode: "hd",
+      // uifix12: adjustable UI transparency 0-100 (65 = uifix9 glass).
+      uiTransparency: Math.round(num(ps.uiTransparency, 65, 0, 100)),
       mapId: ["neon-city", "void-rift", "solar-forge"].includes(ps.mapId) ? ps.mapId : "neon-city",
       haptics: ps.haptics !== false,
       // Existing players (bestWave>1, no flag) are not forced
@@ -254,6 +256,48 @@ const SaveSys = {
             if (refund > 0) {
               this.data.coins = Math.min(999999999, this.data.coins + refund);
               this.pendingCosmeticRefund = refund;
+              this.save();
+            }
+          }
+        } catch (e) {}
+
+        // One-time refund for removed planes (uifix12 roster
+        // 12 -> 6): unlock cost + constellation compensation +
+        // full core/engine upgrade spend, from the RAW parsed
+        // save (sanitize already dropped removed ids; selected
+        // plane falls back to Vanguard). Flag outside the save:
+        // re-import cannot farm it.
+        try {
+          if (!localStorage.getItem("neon_roster6_refund_v1")) {
+            let refund = 0;
+            if (typeof REMOVED_PLANE_REFUNDS !== "undefined") {
+              const unlocked = new Set(Array.isArray(parsed.unlockedSkins)
+                ? parsed.unlockedSkins : []);
+              for (const [id, r] of Object.entries(REMOVED_PLANE_REFUNDS)) {
+                const consRaw = Math.floor(Number(parsed.constellations?.[id]));
+                const cons = Number.isFinite(consRaw)
+                  ? Math.max(0, Math.min(6, consRaw)) : 0;
+                const upg = (parsed.planeUpgrades &&
+                  typeof parsed.planeUpgrades === "object")
+                  ? parsed.planeUpgrades[id] : null;
+                const core = upg ? Math.max(0, Math.min(10,
+                  Math.floor(Number(upg.core)) || 0)) : 0;
+                const engine = upg ? Math.max(0, Math.min(10,
+                  Math.floor(Number(upg.engine)) || 0)) : 0;
+                if (!unlocked.has(id) && cons === 0 && core === 0 && engine === 0)
+                  continue;
+                if (unlocked.has(id)) refund += r.unlock;
+                refund += cons * r.consPer;
+                if (typeof planeUpgCost === "function") {
+                  for (let l = 0; l < core; l++) refund += planeUpgCost(l);
+                  for (let l = 0; l < engine; l++) refund += planeUpgCost(l);
+                }
+              }
+            }
+            localStorage.setItem("neon_roster6_refund_v1", "1");
+            if (refund > 0) {
+              this.data.coins = Math.min(999999999, this.data.coins + refund);
+              this.pendingRosterRefund = refund;
               this.save();
             }
           }

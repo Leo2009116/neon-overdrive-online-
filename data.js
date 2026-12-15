@@ -11,7 +11,7 @@ const I18N = {
     hud_hull: "HP", hud_shield: "SHD", hud_lvl: "LV", hud_wave: "WAVE", hud_score: "SCORE", hud_pause: "{{icon:pause}} 暫停",
     diy_title: "{{icon:layers}} 賽博 DIY 工坊", diy_sub: "戰前自訂戰鬥按鍵佈局（彈幕跟隨機體固定身份）",
     set_title: "系統設置", set_sub: "調整音效、畫質與兌換優惠碼",
-    set_sfx: "遊戲音效", set_glow: "霓虹光效 Neon Glow", set_glow_note: "預設關閉；開啟後回復全部霓虹光暈同特效光",
+    set_sfx: "遊戲音效", set_glow: "霓虹光效 Neon Glow", set_ui_transparency: "界面透明度", set_ui_transparency_solid: "實心", set_ui_transparency_glass: "玻璃", set_glow_note: "預設關閉；開啟後回復全部霓虹光暈同特效光",
     set_god_vis: "顯示特權面板",
     set_god_off: "關閉所有特權增益",
     set_god_pass: "活動優惠碼 (Promo Code)",
@@ -38,13 +38,13 @@ const I18N = {
     help_goal: "◎ <strong>目標：</strong>單機捱過一波波敵機，每 5 波打 Boss；升級揀三選一技能，賺星幣強化戰機。聯機 5 分鐘內擊殺最多嘅隊伍贏。",
     help_1: "{{icon:crosshair}} <strong>移動＋開火：</strong>手機第一指移動、第二指拖曳瞄準開火（單機同聯機一樣）；電腦 WASD 移動、滑鼠瞄準＋按住左鍵開火，F/K 向移動方向開火。自動瞄準只限 AFK。",
     help_3: "{{icon:radar}} <strong>WARP 雷達傳送：</strong>長按左上雷達小地圖放大地圖，拖曳選擇位置，鬆手傳送（拖到取消區放手取消）；電腦 Space 開圖、方向鍵揀位、Enter 確認、Esc 取消。附短暫無敵；完美格擋即刻刷新冷卻。",
-    help_heat: "{{icon:flame}} <strong>狂熱 HEAT：</strong>殺敵儲狂熱 0–100，每 25 點升 T1–T4：每級傷害 +12%（T4 +48%）、星幣倍率升至 ×3，但敵人每級快 +6%、你受傷每級 +10%。4 秒冇殺敵狂熱會跌。撳 C 或「狂熱加速」消耗全部狂熱短暫加速（T4 速度 +60%、4 秒，射速亦升），之後 5 秒儲熱減半。",
+    help_heat: "{{icon:flame}} <strong>狂熱 HEAT：</strong>殺敵儲狂熱 0–100，每 25 點升 T1–T4：每級傷害 +12%（T4 +48%）、星幣倍率升至 ×3，但敵人每級快 +6%、你受傷每級 +10%。4 秒冇殺敵狂熱會跌。撳 C 或「狂熱加速」消耗全部狂熱短暫加速（速度 +45%~+110%，T4 4 秒，射速亦升），之後 5 秒儲熱減半。",
     help_4: "<strong>PARRY 格擋：</strong>撳 J 或 PARRY。窗口內中彈＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY 同 WARP，可以連續用。",
     help_5: "<strong>NOVA：</strong>撳 E 或 NOVA 放超新星震波，清走周圍敵彈兼大傷敵機。冷卻好先再用。",
     help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；揀自己戰機入局，房主揀 AI 數量同模式，全員撳 Ready 準備好先可以開始。斷線會保留席位 60 秒俾你重連。再來一場要先返大廳重新全員準備。",
     help_bullet: "{{icon:plane}} <strong>固定彈幕身份：</strong>每架機嘅彈幕形狀、顏色、軌跡同大小固定跟機，唔可以自選；機體介紹同聯機揀機處會顯示形狀＋軌跡＋定位。判定大小統一。",
     help_cancel: "◎ <strong>彈幕相殺：</strong>敵我子彈相撞會互相抵消，威力高嘅一邊可以穿過去但傷害會減弱；穿透彈相殺後仲會額外消耗一層穿透。同隊子彈唔會相殺。",
-    help_growth: "{{icon:core}} <strong>成長：</strong>主選單揀機體；每隻機有自己嘅核心同引擎升級（Lv0–10，顏色跟機體，增加數值同機制）；ARMORY 永久強化同改裝/HEAT/GHOST 系統強化有上限（改裝 Lv20），可以 ×1 或 ×10 一次買多級；改裝喺 ARMORY 預先揀最多 5 個，戰鬥自動生效；抽獎抽到重複機體升命座 C1–C6。",
+    help_growth: "{{icon:core}} <strong>成長：</strong>主選單左右捲動飛機揀機體（六隻：先鋒/幻影/新星/魔鬼魚/星輝/虛空，定位唔同、強度拉近）；每隻機有自己嘅核心同引擎升級（Lv0–10，顏色跟機體，增加數值同機制）；ARMORY 永久強化同改裝/HEAT/GHOST 系統強化有上限（改裝 Lv20），可以 ×1 或 ×10 一次買多級；改裝喺 ARMORY 預先揀最多 5 個，戰鬥自動生效；抽獎抽到重複機體升命座 C1–C6。",
     help_pick3: "<strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加：多重射擊、穿透、彈射、環繞刃、無人機、閃電、飛彈、吸血等，戰鬥效果即刻睇到。開「自動選擇」就唔彈介面、系統幫你揀；AFK 時亦會自動揀。",
     help_afk: "◐ <strong>AFK 託管：</strong>撳 AUTO 俾戰機自動移動、瞄準、開火（聯機 AFK 仲會自動用技能）；離線收益最多累積 12 小時，返主選單領取。房主可以整局禁用 AFK。",
     help_ach: "<strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領；成就頁會顯示獎勵同已入帳狀態。",
@@ -152,7 +152,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     hud_hull: "HP", hud_shield: "SHD", hud_lvl: "LV", hud_wave: "WAVE", hud_score: "SCORE", hud_pause: "{{icon:pause}} PAUSE",
     diy_title: "{{icon:layers}} CYBER DIY WORKSHOP", diy_sub: "Pre-battle button layout only (bullets follow fixed hull identity)",
     set_title: "SETTINGS", set_sub: "Audio, graphics & promo code",
-    set_sfx: "Sound Effects", set_glow: "Neon Glow", set_glow_note: "Off by default; turn on to restore full neon glow and effect lighting",
+    set_sfx: "Sound Effects", set_glow: "Neon Glow", set_ui_transparency: "UI Transparency", set_ui_transparency_solid: "Solid", set_ui_transparency_glass: "Glass", set_glow_note: "Off by default; turn on to restore full neon glow and effect lighting",
     set_god_vis: "Show Perks Button",
     set_god_off: "Reset All Perks",
     set_god_pass: "Promo Code",
@@ -179,13 +179,13 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     help_goal: "◎ <strong>Goal:</strong> Survive enemy waves solo, boss every 5 waves; level up, pick 1-of-3 skills, earn coins to grow your hull. Online: most team kills in 5 minutes wins.",
     help_1: "{{icon:crosshair}} <strong>Move & Fire:</strong> Phone: first finger moves, second finger drag-aims+fires (same in SP and online). PC: WASD move, mouse aim + hold LMB, F/K fire toward movement. Auto-aim is AFK-only.",
     help_3: "{{icon:radar}} <strong>RADAR WARP:</strong> Long-press the top-left radar minimap to enlarge the map, drag to choose a spot, release to teleport (release on the cancel zone to cancel). PC: Space opens, arrows choose, Enter confirms, Esc cancels. Brief invincibility; perfect parry refreshes cooldown.",
-    help_heat: "{{icon:flame}} <strong>HEAT:</strong> Kills build heat 0-100; every 25 is a tier T1-T4: +12% damage per tier (T4 +48%) and coins up to x3, but enemies move +6%/tier and you take +10% damage/tier. Heat decays after 4s without a kill. Press C or BOOST to spend all heat on brief acceleration (T4: +60% speed for 4s, faster fire too); heat gain is halved for 5s after.",
+    help_heat: "{{icon:flame}} <strong>HEAT:</strong> Kills build heat 0-100; every 25 is a tier T1-T4: +12% damage per tier (T4 +48%) and coins up to x3, but enemies move +6%/tier and you take +10% damage/tier. Heat decays after 4s without a kill. Press C or BOOST to spend all heat on brief acceleration (+45% to +110% speed, T4 for 4s, faster fire too); heat gain is halved for 5s after.",
     help_4: "<strong>PARRY:</strong> Press J or PARRY. Hit inside the window = no damage + reflect + bullet-time + instant PARRY & WARP cooldown reset.",
     help_5: "<strong>NOVA:</strong> Press E or NOVA for a shockwave that clears enemy bullets and heavily damages nearby enemies.",
     help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; bring your own hull, host picks AI count and mode, and everyone must press Ready before the host can start. Disconnects hold your seat 60s. Rematches return to the lobby for a fresh ready-up.",
     help_bullet: "{{icon:plane}} <strong>Fixed bullet identity:</strong> Each hull has a fixed bullet shape, color, trajectory and size — not customizable. Hull info and the lobby plane picker show shape + trajectory + role. Hitboxes are unified.",
     help_cancel: "◎ <strong>Bullet cancel:</strong> Opposing bullets cancel each other out; the stronger one survives with reduced damage, and piercing rounds also spend a pierce layer. Same-team bullets never cancel.",
-    help_growth: "{{icon:core}} <strong>Growth:</strong> Pick a hull in the menu. Each plane has its own Core + Engine upgrades (Lv0-10, colour follows the plane, stats + mechanics). ARMORY permanent + MOD/HEAT/GHOST system upgrades have caps (mods Lv20) and can be bought ×1 or ×10. Pre-pick up to 5 mods in ARMORY; they apply automatically in battle. Duplicate gacha hulls raise constellation C1–C6.",
+    help_growth: "{{icon:core}} <strong>Growth:</strong> Swipe the plane strip in the menu to pick a hull (six planes: Vanguard/Phantom/Nova/Manta/Starlight/Void, distinct roles, comparable power); Each plane has its own Core + Engine upgrades (Lv0-10, colour follows the plane, stats + mechanics). ARMORY permanent + MOD/HEAT/GHOST system upgrades have caps (mods Lv20) and can be bought ×1 or ×10. Pre-pick up to 5 mods in ARMORY; they apply automatically in battle. Duplicate gacha hulls raise constellation C1–C6.",
     help_pick3: "<strong>Pick 1 of 3:</strong> On level-up choose a skill card. They stack: multishot, pierce, ricochet, orbitals, drones, tesla, missiles, leech and more — effects show in battle at once. Turn on AUTO-PICK to skip the screen; AFK also auto-picks.",
     help_afk: "◐ <strong>AFK:</strong> Tap AUTO and your hull moves, aims and fires by itself (online AFK also uses skills). Offline rewards cap at 12 hours; claim in the menu. Hosts can disable AFK for a whole match.",
     help_ach: "<strong>Achievements:</strong> Coin rewards are paid automatically on unlock — no manual claim. The achievements page shows reward and paid status.",
@@ -283,21 +283,17 @@ layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
   }
 };
 
+// uifix12: roster cut 12 -> 6 planes (user: six is enough, keep Nova).
+// Vanguard balanced / Phantom speed / Nova DPS / Manta sustain /
+// Starlight UR clear / Void UR raw. Removed: Crimson, Sovereign,
+// Emerald, Tempest, Ronin, Aegis (refund migration in save.js).
 const HULL_SKINS = [
-  { id: "vanguard",  nameZh: "先鋒號",       nameEn: "Vanguard",  color: "#00f3ff", spdBonus: 0.00, dmgBonus: 0.00, model: "vanguard",  rarity: "BASE" , bullet: { shape: "CIRCLE", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 1.10, speed: 1.00, dmg: 1.00, ttl: 150, roleZh: "均衡直射", roleEn: "Balanced straight" } },
-  { id: "phantom",   nameZh: "幻影號 (+速)", nameEn: "Phantom",   color: "#b829ff", spdBonus: 0.15, dmgBonus: 0.00, model: "phantom",   rarity: "BASE" , bullet: { shape: "STAR", traj: "WAVE", amp: 18, period: 36, phaseMode: "alt", scale: 0.90, speed: 1.12, dmg: 0.92, ttl: 120, roleZh: "波浪騷擾", roleEn: "Wave harasser" } },
-  { id: "crimson",   nameZh: "緋紅號 (+傷)", nameEn: "Crimson",   color: "#ff0055", spdBonus: 0.00, dmgBonus: 0.20, model: "crimson",   rarity: "BASE" , bullet: { shape: "LASER", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 1.20, speed: 0.92, dmg: 1.08, ttl: 135, roleZh: "重炮激光", roleEn: "Heavy laser" } },
-  { id: "gold",      nameZh: "黃金號 (+全能)", nameEn: "Sovereign", color: "#ffee00", spdBonus: 0.12, dmgBonus: 0.15, model: "gold",      rarity: "BASE" , bullet: { shape: "DIAMOND", traj: "WAVE", amp: 36, period: 52, phaseMode: "sync", scale: 1.05, speed: 0.88, dmg: 0.95, ttl: 140, roleZh: "寬幅壓制", roleEn: "Wide suppression" } },
-  { id: "emerald",   nameZh: "翡翠號 (+疾風)", nameEn: "Emerald",   color: "#00ff9d", spdBonus: 0.22, dmgBonus: 0.10, model: "emerald",   rarity: "BASE" , bullet: { shape: "DIAMOND", traj: "SPIRAL", amp: 26, period: 24, phaseMode: "sync", scale: 0.92, speed: 1.02, dmg: 0.90, ttl: 115, roleZh: "疾風螺旋", roleEn: "Swift spiral" } },
-  { id: "starlight", nameZh: "星輝 (UR)",    nameEn: "Starlight", color: "#ffdd00", spdBonus: 0.18, dmgBonus: 0.22, model: "starlight", rarity: "UR"   , bullet: { shape: "STAR", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 0.95, speed: 1.08, dmg: 0.96, ttl: 155, roleZh: "長射程星芒", roleEn: "Long-range star" } },
-  { id: "void",      nameZh: "虛空 (UR)",    nameEn: "Void",      color: "#b829ff", spdBonus: 0.25, dmgBonus: 0.18, model: "void",      rarity: "UR"   , bullet: { shape: "CIRCLE", traj: "SPIRAL", amp: 48, period: 34, phaseMode: "alt", scale: 1.25, speed: 0.80, dmg: 1.02, ttl: 125, roleZh: "大幅螺旋重壓", roleEn: "Huge spiral pressure" } },
-  { id: "tempest",   nameZh: "暴風 (SSR)",   nameEn: "Tempest",   color: "#00f3ff", spdBonus: 0.20, dmgBonus: 0.15, model: "tempest",   rarity: "SSR"  , bullet: { shape: "LASER", traj: "WAVE", amp: 28, period: 38, phaseMode: "tri", scale: 0.95, speed: 1.10, dmg: 0.94, ttl: 125, roleZh: "三相波浪激光", roleEn: "Tri-phase wave laser" } },
-  { id: "nova",      nameZh: "新星 (SSR)",   nameEn: "Nova",      color: "#ff80bf", spdBonus: 0.15, dmgBonus: 0.25, model: "nova",      rarity: "SSR"  , bullet: { shape: "HEART", traj: "SPIRAL", amp: 38, period: 30, phaseMode: "alt", scale: 1.15, speed: 0.90, dmg: 1.05, ttl: 120, roleZh: "心形螺旋爆發", roleEn: "Heart spiral burst" } },
-  // uifix2 coin-unlockable hulls (lobby skin panel). Stats stay
-  // inside the existing SSR/UR envelope; bullet identity fixed.
-  { id: "ronin",     nameZh: "浪人 (SSR)",   nameEn: "Ronin",     color: "#f5c518", spdBonus: 0.19, dmgBonus: 0.17, model: "ronin",     rarity: "SSR", cost: 12000, bullet: { shape: "LASER", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 0.92, speed: 1.14, dmg: 0.96, ttl: 130, roleZh: "居合直射", roleEn: "Iai straight shot" } },
-  { id: "manta",     nameZh: "魔鬼魚 (SSR)", nameEn: "Manta",     color: "#22d3ee", spdBonus: 0.16, dmgBonus: 0.14, model: "manta",     rarity: "SSR", cost: 20000, bullet: { shape: "DIAMOND", traj: "WAVE", amp: 44, period: 44, phaseMode: "alt", scale: 1.02, speed: 0.98, dmg: 0.98, ttl: 145, roleZh: "寬翼波浪", roleEn: "Wide-wing wave" } },
-  { id: "aegis",     nameZh: "神盾 (UR)",    nameEn: "Aegis",     color: "#a78bfa", spdBonus: 0.14, dmgBonus: 0.21, model: "aegis",     rarity: "UR",  cost: 45000, bullet: { shape: "STAR", traj: "SPIRAL", amp: 30, period: 28, phaseMode: "tri", scale: 1.08, speed: 0.96, dmg: 1.03, ttl: 140, roleZh: "三相護盾螺旋", roleEn: "Tri-phase aegis spiral" } }
+  { id: "vanguard",  nameZh: "先鋒號",       nameEn: "Vanguard",  color: "#00f3ff", spdBonus: 0.12, dmgBonus: 0.10, model: "vanguard",  rarity: "BASE" , bullet: { shape: "CIRCLE", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 1.10, speed: 1.02, dmg: 1.02, ttl: 150, roleZh: "全能均衡", roleEn: "All-rounder" } },
+  { id: "phantom",   nameZh: "幻影號 (疾風)", nameEn: "Phantom",   color: "#b829ff", spdBonus: 0.24, dmgBonus: 0.12, model: "phantom",   rarity: "BASE" , bullet: { shape: "STAR", traj: "WAVE", amp: 18, period: 36, phaseMode: "alt", scale: 0.92, speed: 1.15, dmg: 0.96, ttl: 125, roleZh: "疾風機動", roleEn: "Mobility" } },
+  { id: "nova",      nameZh: "新星 (SSR)",   nameEn: "Nova",      color: "#ff80bf", spdBonus: 0.14, dmgBonus: 0.22, model: "nova",      rarity: "SSR"  , bullet: { shape: "HEART", traj: "SPIRAL", amp: 38, period: 30, phaseMode: "alt", scale: 1.12, speed: 0.92, dmg: 1.03, ttl: 125, roleZh: "爆發新星", roleEn: "Burst nova" } },
+  { id: "manta",     nameZh: "魔鬼魚 (SSR)", nameEn: "Manta",     color: "#22d3ee", spdBonus: 0.15, dmgBonus: 0.12, model: "manta",     rarity: "SSR", cost: 20000, bullet: { shape: "DIAMOND", traj: "WAVE", amp: 44, period: 44, phaseMode: "alt", scale: 1.02, speed: 0.98, dmg: 0.99, ttl: 145, roleZh: "續航坦克", roleEn: "Sustain tank" } },
+  { id: "starlight", nameZh: "星輝 (UR)",    nameEn: "Starlight", color: "#ffdd00", spdBonus: 0.17, dmgBonus: 0.21, model: "starlight", rarity: "UR"   , bullet: { shape: "STAR", traj: "STRAIGHT", amp: 0, period: 0, phaseMode: "sync", scale: 0.95, speed: 1.08, dmg: 0.97, ttl: 155, roleZh: "貫穿清場", roleEn: "Pierce clear" } },
+  { id: "void",      nameZh: "虛空 (UR)",    nameEn: "Void",      color: "#b829ff", spdBonus: 0.22, dmgBonus: 0.18, model: "void",      rarity: "UR"   , bullet: { shape: "CIRCLE", traj: "SPIRAL", amp: 48, period: 34, phaseMode: "alt", scale: 1.18, speed: 0.85, dmg: 1.01, ttl: 130, roleZh: "控場重壓", roleEn: "Control area" } }
 ];
 
 // uifix5: core + engine are NOT separate skins. Each plane has
@@ -310,6 +306,19 @@ const LEGACY_COSMETIC_COSTS = {
   "core-star": 10000, "core-eye": 18000, "core-solar": 30000,
   "jet-twin": 0, "jet-solar": 3000, "jet-violet": 6000,
   "jet-crimson": 10000, "jet-emerald": 18000, "jet-void": 30000
+};
+// uifix12 removed-plane refund table (one-time, save.js load()):
+// unlock = coin unlock cost paid (gacha-only Tempest gets a flat
+// 2000 unlock compensation; free BASE hulls 0); consPer = coins
+// per constellation level (gacha duplicate conversion values).
+// Core/engine upgrade spend is refunded in full on top.
+const REMOVED_PLANE_REFUNDS = {
+  crimson: { unlock: 0, consPer: 80 },
+  gold: { unlock: 0, consPer: 80 },
+  emerald: { unlock: 0, consPer: 80 },
+  tempest: { unlock: 2000, consPer: 250 },
+  ronin: { unlock: 12000, consPer: 250 },
+  aegis: { unlock: 45000, consPer: 500 }
 };
 const PLANE_UPG_MAX = 10;
 function planeUpgClamp(v) {
@@ -579,7 +588,7 @@ const BulletSys = {
     return clashes;
   }
 };
-const BASE_UNLOCKED_SKINS = ["vanguard", "phantom", "crimson", "gold", "emerald"];
+const BASE_UNLOCKED_SKINS = ["vanguard", "phantom"]; // uifix12 six-plane roster
 
 const ACHIEVEMENTS_LIST = [
   { id: "first_blood",    icon: "drop", zh: "首殺達成",     en: "First Blood",    descZh: "擊毀第 1 架敵機",       descEn: "Destroy 1 enemy",              reward: 100  },

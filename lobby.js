@@ -36,6 +36,9 @@ const NeonLobby = {
   mode: "classic",
   _raf: 0,
   _built: false,
+  // uifix12 plane carousel: fractional scroll position, target
+  // index, previewed plane (locked preview != selected plane).
+  _carPos: 0, _carTarget: 0, _carDrag: null, _previewId: null,
 
   isEn() { return typeof SaveSys !== "undefined" && SaveSys.data?.lang === "en"; },
   coins() { return Math.max(0, Math.floor(Number(SaveSys?.data?.coins) || 0)); },
@@ -94,14 +97,19 @@ const NeonLobby = {
     const hero = document.createElement("section");
     hero.className = "lobby-hero";
     hero.innerHTML = `
-      <div class="lobby-hero-frame">
-        <canvas id="lobby-hero-canvas" width="360" height="220"
-          aria-label="Selected plane preview"></canvas>
+      <div class="lobby-hero-frame" id="lobby-hero-frame" tabindex="0" role="listbox"
+          aria-label="Plane carousel: swipe horizontally to change plane">
+        <canvas id="lobby-hero-canvas" width="720" height="220"
+          aria-label="Plane carousel preview"></canvas>
+        <button type="button" class="lobby-car-arrow lobby-car-prev" id="lobby-car-prev" aria-label="Previous plane"></button>
+        <button type="button" class="lobby-car-arrow lobby-car-next" id="lobby-car-next" aria-label="Next plane"></button>
         <button type="button" class="lobby-skin-btn" id="lobby-skin-btn"></button>
       </div>
       <div class="lobby-hero-meta">
         <div class="lobby-hero-name" id="lobby-hero-name">—</div>
         <div class="lobby-hero-stats" id="lobby-hero-stats"></div>
+        <button type="button" class="lobby-hero-unlock hidden" id="lobby-hero-unlock"></button>
+        <div class="lobby-car-dots" id="lobby-car-dots"></div>
       </div>`;
     // ----- mode selector (one control) -----
     const modeWrap = document.createElement("div");
@@ -137,9 +145,7 @@ const NeonLobby = {
     this._buildSheet(skinBar, consPanel);
     this._buildModeSeg();
     $("lobby-skin-btn").onclick = () => this.openSheet();
-    hero.querySelector(".lobby-hero-frame").addEventListener("click", e => {
-      if (e.target.id !== "lobby-skin-btn") this.openSheet();
-    });
+    this._initCarousel(hero);
     // PLAY dispatches by selected mode; classic falls through
     // to the original start-btn binding untouched.
     startBtn.addEventListener("click", e => {
@@ -320,21 +326,153 @@ const NeonLobby = {
     });
   },
 
+
+  // ----- uifix12: horizontal plane carousel -----
+  // Planes form a horizontal scrolling strip: centre large,
+  // neighbours peeking smaller/faded. Swipe/drag/wheel/arrows/
+  // keyboard scroll; snap selects owned planes, locked planes
+  // preview only (selected plane unchanged until unlocked).
+  _carIndexOf(id) {
+    const i = (typeof HULL_SKINS !== "undefined" ? HULL_SKINS : [])
+      .findIndex(x => x.id === id);
+    return i >= 0 ? i : 0;
+  },
+  _carSkin() {
+    const list = typeof HULL_SKINS !== "undefined" ? HULL_SKINS : [];
+    return list[Math.max(0, Math.min(list.length - 1, this._carTarget))] || list[0];
+  },
+  _carOwned(skin) {
+    return !!skin && (SaveSys?.data?.unlockedSkins || []).includes(skin.id);
+  },
+  _initCarousel(hero) {
+    const frame = hero.querySelector(".lobby-hero-frame");
+    if (!frame) return;
+    const prev = document.getElementById("lobby-car-prev");
+    const next = document.getElementById("lobby-car-next");
+    if (prev) prev.innerHTML = typeof NeonIcon === "function" ? NeonIcon("chevL") : "‹";
+    if (next) next.innerHTML = typeof NeonIcon === "function" ? NeonIcon("chevR") : "›";
+    if (prev) prev.onclick = e => { e.stopPropagation(); this._carGo(this._carTarget - 1); };
+    if (next) next.onclick = e => { e.stopPropagation(); this._carGo(this._carTarget + 1); };
+    const idx = this._carIndexOf(SaveSys?.data?.selectedSkin);
+    this._carPos = idx; this._carTarget = idx;
+    this._previewId = SaveSys?.data?.selectedSkin || null;
+    const SPACING = 150; // logical px between planes (720-wide strip)
+    frame.addEventListener("pointerdown", e => {
+      if (e.target.closest("button")) return;
+      this._carDrag = { id: e.pointerId, x: e.clientX, y: e.clientY,
+        pos: this._carPos, moved: false, horiz: false };
+      try { frame.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    frame.addEventListener("pointermove", e => {
+      const d = this._carDrag;
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      // Direction lock: vertical intent = lobby scroll, release.
+      if (!d.horiz && Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+        this._carDrag = null; frame.classList.remove("dragging"); return;
+      }
+      if (Math.abs(dx) > 6) { d.horiz = true; d.moved = true; frame.classList.add("dragging"); }
+      if (d.horiz) {
+        const scale = 720 / Math.max(1, frame.clientWidth || 720);
+        const max = (typeof HULL_SKINS !== "undefined" ? HULL_SKINS.length : 1) - 1;
+        this._carPos = Math.max(-0.35, Math.min(max + 0.35,
+          d.pos - (dx * scale) / SPACING));
+        const near = Math.max(0, Math.min(max, Math.round(this._carPos)));
+        if (near !== this._carTarget) { this._carTarget = near; this._carMeta(); }
+      }
+    });
+    const endDrag = e => {
+      const d = this._carDrag;
+      if (!d || (e.pointerId !== undefined && e.pointerId !== d.id)) return;
+      this._carDrag = null;
+      frame.classList.remove("dragging");
+      if (d.moved) this._carGo(Math.round(this._carPos));
+    };
+    frame.addEventListener("pointerup", endDrag);
+    frame.addEventListener("pointercancel", endDrag);
+    let wheelAt = 0;
+    frame.addEventListener("wheel", e => {
+      const now = performance.now();
+      if (now - wheelAt < 220) return;
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(delta) < 8) return;
+      wheelAt = now;
+      e.preventDefault();
+      this._carGo(this._carTarget + (delta > 0 ? 1 : -1));
+    }, { passive: false });
+    frame.addEventListener("keydown", e => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); this._carGo(this._carTarget - 1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); this._carGo(this._carTarget + 1); }
+    });
+    const unlockBtn = document.getElementById("lobby-hero-unlock");
+    if (unlockBtn) unlockBtn.onclick = () => this._carUnlock();
+  },
+  _carGo(idx) {
+    const max = (typeof HULL_SKINS !== "undefined" ? HULL_SKINS.length : 1) - 1;
+    this._carTarget = Math.max(0, Math.min(max, Math.round(idx) || 0));
+    const skin = this._carSkin();
+    if (!skin) return;
+    this._previewId = skin.id;
+    if (this._carOwned(skin) && SaveSys.data.selectedSkin !== skin.id) {
+      SaveSys.data.selectedSkin = skin.id;
+      SaveSys.save();
+      if (typeof AudioSys !== "undefined") AudioSys.playPowerup?.();
+      if (typeof renderSkins === "function") renderSkins();
+      if (typeof updateMenuText === "function") updateMenuText();
+    }
+    this._carMeta();
+  },
+  _carUnlock() {
+    const skin = this._carSkin();
+    if (!skin || this._carOwned(skin)) return;
+    const en = this.isEn();
+    if (!skin.cost) { // gacha-only hull
+      document.getElementById("open-gacha-btn")?.click();
+      return;
+    }
+    const infinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
+    const coins = this.coins();
+    if (!infinite && coins < skin.cost) {
+      if (typeof NeonUI !== "undefined") NeonUI.toast(
+        (en ? "Need ₵" : "星幣不足 ₵") + this.fmt(skin.cost - coins), "danger");
+      if (typeof AudioSys !== "undefined") AudioSys.playHit?.();
+      return;
+    }
+    if (!infinite) SaveSys.data.coins = coins - skin.cost;
+    SaveSys.data.unlockedSkins.push(skin.id);
+    SaveSys.data.selectedSkin = skin.id;
+    SaveSys.save();
+    if (typeof AudioSys !== "undefined") AudioSys.playPowerup?.();
+    if (typeof renderSkins === "function") renderSkins();
+    if (typeof updateMenuText === "function") updateMenuText();
+    this._carMeta();
+  },
+  _carMeta() { this.refresh(); },
+
   // ----- hero preview -----
-  refresh() {
+refresh() {
     if (!this._built) return;
     const en = this.isEn();
-    const skin = (typeof HULL_SKINS !== "undefined"
-      ? HULL_SKINS.find(s => s.id === SaveSys?.data?.selectedSkin) : null) || null;
+    // Carousel preview plane (locked preview does not change the
+    // selected/equipped plane). Fall back to selected on boot.
+    if (!this._previewId) {
+      this._previewId = SaveSys?.data?.selectedSkin || null;
+      this._carTarget = this._carIndexOf(this._previewId);
+      if (!this._carDrag) this._carPos = this._carTarget;
+    }
+    const skin = this._carSkin();
     const nameEl = document.getElementById("lobby-hero-name");
     const statsEl = document.getElementById("lobby-hero-stats");
     const skinBtn = document.getElementById("lobby-skin-btn");
     if (skinBtn) skinBtn.innerHTML = (typeof NeonIcon === "function" ? NeonIcon("plane") : "") + (en ? "Plane · Upgrades" : "飛機 · 升級");
     if (skin && nameEl) {
+      const owned = this._carOwned(skin);
+      const equipped = SaveSys?.data?.selectedSkin === skin.id;
       const clean = (en ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
-      const cons = (typeof ConstellationSys !== "undefined")
+      const cons = owned && typeof ConstellationSys !== "undefined"
         ? ConstellationSys.levelOf(skin.id) : 0;
-      nameEl.innerHTML = `${clean} <span class="lobby-rarity" data-rarity="${skin.rarity || "BASE"}">${skin.rarity || "BASE"}</span>`;
+      nameEl.innerHTML = `${clean} <span class="lobby-rarity" data-rarity="${skin.rarity || "BASE"}">${skin.rarity || "BASE"}</span>` +
+        (owned ? "" : ` <span class="lobby-rarity" data-rarity="LOCK">${typeof NeonIcon === "function" ? NeonIcon("lock", "nicon-sm") : ""}${en ? "LOCKED" : "未解鎖"}</span>`);
       if (statsEl) {
         const upg = (typeof planeUpgLevels === "function")
           ? planeUpgLevels(SaveSys.data, skin.id) : { core: 0, engine: 0 };
@@ -345,7 +483,23 @@ const NeonLobby = {
           `<span>${en ? "SPD" : "速度"} +${Math.round((skin.spdBonus || 0) * 100)}%</span>` +
           `<span>${en ? "DMG" : "傷害"} +${Math.round((skin.dmgBonus || 0) * 100)}%</span>` +
           `<span style="color:${pal.primary}">${typeof NeonIcon === "function" ? NeonIcon("core") : "◎"} ${en ? "Core" : "核心"} Lv${upg.core}</span>` +
-          `<span style="color:${pal.primary}">${typeof NeonIcon === "function" ? NeonIcon("engine") : ""} ${en ? "Engine" : "引擎"} Lv${upg.engine}</span>`;
+          `<span style="color:${pal.primary}">${typeof NeonIcon === "function" ? NeonIcon("engine") : ""} ${en ? "Engine" : "引擎"} Lv${upg.engine}</span>` +
+          (equipped ? `<span style="color:#5fffc0">${en ? "EQUIPPED" : "已裝備"}</span>` : "");
+      }
+      const unlockBtn = document.getElementById("lobby-hero-unlock");
+      if (unlockBtn) {
+        unlockBtn.classList.toggle("hidden", owned);
+        if (!owned) unlockBtn.innerHTML =
+          (typeof NeonIcon === "function" ? NeonIcon("lock") : "") + " " +
+          (skin.cost
+            ? (en ? "Unlock ₵" : "解鎖 ₵") + this.fmt(skin.cost)
+            : (en ? "Get from Draw" : "去抽獎取得"));
+      }
+      const dots = document.getElementById("lobby-car-dots");
+      if (dots && typeof HULL_SKINS !== "undefined") {
+        dots.innerHTML = HULL_SKINS.map((x, i) =>
+          `<span class="lobby-car-dot${i === this._carTarget ? " on" : ""}"></span>`).join("") +
+          `<span class="lobby-car-count">${this._carTarget + 1}/${HULL_SKINS.length} · ${en ? "swipe" : "左右捲動"}</span>`;
       }
     }
     this._buildModeSeg();
@@ -358,11 +512,11 @@ const NeonLobby = {
       this._raf = requestAnimationFrame(drawFrame);
       const overlay = document.getElementById("menu-overlay");
       if (!overlay || overlay.classList.contains("hidden") || document.hidden) return;
-      // uifix6 hi-res hero: backing store = CSS size x DPR
-      // (capped by quality mode), logical coords stay 360x220.
-      // Was a fixed 360px backing = soft on DPR-3 phones.
-      const W = 360, H = 220;
-      const cssW = canvas.clientWidth || 360;
+      // uifix12: horizontal plane strip on one canvas. Logical
+      // 720x220; centre plane large, neighbours peek smaller and
+      // faded. Backing = CSS size x DPR (quality-capped).
+      const W = 720, H = 220, SPACING = 150;
+      const cssW = canvas.clientWidth || 720;
       const cap = (typeof NeonQuality !== "undefined" && NeonQuality.cap)
         ? NeonQuality.cap() : 2.5;
       const scale = Math.max(1, Math.min(window.devicePixelRatio || 1, cap)) * cssW / W;
@@ -373,40 +527,62 @@ const NeonLobby = {
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, W, H);
       const now = performance.now();
-      const heroSkin = (typeof HULL_SKINS !== "undefined"
-        ? HULL_SKINS.find(s => s.id === SaveSys?.data?.selectedSkin) : null)
-        || { id: "vanguard", model: "vanguard" };
-      const heroPal = (typeof planePalette === "function")
-        ? planePalette(heroSkin.id) : { primary: "#00f3ff", faint: "rgba(0,243,255,.14)" };
-      const heroUpg = (typeof planeUpgLevels === "function" && SaveSys?.data)
-        ? planeUpgLevels(SaveSys.data, heroSkin.id) : { core: 0, engine: 0 };
-      // Line halo in the plane's own colour; high core level
-      // adds a dashed ring so growth reads in the lobby.
-      ctx.save();
-      ctx.strokeStyle = heroPal.faint; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(W / 2, H / 2, 80 + Math.sin(now * 0.002) * 3, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = heroPal.faint;
-      ctx.beginPath(); ctx.arc(W / 2, H / 2, 96 + Math.sin(now * 0.002 + 1) * 4, 0, Math.PI * 2); ctx.stroke();
-      if (heroUpg.core >= 6) {
-        ctx.strokeStyle = heroPal.primary; ctx.globalAlpha = 0.35;
-        ctx.setLineDash([6, 8]); ctx.lineDashOffset = -now * 0.02;
-        ctx.beginPath(); ctx.arc(W / 2, H / 2, 62, 0, Math.PI * 2); ctx.stroke();
-        ctx.setLineDash([]); ctx.globalAlpha = 1;
+      // Snap animation: ease fractional position to target.
+      if (!this._carDrag && Math.abs(this._carPos - this._carTarget) > 0.001) {
+        this._carPos += (this._carTarget - this._carPos) * 0.18;
+        if (Math.abs(this._carPos - this._carTarget) <= 0.001)
+          this._carPos = this._carTarget;
       }
-      ctx.restore();
-      const skin = (typeof HULL_SKINS !== "undefined"
-        ? HULL_SKINS.find(s => s.id === SaveSys?.data?.selectedSkin) : null)
-        || { id: "vanguard", model: "vanguard" };
-      const cons = (typeof ConstellationSys !== "undefined")
-        ? ConstellationSys.levelOf(skin.id) : 0;
-      const bob = Math.sin(now * 0.0022) * 6;
-      const bank = Math.sin(now * 0.0016) * 0.06;
-      if (typeof NeonDecor !== "undefined" && NeonDecor.renderPlayerShip) {
+      const list = typeof HULL_SKINS !== "undefined" ? HULL_SKINS : [];
+      const centre = this._carSkin();
+      if (centre) {
+        const pal = (typeof planePalette === "function")
+          ? planePalette(centre.id) : { primary: "#00f3ff", faint: "rgba(0,243,255,.14)" };
+        const upg = (typeof planeUpgLevels === "function" && SaveSys?.data)
+          ? planeUpgLevels(SaveSys.data, centre.id) : { core: 0, engine: 0 };
+        ctx.save();
+        ctx.strokeStyle = pal.faint; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, 80 + Math.sin(now * 0.002) * 3, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, 96 + Math.sin(now * 0.002 + 1) * 4, 0, Math.PI * 2); ctx.stroke();
+        if (upg.core >= 6) {
+          ctx.strokeStyle = pal.primary; ctx.globalAlpha = 0.35;
+          ctx.setLineDash([6, 8]); ctx.lineDashOffset = -now * 0.02;
+          ctx.beginPath(); ctx.arc(W / 2, H / 2, 62, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]); ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+      }
+      if (typeof NeonDecor === "undefined" || !NeonDecor.renderPlayerShip) return;
+      // Draw far-to-near so the centre plane sits on top.
+      const order = list.map((skin, i) => ({ skin, i, d: i - this._carPos }))
+        .filter(o => Math.abs(o.d) <= 2.6)
+        .sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+      for (const { skin, d } of order) {
+        const ad = Math.abs(d);
+        const r = 62 - Math.min(34, ad * 20);
+        const alpha = Math.max(0.22, 1 - ad * 0.34);
+        const owned = this._carOwned(skin);
+        const upg = (typeof planeUpgLevels === "function" && SaveSys?.data)
+          ? planeUpgLevels(SaveSys.data, skin.id) : { core: 0, engine: 0 };
+        const cons = owned && typeof ConstellationSys !== "undefined"
+          ? ConstellationSys.levelOf(skin.id) : 0;
+        ctx.save();
+        ctx.globalAlpha = alpha * (owned ? 1 : 0.55);
         NeonDecor.renderPlayerShip(ctx,
-          { x: W / 2, y: H / 2 + bob, r: 62, angle: -Math.PI / 2 + bank,
+          { x: W / 2 + d * SPACING,
+            y: H / 2 + Math.sin(now * 0.0022 + d) * 5 + ad * 8,
+            r, angle: -Math.PI / 2 + Math.sin(now * 0.0016 + d) * 0.05 - d * 0.04,
             lvl: 13, cons, shield: 0, _moveSpeedFrac: 0.18, _trailScale: 0.5,
-            coreLvl: heroUpg.core, engineLvl: heroUpg.engine },
+            coreLvl: upg.core, engineLvl: upg.engine },
           skin, null, false, false);
+        ctx.restore();
+        if (!owned && ad < 0.5) {
+          ctx.save();
+          ctx.strokeStyle = "#ffe94d"; ctx.lineWidth = 2.4;
+          ctx.strokeRect(W / 2 - 11, H / 2 + 34, 22, 17);
+          ctx.beginPath(); ctx.arc(W / 2, H / 2 + 34, 7, Math.PI, 0); ctx.stroke();
+          ctx.restore();
+        }
       }
     };
     this._raf = requestAnimationFrame(drawFrame);
