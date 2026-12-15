@@ -1586,7 +1586,6 @@
 
     <div class="section-label" data-i18n="Select_hull">選擇機體 (HULL):</div>
     <div class="skin-bar" id="skin-selector-bar"></div>
-    <div id="constellation-panel" class="cons-panel"></div>
 
     <div class="mode-card">
       <div class="mode-title" data-i18n="mode_classic">經典波次 + 大Boss</div>
@@ -1987,7 +1986,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix19"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261215-uifix20"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {
