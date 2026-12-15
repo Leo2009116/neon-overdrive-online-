@@ -263,7 +263,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix12") && sw.includes("20261215-uifix12"),
+  assert.ok(html.includes("20261215-uifix13") && sw.includes("20261215-uifix13"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -382,7 +382,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   });
   vm.runInContext(decorSrc + "\n;globalThis.__d = window.NeonDecor;", dctx);
   const D = dctx.__d;
-  assert.deepEqual([...D.engineNozzles()], [-0.2, 0.2], "exactly two nozzles");
+  // uifix13 per-plane nozzle placement: exactly two, 6 unique
+  const placements = ["vanguard","phantom","nova","manta","starlight","void"]
+    .map(id => D.engineNozzles(id));
+  for (const nz of placements) assert.equal(nz.length, 2, "exactly two nozzles");
+  assert.equal(new Set(placements.map(nz => nz[1].x + "," + nz[1].y)).size, 6,
+    "6 unique nozzle placements");
   const hullIds = ["vanguard","phantom","nova","manta","starlight","void"];
   // Render matrix: nozzle-mouth ellipses == 2 at every engine
   // level, never a centre (y=0) nozzle, trail fills == 2x3.
@@ -397,10 +402,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       }, set: () => true });
       const r = 16;
       D.drawArmorLayers(mock, id, "#00f3ff", r, 2, false, eLvl, 1, 1);
-      const mouths = ellipses.filter(([x]) => Math.abs(x + r * 0.58) < 0.01);
+      const nz = D.engineNozzles(id);
+      const mouths = ellipses.filter(([x]) => Math.abs(x - (nz[0].x - 0.03) * r) < 0.01);
       assert.equal(mouths.length, 2, `${id} Lv${eLvl} nozzle mouths == 2`);
-      assert.deepEqual(mouths.map(([, y]) => Math.round(y * 10) / 10).sort((a, b) => a - b),
-        [-3.2, 3.2], `${id} Lv${eLvl} nozzle offsets`);
+      assert.deepEqual(mouths.map(([, y]) => Math.round(y * 100) / 100).sort((a, b) => a - b),
+        [Math.round(nz[0].y * r * 100) / 100, Math.round(nz[1].y * r * 100) / 100],
+        `${id} Lv${eLvl} nozzle offsets per-plane`);
       assert.ok(!ellipses.some(([, y]) => y === 0),
         `${id} Lv${eLvl} no centre/third nozzle ring`);
       assert.ok(fills >= 6, `${id} Lv${eLvl} twin trail layers drawn`);
@@ -414,7 +421,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(D.engineTrailLen(16, 5, 10, 99) < 16 * 6, "trail length capped");
   // Battle particle trail wiring + shedding.
   const engine = read("engine.js");
-  for (const needle of ["for (const side of [-0.2, 0.2])", "_moveSpeedFrac",
+  for (const needle of ["NeonDecor.engineNozzles(player.skinId)", "_moveSpeedFrac",
     "false /* uifix7: HD forced, no smooth mode */", "particles.length < [150, 110][_tier]",
     "trail: true"])
     assert.ok(engine.includes(needle), "trail wired: " + needle);

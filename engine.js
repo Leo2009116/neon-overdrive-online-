@@ -1117,10 +1117,12 @@ function stepSimulation() {
       const eLvl = Math.max(0, Math.min(10, player.engineLvl || 0));
       const ca = Math.cos(intent.angle), sa = Math.sin(intent.angle);
       const col = currentPlanePalette().primary;
-      for (const side of [-0.2, 0.2]) {
+      const _nozzles = (typeof NeonDecor !== "undefined" && NeonDecor.engineNozzles)
+        ? NeonDecor.engineNozzles(player.skinId) : [{ x: -0.55, y: -0.2 }, { x: -0.55, y: 0.2 }];
+      for (const nz of _nozzles) {
         particles.push({
-          x: player.x - ca * player.r * 0.55 - sa * side * player.r * 0.86,
-          y: player.y - sa * player.r * 0.55 + ca * side * player.r * 0.86,
+          x: player.x + ca * nz.x * player.r - sa * nz.y * player.r * 0.86,
+          y: player.y + sa * nz.x * player.r + ca * nz.y * player.r * 0.86,
           vx: -ca * 0.5, vy: -sa * 0.5,
           life: 1, decay: 0.05 - eLvl * 0.0016,
           color: col, size: 1.8 + eLvl * 0.22, trail: true

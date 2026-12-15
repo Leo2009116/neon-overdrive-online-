@@ -288,7 +288,23 @@
   // uifix6: ALWAYS exactly two engine nozzles, at every engine
   // level, every plane. Growth shows via flame + trail, never a
   // third nozzle.
-  const ENGINE_NOZZLES = [-0.2, 0.2];
+  // uifix13: per-plane nozzle placement (x = back offset, y =
+  // half-spacing, splay = outward flame angle), fitted to each
+  // hull. ALWAYS exactly two.
+  const NOZZLE_BY_MODEL = {
+    vanguard:  { x: -0.55, y: 0.20, splay: 0.00 }, // close centre pair
+    phantom:   { x: -0.62, y: 0.14, splay: 0.06 }, // narrow, swept back
+    nova:      { x: -0.50, y: 0.30, splay: 0.03 }, // mid-wide
+    manta:     { x: -0.42, y: 0.52, splay: 0.10 }, // wide wing-tip pair
+    starlight: { x: -0.58, y: 0.24, splay: -0.02 }, // slim, slight inward
+    void:      { x: -0.48, y: 0.40, splay: 0.08 }  // wide/low
+  };
+  function engineNozzlesFor(model) {
+    const n = NOZZLE_BY_MODEL[model] || NOZZLE_BY_MODEL.vanguard;
+    return [{ x: n.x, y: -n.y, splay: -n.splay },
+            { x: n.x, y: n.y, splay: n.splay }];
+  }
+  const ENGINE_NOZZLES = [-0.2, 0.2]; // legacy spacing (vanguard)
   function engineTrailLen(r, stage, engineLvl, speedFrac) {
     const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
     const sf = Number.isFinite(speedFrac)
@@ -307,19 +323,20 @@
     const wid = r * (0.15 + eLvl * 0.012);
     const baseAlpha = (lowGlow ? 0.75 : 1) * Math.min(1.25, 0.7 + eLvl * 0.055);
     ctx.save();
-    for (let ni = 0; ni < ENGINE_NOZZLES.length; ni++) {
-      const cy = ENGINE_NOZZLES[ni] * r;
-      const tipY = cy * 0.55; // twin trails converge slightly
+    const nozzles = engineNozzlesFor(model);
+    for (let ni = 0; ni < nozzles.length; ni++) {
+      const cy = nozzles[ni].y * r, nx = nozzles[ni].x * r;
+      const tipY = cy * 0.55 + nozzles[ni].splay * len;
       // Three tapered layers = cheap fade, no gradient alloc.
       const layers = [[1, 1.15, 0.15], [0.68, 0.8, 0.2], [0.4, 0.45, 0.28]];
       for (let li = 0; li < layers.length; li++) {
         const L = len * layers[li][0], w = wid * layers[li][1];
         ctx.beginPath();
-        ctx.moveTo(-r * 0.55, cy - w);
-        ctx.quadraticCurveTo(-r * 0.55 - L * 0.55, cy - w * 0.3,
-          -r * 0.55 - L, tipY);
-        ctx.quadraticCurveTo(-r * 0.55 - L * 0.55, cy + w * 0.3,
-          -r * 0.55, cy + w);
+        ctx.moveTo(nx, cy - w);
+        ctx.quadraticCurveTo(nx - L * 0.55, cy - w * 0.3,
+          nx - L, tipY);
+        ctx.quadraticCurveTo(nx - L * 0.55, cy + w * 0.3,
+          nx, cy + w);
         ctx.closePath();
         ctx.globalAlpha = layers[li][2] * baseAlpha;
         ctx.fillStyle = li === 2 ? pal.light : pal.primary;
@@ -363,25 +380,25 @@
       }
       ctx.globalAlpha = 1;
     };
-    for (let ni = 0; ni < ENGINE_NOZZLES.length; ni++) {
-      const side = ENGINE_NOZZLES[ni];
+    const nozzles = engineNozzlesFor(model);
+    for (let ni = 0; ni < nozzles.length; ni++) {
+      const nz = nozzles[ni];
       const flick = Math.sin(now * 0.045 + ni * 2.1) * 0.14;
       const len = r * (0.95 + stage * 0.12 + eLvl * 0.09 + flick);
       const wid = r * (0.15 + eLvl * 0.012);
-      flame(-r * 0.55, side * r, len, wid, jetPal.primary, lowGlow ? 0.55 : 0.85);
-      flame(-r * 0.55, side * r, len * 0.55, wid * 0.5, jetPal.light, 0.95);
-      // Nozzle ring at the exhaust mouth.
+      flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, lowGlow ? 0.55 : 0.85);
+      flame(nz.x * r, nz.y * r, len * 0.55, wid * 0.5, jetPal.light, 0.95);
       ctx.globalAlpha = 0.8; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4 * k;
       ctx.beginPath();
-      ctx.ellipse(-r * 0.58, side * r, r * 0.06, wid * 1.05, 0, 0, Math.PI * 2);
+      ctx.ellipse((nz.x - 0.03) * r, nz.y * r, r * 0.06, wid * 1.05, 0, 0, Math.PI * 2);
       ctx.stroke(); ctx.globalAlpha = 1;
     }
     if (eLvl >= 10 && !lowGlow) {
       // Max-engine exhaust rings: twin rings trailing behind
       // EACH of the two nozzles (never a centre/third nozzle).
       ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.5 * k;
-      for (let ni = 0; ni < ENGINE_NOZZLES.length; ni++) {
-        const cy = ENGINE_NOZZLES[ni] * r;
+      for (let ni = 0; ni < nozzles.length; ni++) {
+        const cy = nozzles[ni].y * r;
         for (let i = 0; i < 2; i++) {
           ctx.globalAlpha = 0.4 - i * 0.15;
           ctx.beginPath();
@@ -535,7 +552,7 @@
   window.NeonDecor = {
     growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, paletteFor, paletteFromColor, mixColor, withAlpha,
     drawArmorLayers, drawEngineTrail, engineTrailLen,
-    engineNozzles: () => ENGINE_NOZZLES.slice(),
+    engineNozzles: model => engineNozzlesFor(model),
     lineArtSVG, lineArtPaths: { hull: HULL_LINE },
     drawShieldOutline, drawPlaneCore, drawShipModel, enemyHullPath, drawCastShadow,
     maxDpr: 3,
