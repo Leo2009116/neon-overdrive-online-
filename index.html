@@ -669,7 +669,6 @@
   #mp-ready-btn.mp-ready-on{border-color:var(--success);color:var(--success);box-shadow:0 0 14px rgba(0,255,157,.45)}
   .mp-ready-badge{font-size:.72rem;font-weight:800;color:var(--text-muted);white-space:nowrap}
   .mp-ready-badge.on{color:var(--success)}
-  .mp-plane-bullet{display:block;font-size:.62rem;color:var(--text-muted);white-space:normal;line-height:1.25}
   .armory-summary{font-family:var(--font-mono);font-size:.72rem;color:var(--warning);margin-left:8px}
   #mp-room-code-box{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;padding:8px 12px;background:rgba(0,243,255,.08);border:1.5px solid var(--accent);border-radius:10px}
   #mp-room-code-box.hidden{display:none!important}
@@ -682,12 +681,10 @@
   .mp-section-title{font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;letter-spacing:.05em;color:#eafcff;white-space:nowrap}
   .mp-section-summary{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono);font-size:.74rem;font-weight:900;color:var(--warning);text-shadow:0 0 8px rgba(255,238,0,.55)}
   .mp-section-inner{padding:2px 10px 10px}
+  .mp-plane-readonly{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border:1.5px solid var(--accent);border-radius:10px;background:rgba(0,243,255,.05);min-height:48px;box-sizing:border-box}
+  .mp-plane-readonly .mp-section-summary{margin-left:0}
+  .mp-plane-note{margin-left:auto;font-size:.7rem;color:var(--text-muted);white-space:nowrap}
   .mp-section-inner .mp-control-row{margin-top:6px;padding:8px}
-  #mp-loadout-select{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
-  #mp-loadout-select .neon-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:6px 4px;font-size:.76rem;line-height:1.2}
-  .mp-plane-dot{width:12px;height:12px;border-radius:50%;background:var(--chip-accent);box-shadow:0 0 8px var(--chip-accent);flex:0 0 auto}
-  .mp-plane-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #mp-loadout-select .neon-chip small{font-family:var(--font-mono);font-size:.62rem;font-weight:900;letter-spacing:.06em;opacity:.85}
   #mp-ai-count{display:grid;grid-template-columns:1.7fr repeat(6,minmax(0,1fr));gap:5px;width:100%}
   #mp-game-mode{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;width:100%}
   /* Guest (host-only controls disabled) must still READ the synced
@@ -701,7 +698,6 @@
   @media (orientation:landscape) and (max-height:560px){
     .mp-lobby-panel{padding:10px 12px}
     .mp-lobby-head .sub,.mp-lobby-head .mp-rule{display:none}
-    #mp-loadout-select{grid-template-columns:repeat(4,minmax(0,1fr))}
   }
 
   /* ===== SETTINGS + PANEL SCROLL FIX (settingsfix1) =====
@@ -1618,15 +1614,10 @@
       <div id="mp-status" style="font-size:.75rem;color:var(--accent);min-height:16px;margin-bottom:6px;text-align:center;font-family:var(--font-mono);">—</div>
     </div>
     <div class="mp-lobby-scroll" id="mp-lobby-scroll">
-      <div class="mp-section mp-section-plane">
-        <button type="button" class="section-collapse-btn mp-section-btn" id="mp-plane-collapse-btn" aria-expanded="false">
-          <span class="mp-section-title" data-i18n="mp_my_plane">我嘅戰機（帶入聯機）</span>
-          <span class="mp-section-summary" id="mp-plane-summary"></span>
-          <span class="collapse-chevron" aria-hidden="true">▾</span>
-        </button>
-        <div class="collapsible-body collapsed" id="mp-plane-collapse-body"><div class="mp-section-inner">
-          <div id="mp-loadout-select" class="neon-segmented mp-segmented" data-value="" role="group" aria-label="MP loadout"></div>
-        </div></div>
+      <div class="mp-plane-readonly" id="mp-plane-readonly">
+        <span class="mp-section-title" data-i18n="mp_my_plane">出戰戰機</span>
+        <span class="mp-section-summary" id="mp-plane-summary"></span>
+        <span class="mp-plane-note" data-i18n="mp_plane_from_lobby">（大廳捲動選擇）</span>
       </div>
       <div style="font-size:.75rem;color:var(--text-muted);margin-top:12px;margin-bottom:4px;" data-i18n="mp_players">玩家列表：</div>
       <div id="mp-player-list"></div>
@@ -1996,7 +1987,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix18"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261215-uifix19"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {
