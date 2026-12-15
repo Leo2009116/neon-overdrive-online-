@@ -322,17 +322,64 @@
     ctx.beginPath(); ctx.arc(0, 0, Math.max(1.2, cr * 0.16), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+  // uifix6: ALWAYS exactly two engine nozzles, at every engine
+  // level, every plane. Growth shows via flame + trail, never a
+  // third nozzle.
+  const ENGINE_NOZZLES = [-0.2, 0.2];
+  function engineTrailLen(r, stage, engineLvl, speedFrac) {
+    const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
+    const sf = Number.isFinite(speedFrac)
+      ? Math.max(0, Math.min(1.6, speedFrac)) : 0.4;
+    return r * (1.35 + (stage || 0) * 0.08 + eLvl * 0.17) * (0.72 + 0.38 * sf);
+  }
+  // Twin fading ribbon trail from the two nozzles, plane colour
+  // only. Drawn under the flames; alpha stays low so bullets and
+  // enemies remain clearer than the trail (uifix1 lesson).
+  function drawEngineTrail(ctx, model, r, stage, lowGlow, engineLvl = 0,
+      speedFrac = 0.4, trailScale = 1) {
+    const pal = paletteFor(model);
+    const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
+    const len = engineTrailLen(r, stage, eLvl, speedFrac) *
+      (Number.isFinite(trailScale) ? Math.max(0.2, Math.min(1, trailScale)) : 1);
+    const wid = r * (0.15 + eLvl * 0.012);
+    const baseAlpha = (lowGlow ? 0.75 : 1) * Math.min(1.25, 0.7 + eLvl * 0.055);
+    ctx.save();
+    for (let ni = 0; ni < ENGINE_NOZZLES.length; ni++) {
+      const cy = ENGINE_NOZZLES[ni] * r;
+      const tipY = cy * 0.55; // twin trails converge slightly
+      // Three tapered layers = cheap fade, no gradient alloc.
+      const layers = [[1, 1.15, 0.15], [0.68, 0.8, 0.2], [0.4, 0.45, 0.28]];
+      for (let li = 0; li < layers.length; li++) {
+        const L = len * layers[li][0], w = wid * layers[li][1];
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.55, cy - w);
+        ctx.quadraticCurveTo(-r * 0.55 - L * 0.55, cy - w * 0.3,
+          -r * 0.55 - L, tipY);
+        ctx.quadraticCurveTo(-r * 0.55 - L * 0.55, cy + w * 0.3,
+          -r * 0.55, cy + w);
+        ctx.closePath();
+        ctx.globalAlpha = layers[li][2] * baseAlpha;
+        ctx.fillStyle = li === 2 ? pal.light : pal.primary;
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
   // Heavier hull: armor layers + spine + canopy + always-on engine
   // flames. Silhouette-following only — no ring around the plane.
   // lowGlow (VFX tier>=2 / glow off) skips flames' outer layer.
-  function drawArmorLayers(ctx, model, accent, r, stage, lowGlow, engineLvl = 0) {
+  function drawArmorLayers(ctx, model, accent, r, stage, lowGlow, engineLvl = 0,
+      speedFrac = 0.4, trailScale = 1) {
     const pal = paletteFor(model);
     const now = performance.now();
-    // Engine flames: plane colour only, length/width/nozzle
-    // count grow with THIS plane's engine level (uifix5).
+    // Engine flames: plane colour only; length/width/intensity
+    // and the twin trail grow with THIS plane's engine level.
+    // Nozzle count is fixed at two (uifix6).
     const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
+    drawEngineTrail(ctx, model, r, stage, lowGlow, eLvl, speedFrac, trailScale);
     const jetPal = pal;
-    ctx.save();
+    const k = Math.max(1, r / 28); // crisp lines at hero size
+    ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "round";
     const flame = (cx, cy, len, wid, col, alpha) => {
       // Layered flame: faint wash + outline + hot inner core.
       ctx.beginPath();
@@ -342,7 +389,7 @@
       ctx.closePath();
       ctx.globalAlpha = alpha * 0.3; ctx.fillStyle = col; ctx.fill();
       ctx.globalAlpha = Math.min(1, alpha + 0.15);
-      ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = 1.8 * k; ctx.stroke();
       if (!lowGlow) {
         ctx.beginPath();
         ctx.moveTo(cx, cy - wid * 0.45);
@@ -353,28 +400,32 @@
       }
       ctx.globalAlpha = 1;
     };
-    const nozzles = eLvl >= 6 ? [-0.34, 0, 0.34] : [-0.2, 0.2];
-    for (let ni = 0; ni < nozzles.length; ni++) {
-      const side = nozzles[ni];
+    for (let ni = 0; ni < ENGINE_NOZZLES.length; ni++) {
+      const side = ENGINE_NOZZLES[ni];
       const flick = Math.sin(now * 0.045 + ni * 2.1) * 0.14;
       const len = r * (0.95 + stage * 0.12 + eLvl * 0.09 + flick);
       const wid = r * (0.15 + eLvl * 0.012);
       flame(-r * 0.55, side * r, len, wid, jetPal.primary, lowGlow ? 0.55 : 0.85);
       flame(-r * 0.55, side * r, len * 0.55, wid * 0.5, jetPal.light, 0.95);
       // Nozzle ring at the exhaust mouth.
-      ctx.globalAlpha = 0.8; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4;
+      ctx.globalAlpha = 0.8; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4 * k;
       ctx.beginPath();
       ctx.ellipse(-r * 0.58, side * r, r * 0.06, wid * 1.05, 0, 0, Math.PI * 2);
       ctx.stroke(); ctx.globalAlpha = 1;
     }
     if (eLvl >= 10 && !lowGlow) {
-      // Max-engine exhaust rings trailing behind.
-      ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.5;
-      for (let i = 0; i < 3; i++) {
-        ctx.globalAlpha = 0.45 - i * 0.12;
-        ctx.beginPath();
-        ctx.ellipse(-r * (1.5 + i * 0.5), 0, r * 0.09, r * (0.42 - i * 0.08), 0, 0, Math.PI * 2);
-        ctx.stroke();
+      // Max-engine exhaust rings: twin rings trailing behind
+      // EACH of the two nozzles (never a centre/third nozzle).
+      ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.5 * k;
+      for (let ni = 0; ni < ENGINE_NOZZLES.length; ni++) {
+        const cy = ENGINE_NOZZLES[ni] * r;
+        for (let i = 0; i < 2; i++) {
+          ctx.globalAlpha = 0.4 - i * 0.15;
+          ctx.beginPath();
+          ctx.ellipse(-r * (1.7 + i * 0.55), cy * (1 - i * 0.18),
+            r * 0.07, r * (0.2 - i * 0.05), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
       ctx.globalAlpha = 1;
     }
@@ -382,17 +433,17 @@
     // Inner armor plate (scaled hull, deep fill + light edge).
     drawShipModel(ctx, model, accent, r * 0.68);
     ctx.strokeStyle = pal.light; ctx.globalAlpha = 0.55;
-    ctx.lineWidth = 1.3; ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.lineWidth = 1.3 * k; ctx.stroke(); ctx.globalAlpha = 1;
     // Spine + canopy diamond + wing chevrons.
     ctx.save();
-    ctx.strokeStyle = pal.light; ctx.lineWidth = 2; ctx.lineCap = "round";
+    ctx.strokeStyle = pal.light; ctx.lineWidth = 2 * k; ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.beginPath(); ctx.moveTo(r * 1.05, 0); ctx.lineTo(-r * 0.55, 0); ctx.stroke();
-    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4 * k;
     ctx.beginPath();
     ctx.moveTo(r * 0.52, 0); ctx.lineTo(r * 0.18, -r * 0.2);
     ctx.lineTo(-r * 0.08, 0); ctx.lineTo(r * 0.18, r * 0.2);
     ctx.closePath(); ctx.stroke();
-    ctx.strokeStyle = accent; ctx.lineWidth = 2.2;
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.2 * k;
     for (const side of [-1, 1]) {
       ctx.beginPath();
       ctx.moveTo(r * 0.1, side * r * 0.42);
@@ -402,7 +453,7 @@
     }
     // Panel lines + canopy glass (graphics pass, line identity).
     if (!lowGlow) {
-      ctx.strokeStyle = pal.light; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.1;
+      ctx.strokeStyle = pal.light; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.1 * k;
       for (const side of [-1, 1]) {
         ctx.beginPath();
         ctx.moveTo(r * 0.72, side * r * 0.16);
@@ -532,10 +583,11 @@
 
   window.NeonDecor = {
     growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, paletteFor, paletteFromColor, mixColor, withAlpha,
-    drawArmorLayers,
+    drawArmorLayers, drawEngineTrail, engineTrailLen,
+    engineNozzles: () => ENGINE_NOZZLES.slice(),
     lineArtSVG, lineArtPaths: { hull: HULL_LINE },
     drawShieldOutline, drawPlaneCore, drawShipModel, enemyHullPath, drawCastShadow,
-    maxDpr: 2.5,
+    maxDpr: 3,
     bgColor: "#04060c",
 
     _hullGradCache: new Map(),
@@ -572,9 +624,11 @@
         : this._hullGradient(ctx, skin.model || "vanguard", _r);
       ctx.fill();
       drawShipModel(ctx, skin.model || "vanguard", accent, _r);
-      drawGlowStroke(ctx, accent, 2.5, 7, lowGlow);
+      drawGlowStroke(ctx, accent, Math.max(2.5, _r * 0.09), 7, lowGlow);
       drawArmorLayers(ctx, skin.model || "vanguard", accent, _r, stage, lowGlow,
-        player.engineLvl || 0);
+        player.engineLvl || 0,
+        Number.isFinite(player._moveSpeedFrac) ? player._moveSpeedFrac : 0.4,
+        player._trailScale || 1);
       const shieldCol = shieldColorFor(skin.model || skin.id || "vanguard");
       drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, shieldCol, lowGlow,
         player.coreLvl || 0);
@@ -648,7 +702,7 @@
       // MP: core/engine bonuses are disabled and levels are not
       // synced, so every MP ship renders base core/engine in its
       // own plane colour — never the local player's levels.
-      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, 16, stage, lowGlow, 0);
+      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, 16, stage, lowGlow, 0, 0.55, 1);
       drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol, lowGlow, 0);
       if (p.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;

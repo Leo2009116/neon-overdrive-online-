@@ -1,5 +1,5 @@
 // ============================================================
-// NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix5)
+// NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix6)
 // Start-screen lobby: hero plane centre stage, ONE PLAY +
 // single mode selector, plane/core/thruster skin panel with
 // minimalist line-art selection pics (decor.js lineArtSVG).
@@ -357,7 +357,19 @@ const NeonLobby = {
       this._raf = requestAnimationFrame(drawFrame);
       const overlay = document.getElementById("menu-overlay");
       if (!overlay || overlay.classList.contains("hidden") || document.hidden) return;
-      const W = canvas.width, H = canvas.height;
+      // uifix6 hi-res hero: backing store = CSS size x DPR
+      // (capped by quality mode), logical coords stay 360x220.
+      // Was a fixed 360px backing = soft on DPR-3 phones.
+      const W = 360, H = 220;
+      const cssW = canvas.clientWidth || 360;
+      const cap = (typeof NeonQuality !== "undefined" && NeonQuality.cap)
+        ? NeonQuality.cap() : 2.5;
+      const scale = Math.max(1, Math.min(window.devicePixelRatio || 1, cap)) * cssW / W;
+      const bw = Math.round(W * scale), bh = Math.round(H * scale);
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw; canvas.height = bh;
+      }
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, W, H);
       const now = performance.now();
       const heroSkin = (typeof HULL_SKINS !== "undefined"
@@ -371,13 +383,13 @@ const NeonLobby = {
       // adds a dashed ring so growth reads in the lobby.
       ctx.save();
       ctx.strokeStyle = heroPal.faint; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(W / 2, H / 2, 86 + Math.sin(now * 0.002) * 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, 80 + Math.sin(now * 0.002) * 3, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = heroPal.faint;
-      ctx.beginPath(); ctx.arc(W / 2, H / 2, 104 + Math.sin(now * 0.002 + 1) * 5, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, 96 + Math.sin(now * 0.002 + 1) * 4, 0, Math.PI * 2); ctx.stroke();
       if (heroUpg.core >= 6) {
         ctx.strokeStyle = heroPal.primary; ctx.globalAlpha = 0.35;
         ctx.setLineDash([6, 8]); ctx.lineDashOffset = -now * 0.02;
-        ctx.beginPath(); ctx.arc(W / 2, H / 2, 68, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, 62, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]); ctx.globalAlpha = 1;
       }
       ctx.restore();
@@ -390,8 +402,8 @@ const NeonLobby = {
       const bank = Math.sin(now * 0.0016) * 0.06;
       if (typeof NeonDecor !== "undefined" && NeonDecor.renderPlayerShip) {
         NeonDecor.renderPlayerShip(ctx,
-          { x: W / 2, y: H / 2 + bob, r: 52, angle: -Math.PI / 2 + bank,
-            lvl: 13, cons, shield: 0,
+          { x: W / 2, y: H / 2 + bob, r: 62, angle: -Math.PI / 2 + bank,
+            lvl: 13, cons, shield: 0, _moveSpeedFrac: 0.18, _trailScale: 0.5,
             coreLvl: heroUpg.core, engineLvl: heroUpg.engine },
           skin, null, false, false);
       }
