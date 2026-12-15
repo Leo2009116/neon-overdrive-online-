@@ -185,11 +185,15 @@ run(`spawnEnemy(false, {}); spawnEnemy(false, {}); NeonChaos.alarm.ticks = 1; Ne
 assert.equal(run(`NeonChaos.alarm.phase`), "burst");
 assert.ok(run(`enemyBullets.length`) > 0, "burst wave emitted");
 run(`NeonChaos.alarm = null; NeonChaos.nextAlarmTick = NeonChaos.tick + 99999; enemyBullets = [];`);
-// Gene splice
-run(`player.upgradeCounts = { missile: 1, multishot: 1 }; NeonChaos.heat = 50;`);
-assert.equal(run(`NeonChaos.applySplice("homing", "split")`), true);
-assert.equal(run(`NeonChaos.splice.id`), "homing+split");
-assert.equal(run(`NeonChaos.heat`), 35, "splice costs heat");
+// Gene splice (uifix3 pre-pick): pair from save applies
+// automatically at run start, no heat cost, no battle UI.
+run(`SaveSys.data.spliceGenes = ["homing", "split"]; NeonChaos.heat = 50;`);
+run(`NeonChaos.startMode("classic"); player.hp = player.maxHp;`);
+assert.equal(run(`NeonChaos.splice.id`), "homing+split", "pre-picked combo active");
+assert.equal(run(`NeonChaos.heat`), 0, "no heat deducted for splice");
+assert.equal(run(`typeof NeonChaos.openSplice`), "undefined", "no battle splice UI");
+assert.ok(!run(`NeonChaos.statusBits().some(b => b.includes("homing+split"))`),
+  "no splice status chip");
 for (let i = 0; i < 90; i++) run(`stepSimulation()`);
 // Graffiti charge -> NOVA
 run(`NeonChaos.graffitiCharge = 95; NeonChaos.addGraffiti(player.x, player.y, 10);`);

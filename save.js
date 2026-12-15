@@ -22,6 +22,8 @@ const SaveSys = {
     uiLayout: {},
     // uifix2: lobby enhancements + core/thruster cosmetics.
     chaosEnh: { splice: 0, anchor: 0, heat: 0, ghost: 0 },
+    // uifix3: splice genes pre-picked on the start screen.
+    spliceGenes: ["split", "pierce"],
     coreSkin: "core-pulse", thrusterSkin: "jet-twin",
     unlockedCores: ["core-pulse"], unlockedThrusters: ["jet-twin"]
   },
@@ -149,6 +151,25 @@ const SaveSys = {
       splice: lvl(rawEnh.splice, 10), anchor: lvl(rawEnh.anchor, 10),
       heat: lvl(rawEnh.heat, 10), ghost: lvl(rawEnh.ghost, 10)
     };
+    // uifix3 splice pre-pick: exactly 2 distinct valid gene ids
+    // (list mirrors CHAOS_GENES in chaos.js, which loads after
+    // save.js; lobby-test asserts they stay in sync). Junk or a
+    // short list is topped up from the default pair.
+    const GENE_IDS = ["homing", "split", "pierce", "bounce",
+      "chain", "leech", "orbital", "drone"];
+    out.spliceGenes = [];
+    if (Array.isArray(parsed.spliceGenes)) {
+      for (const id of parsed.spliceGenes) {
+        if (GENE_IDS.includes(id) && !out.spliceGenes.includes(id)) {
+          out.spliceGenes.push(id);
+        }
+        if (out.spliceGenes.length >= 2) break;
+      }
+    }
+    for (const id of ["split", "pierce"]) {
+      if (out.spliceGenes.length >= 2) break;
+      if (!out.spliceGenes.includes(id)) out.spliceGenes.push(id);
+    }
     // uifix2 cosmetics: whitelist ids, base always owned, the
     // selected one must be owned (import exploit guard).
     const coreIds = (typeof CORE_SKINS !== "undefined" ? CORE_SKINS : []).map(c => c.id);

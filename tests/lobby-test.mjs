@@ -1,4 +1,5 @@
-// Lobby overhaul (uifix2) tests: enhancements, skins, save
+// Lobby/armory (uifix3) tests: enhancements in ARMORY, splice
+// pre-pick, skin art, save
 // migration, portrait geometry. Run: node tests/lobby-test.mjs
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -11,7 +12,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
 {
   const ctx = vm.createContext({ console, performance, setTimeout, Buffer });
   vm.runInContext(read("chaos.js") +
-    "\n;globalThis.__c = { CHAOS_ENH_DEFS, CHAOS_ENH_MAX, chaosEnhCost, chaosEnhEffects, chaosEnhLevels, chaosEnhDescribe };", ctx);
+    "\n;globalThis.__c = { CHAOS_ENH_DEFS, CHAOS_ENH_MAX, CHAOS_GENES, chaosEnhCost, chaosEnhEffects, chaosEnhLevels, chaosEnhDescribe, chaosValidSplicePair, chaosGeneSplice };", ctx);
   const C = ctx.__c;
   assert.equal(C.CHAOS_ENH_DEFS.length, 4, "four enhanceable slots");
   assert.deepEqual([...C.CHAOS_ENH_DEFS.map(d => d.id)],
@@ -28,12 +29,13 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(total > 100000 && total < 400000, "total/slot meaningful not grindy: " + total);
   // effects at 0 = baseline, at 10 = capped values, junk clamped
   const e0 = C.chaosEnhEffects({});
-  assert.equal(e0.spliceHeatCost, 15); assert.equal(e0.anchorCdSec, 45);
+  assert.equal(e0.anchorCdSec, 45);
+  assert.equal(e0.spliceDmgMult, 1, "splice potency baseline");
+  assert.ok(!("spliceHeatCost" in e0) && !("spliceCdSec" in e0),
+    "no heat-cost/cooldown splice gate (uifix3 pre-pick)");
   assert.equal(e0.heatGainMult, 1); assert.equal(e0.ghostFragBonus, 0);
   const e10 = C.chaosEnhEffects({ splice: 10, anchor: 10, heat: 10, ghost: 10 });
-  assert.equal(e10.spliceHeatCost, 8, "splice cost floor 8");
-  assert.equal(e10.spliceCdSec, 9);
-  assert.ok(Math.abs(e10.spliceDmgMult - 1.2) < 1e-9);
+  assert.ok(Math.abs(e10.spliceDmgMult - 1.3) < 1e-9, "splice potency +30% cap");
   assert.equal(e10.anchorCdSec, 20); assert.equal(e10.anchorDurSec, 120);
   assert.ok(Math.abs(e10.heatGainMult - 1.4) < 1e-9);
   assert.ok(Math.abs(e10.cashoutMult - 1.5) < 1e-9);
@@ -49,10 +51,21 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   // wiring present in chaos systems
   const src = read("chaos.js");
   for (const needle of ["enh().heatGainMult", "enh().cashoutMult",
-    "enh().spliceHeatCost", "enh().anchorCdSec", "enh().anchorDurSec",
+    "enh().anchorCdSec", "enh().anchorDurSec",
     "enh().ghostHpMult", "enh().ghostFireTicks", "enh().ghostFragBonus",
-    "_spliceDmgMult"])
+    "_spliceDmgMult", "activateSpliceFromSave", "chaosValidSplicePair"])
     assert.ok(src.includes(needle), "chaos wired: " + needle);
+  // NO splice selection/display in battle (uifix3)
+  for (const banned of ["openSplice", "applySplice", "chaos-splice-btn",
+    "chaos-splice-overlay", "KeyG", "spliceCdTick", "_spliceSel",
+    "chaos-loadout-slots", '"🧬" + this.splice.id'])
+    assert.ok(!src.includes(banned), "no battle splice UI: " + banned);
+  // splice pair validation: default, junk, dupes, overlong
+  assert.deepEqual([...C.chaosValidSplicePair(null)], ["split", "pierce"]);
+  assert.deepEqual([...C.chaosValidSplicePair(["bogus", 42])], ["split", "pierce"]);
+  assert.deepEqual([...C.chaosValidSplicePair(["homing", "homing"])], ["homing", "split"]);
+  assert.deepEqual([...C.chaosValidSplicePair(["chain", "leech", "drone"])], ["chain", "leech"]);
+  assert.ok(C.chaosGeneSplice("split", "pierce"), "default combo resolves");
 }
 
 // --- skins + save migration ---
@@ -90,6 +103,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     constellations: { nova: 6 }, bestWave: 20, lang: "zh"
   });
   assert.deepEqual({ ...old.chaosEnh }, { splice: 0, anchor: 0, heat: 0, ghost: 0 });
+  assert.deepEqual([...old.spliceGenes], ["split", "pierce"], "default gene pair");
   assert.equal(old.coreSkin, "core-pulse"); assert.equal(old.thrusterSkin, "jet-twin");
   assert.equal(old.selectedSkin, "nova", "owned hull kept");
   assert.equal(old.coins, 100000000, "coins kept");
@@ -110,7 +124,15 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     chaosEnh: { splice: 3, anchor: 10, heat: 5, ghost: 1 }
   });
   assert.equal(owned.coreSkin, "core-eye"); assert.equal(owned.thrusterSkin, "jet-void");
-  assert.deepEqual({ ...owned.chaosEnh }, { splice: 3, anchor: 10, heat: 5, ghost: 1 });
+  assert.deepEqual({ ...owned.chaosEnh }, { splice: 3, anchor: 10, heat: 5, ghost: 1 },
+    "existing chaosEnh purchases preserved");
+  // splice gene save: valid kept, junk topped up, dupes removed
+  const genes = S.SaveSys.sanitize({ spliceGenes: ["chain", "leech"] });
+  assert.deepEqual([...genes.spliceGenes], ["chain", "leech"]);
+  const junkGenes = S.SaveSys.sanitize({ spliceGenes: ["nope", "homing", "homing", "drone"] });
+  assert.deepEqual([...junkGenes.spliceGenes], ["homing", "drone"]);
+  const shortGenes = S.SaveSys.sanitize({ spliceGenes: "homing" });
+  assert.deepEqual([...shortGenes.spliceGenes], ["split", "pierce"]);
 }
 
 // --- lobby structure / assets / geometry ---
@@ -118,38 +140,79 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   const lobby = read("lobby.js");
   const html = read("index.html");
   const sw = read("sw.js");
-  assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(sw.includes('"lobby.js"'), "lobby in SW precache");
-  assert.ok(html.includes("20261215-uifix2") && sw.includes("20261215-uifix2"),
-    "build stamp uifix2");
+  assert.ok(html.includes('"skin-art.js", "lobby.js", "main.js"'),
+    "skin-art + lobby in loader FILES");
+  assert.ok(sw.includes('"skin-art.js"') && sw.includes('"lobby.js"'),
+    "skin-art + lobby in SW precache");
+  assert.ok(html.includes("20261215-uifix3") && sw.includes("20261215-uifix3"),
+    "build stamp uifix3");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 3, "3 embedded AI webp assets");
   const totalB64 = assets.reduce((s, a) => s + a.length, 0);
   assert.ok(totalB64 < 90000, "AI assets light: " + totalB64 + " b64 chars");
-  for (const needle of ["lobby-hero-canvas", "lobby-mode-seg", "lobby-slots",
-    "openEnh", "openSheet", "CORE_SKINS", "THRUSTER_SKINS",
-    "chaosEnhCost", "renderPlayerShip"])
+  for (const needle of ["lobby-hero-canvas", "lobby-mode-seg",
+    "openSheet", "CORE_SKINS", "THRUSTER_SKINS",
+    "NEON_SKIN_ART", "renderPlayerShip"])
     assert.ok(lobby.includes(needle), "lobby has " + needle);
+  // four slots gone from lobby front (uifix3)
+  for (const banned of ["lobby-slots", "openEnh", "_buildSlots", "lobby-slot"])
+    assert.ok(!lobby.includes(banned), "lobby decluttered: " + banned);
+  assert.ok(!html.includes(".lobby-slot{"), "slot CSS removed");
+  // ARMORY hosts the four cards + splice gene picker + subtotal
+  const shop = read("ui-shop.js");
+  for (const needle of ["renderChaosArmoryCards", "buildSpliceGenePicker",
+    "CHAOS_ENH_DEFS", "chaosEnhCost", "spliceGenes", "系統",
+    "NEON_SKIN_ART", "skin-pic"])
+    assert.ok(shop.includes(needle), "armory has " + needle);
+  // skin selection art: 24 pics, lean, covers every skin id
+  const art = read("skin-art.js");
+  const pics = art.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
+  assert.equal(pics.length, 24, "24 skin selection pics");
+  const picsB64 = pics.reduce((s2, a) => s2 + a.length, 0);
+  assert.ok(picsB64 < 140000, "skin art lean: " + picsB64 + " b64 chars");
+  for (const id of ["vanguard","phantom","crimson","gold","emerald","starlight",
+    "void","tempest","nova","ronin","manta","aegis","core-pulse","core-ring",
+    "core-hex","core-star","core-eye","core-solar","jet-twin","jet-solar",
+    "jet-violet","jet-crimson","jet-emerald","jet-void"])
+    assert.ok(art.includes('"' + id + '":'), "art for " + id);
+  // save.js gene whitelist stays in sync with CHAOS_GENES
+  const saveSrc = read("save.js");
+  for (const id of ["homing","split","pierce","bounce","chain","leech","orbital","drone"])
+    assert.ok(saveSrc.includes('"' + id + '"'), "save gene whitelist " + id);
   // decor: new silhouettes + core/thruster rendering + remote guard
   const decor = read("decor.js");
   for (const needle of ['case "ronin"', 'case "manta"', 'case "aegis"',
     "currentCore", "currentThruster", "hullPattern", "_jet"])
     assert.ok(decor.includes(needle), "decor has " + needle);
-  // portrait geometry: 4 slots + 6 mode chips fit 360-430px,
-  // PLAY row = flex + 60px util + 8 gap, nothing clipped.
+  // portrait geometry: lobby without slots, armory cards,
+  // splice gene grid, skin sheet pics fit 360-430px.
   for (const w of [360, 390, 412, 430]) {
     const inner = Math.min(w, 560) - 28; // panel padding 14x2
-    const slotW = (inner - 3 * 8) / 4;
-    assert.ok(slotW >= 70, `slot width ${slotW.toFixed(0)} @${w}`);
     const chipW = (inner - 5 * 6) / 6;
     assert.ok(chipW >= 48, `mode chip ${chipW.toFixed(0)} @${w}`);
     const playW = inner - 60 - 8;
     assert.ok(playW >= 240, `PLAY width ${playW} @${w}`);
-    // vertical budget: top~54 + coins~34 + hero~250 + slots~86
-    // + mode~84 + map~44 + play~72 + dock~66 + armory~44 + gaps
-    const est = 54 + 34 + 250 + 86 + 84 + 44 + 72 + 66 + 44 + 8 * 8;
-    assert.ok(est < 900, "lobby fits tall portrait, scrolls on short: " + est);
+    // armory 2-col cards; splice card spans full width so its
+    // 4-col gene grid chips stay tappable
+    const cardW = (inner - 8) / 2;
+    assert.ok(cardW >= 150, `armory card ${cardW.toFixed(0)} @${w}`);
+    const geneW = (inner - 24 - 3 * 6) / 4; // card padding ~24
+    assert.ok(geneW >= 64, `gene chip ${geneW.toFixed(0)} @${w}`);
+    // skin sheet 3-col pic grid
+    const skinW = (Math.min(w, 560) - 36 - 2 * 8) / 3;
+    assert.ok(skinW >= 96, `skin pic card ${skinW.toFixed(0)} @${w}`);
+    // vertical budget without slots: top~54 + coins~34 +
+    // hero~250 + mode~84 + map~44 + play~72 + dock~66 +
+    // armory~44 + gaps (slots ~86 removed in uifix3)
+    const est = 54 + 34 + 250 + 84 + 44 + 72 + 66 + 44 + 7 * 8;
+    assert.ok(est < 800, "calmer lobby fits portrait: " + est);
   }
+  assert.ok(html.includes('.chaos-armory-card[data-chaos-enh="splice"]{grid-column:1/-1}'),
+    "splice card full width");
+  assert.ok(html.includes(".splice-gene-grid{display:grid;grid-template-columns:repeat(4,1fr)"),
+    "gene grid CSS");
+  assert.ok(html.includes(".lobby-sheet .skin-bar{display:grid;grid-template-columns:repeat(3,1fr)"),
+    "skin pic grid CSS");
   // uifix1 guarantees still present
   assert.ok(html.includes("#chaos-hud{position:fixed;left:calc(12px"),
     "uifix1 chaos HUD zone intact");

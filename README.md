@@ -119,3 +119,11 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 - 戰鬥 HUD 再 declutter：切角 panel、直屏隱藏 LV/星幣 pill。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node tests/lobby-test.mjs && node --test server/test.mjs`
+
+## 🛩️ Armory Systems + Splice Pre-pick + Skin Art (20261215-uifix3)
+- 取消大廳正面 SPLICE / ANCHOR / HEAT / GHOST 四格，大廳更乾淨（飛機主角、PLAY、模式 selector、底部 dock、ARMORY）。
+- 四個系統強化搬入 ARMORY，與永久強化同款卡片（Lv.0-10、×1/×10、目前→下一級效果）；已買等級保留，summary 分開顯示「系統 x/40」，唔影響原本 ΣLv 75/75。
+- SPLICE 基因改為開始界面預選：喺 ARMORY 基因編輯卡揀定 2 個基因，戰鬥自動生效；戰鬥入面冇 splice 掣、冇 G 鍵彈窗、冇 status 顯示。強化改為基因傷害 potency（+3%/級、上限 +30%）。
+- 皮膚選擇圖升級：12 機體 + 6 核心 + 6 噴射全部有 AI 選擇卡圖（只用 NVIDIA flux.2-klein-4b，224px WebP 內嵌約 72KB，載入失敗 fallback 色塊）；機身 pattern 按稀有度加強 + accent tint、核心光暈、航行燈、噴口 glow。
+
+Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node tests/lobby-test.mjs && node --test server/test.mjs`

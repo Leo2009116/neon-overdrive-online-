@@ -52,10 +52,10 @@ function chaosCashoutBonus(heat) {
   return Math.round(heat * 2 * tier); // tier4/100 heat -> 800 coins
 }
 
-// ----- uifix2 lobby enhancements （開始界面強化） -----
-// SPLICE/ANCHOR/HEAT/GHOST levels 0-10, bought with coins on the
-// start screen, persisted in SaveSys.data.chaosEnh. Effects are
-// modest + capped; SP chaos systems only (MP untouched).
+// ----- ARMORY system enhancements (uifix2, moved uifix3) -----
+// SPLICE/ANCHOR/HEAT/GHOST levels 0-10, bought with coins in
+// ARMORY (not on the lobby front), persisted in
+// SaveSys.data.chaosEnh. Effects modest + capped; SP only.
 const CHAOS_ENH_MAX = 10;
 const CHAOS_ENH_DEFS = [
   { id: "splice", icon: "🧬", zh: "基因編輯", en: "Splice" },
@@ -82,9 +82,11 @@ function chaosEnhEffects(raw) {
   const L = chaosEnhLevels(raw);
   return {
     levels: L,
-    spliceHeatCost: Math.max(8, 15 - L.splice),          // 15 -> 8
-    spliceCdSec: 15 * (1 - 0.04 * L.splice),             // 15s -> 9s
-    spliceDmgMult: 1 + 0.02 * L.splice,                  // +20% cap
+    // uifix3: genes are pre-picked on the start screen and apply
+    // automatically in battle (no heat cost / cooldown / UI), so
+    // splice enhancement is pure gene potency: +3%/lvl, +30% cap
+    // (compensates the removed cost/CD reductions).
+    spliceDmgMult: 1 + 0.03 * L.splice,
     anchorCdSec: 45 - 2.5 * L.anchor,                    // 45s -> 20s
     anchorDurSec: 60 + 6 * L.anchor,                     // 60s -> 120s
     heatGainMult: 1 + 0.04 * L.heat,                     // +40% cap
@@ -98,8 +100,8 @@ function chaosEnhDescribe(id, lvl, en) {
   const cur = chaosEnhEffects({ [id]: lvl });
   const nxt = chaosEnhEffects({ [id]: Math.min(CHAOS_ENH_MAX, chaosEnhClamp(lvl) + 1) });
   const f = {
-    splice: e => en ? `Splice ${e.spliceHeatCost}🔥 · CD ${e.spliceCdSec.toFixed(0)}s · gene DMG x${e.spliceDmgMult.toFixed(2)}`
-                    : `編輯 ${e.spliceHeatCost}🔥 · 冷卻 ${e.spliceCdSec.toFixed(0)}秒 · 基因傷害 x${e.spliceDmgMult.toFixed(2)}`,
+    splice: e => en ? `Pre-picked genes · gene DMG x${e.spliceDmgMult.toFixed(2)} · auto in battle`
+                    : `開始界面預選基因 · 基因傷害 x${e.spliceDmgMult.toFixed(2)} · 戰鬥自動生效`,
     anchor: e => en ? `Anchor CD ${e.anchorCdSec.toFixed(0)}s · lasts ${e.anchorDurSec}s`
                     : `錨點冷卻 ${e.anchorCdSec.toFixed(0)}秒 · 維持 ${e.anchorDurSec}秒`,
     heat:   e => en ? `Heat gain x${e.heatGainMult.toFixed(2)} · cash-out x${e.cashoutMult.toFixed(2)}`
@@ -1020,14 +1022,6 @@ const NeonChaos = {
     if (document.getElementById("chaos-menu-row")) return;
     const startBtn = document.getElementById("start-btn");
     if (!startBtn || !startBtn.parentElement) return;
-    if (!document.getElementById("chaos-loadout-slots")) {
-      const slots = document.createElement("div");
-      slots.id = "chaos-loadout-slots";
-      slots.setAttribute("aria-label", "Loadout slots");
-      slots.innerHTML = [["🧬","SPLICE"],["⚓","ANCHOR"],["🔥","HEAT"],["👻","GHOST"]]
-        .map(([i,l]) => `<span class="loadout-slot"><b>${i}</b><small>${l}</small></span>`).join("");
-      startBtn.parentElement.insertBefore(slots, startBtn.nextSibling);
-    }
     const row = document.createElement("div");
     row.id = "chaos-menu-row";
     row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0";
@@ -1043,9 +1037,7 @@ const NeonChaos = {
     mk("chaos-coop-btn", "👹 Co-op Boss", () => this.startMode("coop"));
     mk("chaos-mirror-btn", "🪞 鏡像Boss", () => this.startMode("mirror"));
     mk("chaos-build-btn", "🔗 Build Code", () => this.buildCodeFlow());
-    const slotsEl = document.getElementById("chaos-loadout-slots");
-    startBtn.parentElement.insertBefore(row,
-      slotsEl ? slotsEl.nextSibling : startBtn.nextSibling);
+    startBtn.parentElement.insertBefore(row, startBtn.nextSibling);
   },
   currentBuild() {
     return {
@@ -1185,6 +1177,26 @@ function chaosOwnedGenes(counts) {
   const c = counts || {};
   return CHAOS_GENES.filter(g => !g.needs || (c[g.needs] || 0) > 0).map(g => g.id);
 }
+// uifix3: splice genes are pre-selected on the start screen
+// (ARMORY splice card) and persist in SaveSys.data.spliceGenes.
+// Always exactly 2 distinct valid gene ids; junk -> default pair
+// (split+pierce: both need no run upgrade).
+const CHAOS_SPLICE_DEFAULT = ["split", "pierce"];
+function chaosValidSplicePair(raw) {
+  const valid = CHAOS_GENES.map(g => g.id);
+  const picked = [];
+  if (Array.isArray(raw)) {
+    for (const id of raw) {
+      if (valid.includes(id) && !picked.includes(id)) picked.push(id);
+      if (picked.length >= 2) break;
+    }
+  }
+  for (const id of CHAOS_SPLICE_DEFAULT) {
+    if (picked.length >= 2) break;
+    if (!picked.includes(id)) picked.push(id);
+  }
+  return picked.slice(0, 2);
+}
 const CHAOS_GENE_COMBOS = {
   "homing+split": { zh: "🧬 追蹤分裂彈", en: "🧬 Homing Splitter", homing: 0.13, splitAt: 24 },
   "bounce+pierce": { zh: "🧬 折射穿心彈", en: "🧬 Refract Piercer", pierce: 2, ricochet: 2, dmg: 1.2 },
@@ -1248,7 +1260,7 @@ function chaosInfectionNext(hops) {
 Object.assign(NeonChaos, {
   alarm: null, nextAlarmTick: 1800,
   graffiti: [], graffitiCharge: 0, graffitiBuffTick: 0,
-  splice: null, spliceCdTick: 0, _spliceSel: [],
+  splice: null,
   auction: null, lastWaveSeen: 1, auctionFx: {},
   ghostFleet: [], fragments: 0,
   infection: null, nextVirusTick: 2100,
@@ -1380,77 +1392,21 @@ Object.assign(NeonChaos, {
     this.graffitiBuffTick = onTrail ? 30 : Math.max(0, this.graffitiBuffTick - 1);
   },
 
-  // ----- 3. Bullet Gene Splice -----
-  openSplice() {
-    if (state !== "PLAY" || !player) return false;
-    if (this.spliceCdTick > 0) {
-      this.toast("🧬 基因編輯冷卻中", "🧬 Splice on cooldown");
-      return false;
-    }
-    const owned = chaosOwnedGenes(player.upgradeCounts);
-    this._spliceSel = [];
-    let ov = document.getElementById("chaos-splice-overlay");
-    if (!ov) {
-      ov = document.createElement("div");
-      ov.id = "chaos-splice-overlay";
-      ov.style.cssText = "position:fixed;inset:0;z-index:30;background:rgba(3,4,10,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px";
-      document.body.appendChild(ov);
-    }
-    const isEn = this.isEn();
-    ov.innerHTML = "";
-    const title = document.createElement("div");
-    title.style.cssText = "color:#00ff9d;font-weight:900;font-size:20px;text-align:center";
-    const _sc = this.enh().spliceHeatCost;
-    title.textContent = isEn ? `🧬 Pick 2 genes · ${_sc}🔥` : `🧬 揀 2 個基因 · ${_sc}🔥`;
-    ov.appendChild(title);
-    const row = document.createElement("div");
-    row.className = "chaos-gene-row";
-    for (const gid of owned) {
-      const g = CHAOS_GENES.find(x => x.id === gid);
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "chaos-gene-card";
-      b.textContent = "🧬 " + (isEn ? g.en : g.zh);
-      b.onclick = () => {
-        if (this._spliceSel.includes(gid)) return;
-        this._spliceSel.push(gid);
-        b.classList.add("picked");
-        if (this._spliceSel.length >= 2) {
-          ov.style.display = "none";
-          state = "PLAY"; syncBodyStateAttr();
-          this.applySplice(this._spliceSel[0], this._spliceSel[1]);
-        }
-      };
-      row.appendChild(b);
-    }
-    ov.appendChild(row);
-    const cancel = document.createElement("button");
-    cancel.type = "button"; cancel.className = "action-btn chaos-splice-cancel";
-    cancel.textContent = isEn ? "Cancel" : "取消";
-    cancel.onclick = () => { ov.style.display = "none"; state = "PLAY"; syncBodyStateAttr(); };
-    ov.appendChild(cancel);
-    ov.style.display = "flex";
-    state = "PAUSE"; syncBodyStateAttr();
-    return true;
-  },
-  applySplice(a, b) {
-    const combo = chaosGeneSplice(a, b);
-    if (!combo) return false;
-    const _enh = this.enh();
-    if (this.heat < _enh.spliceHeatCost) {
-      this.toast(`🧬 狂熱不足（要${_enh.spliceHeatCost}）`, `🧬 Need ${_enh.spliceHeatCost} heat to splice`, "pink");
-      return false;
-    }
-    this.heat -= _enh.spliceHeatCost;
-    this.splice = combo;
-    this.spliceCdTick = Math.round(_enh.spliceCdSec * 60);
-    this.toast("🧬 基因編輯完成：" + (this.isEn() ? combo.en : combo.zh),
-      "🧬 Spliced: " + combo.en);
-    addFloatText(player.x, player.y - 66, this.isEn() ? combo.en : combo.zh, "#00ff9d");
-    AudioSys.playPowerup();
-    return true;
+  // ----- 3. Bullet Gene Splice (pre-picked, uifix3) -----
+  // Genes are chosen on the start screen (ARMORY splice card)
+  // and stored in SaveSys.data.spliceGenes. In battle there is
+  // NO splice button, NO G-key popup, NO status chip and NO
+  // selection interruption: the combo is simply active from
+  // run start. Balance: combo effects are the same capped
+  // third-gen blends as before; enhancement adds gene DMG
+  // potency only (see chaosEnhEffects).
+  activateSpliceFromSave() {
+    const pair = chaosValidSplicePair(
+      typeof SaveSys !== "undefined" ? SaveSys.data?.spliceGenes : null);
+    this.splice = chaosGeneSplice(pair[0], pair[1]);
+    return this.splice;
   },
   spliceStep() {
-    if (this.spliceCdTick > 0) this.spliceCdTick--;
     const s = this.splice;
     const gold = this.auctionFx.goldUntilWave >= wave;
     const _spliceDmgMult = this.enh().spliceDmgMult;
@@ -1840,7 +1796,8 @@ Object.assign(NeonChaos, {
     _onRunStart();
     this.alarm = null; this.nextAlarmTick = 1800;
     this.graffiti = []; this.graffitiCharge = 0; this.graffitiBuffTick = 0;
-    this.splice = null; this.spliceCdTick = 0; this._spliceSel = [];
+    // Pre-picked splice genes apply silently from run start.
+    this.activateSpliceFromSave();
     this.auction = null; this.lastWaveSeen = wave; this.auctionFx = {};
     this.ghostFleet = []; this.fragments = 0; this._ghostWaveSeen = 0;
     this.infection = null; this.nextVirusTick = 2100;
@@ -2035,13 +1992,11 @@ Object.assign(NeonChaos, {
       hud.appendChild(b);
       return b;
     };
-    mk("chaos-splice-btn", "🧬 SPLICE", "G", () => this.openSplice());
     mk("chaos-anchor-btn", "⚓ ANCHOR", "V", () => this.anchorAction());
     document.body.appendChild(hud);
     window.addEventListener("keydown", e => {
       if (e.repeat || state !== "PLAY" ||
           (typeof MP !== "undefined" && MP.active)) return;
-      if (e.code === "KeyG") this.openSplice();
       if (e.code === "KeyV") this.anchorAction();
     });
   };
@@ -2052,7 +2007,6 @@ Object.assign(NeonChaos, {
     if (this.infection) bits.push("🦠" + Math.ceil(this.infection.ticksLeft / 60) + "s");
     if (this.alarm) bits.push("⏰" + this.alarm.phase);
     if (this.graffitiCharge > 0) bits.push("🎨" + Math.floor(this.graffitiCharge) + "%");
-    if (this.splice) bits.push("🧬" + this.splice.id);
     if (this.anchor) bits.push("⚓✓");
     else if (this.anchorCdTick > 0) bits.push("⚓" + Math.ceil(this.anchorCdTick / 60) + "s");
     if (this.fragments) bits.push("🧩" + this.fragments);

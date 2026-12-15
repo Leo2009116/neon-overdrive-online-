@@ -265,6 +265,12 @@
     ctx.fillStyle = col; ctx.strokeStyle = col;
     ctx.shadowColor = col; ctx.shadowBlur = lowGlow ? 0 : 16;
     const cr = r * 0.34 * pulse;
+    if (!lowGlow) { // soft halo ring behind the core (uifix3)
+      ctx.globalAlpha = 0.35 + Math.sin(now * 0.006) * 0.12;
+      ctx.lineWidth = Math.max(1.2, r * 0.05);
+      ctx.beginPath(); ctx.arc(0, 0, cr * 1.45, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     switch (core.shape) {
       case "ring":
         ctx.lineWidth = Math.max(2, r * 0.11);
@@ -396,6 +402,21 @@
       ctx.lineTo(-r * 0.78, side * r * 0.5);
       ctx.stroke();
     }
+    // uifix3: blinking wingtip nav lights + thruster nozzle glow.
+    if (!lowGlow) {
+      const blink = (now % 1200) < 180 ? 1 : 0.25;
+      ctx.globalAlpha = blink;
+      ctx.fillStyle = "#ff3355";
+      ctx.beginPath(); ctx.arc(-r * 0.62, -r * 0.82, r * 0.07, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#33ff99";
+      ctx.beginPath(); ctx.arc(-r * 0.62, r * 0.82, r * 0.07, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = jetPal.light;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.58, 0, r * 0.1, r * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
   }
 
@@ -495,8 +516,15 @@
         ctx.save();
         drawShipModel(ctx, skin.model || "vanguard", accent, _r);
         ctx.clip();
-        ctx.globalAlpha = skin.pattern ? 0.5 : 0.22;
+        // uifix3: pattern strength by rarity family + accent tint
+        // so each hull reads as its own skin, not one shared decal.
+        ctx.globalAlpha = skin.rarity === "UR" ? 0.55
+          : skin.rarity === "SSR" ? 0.45 : skin.pattern ? 0.5 : 0.26;
         ctx.fillStyle = _pat;
+        ctx.fillRect(-_r * 1.6, -_r * 1.6, _r * 3.2, _r * 3.2);
+        ctx.globalCompositeOperation = "overlay";
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = accent;
         ctx.fillRect(-_r * 1.6, -_r * 1.6, _r * 3.2, _r * 3.2);
         ctx.restore();
       }

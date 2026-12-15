@@ -20,7 +20,16 @@ function syncArmorySummary() {
     max += def.max || 0;
     lv += Math.max(0, Math.min(def.max || 0, Math.floor(Number(SaveSys.data[k]) || 0)));
   });
-  el.textContent = `ΣLv ${lv}/${max} · ₵${typeof fmtCompact === "function" ? fmtCompact(SaveSys.data.coins) : Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0))}`;
+  // uifix3: chaos system enhancements live in ARMORY too, but
+  // keep their subtotal separate so a maxed base armory still
+  // reads 75/75 (not a confusing 75/115).
+  let chaosTxt = "";
+  if (typeof chaosEnhLevels === "function" && typeof CHAOS_ENH_MAX !== "undefined") {
+    const cl = chaosEnhLevels(SaveSys.data.chaosEnh);
+    const csum = cl.splice + cl.anchor + cl.heat + cl.ghost;
+    chaosTxt = ` · ${SaveSys.data.lang === "en" ? "SYS" : "系統"} ${csum}/${CHAOS_ENH_MAX * 4}`;
+  }
+  el.textContent = `ΣLv ${lv}/${max}${chaosTxt} · ₵${typeof fmtCompact === "function" ? fmtCompact(SaveSys.data.coins) : Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0))}`;
 }
 function setUiCollapsed(key, collapsed) {
   if (!SaveSys.data.settings) SaveSys.data.settings = {};
@@ -142,8 +151,150 @@ function renderShop() {
     });
     box.appendChild(card);
   });
+  renderChaosArmoryCards(box, isEn);
   syncArmoryCollapse();
   updateMenuText();
+}
+
+// uifix3: SPLICE/ANCHOR/HEAT/GHOST enhancement moved from the
+// lobby front into ARMORY, same card style as permanent
+// upgrades. Levels persist in SaveSys.data.chaosEnh (existing
+// purchases preserved). The splice card also hosts the gene
+// pre-picker: pick 2 genes here on the start screen; they
+// apply automatically in battle with no in-battle UI.
+function renderChaosArmoryCards(box, isEn) {
+  if (!box || typeof CHAOS_ENH_DEFS === "undefined" ||
+      typeof chaosEnhLevels !== "function") return;
+  const accents = { splice: "#00ff9d", anchor: "#00f3ff",
+    heat: "#ff8a00", ghost: "#b8f4ff" };
+  const quoteChaos = (id, lvl, coins, want, infinite) => {
+    const room = Math.min(want, CHAOS_ENH_MAX - lvl);
+    let count = 0, total = 0;
+    while (count < room) {
+      const c = chaosEnhCost(id, lvl + count);
+      if (!infinite && total + c > coins) break;
+      total += c; count++;
+    }
+    const shortfall = count < room
+      ? chaosEnhCost(id, lvl + count) - (coins - total) : 0;
+    return { count, total, room, shortfall: Math.max(0, shortfall) };
+  };
+  CHAOS_ENH_DEFS.forEach(def => {
+    const lvl = chaosEnhLevels(SaveSys.data.chaosEnh)[def.id];
+    const maxed = lvl >= CHAOS_ENH_MAX;
+    const infinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
+    const coins = Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0));
+    const desc = chaosEnhDescribe(def.id, lvl, isEn);
+    const q1 = quoteChaos(def.id, lvl, coins, 1, infinite);
+    const q10 = quoteChaos(def.id, lvl, coins, 10, infinite);
+    const label = (q, want) => maxed ? t("armory_max")
+      : "×" + (q.count > 0 ? q.count : want) + " · ₵" +
+        (typeof fmtCompact === "function"
+          ? fmtCompact(q.count > 0 ? q.total : chaosEnhCost(def.id, lvl))
+          : (q.count > 0 ? q.total : chaosEnhCost(def.id, lvl)));
+    const card = document.createElement("div");
+    card.className = "card armory-card chaos-armory-card" +
+      (maxed ? " armory-maxed" : "");
+    card.dataset.chaosEnh = def.id;
+    card.style.setProperty("--card-accent", accents[def.id] || "#00f3ff");
+    card.innerHTML = `
+      <div class="shop-head"><span class="shop-icon chaos-armory-ico">${def.icon}</span><h3 class="shop-title">${isEn ? def.en : def.zh}</h3><span class="tag">Lv.${lvl}/${CHAOS_ENH_MAX}${maxed ? " " + t("armory_max") : ""}</span></div>
+      <p class="shop-desc">${desc.cur}</p>
+      ${maxed ? "" : `<p class="shop-desc chaos-next">→ Lv.${lvl + 1}: ${desc.next}</p>`}
+      <div class="armory-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${CHAOS_ENH_MAX}" aria-valuenow="${lvl}"><div class="armory-progress-fill" style="width:${lvl * 10}%"></div></div>
+      <div class="armory-buy-row">
+        <button type="button" class="armory-buy-btn${maxed ? " armory-buy-max" : ""}" data-buy="1" ${maxed || _armoryBuying ? "disabled" : ""}>${label(q1, 1)}</button>
+        <button type="button" class="armory-buy-btn${maxed ? " armory-buy-max" : ""}" data-buy="10" ${maxed || _armoryBuying ? "disabled" : ""}>${label(q10, 10)}</button>
+      </div>`;
+    card.querySelectorAll(".armory-buy-btn").forEach(btn => {
+      btn.onclick = () => {
+        if (_armoryBuying) return;
+        const want = parseInt(btn.dataset.buy, 10) || 1;
+        const freshLvl = chaosEnhLevels(SaveSys.data.chaosEnh)[def.id];
+        const freshCoins = Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0));
+        const freshInfinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
+        const q = quoteChaos(def.id, freshLvl, freshCoins, want, freshInfinite);
+        if (freshLvl >= CHAOS_ENH_MAX) {
+          if (typeof NeonUI !== "undefined") NeonUI.toast(t("armory_capped"), "gold");
+          renderShop();
+          return;
+        }
+        if (q.count <= 0) {
+          AudioSys.playHit();
+          if (typeof NeonUI !== "undefined")
+            NeonUI.toast(t("armory_short") + q.shortfall, "danger");
+          renderShop();
+          return;
+        }
+        _armoryBuying = true;
+        try {
+          if (!freshInfinite)
+            SaveSys.data.coins = Math.max(0, Math.min(999999999, freshCoins - q.total));
+          if (!SaveSys.data.chaosEnh || typeof SaveSys.data.chaosEnh !== "object")
+            SaveSys.data.chaosEnh = {};
+          SaveSys.data.chaosEnh[def.id] =
+            Math.min(CHAOS_ENH_MAX, freshLvl + q.count);
+          SaveSys.save();
+          AudioSys.playPowerup();
+          if (q.count < want && typeof NeonUI !== "undefined")
+            NeonUI.toast(t("armory_short") + q.shortfall, "gold");
+        } finally { _armoryBuying = false; }
+        renderShop();
+        updateMenuText();
+      };
+    });
+    if (def.id === "splice") card.appendChild(buildSpliceGenePicker(isEn));
+    box.appendChild(card);
+  });
+}
+
+// Gene pre-picker (start screen, inside ARMORY splice card).
+// Exactly 2 genes stay selected; tapping a third replaces the
+// oldest pick. Selection persists in SaveSys.data.spliceGenes
+// and applies automatically in battle (no in-battle UI).
+function buildSpliceGenePicker(isEn) {
+  const wrap = document.createElement("div");
+  wrap.className = "splice-picker";
+  if (typeof CHAOS_GENES === "undefined" ||
+      typeof chaosValidSplicePair !== "function") return wrap;
+  const pair = chaosValidSplicePair(SaveSys.data.spliceGenes);
+  const combo = (typeof chaosGeneSplice === "function")
+    ? chaosGeneSplice(pair[0], pair[1]) : null;
+  const head = document.createElement("div");
+  head.className = "splice-picker-head";
+  head.textContent = (isEn ? "🧬 Pre-pick 2 genes: " : "🧬 預選 2 個基因：") +
+    (combo ? (isEn ? combo.en : combo.zh) : pair.join(" + "));
+  wrap.appendChild(head);
+  const grid = document.createElement("div");
+  grid.className = "splice-gene-grid";
+  CHAOS_GENES.forEach(g => {
+    const b = document.createElement("button");
+    b.type = "button";
+    const pickedAt = pair.indexOf(g.id);
+    b.className = "splice-gene-chip" + (pickedAt >= 0 ? " picked" : "");
+    b.dataset.gene = g.id;
+    b.setAttribute("aria-pressed", pickedAt >= 0 ? "true" : "false");
+    b.textContent = (pickedAt >= 0 ? (pickedAt + 1) + " " : "") +
+      (isEn ? g.en : g.zh);
+    b.onclick = () => {
+      const cur = chaosValidSplicePair(SaveSys.data.spliceGenes);
+      if (cur.includes(g.id)) return; // keep exactly 2 selected
+      cur.push(g.id);
+      SaveSys.data.spliceGenes = cur.slice(-2);
+      SaveSys.save();
+      AudioSys.playPowerup();
+      renderShop();
+    };
+    grid.appendChild(b);
+  });
+  wrap.appendChild(grid);
+  const note = document.createElement("div");
+  note.className = "splice-picker-note";
+  note.textContent = isEn
+    ? "Applies automatically in battle — no mid-battle picking."
+    : "戰鬥自動生效，唔使戰鬥中途揀。";
+  wrap.appendChild(note);
+  return wrap;
 }
 
 let _consViewSkinId = null;
@@ -219,7 +370,12 @@ function renderSkins() {
     const cleanName = (isEn ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
     const pips = Array.from({ length: 6 }, (_, i) =>
       `<span class="cons-pip${i < lvl ? " on" : ""}"></span>`).join("");
-    chip.innerHTML = `<span class="skin-dot"></span><span class="skin-name">${cleanName}</span>` +
+    const art = (typeof NEON_SKIN_ART !== "undefined")
+      ? NEON_SKIN_ART[skin.id] : null;
+    chip.innerHTML = (art
+      ? `<img class="skin-pic" src="${art}" alt="" loading="lazy" onerror="this.remove()">`
+      : `<span class="skin-dot"></span>`) +
+      `<span class="skin-name">${cleanName}</span>` +
       (unlocked
         ? `<span class="skin-cons">C${lvl}/6</span><span class="cons-pips">${pips}</span>`
         : `<span class="skin-lock" aria-label="${t("cons_locked")}">◇</span><span class="skin-cons">${skin.cost ? "₵" + (typeof fmtCompact === "function" ? fmtCompact(skin.cost) : skin.cost) : (skin.rarity || "")}</span>`);
