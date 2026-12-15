@@ -52,6 +52,23 @@ function chaosHeatMods(heat) {
 // faster boost; ARMORY 狂熱引擎 x1.30 cap -> +143% max), plus
 // fire-rate +8%/tier. No coin payout (holding heat still
 // multiplies coins). ARMORY 狂熱引擎 scales potency/duration.
+// uifix24: every boost activation grants +1 stack for the rest
+// of the run, NO cap (infinite stacking, user request). Per
+// stack, additive-consistent with the heat tier pipeline:
+// damage +3%, fire rate +2% (delay /1.02-per-stack additive),
+// move speed +1.5%, heat gain +4%. Stacks reset on run start,
+// never persisted. Heat also charges 50% faster at base.
+const CHAOS_HEAT_GAIN_BASE = 1.5;
+function chaosBoostStackMods(stacks) {
+  const n = Math.max(0, Math.floor(stacks || 0));
+  return {
+    stacks: n,
+    dmgMult: 1 + 0.03 * n,
+    fireMult: 1 / (1 + 0.02 * n),   // delay multiplier
+    speedMult: 1 + 0.015 * n,
+    heatGainMult: 1 + 0.04 * n
+  };
+}
 function chaosBoostSpec(heat, enh) {
   const tier = chaosHeatTier(heat);
   if (tier < 1) return null;
@@ -139,8 +156,8 @@ function chaosEnhDescribe(id, lvl, en) {
   const cur = chaosEnhEffects({ [id]: lvl });
   const nxt = chaosEnhEffects({ [id]: Math.min(chaosEnhMax(id), chaosEnhClamp(lvl, id) + 1) });
   const f = {
-    splice: e => en ? `Pre-pick up to 5 mods · mod DMG x${e.spliceDmgMult.toFixed(2)} · auto in battle`
-                    : `開始界面預選最多 5 個改裝 · 改裝傷害 x${e.spliceDmgMult.toFixed(2)} · 戰鬥自動生效`,
+    splice: e => en ? `Pre-pick up to 5 mods (slots unlock at perm Lv15/30/50) · mod DMG x${e.spliceDmgMult.toFixed(2)} · auto in battle`
+                    : `預選最多 5 個改裝（槽位永久升級 Lv15/30/50 解鎖）· 改裝傷害 x${e.spliceDmgMult.toFixed(2)} · 戰鬥自動生效`,
     heat:   e => en ? `Heat gain x${e.heatGainMult.toFixed(2)} · boost power x${e.boostPowerMult.toFixed(2)} · boost time x${e.boostDurMult.toFixed(2)}`
                     : `狂熱增益 x${e.heatGainMult.toFixed(2)} · 加速威力 x${e.boostPowerMult.toFixed(2)} · 加速時間 x${e.boostDurMult.toFixed(2)}`,
     ghost:  e => en ? `Ghost HP x${e.ghostHpMult.toFixed(2)} · fire ${e.ghostFireTicks}t · +${e.ghostFragBonus} frags`
@@ -272,7 +289,7 @@ function chaosMirrorScale(playerDmg, multishot) {
 const NeonChaos = {
   mode: "classic", // classic | daily | coop | mirror | build
   seed: 0, rng: Math.random,
-  heat: 0, lastKillTick: -9999, tick: 0, boostCd: 0, boostTick: 0, boostSpeedMult: 1, boostFireMult: 1,
+  heat: 0, lastKillTick: -9999, tick: 0, boostCd: 0, boostTick: 0, boostSpeedMult: 1, boostFireMult: 1, boostStacks: 0,
   fusions: [], devil: {}, // devil flags: greed/glass
   stolen: null, // {kind, untilTick, fireTick}
   event: null, nextEventTick: 2700, eventSeq: 0,
@@ -299,8 +316,9 @@ const NeonChaos = {
     }
     return chaosEnhEffects(typeof SaveSys !== "undefined" ? SaveSys.data?.chaosEnh : null);
   },
+  stackMods() { return chaosBoostStackMods(this.boostStacks); },
   dmgMult() {
-    let m = this.mods().dmgMult;
+    let m = this.mods().dmgMult * this.stackMods().dmgMult;
     if (this.devil.glass) m *= 2;
     if (this.beatBuffTick > 0) m *= 1.25;
     return m;
@@ -334,7 +352,7 @@ const NeonChaos = {
   onRunStart() {
     this.runGen++; // stale endMode timeouts from prior runs die here
     this._timerWarned = 0;
-    this.heat = 0; this.lastKillTick = -9999; this.tick = 0; this.boostCd = 0; this.boostTick = 0; this.boostSpeedMult = 1; this.boostFireMult = 1;
+    this.heat = 0; this.lastKillTick = -9999; this.tick = 0; this.boostCd = 0; this.boostTick = 0; this.boostSpeedMult = 1; this.boostFireMult = 1; this.boostStacks = 0;
     this.fusions = []; this.devil = {}; this.stolen = null;
     this.event = null; this.nextEventTick = 2700; this.eventSeq = 0;
     this.gamble = null; this.nextGambleTick = 3600;
@@ -375,7 +393,9 @@ const NeonChaos = {
 
   // ----- heat / boost (uifix11) -----
   addHeat(n) {
-    if (n > 0) n *= this.enh().heatGainMult;
+    // uifix24: base heat charge +50%, plus +4%/boost stack.
+    if (n > 0) n *= CHAOS_HEAT_GAIN_BASE * this.stackMods().heatGainMult *
+      this.enh().heatGainMult;
     if (this.boostCd > 0) n *= 0.5; // post-boost heat-gain penalty
     const before = chaosHeatTier(this.heat);
     this.heat = Math.max(0, Math.min(100, this.heat + n));
@@ -393,6 +413,7 @@ const NeonChaos = {
       return false;
     }
     this.heat = 0;
+    this.boostStacks = (this.boostStacks || 0) + 1; // uifix24 infinite
     this.boostTick = spec.ticks;
     this.boostSpeedMult = spec.speedMult;
     this.boostFireMult = spec.fireMult;
@@ -400,6 +421,8 @@ const NeonChaos = {
     addFloatText(player.x, player.y - 60,
       (this.isEn() ? "BOOST +" : "狂熱加速 +") +
         Math.round((spec.speedMult - 1) * 100) + "%", "#ff8a00");
+    addFloatText(player.x, player.y - 82,
+      (this.isEn() ? "STACK x" : "狂熱疊加 x") + this.boostStacks, "#ffcf4d");
     shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 150, color: "#ff8a00", alpha: 0.9 });
     if (typeof addParticles === "function")
       addParticles(player.x, player.y, "#ff8a00", 16);
@@ -408,8 +431,15 @@ const NeonChaos = {
     return true;
   },
   // Speed/fire multipliers consumed by engine.js movement+fire.
-  boostSpeed() { return this.boostTick > 0 ? this.boostSpeedMult : 1; },
-  boostFire() { return this.boostTick > 0 ? this.boostFireMult : 1; },
+  // Stack speed/fire apply all run; boost burst multiplies on top.
+  boostSpeed() {
+    return (this.boostTick > 0 ? this.boostSpeedMult : 1) *
+      this.stackMods().speedMult;
+  },
+  boostFire() {
+    return (this.boostTick > 0 ? this.boostFireMult : 1) *
+      this.stackMods().fireMult;
+  },
 
   // ----- kills: heat, thief, steal, boss win -----
   onKill(e) {
@@ -1098,9 +1128,16 @@ const NeonChaos = {
     const beat = chaosBeatPhase(now, this.beatStart) < 0.18 ? "●" : "○";
     const boostBit = this.boostTick > 0
       ? ` · ${this.isEn() ? "BOOST" : "加速"} ${(this.boostTick / 60).toFixed(1)}s` : "";
+    const stackBit = this.boostStacks > 0
+      ? ` · ${this.isEn() ? "STACK" : "疊加"} x${this.boostStacks}` : "";
+    const modBit = (this.splicePicks && this.splicePicks.length)
+      ? ` · ${this.isEn() ? "MODS" : "改裝"} ` +
+        this.splicePicks.map((_, i) =>
+          i < (this.spliceActive || []).length ? "●" : "○").join("")
+      : "";
     heatEl.textContent = (typeof innerWidth !== "undefined" && innerWidth < 600)
-      ? `狂熱 T${m.tier}·${Math.floor(this.heat)} DMG×${m.dmgMult.toFixed(2)} ₵×${this.coinMult().toFixed(1)}${boostBit} ${beat}`
-      : `狂熱 HEAT T${m.tier} ${Math.floor(this.heat)} · DMG x${m.dmgMult.toFixed(2)} · ₵x${this.coinMult().toFixed(1)}${boostBit} ${beat}`;
+      ? `狂熱 T${m.tier}·${Math.floor(this.heat)} DMG×${this.dmgMult().toFixed(2)} ₵×${this.coinMult().toFixed(1)}${modBit}${stackBit}${boostBit} ${beat}`
+      : `狂熱 HEAT T${m.tier} ${Math.floor(this.heat)} · DMG x${this.dmgMult().toFixed(2)} · ₵x${this.coinMult().toFixed(1)}${modBit}${stackBit}${boostBit} ${beat}`;
     const st = document.getElementById("chaos-status");
     if (st) {
       // Replace, never append: appending every tick duplicated the
@@ -1285,6 +1322,19 @@ function chaosOwnedGenes(counts) {
 // 1-2 pick save keeps working; junk/empty -> default pair.
 const CHAOS_SPLICE_DEFAULT = ["split", "pierce"];
 const CHAOS_MOD_PICK_MAX = 5;
+// uifix24: pre-pick up to 5 in order, but active slots unlock
+// by permanent upgrade level: 2 base, 3rd Lv15, 4th Lv30,
+// 5th Lv50 (user: 升到50 lvl先畀). MP fairness: fixed 2 for
+// everyone, MP never reads permLvl.
+const CHAOS_MOD_SLOT_LV = [0, 0, 15, 30, 50];
+function chaosModSlots(permLvl, isMp) {
+  if (isMp) return 2;
+  const lv = Math.max(0, Math.floor(permLvl || 0));
+  return lv >= 50 ? 5 : lv >= 30 ? 4 : lv >= 15 ? 3 : 2;
+}
+function chaosActiveMods(picks, permLvl, isMp) {
+  return (picks || []).slice(0, chaosModSlots(permLvl, isMp));
+}
 function chaosValidSplicePair(raw) {
   const valid = CHAOS_GENES.map(g => g.id);
   const picked = [];
@@ -1524,7 +1574,14 @@ Object.assign(NeonChaos, {
   activateSpliceFromSave() {
     const picks = chaosValidSplicePair(
       typeof SaveSys !== "undefined" ? SaveSys.data?.spliceGenes : null);
-    this.splice = chaosGeneSplice(picks);
+    const isMp = typeof MP !== "undefined" && MP.active;
+    const lv = (typeof SaveSys !== "undefined" &&
+      typeof permLevel === "function") ? permLevel(SaveSys.data)
+      : (typeof SaveSys !== "undefined" ? SaveSys.data?.permLvl : 0);
+    this.splicePicks = picks;
+    this.spliceActive = chaosActiveMods(picks, lv, isMp);
+    // Combo/hybrid uses ONLY currently-unlocked mods.
+    this.splice = chaosGeneSplice(this.spliceActive);
     return this.splice;
   },
   spliceStep() {
