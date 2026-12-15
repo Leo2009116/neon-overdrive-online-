@@ -1187,7 +1187,6 @@ const MP = {
       if (!(typeof GodMode !== "undefined" && GodMode.promoActive)) return;
       document.getElementById("god-panel")?.classList.toggle("hidden");
     });
-    bind("mp-diy-btn", () => { if (typeof DiySys !== "undefined") DiySys.open(); });
     bind("mp-lobby-diy-btn", () => { if (typeof DiySys !== "undefined") DiySys.open(); });
     bind("mp-ready-btn", () => this.toggleReady());
     bind("mp-settings-btn", () => { if (typeof openSettingsModal === "function") openSettingsModal(); });

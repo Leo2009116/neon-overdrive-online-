@@ -571,13 +571,6 @@ function syncQuickTiles() {
   };
   set("qt-glow-btn", s.neonGlow === true, s.neonGlow === true ? "ON" : "OFF"); // glow toggle, default OFF (uifix8)
   set("qt-sfx-btn", !!s.sfx, s.sfx ? "ON" : "OFF");
-  const hap = NeonHaptics.enabled();
-  set("qt-haptics-btn", hap, hap ? "ON" : "OFF");
-  const hapBtn = document.getElementById("set-haptics-btn");
-  if (hapBtn) {
-    hapBtn.textContent = hap ? "ON" : "OFF";
-    hapBtn.setAttribute("aria-pressed", hap ? "true" : "false");
-  }
   const autoState = document.getElementById("levelup-auto-state");
   if (autoState) autoState.textContent = s.autoPickUpgrade ? "ON" : "OFF";
 }

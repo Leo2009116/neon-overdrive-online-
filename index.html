@@ -994,7 +994,7 @@
     .vital-track,.xp-track{width:min(128px,36vw)}
     .vital-nums{gap:6px;flex-wrap:nowrap;white-space:nowrap}
     .vital-nums .stat-pill{font-size:.74rem}
-    .fps-pill,#hud-diy-btn,#hud-settings-btn,#hud-fullscreen-btn,#fire-hint{display:none!important}
+    .fps-pill,#hud-settings-btn,#hud-fullscreen-btn,#fire-hint{display:none!important}
     .hud-top-right{gap:4px;flex-wrap:nowrap}
     .hud-top-right .icon-btn{min-height:44px;min-width:44px;padding:4px 7px;font-size:.64rem;border-radius:12px}
     .hud-wave{font-size:.92rem}
@@ -1477,7 +1477,6 @@
     <div class="hud-top-right">
       <span class="fps-pill"><span id="fps-txt">60 FPS · 2.00x · V0</span></span>
       <button type="button" class="icon-btn" id="hud-afk-btn">◈ AFK: OFF</button>
-      <button type="button" class="icon-btn" id="hud-diy-btn">DIY</button>
       <button type="button" class="icon-btn hidden" id="hud-god-btn" style="border-color:var(--warning);color:var(--warning);">GOD</button>
       <button type="button" class="icon-btn" id="hud-fullscreen-btn" title="全屏" data-i18n-title="hud_fullscreen_title"></button>
       <button type="button" class="icon-btn" id="hud-settings-btn" title="設置" data-i18n-title="hud_settings_title"><span data-icon="gear"></span></button>
@@ -1510,7 +1509,6 @@
     <div id="mp-hud-btns">
       <button type="button" class="icon-btn" id="mp-afk-btn">◈ AFK: OFF</button>
       <button type="button" class="icon-btn hidden" id="mp-god-btn" style="border-color:var(--warning);color:var(--warning);">GOD</button>
-      <button type="button" class="icon-btn" id="mp-diy-btn">DIY</button>
       <button type="button" class="icon-btn" id="mp-settings-btn" title="設置"><span data-icon="gear"></span></button>
       <button type="button" class="icon-btn" id="mp-leave-match-btn" style="border-color:rgba(255,0,85,.6);color:#ff4d88;" title="離開">✕</button>
     </div>
@@ -1765,13 +1763,11 @@
       <div class="quick-tiles" role="group" aria-label="Quick settings">
         <button type="button" class="quick-tile" id="qt-glow-btn" aria-pressed="false"><span data-icon="glow"></span><span data-i18n="qt_glow">光效</span><span class="quick-tile-state">ON</span></button>
         <button type="button" class="quick-tile" id="qt-sfx-btn" aria-pressed="true"><span data-icon="sound"></span><span data-i18n="qt_sfx">音效</span><span class="quick-tile-state">ON</span></button>
-        <button type="button" class="quick-tile" id="qt-haptics-btn" aria-pressed="true"><span data-icon="vibrate"></span><span data-i18n="qt_haptics">震動</span><span class="quick-tile-state">ON</span></button>
       </div>
       <div class="settings-section">
         <button type="button" class="section-collapse-btn settings-section-btn" id="set-general-collapse-btn" aria-expanded="false" aria-controls="set-general-collapse-body"><span class="settings-section-title"><span data-icon="gear"></span><span data-i18n="set_group_general">一般</span></span><span class="settings-section-summary" id="set-general-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
         <div class="collapsible-body collapsed" id="set-general-collapse-body"><div class="settings-section-inner">
     <div class="setting-row"><span><span data-icon="sound"></span><span data-i18n="set_sfx">遊戲音效</span></span><button type="button" class="icon-btn" id="set-sfx-btn">ON</button></div>
-    <div class="setting-row"><span><span data-icon="vibrate"></span><span data-i18n="set_haptics">震動回饋</span></span><button type="button" class="icon-btn" id="set-haptics-btn" aria-pressed="true">ON</button></div>
     <div class="setting-row"><span><span data-icon="sparkle"></span><span data-i18n="set_auto_pick">三選一自動選擇</span></span><button type="button" class="icon-btn" id="set-auto-pick-btn" aria-pressed="false">OFF</button></div>
         </div></div>
       </div>
@@ -2002,7 +1998,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix13"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261215-uifix14"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {

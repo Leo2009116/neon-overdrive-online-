@@ -263,7 +263,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix13") && sw.includes("20261215-uifix13"),
+  assert.ok(html.includes("20261215-uifix14") && sw.includes("20261215-uifix14"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -717,6 +717,11 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!tp.includes("contextmenu\", e => { e.preventDefault(); this.cancel(); }"),
     "contextmenu never cancels warp (Android long-press vibrate bug)");
   assert.ok(tp.includes("pointercancel after open: keep map"), "pointercancel keeps warp open");
+  // uifix14: haptics + battle DIY buttons deleted
+  for (const banned of ['id="qt-haptics-btn"', 'id="set-haptics-btn"',
+                        'id="hud-diy-btn"', 'id="mp-diy-btn"'])
+    assert.ok(!html.includes(banned), "button deleted: " + banned);
+  assert.ok(html.includes('id="set-diy-btn"'), "DIY entry stays in settings");
   // gacha pools derive from six
   const gacha = read("gacha.js");
   assert.ok(gacha.includes("HULL_SKINS"), "gacha pool from roster");
