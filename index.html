@@ -1216,7 +1216,7 @@
   .lobby-cos-card{min-height:0;padding:6px 6px 10px}
 </style>
 </head>
-<body data-state="MENU" class="no-glow">
+<body data-state="MENU">
 
 <canvas id="gameCanvas" role="img" aria-label="Neon Overdrive game canvas"></canvas>
 <div id="scanlines"></div>
@@ -1538,10 +1538,10 @@
     </div>
     <div class="settings-scroll" id="settings-scroll">
       <div class="quick-tiles" role="group" aria-label="Quick settings">
-        <button type="button" class="quick-tile" id="qt-glow-btn" aria-pressed="false"><span data-i18n="qt_glow">✨ 光效</span><span class="quick-tile-state">OFF</span></button>
+        <button type="button" class="quick-tile qt-on" id="qt-glow-btn" aria-pressed="true" disabled title="強制開啟"><span data-i18n="qt_glow">✨ 光效</span><span class="quick-tile-state">ON 🔒</span></button>
         <button type="button" class="quick-tile" id="qt-sfx-btn" aria-pressed="true"><span data-i18n="qt_sfx">🔊 音效</span><span class="quick-tile-state">ON</span></button>
         <button type="button" class="quick-tile" id="qt-haptics-btn" aria-pressed="true"><span data-i18n="qt_haptics">📳 震動</span><span class="quick-tile-state">ON</span></button>
-        <button type="button" class="quick-tile" id="qt-quality-btn"><span data-i18n="qt_quality">◈ 清晰度</span><span class="quick-tile-state">AUTO</span></button>
+        <button type="button" class="quick-tile qt-on" id="qt-quality-btn" aria-pressed="true" disabled title="強制 HD/HDR"><span data-i18n="qt_quality">◈ 清晰度</span><span class="quick-tile-state">HD/HDR 🔒</span></button>
       </div>
       <div class="settings-section">
         <button type="button" class="section-collapse-btn settings-section-btn" id="set-general-collapse-btn" aria-expanded="false" aria-controls="set-general-collapse-body"><span class="settings-section-title" data-i18n="set_group_general">⚙ 一般</span><span class="settings-section-summary" id="set-general-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
@@ -1563,17 +1563,16 @@
       <div class="settings-section">
         <button type="button" class="section-collapse-btn settings-section-btn" id="set-display-collapse-btn" aria-expanded="false" aria-controls="set-display-collapse-body"><span class="settings-section-title" data-i18n="set_group_display">◈ 畫面與方向</span><span class="settings-section-summary" id="set-display-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
         <div class="collapsible-body collapsed" id="set-display-collapse-body"><div class="settings-section-inner">
-    <div class="setting-row"><span data-i18n="set_glow">✨ 霓虹光效 Neon Glow</span><button type="button" class="icon-btn" id="set-glow-btn" aria-pressed="false">OFF</button></div>
-      <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_glow_note">預設關閉；開啟後回復全部霓虹光暈同特效光</div>
-    <div class="setting-row"><span data-i18n="set_map">🗺️ 顯示雷達小地圖</span><button type="button" class="icon-btn" id="set-map-btn">ON</button></div>
+    <div class="setting-row"><span data-i18n="set_glow">✨ 霓虹光效 Neon Glow</span><button type="button" class="icon-btn" id="set-glow-btn" aria-pressed="true" disabled>ON 🔒</button></div>
+      <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_glow_note">已強制開啟：全部霓虹光暈同特效光常開，唔可以關閉</div>
+    <div class="setting-row"><span data-i18n="set_map">🗺️ 顯示雷達小地圖</span><button type="button" class="icon-btn" id="set-map-btn" aria-pressed="true" disabled>ON 🔒</button></div>
+      <div style="font-size:.7rem;color:var(--text-muted);">雷達小地圖已強制開啟，唔可以關閉</div>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
       <span data-i18n="set_quality">◈ 畫面清晰度</span>
       <div class="orient-group" role="group" aria-label="Display clarity">
-        <button type="button" class="orient-btn" data-quality="hd" aria-pressed="false" data-i18n="set_quality_hd">清晰 HD</button>
-        <button type="button" class="orient-btn selected" data-quality="auto" aria-pressed="true" data-i18n="set_quality_auto">平衡 Auto</button>
-        <button type="button" class="orient-btn" data-quality="smooth" aria-pressed="false" data-i18n="set_quality_smooth">流暢</button>
+        <button type="button" class="orient-btn selected" data-quality="hd" aria-pressed="true" disabled data-i18n="set_quality_hd">清晰 HD/HDR 🔒</button>
       </div>
-      <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_quality_note">平衡 Auto 預設；戰鬥中切換會喺暫停／下一局生效</div>
+      <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_quality_note">已強制清晰 HD/HDR：最高解像度同光影常開，唔可以切換</div>
     </div>
     <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
       <span data-i18n="set_orientation">📱 螢幕方向（戰鬥中可自由旋轉）</span>
@@ -1779,7 +1778,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix6"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261215-uifix7"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {

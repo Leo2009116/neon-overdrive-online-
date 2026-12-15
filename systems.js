@@ -104,19 +104,21 @@ const SettingsSys = {
       if (el) { el.textContent = on ? "ON" : "OFF"; }
     };
     setBtn("set-sfx-btn", SaveSys.data.settings.sfx);
-    setBtn("set-glow-btn", SaveSys.data.settings.neonGlow);
-    // Glow default OFF: body.no-glow kills UI neon shadows +
-    // scanlines instantly; canvas reads the same setting per frame.
-    if (document.body) document.body.classList.toggle("no-glow", !SaveSys.data.settings.neonGlow);
+    // uifix7: Neon Glow + radar minimap FORCED ON (locked UI).
+    SaveSys.data.settings.neonGlow = true;
+    SaveSys.data.settings.showMinimap = true;
+    SaveSys.data.settings.qualityMode = "hd";
+    if (document.body) document.body.classList.remove("no-glow");
     const glowBtn = document.getElementById("set-glow-btn");
-    if (glowBtn) glowBtn.setAttribute("aria-pressed", SaveSys.data.settings.neonGlow ? "true" : "false");
-    setBtn("set-map-btn", SaveSys.data.settings.showMinimap);
+    if (glowBtn) { glowBtn.textContent = "ON 🔒"; glowBtn.disabled = true; glowBtn.setAttribute("aria-pressed", "true"); }
+    const mapBtn = document.getElementById("set-map-btn");
+    if (mapBtn) { mapBtn.textContent = "ON 🔒"; mapBtn.disabled = true; mapBtn.setAttribute("aria-pressed", "true"); }
     setBtn("set-god-vis-btn", SaveSys.data.settings.showGodBtn);
     setBtn("set-auto-pick-btn", !!SaveSys.data.settings.autoPickUpgrade);
     const autoBtn = document.getElementById("set-auto-pick-btn");
     if (autoBtn) autoBtn.setAttribute("aria-pressed", SaveSys.data.settings.autoPickUpgrade ? "true" : "false");
     if (typeof syncLevelUpAutoToggle === "function") syncLevelUpAutoToggle();
-    const quality = (typeof SaveSys !== "undefined" && SaveSys.data.settings.qualityMode) || "auto";
+    const quality = "hd"; // forced HD/HDR (uifix7)
     document.querySelectorAll("[data-quality]").forEach(btn => {
       const on = btn.getAttribute("data-quality") === quality;
       btn.classList.toggle("selected", on);
@@ -153,7 +155,7 @@ function syncSettingsCollapse() {
   if (typeof document === "undefined" || !SaveSys?.data) return;
   const s = SaveSys.data.settings || {};
   const onOff = v => v ? "ON" : "OFF";
-  const qualityKey = { hd: "set_quality_hd", auto: "set_quality_auto", smooth: "set_quality_smooth" }[s.qualityMode] || "set_quality_auto";
+  const qualityKey = "set_quality_hd"; // forced HD/HDR (uifix7)
   const orientKey = { auto: "set_orient_auto", landscape: "set_orient_landscape", portrait: "set_orient_portrait" }[s.orientation] || "set_orient_auto";
   let hotCustom = false;
   try { hotCustom = !!localStorage.getItem("neon_hot_base"); } catch (e) {}

@@ -233,8 +233,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix6") && sw.includes("20261215-uifix6"),
-    "build stamp uifix6");
+  assert.ok(html.includes("20261215-uifix7") && sw.includes("20261215-uifix7"),
+    "build stamp uifix7");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
   const totalB64 = assets.reduce((s, a) => s + a.length, 0);
@@ -388,7 +388,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   // Battle particle trail wiring + shedding.
   const engine = read("engine.js");
   for (const needle of ["for (const side of [-0.2, 0.2])", "_moveSpeedFrac",
-    'qualityMode === "smooth"', "particles.length < [150, 110][_tier]",
+    "false /* uifix7: HD forced, no smooth mode */", "particles.length < [150, 110][_tier]",
     "trail: true"])
     assert.ok(engine.includes(needle), "trail wired: " + needle);
   assert.ok(!decorSrc.includes("[-0.34, 0, 0.34]"), "third nozzle removed");
@@ -398,7 +398,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(core.includes("auto:   { cap: 2.5, floor: 2.0 }"), "auto DPR raised");
   assert.ok(core.includes("smooth: { cap: 1.5, floor: 1.0 }"), "smooth unchanged");
   assert.ok(core.includes("Math.min(3, cap)"), "setDprCap clamp raised");
-  assert.ok(read("main.js").includes("{ cap: 2.5, floor: 2.0 }"), "governor fallback");
+  assert.ok(read("main.js").includes("{ cap: 3.0, floor: 2.5 }"), "governor fallback = forced HD");
   assert.ok(!core.includes("desynchronized: true"), "no desynchronized");
   // Backing-store math: CSS x min(deviceDPR, cap).
   const backing = (css, dev, cap) => Math.round(css * Math.min(dev, cap));
@@ -435,6 +435,43 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   for (const needle of ["canvas.clientWidth", "NeonQuality.cap()", "r: 62",
     "_moveSpeedFrac: 0.18", "_trailScale: 0.5"])
     assert.ok(lobby.includes(needle), "hero hi-res: " + needle);
+}
+
+// --- uifix7: minimap + glow + HD/HDR forced, map select stays ---
+{
+  const html = read("index.html"), save = read("save.js"), core = read("engine-core.js");
+  const ui = read("ui.js"), systems = read("systems.js"), render = read("engine-render.js");
+  // Lobby map selection UNTOUCHED (correction: 雷達 map, not map pick)
+  assert.ok(html.includes('id="menu-map-select"') && html.includes('id="mp-map-select"'),
+    "map selectors still present");
+  assert.ok(read("lobby.js").includes("mapPicker"), "lobby map row intact");
+  assert.ok(save.includes('mapId: ["neon-city", "void-rift", "solar-forge"]'), "mapId save intact");
+  assert.ok(read("engine.js").includes("normalizeMapId(SaveSys?.data?.settings?.mapId)"),
+    "SP still uses picked map");
+  // Forced ON/HD in sanitize (saved OFF/false/smooth overridden)
+  for (const n of ["neonGlow: true", "showMinimap: true", 'qualityMode: "hd"'])
+    assert.ok(save.includes(n), "save forces " + n);
+  assert.ok(!save.includes("ps.neonGlow") && !save.includes("ps.showMinimap") && !save.includes("ps.qualityMode"),
+    "saved glow/minimap/quality ignored");
+  // No toggle handlers anywhere
+  for (const banned of ["neonGlow = !", "showMinimap = !", 'data-quality="auto"', 'data-quality="smooth"'])
+    assert.ok(!ui.includes(banned) && !html.includes(banned), "no toggle: " + banned);
+  // Locked UI present
+  for (const n of ['id="set-glow-btn" aria-pressed="true" disabled>ON 🔒',
+                   'id="set-map-btn" aria-pressed="true" disabled>ON 🔒',
+                   'data-quality="hd" aria-pressed="true" disabled',
+                   'id="qt-glow-btn" aria-pressed="true" disabled',
+                   'id="qt-quality-btn" aria-pressed="true" disabled'])
+    assert.ok(html.includes(n), "locked UI: " + n);
+  assert.ok(!html.includes('<body data-state="MENU" class="no-glow">'), "body not no-glow");
+  // Engine forcing: savedQualityMode/setQualityMode always hd, lighting full
+  assert.ok(core.includes('return "hd"; // forced HD/HDR'), "savedQualityMode forced hd");
+  assert.ok(core.includes('mode = "hd"; // forced HD/HDR (uifix7): no-op lock'), "setQualityMode lock");
+  assert.ok(core.includes("level: 3, pools: 48"), "HDR level-3 lighting default");
+  assert.ok(!core.includes("!glow ||"), "glow cannot disable lighting");
+  // Minimap always rendered (no showMinimap gate)
+  assert.ok(!render.includes("settings.showMinimap"), "minimap render ungated");
+  assert.ok(systems.includes("SaveSys.data.settings.showMinimap = true"), "syncUI forces minimap");
 }
 
 console.log("lobby-test: all assertions passed");

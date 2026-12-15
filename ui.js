@@ -143,8 +143,8 @@ bindClick("levelup-skip-x", () => {
 });
 
 bindClick("set-sfx-btn", () => { SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx; SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles(); });
-bindClick("set-glow-btn", () => { SaveSys.data.settings.neonGlow = !SaveSys.data.settings.neonGlow; SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles(); });
-bindClick("set-map-btn", () => { SaveSys.data.settings.showMinimap = !SaveSys.data.settings.showMinimap; SaveSys.save(); SettingsSys.syncUI(); });
+// uifix7: set-glow-btn locked ON (forced) — no toggle handler.
+// uifix7: set-map-btn (radar minimap) locked ON — no toggle handler.
 bindClick("levelup-auto-toggle", () => {
   SaveSys.data.settings.autoPickUpgrade = !SaveSys.data.settings.autoPickUpgrade;
   SaveSys.save();
@@ -170,12 +170,8 @@ bindClick("set-god-vis-btn", () => {
 document.querySelectorAll("[data-orient]").forEach(btn => {
   btn.onclick = () => OrientationMgr.setMode(btn.getAttribute("data-orient"));
 });
-document.querySelectorAll("[data-quality]").forEach(btn => {
-  btn.onclick = () => {
-    if (typeof setQualityMode === "function") setQualityMode(btn.getAttribute("data-quality"));
-    SettingsSys.syncUI();
-  };
-});
+// uifix7: quality locked HD/HDR — the single [data-quality]
+ // button is disabled; no selector handler.
 bindClick("set-god-off-btn", () => {
   GodMode.disableAll();
   const msg = document.getElementById("set-pass-msg");
@@ -412,23 +408,12 @@ function _toggleHaptics() {
 }
 bindClick("set-haptics-btn", _toggleHaptics);
 bindClick("qt-haptics-btn", _toggleHaptics);
-bindClick("qt-glow-btn", () => {
-  SaveSys.data.settings.neonGlow = !SaveSys.data.settings.neonGlow;
-  SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles();
-});
+// uifix7: qt-glow-btn locked ON (forced) — no toggle handler.
 bindClick("qt-sfx-btn", () => {
   SaveSys.data.settings.sfx = !SaveSys.data.settings.sfx;
   SaveSys.save(); SettingsSys.syncUI(); syncQuickTiles();
 });
-bindClick("qt-quality-btn", () => {
-  const order = ["auto", "hd", "smooth"];
-  const cur = SaveSys.data.settings.qualityMode || "auto";
-  const next = order[(order.indexOf(cur) + 1) % order.length];
-  if (typeof setQualityMode === "function") setQualityMode(next);
-  else { SaveSys.data.settings.qualityMode = next; SaveSys.save(); }
-  SettingsSys.syncUI(); syncQuickTiles();
-  NeonHaptics.pulse(12);
-});
+// uifix7: qt-quality-btn locked HD/HDR — no cycle handler.
 
 // Map pickers + quick tiles initial paint (menu visible at boot).
 if (typeof NeonMaps !== "undefined") NeonMaps.syncPickers();

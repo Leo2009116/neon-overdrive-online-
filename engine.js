@@ -1103,7 +1103,7 @@ function stepSimulation() {
     player._moveSpeedFrac = Math.min(1, len) * (player.dashActive > 0 ? 1.6 : 1);
     const _tier = (typeof window !== "undefined" && window.__neonVfxTier) || 0;
     const _smooth = typeof SaveSys !== "undefined" &&
-      SaveSys.data?.settings?.qualityMode === "smooth";
+      false /* uifix7: HD forced, no smooth mode */;
     if (_tier <= 1 && !_smooth && ((player._trailTick = (player._trailTick || 0) + 1) % 2 === 0) &&
         particles.length < [150, 110][_tier]) {
       // One particle per nozzle (always exactly two), plane

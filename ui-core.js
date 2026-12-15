@@ -569,12 +569,11 @@ function syncQuickTiles() {
     const st = el.querySelector(".quick-tile-state");
     if (st) st.textContent = label;
   };
-  set("qt-glow-btn", !!s.neonGlow, s.neonGlow ? "ON" : "OFF");
+  set("qt-glow-btn", true, "ON 🔒"); // forced ON (uifix7)
   set("qt-sfx-btn", !!s.sfx, s.sfx ? "ON" : "OFF");
   const hap = NeonHaptics.enabled();
   set("qt-haptics-btn", hap, hap ? "ON" : "OFF");
-  const q = s.qualityMode || "auto";
-  set("qt-quality-btn", q !== "smooth", q.toUpperCase());
+  set("qt-quality-btn", true, "HD/HDR 🔒"); // forced HD/HDR (uifix7)
   const hapBtn = document.getElementById("set-haptics-btn");
   if (hapBtn) {
     hapBtn.textContent = hap ? "ON" : "OFF";

@@ -1,5 +1,5 @@
 // ============================================================
-// NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix6)
+// NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix7)
 // Start-screen lobby: hero plane centre stage, ONE PLAY +
 // single mode selector, plane/core/thruster skin panel with
 // minimalist line-art selection pics (decor.js lineArtSVG).

@@ -146,3 +146,8 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 - 加雙拖尾：兩個噴口各一條機體顏色嘅漸淡拖尾，長度跟引擎等級同移動速度；戰鬥有粒子拖尾（Smooth 模式/VFX 高 tier 自動關閉保流暢），大廳 hero 同聯機機體都有雙拖尾。
 - 拉高像素：HD 畫質 DPR 上限 2.5→3.0（下限 2.0→2.5）、Auto 2.0→2.5（下限 1.5→2.0），Smooth 不變；大廳 hero 畫布改用真 DPR 解像度、機體放大，線條更銳利。效能 governor 照舊先減特效、後減 DPR。
 - 修大廳重疊：底部 dock 唔再 sticky 浮喺地圖卡上面，矮螢幕（瀏覽器工具列可見）自動壓縮 hero/間距，地圖、PLAY、dock 全部唔重疊唔裁切。
+
+## 🔒 強制開啟：雷達地圖 + Neon Glow + HD/HDR (20261215-uifix7)
+- 取消雷達小地圖開關：顯示雷達小地圖強制 ON，設定入面鎖定顯示，舊存檔關閉咗都會自動開返。（大廳戰場地圖選擇照舊，唔受影響。）
+- 強制 Neon Glow OPEN：霓虹光效常開，設定鎖定 ON，全部光暈/特效光/光影（level 3）預設全開。
+- 強制 HD/HDR：畫面清晰度鎖定清晰 HD/HDR（DPR 上限 3.0、下限 2.5），冇得切換 Auto/流暢；舊存檔設定自動覆寫。緊急效能 governor 只會喺 FPS 跌嗰陣先減特效、再減 DPR 至 2.5 下限（唔會低過、唔會轉模式），係最後保底。

@@ -34,20 +34,19 @@ function clearCanvasFrame() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-// Clarity modes: HD prioritizes sharpness, Auto is the default
-// balance, Smooth is for weak devices. The governor sheds VFX
-// tiers first and only then lowers DPR toward the mode floor.
-// uifix6 pixel raise: hd/auto render at higher backing
-// resolution (sharper on DPR-3 phones); smooth unchanged.
-// Governor still sheds VFX tiers first, DPR last toward floor.
+// uifix7: quality FORCED HD/HDR — no clarity choice. HD DPR
+// cap 3.0 / floor 2.5 (uifix6). The emergency governor is the
+// ONLY relief: it sheds VFX tiers first, then DPR toward the
+// HD floor 2.5 (never below, never switches mode). auto/smooth
+// entries remain only so legacy lookups cannot crash; nothing
+// can select them.
 const QUALITY_MODES = {
   hd:     { cap: 3.0, floor: 2.5 },
   auto:   { cap: 2.5, floor: 2.0 },
   smooth: { cap: 1.5, floor: 1.0 }
 };
 function savedQualityMode() {
-  const m = (typeof SaveSys !== "undefined" && SaveSys.data?.settings?.qualityMode) || "auto";
-  return QUALITY_MODES[m] ? m : "auto";
+  return "hd"; // forced HD/HDR (uifix7); saved values ignored
 }
 let qualityMode = savedQualityMode();
 let pendingQualityMode = null;
@@ -67,7 +66,7 @@ function qualityInPlay() {
     (typeof MP !== "undefined" && MP.active && state !== "PAUSE");
 }
 function applyQualityMode(mode) {
-  if (!QUALITY_MODES[mode]) mode = "auto";
+  mode = "hd"; // forced HD/HDR (uifix7)
   qualityMode = mode;
   pendingQualityMode = null;
   setVfxTier(0);
@@ -75,7 +74,7 @@ function applyQualityMode(mode) {
   return mode;
 }
 function setQualityMode(mode) {
-  if (!QUALITY_MODES[mode]) mode = "auto";
+  mode = "hd"; // forced HD/HDR (uifix7): no-op lock, never downgrades
   if (typeof SaveSys !== "undefined" && SaveSys.data?.settings) {
     SaveSys.data.settings.qualityMode = mode;
     SaveSys.save();
@@ -91,18 +90,18 @@ function applyPendingQualityMode() {
   return true;
 }
 // Fake ray-tracing lighting budget (render-only; consumed by
-// engine-render.js NeonRender). Hard rules:
-//   - Neon Glow OFF  -> level 0, zero lighting cost.
-//   - Smooth （流暢）   -> level 0 even with Glow ON.
-//   - HD full / Auto moderate; as the governor raises the VFX
-//     tier, bullet light pools shed FIRST, then reflections,
-//     then event lights; cheap directional wash + cast shadows
-//     survive longest; tier 3 sheds everything.
+// engine-render.js NeonRender). uifix7: Neon Glow + HD/HDR are
+// FORCED, so the full level-3 profile is the default. Only the
+// emergency governor sheds: bullet light pools FIRST, then
+// reflections, then event lights; directional wash + cast
+// shadows survive longest; tier 3 sheds everything (FPS rescue
+// only — mode stays HD, DPR never below the 2.5 floor).
 function lightingProfile() {
   const off = { level: 0, pools: 0, eventLights: 0, reflections: false,
     shadows: false, directional: 0, poolAlpha: 0 };
-  const glow = typeof SaveSys !== "undefined" && !!(SaveSys.data?.settings?.neonGlow);
-  if (!glow || qualityMode === "smooth") return off;
+  // Glow forced ON (uifix7): no setting can disable lighting.
+  if (typeof SaveSys !== "undefined" && SaveSys.data?.settings)
+    SaveSys.data.settings.neonGlow = true;
   const tier = window.__neonVfxTier || 0;
   if (tier >= 3) return off;
   if (qualityMode === "hd") {
@@ -112,12 +111,7 @@ function lightingProfile() {
       { level: 1, pools: 8,  eventLights: 4,  reflections: false, shadows: true, directional: 0.55, poolAlpha: 0.12 }
     ][tier];
   }
-  // Auto （平衡）: moderate ceiling.
-  return [
-    { level: 2, pools: 24, eventLights: 10, reflections: true,  shadows: true, directional: 0.8,  poolAlpha: 0.14 },
-    { level: 1, pools: 10, eventLights: 5,  reflections: false, shadows: true, directional: 0.55, poolAlpha: 0.12 },
-    { level: 1, pools: 0,  eventLights: 0,  reflections: false, shadows: true, directional: 0.35, poolAlpha: 0 }
-  ][tier];
+  return off; // unreachable: qualityMode is forced "hd"
 }
 window.NeonQuality = {
   modes: QUALITY_MODES,

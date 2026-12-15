@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261215-uifix6') && read("sw.js").includes('20261215-uifix6'),
+assert.ok(html.includes('20261215-uifix7') && read("sw.js").includes('20261215-uifix7'),
   "VERSION bumped in index + sw");
 // NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
 assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
@@ -40,11 +40,13 @@ for (const [f, marks] of Object.entries({
   "index.html": ["play-primary","menu-tabbar","quick-tile"],
   "save.js": ["mapId","haptics"],
 })) for (const m of marks) assert.ok(read(f).includes(m), `${f} missing mega marker ${m}`);
-// Glow default OFF: body class, CSS override, toggle label/note.
-assert.ok(html.includes('<body data-state="MENU" class="no-glow">'), "body no-glow default");
+// uifix7: Glow FORCED ON: body has no no-glow class; locked ON UI.
+assert.ok(!html.includes('<body data-state="MENU" class="no-glow">'), "body not no-glow (forced glow)");
 assert.ok(html.includes("body.no-glow *") && html.includes("text-shadow:none!important")
   && html.includes("body.no-glow #scanlines{opacity:0!important}"), "no-glow CSS override");
-assert.ok(html.includes('id="set-glow-btn" aria-pressed="false">OFF'), "glow toggle OFF default");
+assert.ok(html.includes('id="set-glow-btn" aria-pressed="true" disabled>ON 🔒'), "glow locked ON");
+assert.ok(html.includes('id="set-map-btn" aria-pressed="true" disabled>ON 🔒'), "radar minimap locked ON");
+assert.ok(html.includes('id="menu-map-select"'), "lobby map selection stays");
 assert.ok(html.includes('data-i18n="set_glow_note"'), "glow note i18n");
 // No ungated non-zero shadowBlur in canvas code.
 for (const f of ["decor.js","engine-render.js","engine-core.js","multiplayer.js","main.js"]) {
@@ -237,15 +239,17 @@ const testCode = `
     { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true,
       setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true });
   assert.equal(fresh.settings.uiCollapseVer, 1);
-  // Glow: fresh OFF, legacy ON forced OFF once, migrated choice persists.
-  assert.equal(fresh.settings.neonGlow, false, "fresh glow OFF");
-  assert.equal(fresh.settings.glowDefaultVer, 1);
-  assert.equal(SaveSys.sanitize({ settings: { neonGlow: true } }).settings.neonGlow, false,
-    "legacy glow ON migrated OFF once");
-  assert.equal(SaveSys.sanitize({ settings: { neonGlow: true, glowDefaultVer: 1 } }).settings.neonGlow, true,
-    "glow ON persists after migration");
-  assert.equal(SaveSys.sanitize({ settings: { glowDefaultVer: 1 } }).settings.neonGlow, false,
-    "missing glow stays OFF after migration");
+  // uifix7: glow + minimap + HD FORCED; saved OFF/false/smooth overridden.
+  assert.equal(fresh.settings.neonGlow, true, "fresh glow forced ON");
+  assert.equal(fresh.settings.glowDefaultVer, 2);
+  assert.equal(SaveSys.sanitize({ settings: { neonGlow: false, glowDefaultVer: 1 } }).settings.neonGlow, true,
+    "saved glow OFF overridden");
+  assert.equal(SaveSys.sanitize({ settings: { showMinimap: false } }).settings.showMinimap, true,
+    "saved minimap false overridden");
+  assert.equal(SaveSys.sanitize({ settings: { qualityMode: "smooth" } }).settings.qualityMode, "hd",
+    "saved smooth overridden to HD");
+  assert.equal(SaveSys.sanitize({ settings: { qualityMode: "auto", mapId: "void-rift" } }).settings.mapId, "void-rift",
+    "map selection save untouched");
   assert.equal(fresh.settings.tutorialDone, false, "new save sees tutorial");
   assert.equal(SaveSys.sanitize({ bestWave: 6 }).settings.tutorialDone, true,
     "existing player not forced through tutorial");
