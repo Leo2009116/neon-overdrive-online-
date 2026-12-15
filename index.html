@@ -191,7 +191,6 @@
   .setting-row .nicon,.settings-section-title .nicon{width:16px;height:16px;margin-right:5px;color:var(--accent)}
   .icon-btn .nicon{width:16px;height:16px;margin-right:4px}
   h2 .nicon{width:21px;height:21px;margin-right:6px;color:var(--accent)}
-  .lobby-skin-btn .nicon{width:17px;height:17px;margin-right:5px}
   .lobby-util-btn .nicon{width:24px;height:24px}
   .lobby-hero-stats .nicon{width:14px;height:14px}
   .skin-cons .nicon{width:13px;height:13px}
@@ -1051,11 +1050,10 @@
   .lobby-hero{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:2px}
   .lobby-hero-frame{position:relative;width:min(340px,92vw,54dvh)}
   #lobby-hero-canvas{width:100%;height:auto;display:block}
-  .lobby-skin-btn{position:absolute;right:2px;bottom:8px;min-height:44px;padding:8px 14px;
-    background:rgba(6,10,20,.85);color:#ffe94d;border:1px solid rgba(245,197,24,.7);
-    font-weight:900;font-size:.82rem;cursor:pointer;
-    clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
   .lobby-hero-meta{text-align:center}
+  /* uifix15: compact constellation under carousel (C + nodes) */
+  .lobby-hero-meta .cons-panel{margin:8px 0 0;text-align:left}
+  .lobby-hero-meta .cons-stats,.lobby-hero-meta .cons-bullet-line{display:none}
   .lobby-hero-name{font-size:1.3rem;font-weight:900;letter-spacing:.06em;color:#fff;
     text-shadow:0 2px 14px rgba(0,0,0,.8)}
   .lobby-rarity{font-size:.66rem;vertical-align:middle;padding:2px 8px;color:#04121a;
@@ -1201,7 +1199,7 @@
   /* ===== UIFIX3: armory systems + splice pre-pick + skin pics ===== */
   .chaos-armory-ico{font-size:1.25rem;line-height:1;text-align:center}
   .chaos-armory-card .chaos-next{color:#ffe94d}
-  .chaos-armory-card[data-chaos-enh="splice"]{grid-column:1/-1}
+  .perm-card{grid-column:1/-1}
   .splice-picker{margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,255,157,.35)}
   .splice-picker-head{font-weight:900;font-size:.84rem;color:#baffdf;margin-bottom:7px}
   .splice-gene-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -1297,7 +1295,7 @@
   .mp-lobby-actions{background:linear-gradient(180deg,rgba(6,10,20,calc(.14 * var(--glass-scale,1))),rgba(6,10,20,calc(.38 * var(--glass-scale,1))))}
   /* lobby surfaces */
   .lobby-panel .top-bar-actions .icon-btn,.lobby-panel .menu-top-coins .stat-pill,
-  .lobby-skin-btn,.lobby-util-btn,.lobby-panel #armory-collapse-btn,
+  .lobby-util-btn,.lobby-panel #armory-collapse-btn,
   .lobby-panel .menu-tab{background:var(--glass-btn);border-color:var(--glass-border)}
   .lobby-mode-chip{background:var(--glass-chip);border-color:rgba(190,240,255,.38)}
   .map-card{background:var(--glass-card);border-color:rgba(190,240,255,.38)}
@@ -1604,7 +1602,7 @@
     <button type="button" class="action-btn btn-pink mp-btn mp-secondary" id="open-mp-btn-2" data-i18n="btn_mp">聯機</button>
     <button type="button" class="hidden" id="open-mp-btn" data-i18n="btn_mp">聯機</button>
 
-    <button type="button" class="section-label section-collapse-btn" id="armory-collapse-btn" aria-expanded="false" aria-controls="armory-collapse-body"><span data-i18n="lbl_armory">永久強化 (ARMORY):</span><span class="armory-summary" id="armory-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
+    <button type="button" class="section-label section-collapse-btn" id="armory-collapse-btn" aria-expanded="false" aria-controls="armory-collapse-body"><span data-i18n="lbl_armory">永久升級:</span><span class="armory-summary" id="armory-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
     <div class="collapsible-body collapsed" id="armory-collapse-body"><div class="grid" id="shop-container"></div></div>
   </div>
 </div>
@@ -1953,7 +1951,7 @@
       <div class="help-item" data-i18n="help_6">◎ <strong>多人對戰：</strong>主選單 → 聯機 → 創建/加入房間 → 選陣營 → 主機開始，5 分鐘擊殺最多贏。</div>
       <div class="help-item" data-i18n="help_bullet">◆ <strong>固定彈幕身份：</strong>每架機彈幕形狀、顏色、軌跡、大小固定跟機，唔可以自選。</div>
       <div class="help-item" data-i18n="help_cancel">◎ <strong>彈幕相殺：</strong>敵我子彈相撞互相抵消，強者穿過但傷害減弱。</div>
-      <div class="help-item" data-i18n="help_growth">◆ <strong>成長：</strong>主選單揀機體；永久強化有上限，可以 ×1 或 ×10 一次買多級；抽獎重複機體升命座 C1–C6。</div>
+      <div class="help-item" data-i18n="help_growth">◆ <strong>成長：</strong>主選單左右捲動飛機揀機體；所有永久強化合併成一個「永久升級」Lv0–100，一級同時升全部，可以 ×1 或 ×10 買；改裝喺永久升級面板預選最多 5 個；抽獎重複機體升命座 C1–C6。</div>
       <div class="help-item" data-i18n="help_pick3"><strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加，戰鬥效果即刻睇到。</div>
       <div class="help-item" data-i18n="help_afk">◐ <strong>AFK 託管：</strong>撳 AUTO 自動移動、瞄準、開火同用技能；離線收益最多 12 小時。</div>
       <div class="help-item" data-i18n="help_ach"><strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領。</div>
@@ -1998,7 +1996,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix14"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261215-uifix15"; // bump on every release: busts SW + CDN cache for all game JS
   var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {

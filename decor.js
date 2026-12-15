@@ -291,13 +291,17 @@
   // uifix13: per-plane nozzle placement (x = back offset, y =
   // half-spacing, splay = outward flame angle), fitted to each
   // hull. ALWAYS exactly two.
+  // uifix15: splay angles far more distinct per plane (flames
+  // and trails emit along each nozzle's angle, ~atan(splay)):
+  // vanguard 5deg, phantom 12deg, nova 8deg, manta 21deg,
+  // starlight -6deg (inward), void 16deg. Still exactly two.
   const NOZZLE_BY_MODEL = {
-    vanguard:  { x: -0.55, y: 0.20, splay: 0.00 }, // close centre pair
-    phantom:   { x: -0.62, y: 0.14, splay: 0.06 }, // narrow, swept back
-    nova:      { x: -0.50, y: 0.30, splay: 0.03 }, // mid-wide
-    manta:     { x: -0.42, y: 0.52, splay: 0.10 }, // wide wing-tip pair
-    starlight: { x: -0.58, y: 0.24, splay: -0.02 }, // slim, slight inward
-    void:      { x: -0.48, y: 0.40, splay: 0.08 }  // wide/low
+    vanguard:  { x: -0.55, y: 0.20, splay: 0.08 },  // close centre pair
+    phantom:   { x: -0.62, y: 0.14, splay: 0.22 },  // narrow, swept back
+    nova:      { x: -0.50, y: 0.30, splay: 0.14 },  // mid-wide
+    manta:     { x: -0.42, y: 0.52, splay: 0.38 },  // wide wing-tip pair
+    starlight: { x: -0.58, y: 0.24, splay: -0.10 }, // slim, inward
+    void:      { x: -0.48, y: 0.40, splay: 0.28 }   // wide/low
   };
   function engineNozzlesFor(model) {
     const n = NOZZLE_BY_MODEL[model] || NOZZLE_BY_MODEL.vanguard;
@@ -309,7 +313,7 @@
     const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
     const sf = Number.isFinite(speedFrac)
       ? Math.max(0, Math.min(1.6, speedFrac)) : 0.4;
-    return r * (1.35 + (stage || 0) * 0.08 + eLvl * 0.17) * (0.72 + 0.38 * sf);
+    return r * (1.85 + (stage || 0) * 0.10 + eLvl * 0.24) * (0.72 + 0.38 * sf); // uifix15 longer
   }
   // Twin fading ribbon trail from the two nozzles, plane colour
   // only. Drawn under the flames; alpha stays low so bullets and
@@ -360,12 +364,13 @@
     const jetPal = pal;
     const k = Math.max(1, r / 28); // crisp lines at hero size
     ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "round";
-    const flame = (cx, cy, len, wid, col, alpha) => {
+    const flame = (cx, cy, len, wid, col, alpha, splay = 0) => {
       // Layered flame: faint wash + outline + hot inner core.
       ctx.beginPath();
+      const tipY = cy + splay * len;
       ctx.moveTo(cx, cy - wid);
-      ctx.quadraticCurveTo(cx - len * 0.55, cy - wid * 0.35, cx - len, cy);
-      ctx.quadraticCurveTo(cx - len * 0.55, cy + wid * 0.35, cx, cy + wid);
+      ctx.quadraticCurveTo(cx - len * 0.55, cy - wid * 0.35 + splay * len * 0.5, cx - len, tipY);
+      ctx.quadraticCurveTo(cx - len * 0.55, cy + wid * 0.35 + splay * len * 0.5, cx, cy + wid);
       ctx.closePath();
       ctx.globalAlpha = alpha * 0.3; ctx.fillStyle = col; ctx.fill();
       ctx.globalAlpha = Math.min(1, alpha + 0.15);
@@ -373,8 +378,8 @@
       if (!lowGlow) {
         ctx.beginPath();
         ctx.moveTo(cx, cy - wid * 0.45);
-        ctx.quadraticCurveTo(cx - len * 0.35, cy - wid * 0.18, cx - len * 0.62, cy);
-        ctx.quadraticCurveTo(cx - len * 0.35, cy + wid * 0.18, cx, cy + wid * 0.45);
+        ctx.quadraticCurveTo(cx - len * 0.35, cy - wid * 0.18 + splay * len * 0.3, cx - len * 0.62, cy + splay * len * 0.62);
+        ctx.quadraticCurveTo(cx - len * 0.35, cy + wid * 0.18 + splay * len * 0.3, cx, cy + wid * 0.45);
         ctx.closePath();
         ctx.globalAlpha = alpha * 0.5; ctx.fillStyle = "#ffffff"; ctx.fill();
       }
@@ -384,10 +389,10 @@
     for (let ni = 0; ni < nozzles.length; ni++) {
       const nz = nozzles[ni];
       const flick = Math.sin(now * 0.045 + ni * 2.1) * 0.14;
-      const len = r * (0.95 + stage * 0.12 + eLvl * 0.09 + flick);
+      const len = r * (1.45 + stage * 0.14 + eLvl * 0.14 + flick) * (0.85 + 0.3 * Math.min(1.6, speedFrac || 0.4)); // uifix15 longer flames
       const wid = r * (0.15 + eLvl * 0.012);
-      flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, lowGlow ? 0.55 : 0.85);
-      flame(nz.x * r, nz.y * r, len * 0.55, wid * 0.5, jetPal.light, 0.95);
+      flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, lowGlow ? 0.55 : 0.85, nz.splay);
+      flame(nz.x * r, nz.y * r, len * 0.55, wid * 0.5, jetPal.light, 0.95, nz.splay);
       ctx.globalAlpha = 0.8; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4 * k;
       ctx.beginPath();
       ctx.ellipse((nz.x - 0.03) * r, nz.y * r, r * 0.06, wid * 1.05, 0, 0, Math.PI * 2);
@@ -402,7 +407,8 @@
         for (let i = 0; i < 2; i++) {
           ctx.globalAlpha = 0.4 - i * 0.15;
           ctx.beginPath();
-          ctx.ellipse(-r * (1.7 + i * 0.55), cy * (1 - i * 0.18),
+          ctx.ellipse(-r * (2.1 + i * 0.65),
+            cy + nozzles[ni].splay * r * (1.6 + i * 0.65),
             r * 0.07, r * (0.2 - i * 0.05), 0, 0, Math.PI * 2);
           ctx.stroke();
         }

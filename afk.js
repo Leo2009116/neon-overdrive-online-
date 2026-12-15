@@ -134,9 +134,8 @@ const AfkSys = {
   },
 
   getRatePerMin() {
-    const max = (typeof ArmorySys !== "undefined" && ArmorySys.def("greedLvl"))
-      ? ArmorySys.def("greedLvl").max : 10;
-    const greed = Math.max(0, Math.min(max, Math.floor(Number(SaveSys.data.greedLvl) || 0)));
+    const greed = (typeof permDerived === "function")
+      ? permDerived(permLevel(SaveSys.data)).greedLvl : 0;
     return this.RATE_PER_MIN * (1 + greed * 0.2);
   },
 

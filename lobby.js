@@ -103,7 +103,6 @@ const NeonLobby = {
           aria-label="Plane carousel preview"></canvas>
         <button type="button" class="lobby-car-arrow lobby-car-prev" id="lobby-car-prev" aria-label="Previous plane"></button>
         <button type="button" class="lobby-car-arrow lobby-car-next" id="lobby-car-next" aria-label="Next plane"></button>
-        <button type="button" class="lobby-skin-btn" id="lobby-skin-btn"></button>
       </div>
       <div class="lobby-hero-meta">
         <div class="lobby-hero-name" id="lobby-hero-name">—</div>
@@ -135,6 +134,9 @@ const NeonLobby = {
     // cloned, so every existing binding keeps working.
     const order = [topBar, coinsRow, hero, modeWrap];
     order.forEach(el => { if (el) panel.appendChild(el); });
+    // uifix15: constellation chart lives in the lobby under the
+    // carousel (no plane sheet / upgrade button anymore).
+    if (consPanel) hero.querySelector(".lobby-hero-meta")?.appendChild(consPanel);
     if (mapPicker) { mapPicker.classList.add("lobby-map"); panel.appendChild(mapPicker); }
     panel.appendChild(playRow);
     playRow.appendChild(startBtn);
@@ -142,9 +144,8 @@ const NeonLobby = {
     if (armoryBtn) panel.appendChild(armoryBtn);
     if (armoryBody) panel.appendChild(armoryBody);
     // Skin bar + constellation live inside the skin sheet now.
-    this._buildSheet(skinBar, consPanel);
+    this._buildSheet(skinBar, null);
     this._buildModeSeg();
-    $("lobby-skin-btn").onclick = () => this.openSheet();
     this._initCarousel(hero);
     // PLAY dispatches by selected mode; classic falls through
     // to the original start-btn binding untouched.
@@ -244,88 +245,6 @@ const NeonLobby = {
     document.getElementById("lobby-sheet")?.classList.add("hidden");
     this.refresh();
   },
-
-  // ----- plane selection + per-plane core/engine upgrades -----
-  // uifix5: no core/thruster skin tabs or pattern choice; each
-  // plane's own core/engine grow by upgrade, colour follows it.
-  openSheet() {
-    const en = this.isEn();
-    this._sheet(en ? "Plane · Core/Engine Upgrades" : "飛機 · 核心/引擎升級", body => {
-      const content = document.createElement("div");
-      content.className = "lobby-skin-content";
-      const holder = document.getElementById("lobby-plane-holder");
-      if (holder) { holder.classList.remove("hidden"); content.appendChild(holder); }
-      const upg = document.createElement("div");
-      upg.id = "lobby-upg-holder";
-      content.appendChild(upg);
-      body.appendChild(content);
-      if (typeof renderSkins === "function") renderSkins();
-      this._renderUpgrades();
-    });
-  },
-  _renderUpgrades() {
-    const holder = document.getElementById("lobby-upg-holder");
-    if (!holder || typeof planeUpgLevels !== "function") return;
-    const en = this.isEn();
-    const d = SaveSys.data;
-    const skin = HULL_SKINS.find(x => x.id === d.selectedSkin) || HULL_SKINS[0];
-    const pal = planePalette(skin.id);
-    const upg = planeUpgLevels(d, skin.id);
-    const clean = (en ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
-    const trackCard = track => {
-      const lvl = upg[track];
-      const desc = planeUpgDescribe(track, lvl, en);
-      const maxed = lvl >= PLANE_UPG_MAX;
-      let cost10 = 0, lv10 = 0;
-      for (let l = lvl; l < PLANE_UPG_MAX && lv10 < 10; l++) { cost10 += planeUpgCost(l); lv10++; }
-      const title = (typeof NeonIcon === "function" ? NeonIcon(track === "core" ? "core" : "engine") : "") + " " +
-        (track === "core" ? (en ? "Core" : "核心") : (en ? "Engine" : "引擎"));
-      const pips = Array.from({ length: PLANE_UPG_MAX },
-        (_, i) => `<span class="lobby-upg-pip${i < lvl ? " on" : ""}"></span>`).join("");
-      return `<div class="lobby-upg-card" style="--upg-color:${pal.primary}">
-        <div class="lobby-upg-head"><strong>${title} Lv${lvl}/${PLANE_UPG_MAX}</strong>
-        <span class="lobby-upg-pips">${pips}</span></div>
-        <div class="lobby-upg-now">${desc.cur}</div>
-        <div class="lobby-upg-next">${maxed ? desc.next : "→ " + desc.next}</div>
-        <div class="lobby-upg-btns">
-          <button type="button" data-upg="${track}" data-n="1" ${maxed ? "disabled" : ""}>${maxed ? "MAX" : (en ? "Upgrade" : "升級") + " ₵" + this.fmt(planeUpgCost(lvl))}</button>
-          <button type="button" data-upg="${track}" data-n="10" ${maxed ? "disabled" : ""}>×${lv10} ₵${this.fmt(cost10)}</button>
-        </div></div>`;
-    };
-    holder.innerHTML =
-      `<div class="lobby-upg-title" style="color:${pal.primary}">${clean} · ${en ? "colour follows the plane" : "顏色跟機體"}</div>` +
-      `<div class="lobby-upg-grid">${trackCard("core")}${trackCard("engine")}</div>`;
-    holder.querySelectorAll("[data-upg]").forEach(btn => {
-      btn.onclick = () => {
-        const track = btn.dataset.upg;
-        const n = Math.max(1, Math.min(10, Number(btn.dataset.n) || 1));
-        const infinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
-        const cur = planeUpgLevels(d, skin.id);
-        let lvl = cur[track], bought = 0;
-        while (bought < n && lvl < PLANE_UPG_MAX) {
-          const cost = planeUpgCost(lvl);
-          if (!infinite && this.coins() < cost) {
-            if (bought === 0 && typeof NeonUI !== "undefined")
-              NeonUI.toast((en ? "Need ₵" : "星幣不足 ₵") + this.fmt(cost - this.coins()), "danger");
-            break;
-          }
-          if (!infinite) d.coins = Math.max(0, this.coins() - cost);
-          lvl++; bought++;
-        }
-        if (bought > 0) {
-          if (!d.planeUpgrades || typeof d.planeUpgrades !== "object") d.planeUpgrades = {};
-          d.planeUpgrades[skin.id] = { core: cur.core, engine: cur.engine, [track]: lvl };
-          SaveSys.save();
-          if (typeof AudioSys !== "undefined") AudioSys.playPowerup?.();
-          if (typeof updateMenuText === "function") updateMenuText();
-          if (typeof renderSkins === "function") renderSkins();
-        }
-        this._renderUpgrades();
-        this.refresh();
-      };
-    });
-  },
-
 
   // ----- uifix12: horizontal plane carousel -----
   // Planes form a horizontal scrolling strip: centre large,
@@ -447,7 +366,12 @@ const NeonLobby = {
     if (typeof updateMenuText === "function") updateMenuText();
     this._carMeta();
   },
-  _carMeta() { this.refresh(); },
+  _carMeta() {
+    this.refresh();
+    const skin = this._carSkin();
+    if (skin && typeof renderConstellationPanel === "function")
+      renderConstellationPanel(skin.id);
+  },
 
   // ----- hero preview -----
 refresh() {
@@ -463,8 +387,6 @@ refresh() {
     const skin = this._carSkin();
     const nameEl = document.getElementById("lobby-hero-name");
     const statsEl = document.getElementById("lobby-hero-stats");
-    const skinBtn = document.getElementById("lobby-skin-btn");
-    if (skinBtn) skinBtn.innerHTML = (typeof NeonIcon === "function" ? NeonIcon("plane") : "") + (en ? "Plane · Upgrades" : "飛機 · 升級");
     if (skin && nameEl) {
       const owned = this._carOwned(skin);
       const equipped = SaveSys?.data?.selectedSkin === skin.id;
@@ -474,16 +396,15 @@ refresh() {
       nameEl.innerHTML = `${clean} <span class="lobby-rarity" data-rarity="${skin.rarity || "BASE"}">${skin.rarity || "BASE"}</span>` +
         (owned ? "" : ` <span class="lobby-rarity" data-rarity="LOCK">${typeof NeonIcon === "function" ? NeonIcon("lock", "nicon-sm") : ""}${en ? "LOCKED" : "未解鎖"}</span>`);
       if (statsEl) {
-        const upg = (typeof planeUpgLevels === "function")
-          ? planeUpgLevels(SaveSys.data, skin.id) : { core: 0, engine: 0 };
+        const permLv = (typeof permLevel === "function")
+          ? permLevel(SaveSys.data) : 0;
         const pal = (typeof planePalette === "function")
           ? planePalette(skin.id) : { primary: "#00f3ff" };
         statsEl.innerHTML =
           `<span>C${cons}/6 ${"◆".repeat(cons)}${"◇".repeat(6 - cons)}</span>` +
           `<span>${en ? "SPD" : "速度"} +${Math.round((skin.spdBonus || 0) * 100)}%</span>` +
           `<span>${en ? "DMG" : "傷害"} +${Math.round((skin.dmgBonus || 0) * 100)}%</span>` +
-          `<span style="color:${pal.primary}">${typeof NeonIcon === "function" ? NeonIcon("core") : "◎"} ${en ? "Core" : "核心"} Lv${upg.core}</span>` +
-          `<span style="color:${pal.primary}">${typeof NeonIcon === "function" ? NeonIcon("engine") : ""} ${en ? "Engine" : "引擎"} Lv${upg.engine}</span>` +
+          `<span style="color:${pal.primary}">${typeof NeonIcon === "function" ? NeonIcon("core") : ""} ${en ? "Permanent Upgrade" : "永久升級"} Lv${permLv}/100</span>` +
           (equipped ? `<span style="color:#5fffc0">${en ? "EQUIPPED" : "已裝備"}</span>` : "");
       }
       const unlockBtn = document.getElementById("lobby-hero-unlock");
@@ -538,13 +459,13 @@ refresh() {
       if (centre) {
         const pal = (typeof planePalette === "function")
           ? planePalette(centre.id) : { primary: "#00f3ff", faint: "rgba(0,243,255,.14)" };
-        const upg = (typeof planeUpgLevels === "function" && SaveSys?.data)
-          ? planeUpgLevels(SaveSys.data, centre.id) : { core: 0, engine: 0 };
+        const permStage = (typeof permVisualStage === "function" && SaveSys?.data)
+          ? permVisualStage(permLevel(SaveSys.data)) : 0;
         ctx.save();
         ctx.strokeStyle = pal.faint; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(W / 2, H / 2, 80 + Math.sin(now * 0.002) * 3, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(W / 2, H / 2, 96 + Math.sin(now * 0.002 + 1) * 4, 0, Math.PI * 2); ctx.stroke();
-        if (upg.core >= 6) {
+        if (permStage >= 6) {
           ctx.strokeStyle = pal.primary; ctx.globalAlpha = 0.35;
           ctx.setLineDash([6, 8]); ctx.lineDashOffset = -now * 0.02;
           ctx.beginPath(); ctx.arc(W / 2, H / 2, 62, 0, Math.PI * 2); ctx.stroke();
@@ -562,8 +483,8 @@ refresh() {
         const r = 62 - Math.min(34, ad * 20);
         const alpha = Math.max(0.22, 1 - ad * 0.34);
         const owned = this._carOwned(skin);
-        const upg = (typeof planeUpgLevels === "function" && SaveSys?.data)
-          ? planeUpgLevels(SaveSys.data, skin.id) : { core: 0, engine: 0 };
+        const permStage = (typeof permVisualStage === "function" && SaveSys?.data)
+          ? permVisualStage(permLevel(SaveSys.data)) : 0;
         const cons = owned && typeof ConstellationSys !== "undefined"
           ? ConstellationSys.levelOf(skin.id) : 0;
         ctx.save();
@@ -573,7 +494,7 @@ refresh() {
             y: H / 2 + Math.sin(now * 0.0022 + d) * 5 + ad * 8,
             r, angle: -Math.PI / 2 + Math.sin(now * 0.0016 + d) * 0.05 - d * 0.04,
             lvl: 13, cons, shield: 0, _moveSpeedFrac: 0.18, _trailScale: 0.5,
-            coreLvl: upg.core, engineLvl: upg.engine },
+            coreLvl: permStage, engineLvl: permStage },
           skin, null, false, false);
         ctx.restore();
         if (!owned && ad < 0.5) {
