@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix32");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix33");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -643,6 +643,7 @@ function damagePlayer(amount) {
   if (player.shield > 0) {
     const absorbed = Math.min(player.shield, amount);
     player.shield -= absorbed;
+    player._shieldFlash = 18; // uifix33 shield hit flash
     amount -= absorbed;
   }
   if (amount > 0) {
@@ -1224,6 +1225,7 @@ function stepSimulation() {
   if (player.overdriveBuffTick > 0) player.overdriveBuffTick--;
   if (player.afterWarpTick > 0) player.afterWarpTick--;
   if (player._heat > 0) player._heat = Math.max(0, player._heat - 0.008);
+  if (player._shieldFlash > 0) player._shieldFlash--;
   if (player._vampFloatTick > 0) {
     player._vampFloatTick--;
     if (player._vampFloatTick <= 0 && player._vampFloatAcc > 0) {

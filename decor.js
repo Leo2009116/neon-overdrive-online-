@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix32");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix33");
 (function () {
   const style = document.createElement("style");
   style.id = "neon-decor-theme";
@@ -192,23 +192,44 @@
   // miniature hull-shaped core. No circular bubble/ring for any plane.
   // Inner outline = plane color; optional outer accent = team color
   // (multiplayer readability without hiding the plane's identity).
-  function drawShieldOutline(ctx, model, r, color, alpha = 0.9, pulse = 0, teamColor = null, lowGlow = false) {
+  // uifix33: 護盾約隱約現 — faint breathing hex-segment shield,
+  // alpha ~0.08-0.25 (was solid 0.92 double outline), broken
+  // segments not a full ring; flashAlpha (hit absorb) brightens.
+  function shieldBreathAlpha(now, flash = 0) {
+    const breath = 0.165 + Math.sin((now || 0) * 0.004) * 0.085; // 0.08..0.25
+    return Math.max(0.08, Math.min(0.85, breath + Math.max(0, flash || 0) * 0.6));
+  }
+  function drawShieldOutline(ctx, model, r, color, alpha = 0.9, pulse = 0, teamColor = null, lowGlow = false, flash = 0) {
     const planeColor = color || shieldColorFor(model);
+    const now = performance.now();
+    const a = shieldBreathAlpha(now, flash);
     ctx.save();
     ctx.lineJoin = "round"; ctx.lineCap = "round";
-    ctx.globalAlpha = alpha;
     ctx.strokeStyle = planeColor;
-    ctx.shadowColor = planeColor; ctx.shadowBlur = lowGlow ? 0 : 14;
-    ctx.lineWidth = 3;
-    drawShipModel(ctx, model, planeColor, r * (1.28 + pulse));
+    ctx.shadowColor = planeColor; ctx.shadowBlur = lowGlow ? 0 : 6 + flash * 14;
+    ctx.lineWidth = 2;
+    // Broken hex segments slowly rotating, gaps between them.
+    const R = r * (1.55 + pulse), rot = now * 0.0006;
+    for (let i = 0; i < 6; i++) {
+      if (i % 2 === 1 && flash <= 0.05) continue; // 約隱約現 gaps
+      const a0 = rot + i * Math.PI / 3 + 0.12, a1 = rot + (i + 1) * Math.PI / 3 - 0.12;
+      ctx.globalAlpha = a * (i % 2 ? 0.55 : 1);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a0) * R, Math.sin(a0) * R);
+      ctx.lineTo(Math.cos(a1) * R, Math.sin(a1) * R);
+      ctx.stroke();
+    }
+    // Faint hull echo underneath.
+    ctx.globalAlpha = a * 0.5;
+    ctx.lineWidth = 1.4;
+    drawShipModel(ctx, model, planeColor, r * (1.3 + pulse));
     ctx.stroke();
-    const outer = teamColor || planeColor;
-    ctx.globalAlpha = alpha * (teamColor ? 0.5 : 0.6);
-    ctx.strokeStyle = outer;
-    ctx.shadowColor = outer; ctx.shadowBlur = lowGlow ? 0 : 10;
-    ctx.lineWidth = 1.8;
-    drawShipModel(ctx, model, outer, r * (1.48 + pulse));
-    ctx.stroke();
+    if (teamColor) { // MP team accent, equally faint
+      ctx.globalAlpha = a * 0.7; ctx.strokeStyle = teamColor;
+      ctx.shadowColor = teamColor;
+      drawShipModel(ctx, model, teamColor, r * (1.72 + pulse));
+      ctx.stroke();
+    }
     ctx.restore();
   }
   // uifix5: core/engine follow the PLANE (colour + shape family
@@ -356,15 +377,17 @@
     // uifix31: boost visibly intensifies the trail (length,
     // width, alpha) on top of the speedFrac lengthening.
     const bf = Math.max(0, Math.min(1, Number(boostFrac) || 0));
+    // uifix33 加速感: trail stretches much longer + thinner
+    // while boosting (was +35% length +70% width = blob).
     const len = engineTrailLen(r, stage, eLvl, speedFrac) *
       (Number.isFinite(trailScale) ? Math.max(0.2, Math.min(1, trailScale)) : 1) *
-      (1 + 0.35 * bf);
+      (1 + 1.1 * bf);
     // uifix31 root cause: trail was r*0.15 wide (~2.4px) at
     // alpha ~0.11-0.19 in a darkened colour with glow OFF
     // (default) — effectively invisible in battle. Wider,
     // brighter layers + centre streak below; still darker
     // than the flame core.
-    const wid = r * (0.30 + eLvl * 0.02) * (1 + 0.7 * bf);
+    const wid = r * (0.30 + eLvl * 0.02) * (1 + 0.15 * bf);
     const baseAlpha = Math.min(1.2, 0.9 + eLvl * 0.04) * (1 + 0.45 * bf);
     ctx.save();
     const nozzles = engineNozzlesFor(model);
@@ -442,7 +465,8 @@
     for (let ni = 0; ni < nozzles.length; ni++) {
       const nz = nozzles[ni];
       const flick = Math.sin(now * 0.045 + ni * 2.1) * 0.14;
-      const len = engineFlameLen(r, stage, eLvl, speedFrac, flick); // uifix26 ~70% longer
+      const len = engineFlameLen(r, stage, eLvl, speedFrac, flick) *
+        (1 + 0.55 * Math.max(0, Math.min(1, Number(boostFrac) || 0))); // uifix33 flame surge
       const wid = r * (0.15 + eLvl * 0.012);
       flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, 0.85, nz.splay); // uifix32 lobby parity
       flame(nz.x * r, nz.y * r, len * 0.55, wid * 0.5, jetPal.light, 0.95, nz.splay);
@@ -613,7 +637,7 @@
   }
 
   window.NeonDecor = {
-    growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, paletteFor, paletteFromColor, mixColor, withAlpha,
+    growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, shieldBreathAlpha, paletteFor, paletteFromColor, mixColor, withAlpha,
     drawArmorLayers, drawEngineTrail, engineTrailLen, engineFlameLen, engineTrailOrigin, TRAIL_FLAME_RATIO,
     engineNozzles: model => engineNozzlesFor(model),
     lineArtSVG, lineArtPaths: { hull: HULL_LINE },
@@ -673,7 +697,8 @@
       if (player.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
         drawShieldOutline(ctx, skin.model || "vanguard",
-          _r * (1 + stage * 0.05), shieldCol, 0.92, pulse, null, lowGlow);
+          _r * (1 + stage * 0.05), shieldCol, 0.92, pulse, null, lowGlow,
+          Math.max(0, Math.min(1, (player._shieldFlash || 0) / 18)));
       }
       ctx.restore();
     },
@@ -745,7 +770,8 @@
       if (p.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
         drawShieldOutline(ctx, p.skin || "vanguard",
-          _vr * (1 + stage * 0.05), shieldCol, 0.92, pulse, teamCol, lowGlow);
+          _vr * (1 + stage * 0.05), shieldCol, 0.92, pulse, teamCol, lowGlow,
+          Math.max(0, Math.min(1, (p._shieldFlash || 0) / 18)));
       }
       ctx.restore();
       ctx.save();

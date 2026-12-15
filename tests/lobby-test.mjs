@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261216-uifix32") && sw.includes("20261216-uifix32"),
+  assert.ok(html.includes("20261216-uifix33") && sw.includes("20261216-uifix33"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -1007,12 +1007,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix32");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix33");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261216-uifix32");
+    assert.equal(stamp, "20261216-uifix33");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
@@ -1202,6 +1202,23 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(!decor.includes('lowGlow ? "rgba(4,8,18,.6)"'), "hull gradient always");
     assert.ok(decor.includes("flame hot core always"), "flame core always");
     assert.ok(decor.includes("battle = lobby detail set"), "panel lines always");
+  }
+
+// uifix33: orientation lock-first, shield faint, boost feel
+  {
+    const sys = read("systems.js"), decor = read("decor.js"),
+      chaos = read("chaos.js"), engine = read("engine.js");
+    assert.ok(sys.indexOf("lock.call") < sys.indexOf("await document.documentElement.requestFullscreen"),
+      "orientation lock attempted before fullscreen");
+    assert.ok(sys.includes('mode + "-primary"'), "primary fallback");
+    assert.ok(sys.includes('pointerdown'), "gesture retry");
+    assert.equal(JSON.parse(read("manifest.json")).orientation, "any");
+    assert.ok(decor.includes("shieldBreathAlpha"), "shield breathing");
+    assert.ok(!decor.includes("shieldCol, 0.92, pulse, null, lowGlow)"),
+      "shield no longer solid alpha call");
+    assert.ok(engine.includes("player._shieldFlash = 18"), "shield hit flash");
+    assert.ok(decor.includes("(1 + 1.1 * bf)"), "trail stretches on boost");
+    assert.ok(chaos.includes("speed lines streaming"), "boost speed lines");
   }
 
 console.log("lobby-test: all assertions passed");

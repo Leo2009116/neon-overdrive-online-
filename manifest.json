@@ -3,7 +3,7 @@
   "short_name": "NeonOverdrive",
   "start_url": "./index.html",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#04060c",
   "theme_color": "#00f3ff",
   "icons": [

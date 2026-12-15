@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix32");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix33");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -1239,6 +1239,26 @@ const NeonChaos = {
       }
       c.closePath(); c.fill();
       c.shadowBlur = 0;
+    }
+    // uifix33 加速感: speed lines streaming past the plane
+    // opposite heading while boosting (camera follows player,
+    // so world motion alone reads slow). Deterministic pseudo-
+    // random offsets from tick, plane colour, capped count.
+    if (boosting) {
+      const ang = player.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
+      const n = Math.min(26, 10 + spec.tier * 4);
+      c.strokeStyle = pal.light;
+      for (let i = 0; i < n; i++) {
+        const seed = (i * 137.5) % 360;
+        const side = ((seed % 2) ? 1 : -1) * (34 + (seed % 90));
+        const phase = ((performance.now() * 0.55 + seed * 7) % 340) - 170;
+        const x = player.x + ca * phase - sa * side;
+        const y = player.y + sa * phase + ca * side;
+        const L = 26 + spec.tier * 10;
+        c.globalAlpha = 0.16 + 0.1 * spec.tier;
+        c.lineWidth = 1.6;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x - ca * L, y - sa * L); c.stroke();
+      }
     }
     // Converging streamers (charging energy into the core).
     for (const f of this.heatFx) {
