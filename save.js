@@ -21,7 +21,7 @@ const SaveSys = {
     mpFirstWin: false,
     uiLayout: {},
     // uifix2: lobby enhancements + core/thruster cosmetics.
-    chaosEnh: { splice: 0, anchor: 0, heat: 0, ghost: 0 },
+    chaosEnh: { splice: 0, heat: 0, ghost: 0 },
     // uifix3: splice genes pre-picked on the start screen.
     spliceGenes: ["split", "pierce"],
     coreSkin: "core-pulse", thrusterSkin: "jet-twin",
@@ -147,8 +147,10 @@ const SaveSys = {
     // uifix2 lobby enhancements: levels 0-10, junk -> 0.
     const rawEnh = (parsed.chaosEnh && typeof parsed.chaosEnh === "object" && !Array.isArray(parsed.chaosEnh))
       ? parsed.chaosEnh : {};
+    // uifix4: the removed system's levels are dropped here;
+    // load() refunds their coin cost once (flag outside save).
     out.chaosEnh = {
-      splice: lvl(rawEnh.splice, 10), anchor: lvl(rawEnh.anchor, 10),
+      splice: lvl(rawEnh.splice, 10),
       heat: lvl(rawEnh.heat, 10), ghost: lvl(rawEnh.ghost, 10)
     };
     // uifix3 splice pre-pick: exactly 2 distinct valid gene ids
@@ -210,6 +212,26 @@ const SaveSys = {
             if (refund > 0) {
               this.data.coins = Math.min(999999999, this.data.coins + refund);
               this.pendingArmoryRefund = refund;
+              this.save();
+            }
+          }
+        } catch (e) {}
+        // One-time refund for the removed anchor enhancement
+        // (uifix4): sum of the old cost curve 1000*1.65^lvl
+        // (rounded like chaosEnhCost) for levels bought.
+        // Flag outside the save: re-import cannot farm it.
+        try {
+          if (!localStorage.getItem("neon_anchor_refund_v1")) {
+            const rawLvl = Math.floor(Number(parsed.chaosEnh?.anchor));
+            const bought = Number.isFinite(rawLvl)
+              ? Math.max(0, Math.min(10, rawLvl)) : 0;
+            let refund = 0;
+            for (let l = 0; l < bought; l++)
+              refund += Math.round(1000 * Math.pow(1.65, l) / 10) * 10;
+            localStorage.setItem("neon_anchor_refund_v1", "1");
+            if (refund > 0) {
+              this.data.coins = Math.min(999999999, this.data.coins + refund);
+              this.pendingAnchorRefund = refund;
               this.save();
             }
           }

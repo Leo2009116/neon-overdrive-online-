@@ -1,7 +1,7 @@
-const VERSION = "20261215-uifix3"; // keep in sync with index.html VERSION
+const VERSION = "20261215-uifix4"; // keep in sync with index.html VERSION
 const CACHE = "neon-ovd-online-v6-" + VERSION;
 const FILES = [
-  "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "skin-art.js", "lobby.js", "main.js"
+  "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"
 ].map(f => "./" + f + "?v=" + VERSION).concat(["./manifest.json", "./", "./index.html"]);
 
 self.addEventListener("install", e => {

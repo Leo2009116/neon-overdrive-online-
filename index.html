@@ -934,15 +934,6 @@
   #chaos-status{background:rgba(4,6,12,.72);border:1px solid rgba(0,243,255,.45);
     border-radius:999px;padding:6px 11px;color:#aef4ff;font-size:12px;font-weight:800;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  /* anchor: above skill arc on desktop, own row on portrait (splice has no battle UI, uifix3) */
-  #chaos2-hud{position:fixed;right:calc(14px + var(--safe-r));
-    bottom:calc(300px + var(--safe-b));z-index:8;display:flex;
-    flex-direction:column;gap:8px;pointer-events:none}
-  .chaos-action-btn{pointer-events:auto;min-height:52px;padding:10px 16px;
-    background:rgba(4,18,14,.88);border:2px solid #00ff9d;border-radius:14px;
-    color:#baffdf;font-weight:900;font-size:14px;letter-spacing:.04em;cursor:pointer;
-    box-shadow:0 4px 0 rgba(0,120,70,.8),0 8px 16px rgba(0,0,0,.4)}
-  .chaos-action-btn:active{transform:translateY(3px)}
   /* build/loadout: slots row + chunky mode buttons */
   #chaos-menu-row button{min-height:56px;border-radius:14px!important;
     font-size:.92rem!important;font-weight:900;clip-path:none!important}
@@ -999,10 +990,6 @@
       max-width:calc(100vw - 116px);white-space:normal;text-align:center}
     body:has(#god-penalty-banner:not(.hidden)) #neon-toast-stack{top:calc(168px + var(--safe-t))}
     body:has(#boss-hud:not(.hidden)) #neon-toast-stack{top:calc(196px + var(--safe-t))}
-    /* anchor row under minimap, left thumb zone */
-    #chaos2-hud{left:calc(8px + var(--safe-l));right:auto;top:calc(196px + var(--safe-t));
-      bottom:auto;flex-direction:row;gap:8px}
-    .chaos-action-btn{min-height:50px;padding:9px 13px;font-size:13px}
     /* heat/cashout/status bottom-left, clear of skill arc */
     #chaos-hud{left:calc(8px + var(--safe-l));bottom:calc(10px + var(--safe-b));
       max-width:calc(100vw - 152px);gap:6px}
@@ -1147,8 +1134,6 @@
       border-radius:0}
     .vital-nums .stat-pill:has(#lvl-text){display:none}
     .hud-badge:has(#coin-text){display:none}
-    .chaos-action-btn{border-radius:0;
-      clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
     #chaos-heat,#chaos-status{border-radius:0;
       clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
     #chaos-cashout-btn{border-radius:0;
@@ -1168,19 +1153,23 @@
   .splice-gene-chip.picked{color:#04121a;background:linear-gradient(180deg,#5fffc0,#00d98a);
     border-color:#00ff9d;box-shadow:0 0 12px rgba(0,255,157,.45)}
   .splice-picker-note{margin-top:7px;font-size:.7rem;color:#8fb8cc}
-  /* skin selection pictures (AI card art, skin-art.js) */
+  /* skin selection pictures: minimalist line art (uifix4) */
   .lobby-sheet .skin-bar{display:grid;grid-template-columns:repeat(3,1fr);
     overflow:visible;gap:8px}
   .lobby-sheet .skin-chip{min-width:0;min-height:0;padding:6px 4px 8px}
   .lobby-sheet .skin-chip.selected{min-width:0;min-height:0}
-  .skin-pic{width:100%;aspect-ratio:1;object-fit:cover;display:block;
-    background:#05070f;border:1px solid rgba(190,240,255,.25);
+  .skin-pic{width:100%;aspect-ratio:1;display:block;
+    background:radial-gradient(circle at 50% 50%,rgba(0,243,255,.07),#05070f 72%);
+    border:1px solid rgba(190,240,255,.18);
     clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
-  .skin-chip.locked .skin-pic{filter:saturate(.45) brightness(.7)}
-  .lobby-cos-pic{width:100%;aspect-ratio:1;object-fit:cover;display:block;
-    background:#05070f;
+  .skin-line-pic{display:flex;align-items:center;justify-content:center}
+  .skin-line-art{width:86%;height:86%;display:block}
+  .skin-chip.locked .skin-line-art{opacity:.45}
+  .lobby-cos-pic{width:100%;aspect-ratio:1;display:flex;
+    align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 50%,rgba(0,243,255,.07),#05070f 72%);
     clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
-  .lobby-cos-card.locked .lobby-cos-pic{filter:saturate(.45) brightness(.7)}
+  .lobby-cos-card.locked .skin-line-art{opacity:.45}
   .lobby-cos-card{min-height:0;padding:6px 6px 10px}
 </style>
 </head>
@@ -1731,7 +1720,7 @@
 <div id="gameover-overlay" class="overlay modal-overlay hidden">
   <div class="panel" style="max-width:440px;text-align:center;">
     <button type="button" class="close-x-btn" id="gameover-close-x">✕</button>
-    <h1 style="color:var(--danger);font-size:1.75rem;" data-i18n="go_title">系統離線 // 戰敗</h1>
+    <h1 id="go-title" style="color:var(--danger);font-size:1.75rem;" data-i18n="go_title">系統離線 // 戰敗</h1>
     <p class="sub" id="go-stats-text">你在第 1 波撐了下來</p>
     <div style="margin:12px 0;padding:12px;background:var(--bg-card);border-radius:10px;border:1px solid var(--border-subtle);">
       <div style="font-size:.78rem;color:var(--text-muted);" data-i18n="go_loot">本局獲得星幣</div>
@@ -1747,8 +1736,8 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261215-uifix3"; // bump on every release: busts SW + CDN cache for all game JS
-  var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "skin-art.js", "lobby.js", "main.js"];
+  var VERSION = "20261215-uifix4"; // bump on every release: busts SW + CDN cache for all game JS
+  var FILES = ["data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {
     return new Promise(function (res, rej) {
