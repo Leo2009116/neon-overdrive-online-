@@ -1183,9 +1183,11 @@ function stepSimulation() {
           x: player.x + ca * org.x - sa * org.y * 0.86,
           y: player.y + sa * org.x + ca * org.y * 0.86,
           // uifix15: particles stream along each nozzle angle.
-          vx: -(ca - sa * (nz.splay || 0)) * 0.5,
-          vy: -(sa + ca * (nz.splay || 0)) * 0.5,
-          life: 1, decay: 0.05 - eLvl * 0.0016,
+          // uifix28: particle trail travels farther than the
+          // flame (faster + longer-lived, same caps/emission).
+          vx: -(ca - sa * (nz.splay || 0)) * 1.6,
+          vy: -(sa + ca * (nz.splay || 0)) * 1.6,
+          life: 1, decay: 0.022 - eLvl * 0.0008,
           color: col, size: 1.8 + eLvl * 0.22, trail: true
         });
       });
