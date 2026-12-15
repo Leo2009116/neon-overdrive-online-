@@ -198,7 +198,7 @@ function renderChaosArmoryCards(box, isEn) {
     card.dataset.chaosEnh = def.id;
     card.style.setProperty("--card-accent", accents[def.id] || "#00f3ff");
     card.innerHTML = `
-      <div class="shop-head"><span class="shop-icon chaos-armory-ico">${def.icon}</span><h3 class="shop-title">${isEn ? def.en : def.zh}</h3><span class="tag">Lv.${lvl}/${CHAOS_ENH_MAX}${maxed ? " " + t("armory_max") : ""}</span></div>
+      <div class="shop-head"><span class="shop-icon chaos-armory-ico">${typeof NeonIcon === "function" ? NeonIcon(def.icon) : ""}</span><h3 class="shop-title">${isEn ? def.en : def.zh}</h3><span class="tag">Lv.${lvl}/${CHAOS_ENH_MAX}${maxed ? " " + t("armory_max") : ""}</span></div>
       <p class="shop-desc">${desc.cur}</p>
       ${maxed ? "" : `<p class="shop-desc chaos-next">→ Lv.${lvl + 1}: ${desc.next}</p>`}
       <div class="armory-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${CHAOS_ENH_MAX}" aria-valuenow="${lvl}"><div class="armory-progress-fill" style="width:${lvl * 10}%"></div></div>
@@ -262,7 +262,7 @@ function buildSpliceGenePicker(isEn) {
     ? chaosGeneSplice(pair[0], pair[1]) : null;
   const head = document.createElement("div");
   head.className = "splice-picker-head";
-  head.textContent = (isEn ? "🧬 Pre-pick 2 genes: " : "🧬 預選 2 個基因：") +
+  head.textContent = (isEn ? "Pre-pick 2 genes: " : "預選 2 個基因：") +
     (combo ? (isEn ? combo.en : combo.zh) : pair.join(" + "));
   wrap.appendChild(head);
   const grid = document.createElement("div");
@@ -326,7 +326,7 @@ function renderConstellationPanel(skinId) {
     return `<div class="cons-node${on ? " on" : ""}${next ? " next" : ""}">
       <span class="cons-node-lvl">C${i + 1}</span>
       <span class="cons-node-body"><strong>${isEn ? n.en : n.zh}${next ? `<span class="cons-node-next-tag">${t("cons_next")}</span>` : ""}</strong><small>${isEn ? n.de : n.dz}</small></span>
-      <span class="cons-node-state">${on ? "⬢" : next ? "◇" : _LOCK_SVG}</span>
+      <span class="cons-node-state">${on ? (typeof NeonIcon === "function" ? NeonIcon("check", "nicon-sm") : "◆") : next ? "◇" : _LOCK_SVG}</span>
     </div>`;
   }).join("");
   panel.style.setProperty("--skin-color", skin.color);
@@ -335,7 +335,7 @@ function renderConstellationPanel(skinId) {
     <button type="button" class="cons-head cons-head-toggle" id="cons-collapse-btn"
       aria-expanded="${collapsed ? "false" : "true"}" aria-controls="cons-collapse-body"
       title="${t(collapsed ? "section_expand" : "section_collapse")}">
-      <span class="cons-title">${t("cons_title")}</span>
+      <span class="cons-title">${typeof NeonIcon === "function" ? NeonIcon("constellation") : ""} ${t("cons_title")}</span>
       <span class="cons-plane">${cleanName}</span>
       <span class="cons-level">${unlocked ? "C" + lvl + "/6" + (lvl >= 6 ? " " + t("cons_max") : "") : t("cons_locked")}</span>
       <span class="cons-pips">${pips}</span>
@@ -377,8 +377,8 @@ function renderSkins() {
       : `<span class="skin-dot"></span>`) +
       `<span class="skin-name">${cleanName}</span>` +
       (unlocked
-        ? `<span class="skin-cons">C${lvl}/6 ◎${(typeof planeUpgLevels === "function" ? planeUpgLevels(SaveSys.data, skin.id).core : 0)} 🔥${(typeof planeUpgLevels === "function" ? planeUpgLevels(SaveSys.data, skin.id).engine : 0)}</span><span class="cons-pips">${pips}</span>`
-        : `<span class="skin-lock" aria-label="${t("cons_locked")}">◇</span><span class="skin-cons">${skin.cost ? "₵" + (typeof fmtCompact === "function" ? fmtCompact(skin.cost) : skin.cost) : (skin.rarity || "")}</span>`);
+        ? `<span class="skin-cons">C${lvl}/6 ${typeof NeonIcon === "function" ? NeonIcon("core") : "◎"}${(typeof planeUpgLevels === "function" ? planeUpgLevels(SaveSys.data, skin.id).core : 0)} ${typeof NeonIcon === "function" ? NeonIcon("engine") : ""}${(typeof planeUpgLevels === "function" ? planeUpgLevels(SaveSys.data, skin.id).engine : 0)}</span><span class="cons-pips">${pips}</span>`
+        : `<span class="skin-lock" aria-label="${t("cons_locked")}">${typeof NeonIcon === "function" ? NeonIcon("lock", "nicon-sm") : "◇"}</span><span class="skin-cons">${skin.cost ? "₵" + (typeof fmtCompact === "function" ? fmtCompact(skin.cost) : skin.cost) : (skin.rarity || "")}</span>`);
     chip.style.setProperty("--skin-color", skin.color);
     if (unlocked) chip.style.borderColor = skin.color;
     chip.onclick = () => {

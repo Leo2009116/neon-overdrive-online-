@@ -233,8 +233,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261215-uifix7") && sw.includes("20261215-uifix7"),
-    "build stamp uifix7");
+  assert.ok(html.includes("20261215-uifix8") && sw.includes("20261215-uifix8"),
+    "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
   const totalB64 = assets.reduce((s, a) => s + a.length, 0);
@@ -325,12 +325,11 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     // skin sheet 3-col pic grid
     const skinW = (Math.min(w, 560) - 36 - 2 * 8) / 3;
     assert.ok(skinW >= 96, `skin pic card ${skinW.toFixed(0)} @${w}`);
-    // vertical budget without slots: top~54 + coins~34 +
-    // hero~250 + mode~84 + map~44 + play~72 + dock~66 +
-    // armory~44 + gaps (slots ~86 removed in uifix3)
+    // vertical budget: top~54 + coins~34 + hero~250 + mode~84
+    // + map~44 + play~72 + armory~44 + gaps (dock removed uifix8)
     const upgW = inner; // stacked full-width on <=430px
     assert.ok(upgW >= 320, `upgrade card ${upgW} @${w}`);
-    const est = 54 + 34 + 250 + 84 + 44 + 72 + 66 + 44 + 7 * 8;
+    const est = 54 + 34 + 250 + 84 + 44 + 72 + 44 + 6 * 8;
     assert.ok(est < 800, "calmer lobby fits portrait: " + est);
   }
   assert.ok(html.includes('.chaos-armory-card[data-chaos-enh="splice"]{grid-column:1/-1}'),
@@ -406,11 +405,10 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.equal(backing(390, 3, 3.0), 1170, "hd backing 390css@DPR3");
   assert.equal(backing(390, 3, 1.5), 585, "smooth backing");
   assert.ok(core.includes("Math.round(newW * newDpr)"), "backing = CSS x DPR");
-  // Lobby overlap fix: dock in-flow, short-height compression,
-  // hero dvh-capped; vertical budget fits short viewports.
+  // Lobby overlap fix: short-height compression, hero dvh-capped;
+  // vertical budget fits short viewports (dock removed uifix8).
   const html = read("index.html");
-  assert.ok(html.includes(".lobby-panel .menu-tabbar{margin-top:auto;gap:8px;position:static}"),
-    "dock not sticky in lobby (cannot overlap map)");
+  assert.ok(!html.includes("menu-tabbar"), "bottom dock removed (uifix8)");
   assert.ok(html.includes("@media (max-height:860px)"), "short-height lobby tier");
   assert.ok(html.includes("@media (max-height:700px)"), "very-short lobby tier");
   assert.ok(html.includes("width:min(340px,92vw,54dvh)"), "hero dvh capped");
@@ -420,16 +418,17 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       : tier === 1 ? Math.min(300, 0.88 * w, 0.46 * h)
       : Math.min(340, 0.92 * w, 0.54 * h);
     const heroH = heroW * 220 / 360;
+    // uifix8: no dock row (~54-74px freed vs uifix7 budget)
     const parts = tier === 2
-      ? [14, 48, 56, 30, heroH, 58, 67, 46, 50, 54, 30]
+      ? [14, 48, 56, 30, heroH, 58, 67, 46, 50, 30]
       : tier === 1
-      ? [14, 48, 62, 30, heroH, 58, 71, 50, 56, 58, 34]
-      : [22, 64, 76, 34, heroH, 66, 79, 56, 64, 74, 40];
+      ? [14, 48, 62, 30, heroH, 58, 71, 50, 56, 34]
+      : [22, 64, 76, 34, heroH, 66, 79, 56, 64, 40];
     return parts.reduce((a, b) => a + b, 0);
   };
   for (const [w, h] of [[360, 640], [390, 700], [390, 740], [412, 800], [430, 860], [430, 900]])
     assert.ok(budget(w, h) < h,
-      `lobby fits ${w}x${h}: ${budget(w, h).toFixed(0)} < ${h} (map/dock no overlap)`);
+      `lobby fits ${w}x${h}: ${budget(w, h).toFixed(0)} < ${h} (no overlap, no dock)`);
   // Hero hi-res backing + bigger plane.
   const lobby = read("lobby.js");
   for (const needle of ["canvas.clientWidth", "NeonQuality.cap()", "r: 62",
@@ -437,7 +436,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(lobby.includes(needle), "hero hi-res: " + needle);
 }
 
-// --- uifix7: minimap + glow + HD/HDR forced, map select stays ---
+// --- uifix8: minimap + HD forced, glow toggle default OFF,
+// dock removed, themed line icons, map select stays ---
 {
   const html = read("index.html"), save = read("save.js"), core = read("engine-core.js");
   const ui = read("ui.js"), systems = read("systems.js"), render = read("engine-render.js");
@@ -448,27 +448,68 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(save.includes('mapId: ["neon-city", "void-rift", "solar-forge"]'), "mapId save intact");
   assert.ok(read("engine.js").includes("normalizeMapId(SaveSys?.data?.settings?.mapId)"),
     "SP still uses picked map");
-  // Forced ON/HD in sanitize (saved OFF/false/smooth overridden)
-  for (const n of ["neonGlow: true", "showMinimap: true", 'qualityMode: "hd"'])
-    assert.ok(save.includes(n), "save forces " + n);
-  assert.ok(!save.includes("ps.neonGlow") && !save.includes("ps.showMinimap") && !save.includes("ps.qualityMode"),
-    "saved glow/minimap/quality ignored");
-  // No toggle handlers anywhere
-  for (const banned of ["neonGlow = !", "showMinimap = !", 'data-quality="auto"', 'data-quality="smooth"'])
-    assert.ok(!ui.includes(banned) && !html.includes(banned), "no toggle: " + banned);
-  // Locked UI present
-  for (const n of ['id="set-glow-btn" aria-pressed="true" disabled>ON 🔒',
-                   'id="set-map-btn" aria-pressed="true" disabled>ON 🔒',
+  // Minimap/HD forced in sanitize; glow default OFF + migration
+  for (const n of ["showMinimap: true", 'qualityMode: "hd"',
+                   "neonGlow: false, glowDefaultVer: 3",
+                   "glowDefaultVer, 0, 0, 99)) < 3"])
+    assert.ok(save.includes(n), "save: " + n);
+  assert.ok(!save.includes("ps.showMinimap") && !save.includes("ps.qualityMode"),
+    "saved minimap/quality ignored");
+  // Glow toggle handlers exist; minimap/quality have none
+  assert.ok(ui.includes('bindClick("set-glow-btn", _toggleGlow)'), "glow toggle handler");
+  assert.ok(ui.includes('bindClick("qt-glow-btn", _toggleGlow)'), "glow quick tile handler");
+  for (const banned of ["showMinimap = !", 'data-quality="auto"', 'data-quality="smooth"',
+                        'id="tab-armory-btn"', 'id="tab-cons-btn"', "menu-tabbar"])
+    assert.ok(!ui.includes(banned) && !html.includes(banned), "removed: " + banned);
+  // Top row draw/achievements; locked minimap/HD UI; glow OFF UI
+  for (const n of ['id="set-glow-btn" aria-pressed="false">OFF',
+                   'id="set-map-btn" aria-pressed="true" disabled>ON',
                    'data-quality="hd" aria-pressed="true" disabled',
-                   'id="qt-glow-btn" aria-pressed="true" disabled',
-                   'id="qt-quality-btn" aria-pressed="true" disabled'])
-    assert.ok(html.includes(n), "locked UI: " + n);
-  assert.ok(!html.includes('<body data-state="MENU" class="no-glow">'), "body not no-glow");
+                   'id="qt-glow-btn" aria-pressed="false"',
+                   'id="qt-quality-btn" aria-pressed="true" disabled',
+                   'id="open-gacha-btn"', 'id="ach-btn"', 'id="armory-collapse-btn"'])
+    assert.ok(html.includes(n), "UI: " + n);
+  assert.ok(html.indexOf('id="open-gacha-btn"') < html.indexOf('id="help-btn"')
+    && html.indexOf('id="ach-btn"') < html.indexOf('id="help-btn"'),
+    "draw + achievements beside help in top row");
+  assert.ok(read("lobby.js").includes("consPanel"), "constellation in plane sheet");
+  // Themed line-icon system + emoji audit (player UI ~zero emoji)
+  const icons = read("icons.js");
+  assert.ok(html.includes('"icons.js", "data.js"'), "icons.js loads first");
+  assert.ok(read("sw.js").includes('"icons.js", "data.js"'), "icons.js precached");
+  const ictx = vm.createContext({ console });
+  vm.runInContext(icons + "\n;globalThis.__i = { NeonIcon, NeonIconExpand, NeonStripIcons, NEON_ICON_PATHS };", ictx);
+  const I = ictx.__i, names = Object.keys(I.NEON_ICON_PATHS);
+  assert.ok(names.length >= 60, "icon set size " + names.length);
+  for (const n of names) {
+    const svg = I.NeonIcon(n);
+    assert.ok(svg.startsWith("<svg") && svg.includes('stroke="currentColor"')
+      && svg.includes('aria-hidden="true"'), "icon renders: " + n);
+  }
+  for (const n of ["gear","swords","bolt","boss","mirror","ghost","globe","plane",
+                   "core","engine","radar","constellation","medal","hex","crate"])
+    assert.ok(names.includes(n), "themed icon: " + n);
+  assert.ok(I.NeonIconExpand("{{icon:gear}} x").includes("<svg"), "token expands");
+  assert.equal(I.NeonStripIcons("{{icon:gear}} hi"), "hi", "token stripped for text");
+  const emojiRe = /[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\u2B00-\u2BFF]/u;
+  for (const f of ["data.js","chaos.js","lobby.js","ui.js","ui-core.js","ui-shop.js",
+                   "systems.js","multiplayer.js","engine.js","afk.js","gacha.js",
+                   "quality.js","index.html","server/sim.js"]) {
+    const hits = read(f).match(new RegExp(emojiRe, "gu")) || [];
+    const glyphs = hits.filter(c => c === "✕");
+    assert.equal(hits.length, glyphs.length,
+      `emoji audit ${f}: only ✕ glyph may remain, found ${hits.join("")}`);
+  }
+  // Plane names carry no emoji; ids unchanged
+  const data = read("data.js");
+  for (const id of ["vanguard","phantom","crimson","gold","emerald","starlight",
+                    "void","tempest","nova","ronin","manta","aegis"])
+    assert.ok(data.includes(`id: "${id}"`), "hull id intact: " + id);
   // Engine forcing: savedQualityMode/setQualityMode always hd, lighting full
   assert.ok(core.includes('return "hd"; // forced HD/HDR'), "savedQualityMode forced hd");
   assert.ok(core.includes('mode = "hd"; // forced HD/HDR (uifix7): no-op lock'), "setQualityMode lock");
   assert.ok(core.includes("level: 3, pools: 48"), "HDR level-3 lighting default");
-  assert.ok(!core.includes("!glow ||"), "glow cannot disable lighting");
+  assert.ok(core.includes("neonGlow === true"), "lighting respects glow toggle (default OFF)");
   // Minimap always rendered (no showMinimap gate)
   assert.ok(!render.includes("settings.showMinimap"), "minimap render ungated");
   assert.ok(systems.includes("SaveSys.data.settings.showMinimap = true"), "syncUI forces minimap");

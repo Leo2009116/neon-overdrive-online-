@@ -153,7 +153,7 @@ function showGachaResult(r) {
     if (r.outcome === "new") {
       div.textContent = `${r.rarity}: ${r.skinName} ${isEn ? "NEW! C0" : "新機體！C0"}`;
     } else if (r.outcome === "cons") {
-      div.textContent = `${r.rarity}: ${r.skinName} ⬢ C${r.consLevel} ${isEn ? "Constellation" : "命座"}「${r.nodeName || ""}」`;
+      div.textContent = `${r.rarity}: ${r.skinName} ◆ C${r.consLevel} ${isEn ? "Constellation" : "命座"}「${r.nodeName || ""}」`;
     } else if (r.outcome === "maxed") {
       div.textContent = `${r.rarity}: ${r.skinName} C6 MAX → +${r.convertCoins}₵`;
     } else {

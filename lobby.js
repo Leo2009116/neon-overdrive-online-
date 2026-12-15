@@ -42,17 +42,17 @@ const NeonLobby = {
   fmt(n) { return typeof fmtCompact === "function" ? fmtCompact(n) : String(n); },
 
   MODES: [
-    { id: "classic", icon: "⚔️", zh: "經典波次", en: "Classic",
+    { id: "classic", icon: "swords", zh: "經典波次", en: "Classic",
       dz: "經典波次 + 大Boss · 每 5 波出首領", de: "Classic waves + boss every 5" },
-    { id: "daily", icon: "⚡", zh: "90秒每日", en: "Daily 90s",
+    { id: "daily", icon: "bolt", zh: "90秒每日", en: "Daily 90s",
       dz: "90 秒每日挑戰 · 種子鎖定", de: "90s daily challenge · locked seed" },
-    { id: "coop", icon: "👹", zh: "Co-op Boss", en: "Co-op Boss",
+    { id: "coop", icon: "boss", zh: "Co-op Boss", en: "Co-op Boss",
       dz: "打 Boss 弱點 · 格擋反射雷射", de: "Hit the weak point · parry the laser" },
-    { id: "mirror", icon: "🪞", zh: "鏡像Boss", en: "Mirror Boss",
+    { id: "mirror", icon: "mirror", zh: "鏡像Boss", en: "Mirror Boss",
       dz: "鏡像複製你嘅 build 嚟打你", de: "Mirror copies your build" },
-    { id: "ghost", icon: "👻", zh: "幽靈艦隊", en: "Ghost Fleet",
+    { id: "ghost", icon: "ghost", zh: "幽靈艦隊", en: "Ghost Fleet",
       dz: "90 秒擊破幽靈 build 拎碎片", de: "Break the ghost build in 90s" },
-    { id: "mp", icon: "🌐", zh: "聯機", en: "Online",
+    { id: "mp", icon: "globe", zh: "聯機", en: "Online",
       dz: "多人團隊對戰 · PVE + PVP", de: "Multiplayer team battle" }
   ],
 
@@ -78,7 +78,6 @@ const NeonLobby = {
     const skinBar = $("skin-selector-bar");
     const consPanel = $("constellation-panel");
     const modeCard = panel.querySelector(".mode-card");
-    const tabbar = panel.querySelector(".menu-tabbar");
     const armoryBtn = $("armory-collapse-btn");
     const armoryBody = $("armory-collapse-body");
     // Legacy section labels + mode card: superseded by lobby zones.
@@ -119,11 +118,12 @@ const NeonLobby = {
     buildBtn.id = "lobby-build-btn";
     buildBtn.title = "Build Code";
     buildBtn.setAttribute("aria-label", "Build Code");
-    buildBtn.textContent = "🔗";
+    buildBtn.innerHTML = typeof NeonIcon === "function" ? NeonIcon("link") : "LINK";
     buildBtn.onclick = () => { if (typeof NeonChaos !== "undefined") NeonChaos.buildCodeFlow(); };
 
     // Assemble in lobby order: top, coins, hero, mode, map,
-    // PLAY, dock, armory. Existing nodes are moved, never
+    // PLAY, armory (uifix8: bottom dock removed; draw +
+    // achievements live in the top utility row). Moved, never
     // cloned, so every existing binding keeps working.
     const order = [topBar, coinsRow, hero, modeWrap];
     order.forEach(el => { if (el) panel.appendChild(el); });
@@ -131,7 +131,6 @@ const NeonLobby = {
     panel.appendChild(playRow);
     playRow.appendChild(startBtn);
     playRow.appendChild(buildBtn);
-    if (tabbar) panel.appendChild(tabbar);
     if (armoryBtn) panel.appendChild(armoryBtn);
     if (armoryBody) panel.appendChild(armoryBody);
     // Skin bar + constellation live inside the skin sheet now.
@@ -167,7 +166,7 @@ const NeonLobby = {
       b.dataset.mode = m.id;
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", m.id === this.mode ? "true" : "false");
-      b.innerHTML = `<span class="lobby-mode-ico">${m.icon}</span><span>${this.isEn() ? m.en : m.zh}</span>`;
+      b.innerHTML = `<span class="lobby-mode-ico">${typeof NeonIcon === "function" ? NeonIcon(m.icon) : ""}</span><span>${this.isEn() ? m.en : m.zh}</span>`;
       b.onclick = () => {
         this.mode = m.id;
         if (typeof AudioSys !== "undefined") AudioSys.playPowerup?.();
@@ -185,9 +184,10 @@ const NeonLobby = {
     const btn = document.getElementById("start-btn");
     if (!btn) return;
     const cur = this.MODES.find(m => m.id === this.mode) || this.MODES[0];
-    btn.textContent = this.mode === "mp"
-      ? (this.isEn() ? "🌐 ENTER LOBBY" : "🌐 進入聯機大廳")
-      : `▶ ${this.isEn() ? "PLAY" : "出擊"} · ${this.isEn() ? cur.en : cur.zh}`;
+    const ico = typeof NeonIcon === "function" ? NeonIcon(this.mode === "mp" ? "globe" : "play") : "▶";
+    btn.innerHTML = this.mode === "mp"
+      ? `${ico} ${this.isEn() ? "ENTER LOBBY" : "進入聯機大廳"}`
+      : `${ico} ${this.isEn() ? "PLAY" : "出擊"} · ${this.isEn() ? cur.en : cur.zh}`;
   },
 
   // ----- bottom sheet (skin panel shell) -----
@@ -244,7 +244,7 @@ const NeonLobby = {
   // plane's own core/engine grow by upgrade, colour follows it.
   openSheet() {
     const en = this.isEn();
-    this._sheet(en ? "🎨 Plane · Core/Engine Upgrades" : "🎨 飛機 · 核心/引擎升級", body => {
+    this._sheet(en ? "Plane · Core/Engine Upgrades" : "飛機 · 核心/引擎升級", body => {
       const content = document.createElement("div");
       content.className = "lobby-skin-content";
       const holder = document.getElementById("lobby-plane-holder");
@@ -272,7 +272,8 @@ const NeonLobby = {
       const maxed = lvl >= PLANE_UPG_MAX;
       let cost10 = 0, lv10 = 0;
       for (let l = lvl; l < PLANE_UPG_MAX && lv10 < 10; l++) { cost10 += planeUpgCost(l); lv10++; }
-      const title = track === "core" ? (en ? "◎ Core" : "◎ 核心") : (en ? "🔥 Engine" : "🔥 引擎");
+      const title = (typeof NeonIcon === "function" ? NeonIcon(track === "core" ? "core" : "engine") : "") + " " +
+        (track === "core" ? (en ? "Core" : "核心") : (en ? "Engine" : "引擎"));
       const pips = Array.from({ length: PLANE_UPG_MAX },
         (_, i) => `<span class="lobby-upg-pip${i < lvl ? " on" : ""}"></span>`).join("");
       return `<div class="lobby-upg-card" style="--upg-color:${pal.primary}">
@@ -328,7 +329,7 @@ const NeonLobby = {
     const nameEl = document.getElementById("lobby-hero-name");
     const statsEl = document.getElementById("lobby-hero-stats");
     const skinBtn = document.getElementById("lobby-skin-btn");
-    if (skinBtn) skinBtn.textContent = en ? "🎨 Plane · Upgrades" : "🎨 飛機 · 升級";
+    if (skinBtn) skinBtn.innerHTML = (typeof NeonIcon === "function" ? NeonIcon("plane") : "") + (en ? "Plane · Upgrades" : "飛機 · 升級");
     if (skin && nameEl) {
       const clean = (en ? skin.nameEn : skin.nameZh).replace(/^[^\p{L}\p{N}]+/u, "").trim();
       const cons = (typeof ConstellationSys !== "undefined")
@@ -340,11 +341,11 @@ const NeonLobby = {
         const pal = (typeof planePalette === "function")
           ? planePalette(skin.id) : { primary: "#00f3ff" };
         statsEl.innerHTML =
-          `<span>C${cons}/6 ${"⬢".repeat(cons)}${"⬡".repeat(6 - cons)}</span>` +
+          `<span>C${cons}/6 ${"◆".repeat(cons)}${"◇".repeat(6 - cons)}</span>` +
           `<span>${en ? "SPD" : "速度"} +${Math.round((skin.spdBonus || 0) * 100)}%</span>` +
           `<span>${en ? "DMG" : "傷害"} +${Math.round((skin.dmgBonus || 0) * 100)}%</span>` +
-          `<span style="color:${pal.primary}">◎ ${en ? "Core" : "核心"} Lv${upg.core}</span>` +
-          `<span style="color:${pal.primary}">🔥 ${en ? "Engine" : "引擎"} Lv${upg.engine}</span>`;
+          `<span style="color:${pal.primary}">${typeof NeonIcon === "function" ? NeonIcon("core") : "◎"} ${en ? "Core" : "核心"} Lv${upg.core}</span>` +
+          `<span style="color:${pal.primary}">${typeof NeonIcon === "function" ? NeonIcon("engine") : ""} ${en ? "Engine" : "引擎"} Lv${upg.engine}</span>`;
       }
     }
     this._buildModeSeg();

@@ -41,7 +41,7 @@ function applyTranslations() {
   if (typeof syncQuickTiles === "function") syncQuickTiles();
   document.querySelectorAll("[data-i18n]").forEach(el => {
     const k = el.getAttribute("data-i18n");
-    if (k) el.innerHTML = t(k);
+    if (k) el.innerHTML = (typeof NeonIconExpand === "function") ? NeonIconExpand(t(k)) : t(k);
   });
   document.querySelectorAll("[data-i18n-title]").forEach(el => {
     el.title = t(el.getAttribute("data-i18n-title"));
@@ -118,7 +118,7 @@ const NeonUI = {
       el.className = "neon-toast-item";
       if (!document.getElementById("neon-toast")) el.id = "neon-toast";
       el.setAttribute("role", "status");
-      el.textContent = msg;
+      el.textContent = (typeof NeonStripIcons === "function") ? NeonStripIcons(msg) : msg;
       el.dataset.tone = tone;
       stack.appendChild(el);
       this._toastActive++;
@@ -139,10 +139,10 @@ const NeonUI = {
       panel.className = "neon-modal-panel" + (danger ? " danger" : "");
       const h = document.createElement("div");
       h.className = "neon-modal-title";
-      h.textContent = title || "NEON // SYSTEM";
+      h.textContent = (typeof NeonStripIcons === "function") ? NeonStripIcons(title || "NEON // SYSTEM") : (title || "NEON // SYSTEM");
       const b = document.createElement("div");
       b.className = "neon-modal-body";
-      b.textContent = body || "";
+      b.textContent = (typeof NeonStripIcons === "function") ? NeonStripIcons(body || "") : (body || "");
       panel.appendChild(h); panel.appendChild(b);
       let inputEl = null;
       if (input) {
@@ -370,10 +370,10 @@ window.NeonUI = NeonUI;
     map_void_rift: "虛空裂隙", map_void_rift_d: "裂隙重壓 · 高壓",
     map_solar_forge: "太陽熔爐", map_solar_forge_d: "熔爐熱浪 · 爆發",
     map_host_pick: "房主選擇，客機跟隨", map_guest_follow: "跟隨房主選擇",
-    qt_glow: "✨ 光效", qt_sfx: "🔊 音效", qt_haptics: "📳 震動", qt_quality: "◈ 清晰度",
-    set_haptics: "📳 震動回饋",
+    qt_glow: "光效", qt_sfx: "音效", qt_haptics: "震動", qt_quality: "◈ 清晰度",
+    set_haptics: "震動回饋",
     mp_waiting_names: "等緊：", mp_ready_now: "準備好就撳準備",
-    layout_overlap: "⚠ 按鍵重疊：", layout_overlap_ok: "佈局 OK（無重疊）",
+    layout_overlap: "按鍵重疊：", layout_overlap_ok: "佈局 OK（無重疊）",
     rarity_r: "R", rarity_sr: "SR", rarity_ssr: "SSR"
   };
   const en = {
@@ -383,10 +383,10 @@ window.NeonUI = NeonUI;
     map_void_rift: "Void Rift", map_void_rift_d: "Rift pressure · intense",
     map_solar_forge: "Solar Forge", map_solar_forge_d: "Forge heat · burst",
     map_host_pick: "Host picks, guests follow", map_guest_follow: "Following host pick",
-    qt_glow: "✨ Glow", qt_sfx: "🔊 Sound", qt_haptics: "📳 Haptics", qt_quality: "◈ Clarity",
-    set_haptics: "📳 Haptic feedback",
+    qt_glow: "Glow", qt_sfx: "Sound", qt_haptics: "Haptics", qt_quality: "◈ Clarity",
+    set_haptics: "Haptic feedback",
     mp_waiting_names: "Waiting: ", mp_ready_now: "Tap Ready when set",
-    layout_overlap: "⚠ Buttons overlap: ", layout_overlap_ok: "Layout OK (no overlap)",
+    layout_overlap: "Buttons overlap: ", layout_overlap_ok: "Layout OK (no overlap)",
     rarity_r: "R", rarity_sr: "SR", rarity_ssr: "SSR"
   };
   [["zh", zh], ["en", en]].forEach(([lang, dict]) => {
@@ -569,11 +569,11 @@ function syncQuickTiles() {
     const st = el.querySelector(".quick-tile-state");
     if (st) st.textContent = label;
   };
-  set("qt-glow-btn", true, "ON 🔒"); // forced ON (uifix7)
+  set("qt-glow-btn", s.neonGlow === true, s.neonGlow === true ? "ON" : "OFF"); // glow toggle, default OFF (uifix8)
   set("qt-sfx-btn", !!s.sfx, s.sfx ? "ON" : "OFF");
   const hap = NeonHaptics.enabled();
   set("qt-haptics-btn", hap, hap ? "ON" : "OFF");
-  set("qt-quality-btn", true, "HD/HDR 🔒"); // forced HD/HDR (uifix7)
+  set("qt-quality-btn", true, "HD/HDR"); // forced HD/HDR (uifix7)
   const hapBtn = document.getElementById("set-haptics-btn");
   if (hapBtn) {
     hapBtn.textContent = hap ? "ON" : "OFF";

@@ -152,11 +152,11 @@ const NeonQualityPack = (() => {
 
   // ---- 30-second onboarding tutorial (skippable / replayable) ----
   const TUTORIAL_STEPS = [
-    { key: "tut_1", icon: "⌖" },
-    { key: "tut_2", icon: "✦" },
-    { key: "tut_3", icon: "⛨" },
-    { key: "tut_4", icon: "⬢" },
-    { key: "tut_5", icon: "◎" }
+    { key: "tut_1", icon: "crosshair" },
+    { key: "tut_2", icon: "sparkle" },
+    { key: "tut_3", icon: "shield" },
+    { key: "tut_4", icon: "hex" },
+    { key: "tut_5", icon: "core" }
   ];
   let tutStep = -1, tutTimer = null;
   function tutorialDone() {
@@ -175,9 +175,10 @@ const NeonQualityPack = (() => {
     if (!step) { box.classList.add("hidden"); return; }
     box.classList.remove("hidden");
     const txt = document.getElementById("tutorial-text");
-    if (txt) txt.textContent = step.icon + " " + (typeof t === "function" ? t(step.key) : step.key);
+    if (txt) txt.innerHTML = (typeof NeonIcon === "function" ? NeonIcon(step.icon) + " " : "") +
+      (typeof t === "function" ? t(step.key) : step.key);
     const dots = document.getElementById("tutorial-dots");
-    if (dots) dots.textContent = TUTORIAL_STEPS.map((_, i) => i === tutStep ? "⬢" : "⬡").join(" ");
+    if (dots) dots.textContent = TUTORIAL_STEPS.map((_, i) => i === tutStep ? "◆" : "◇").join(" ");
     const next = document.getElementById("tutorial-next-btn");
     if (next) next.textContent = typeof t === "function"
       ? t(tutStep === TUTORIAL_STEPS.length - 1 ? "tut_start" : "tut_next") : "NEXT";

@@ -49,7 +49,7 @@ const AchievementSys = {
     const iconEl = document.getElementById("ach-toast-icon");
     const titleEl = document.getElementById("ach-toast-title");
     const rewardEl = document.getElementById("ach-toast-reward");
-    if (iconEl) iconEl.textContent = ach.icon;
+    if (iconEl) iconEl.innerHTML = typeof NeonIcon === "function" ? NeonIcon(ach.icon, "nicon-lg") : "";
     if (titleEl) titleEl.textContent = SaveSys.data.lang === "en" ? ach.en : ach.zh;
     if (rewardEl) {
       rewardEl.textContent = "+₵" + Math.max(0, Math.floor(Number(ach.reward) || 0)) +
@@ -87,13 +87,13 @@ const AchievementSys = {
       const div = document.createElement("div");
       div.className = "ach-item" + (paid ? " unlocked paid" : unlocked ? " unlocked" : " locked");
       div.innerHTML = `
-        <div class="ach-icon">${a.icon}</div>
+        <div class="ach-icon">${typeof NeonIcon === "function" ? NeonIcon(a.icon) : ""}</div>
         <div class="ach-body">
           <div class="ach-name">${isEn ? a.en : a.zh}</div>
           <div class="ach-desc">${isEn ? a.descEn : a.descZh}</div>
           <div class="ach-meta">
             <span class="ach-reward">${t("ach_reward")} +₵${a.reward}</span>
-            <span class="ach-state${paid ? " paid" : ""}">${paid ? "⬢ " + t("ach_paid") : unlocked ? "◇ " + t("ach_reward") : "◇ " + t("ach_locked")}</span>
+            <span class="ach-state${paid ? " paid" : ""}">${paid ? t("ach_paid") : unlocked ? t("ach_reward") : t("ach_locked")}</span>
           </div>
           <div class="ach-progress"><div class="ach-progress-fill" style="width:${unlocked ? 100 : 0}%"></div></div>
         </div>

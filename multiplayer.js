@@ -1200,7 +1200,7 @@ const MP = {
         right.style.background = "transparent";
         right.style.border = "none";
         right.style.boxShadow = "none";
-        btn.textContent = "➕";
+        btn.textContent = "+";
       } else {
         left.style.display = "flex";
         scoreBox.style.transform = "none";
@@ -1209,7 +1209,7 @@ const MP = {
         right.style.background = "rgba(6,10,20,.92)";
         right.style.border = "1.5px solid var(--border-subtle)";
         right.style.boxShadow = "none";
-        btn.textContent = "➖";
+        btn.textContent = "−";
       }
     });
   },
@@ -2884,10 +2884,10 @@ const MP = {
       if (subEl) {
         subEl.textContent = t("mp_time_up") + " · " + (winner === "draw"
           ? t("mp_draw")
-          : t(winner === "red" ? "mp_team_red" : "mp_team_blue") + " 🏆");
+          : t(winner === "red" ? "mp_team_red" : "mp_team_blue") + "");
       }
       const scoreEl = document.getElementById("mp-result-score");
-      if (scoreEl) scoreEl.textContent = `🔴 ${this.scores.red} : ${this.scores.blue} 🔵`;
+      if (scoreEl) scoreEl.textContent = `${this.scores.red} : ${this.scores.blue}`;
       const mvp = res.players.find(pl => pl.id === res.mvpId) || res.players[0];
       const mvpEl = document.getElementById("mp-result-mvp");
       if (mvpEl) mvpEl.textContent = mvp
@@ -2901,8 +2901,19 @@ const MP = {
           row.style.border = `1px solid ${pl.team === "red" ? "rgba(255,0,85,.55)" : "rgba(0,170,255,.55)"}`;
           const nameSpan = document.createElement("span");
       nameSpan.style.cssText = "flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
-          // Remote names: textContent only, never innerHTML.
-          nameSpan.textContent = `${pl.team === "red" ? "🔴" : "🔵"} ${pl.name}${pl.id === this.myId ? " " + t("mp_you") : ""}${mvp && pl.id === mvp.id ? " 🏆" : ""}`;
+          // Remote names: text node only, never innerHTML (uifix8:
+          // team colour dot + MVP medal are our own elements).
+          const dot = document.createElement("span");
+          dot.className = "team-dot " + (pl.team === "red" ? "red" : "blue");
+          nameSpan.appendChild(dot);
+          nameSpan.appendChild(document.createTextNode(
+            `${pl.name}${pl.id === this.myId ? " " + t("mp_you") : ""}`));
+          if (mvp && pl.id === mvp.id && typeof NeonIcon === "function") {
+            const medal = document.createElement("span");
+            medal.innerHTML = " " + NeonIcon("medal", "nicon-sm");
+            medal.style.color = "#f5c518";
+            nameSpan.appendChild(medal);
+          }
           const kdSpan = document.createElement("span");
           kdSpan.textContent = `${pl.kills} ${t("mp_kills")} · ${pl.deaths} ${t("mp_deaths")}`;
           row.appendChild(nameSpan); row.appendChild(kdSpan);
@@ -2935,7 +2946,7 @@ const MP = {
     const afkBtn = document.getElementById("mp-afk-btn");
     if (afkBtn) {
       const on = typeof AfkSys !== "undefined" && !!AfkSys.autoBattle;
-      afkBtn.textContent = this.afkDisabled ? "◈ AFK: 🚫" : on ? "◈ AFK: ON" : "◈ AFK: OFF";
+      afkBtn.textContent = this.afkDisabled ? "◈ AFK:" : on ? "◈ AFK: ON" : "◈ AFK: OFF";
       afkBtn.disabled = !!this.afkDisabled; afkBtn.style.opacity = this.afkDisabled ? ".45" : "";
       afkBtn.classList.toggle("afk-active-pill", on);
     }
@@ -2970,7 +2981,7 @@ const MP = {
       const net = window.NeonQualityPack ? NeonQualityPack.netStats() : null;
       const netTxt = net && !this._simulates() ? ` · jit ${net.jitterMs}ms · interp ${net.interpMs}ms` : "";
       const p95Txt = window.__neonFrameStats ? ` · p95 ${window.__neonFrameStats.p95Ms}ms` : "";
-      diagEl.textContent = `${t("mp_diag")} ${label} · ${age}ms${netTxt} · ${window.__neonFps || "—"}FPS${p95Txt}${this._reconnecting ? " · 📡…" : ""}`;
+      diagEl.textContent = `${t("mp_diag")} ${label} · ${age}ms${netTxt} · ${window.__neonFps || "—"}FPS${p95Txt}${this._reconnecting ? " · …" : ""}`;
     }
     const timerEl = document.getElementById("mp-timer");
     if (timerEl) {
@@ -3028,13 +3039,25 @@ const MP = {
       // 玩家名係遠端輸入，唔可以用 innerHTML，否則可以注入 HTML。
       if (p.connected === false) div.style.opacity = "0.55";
       const nameSpan = document.createElement("span");
-      const crown = (p.owner || id === this.ownerId) ? "👑 " : "";
-      const offline = p.connected === false ? " 📴 " + t("mp_disconnected") : "";
+      const isOwner = !!(p.owner || id === this.ownerId);
+      const offline = p.connected === false ? " · " + t("mp_disconnected") : "";
       const skinObj = typeof HULL_SKINS !== "undefined"
         ? HULL_SKINS.find(h => h.id === p.skin) : null;
       const planeName = skinObj
         ? (SaveSys.data.lang === "en" ? skinObj.nameEn : skinObj.nameZh) : (p.skin || "vanguard");
-      nameSpan.textContent = `${crown}${p.team === "red" ? "🔴" : "🔵"} ${p.name || "Player"}${id === this.myId ? " " + t("mp_you") : ""} · ${planeName} ⬢C${p.cons || 0}${p.god ? " ⚡GOD" : ""}${p.afk ? " ◈AFK" : ""}${offline}`;
+      // uifix8: team dot + owner crown are our elements; the
+      // remote name itself stays a plain text node.
+      const dot2 = document.createElement("span");
+      dot2.className = "team-dot " + (p.team === "red" ? "red" : "blue");
+      nameSpan.appendChild(dot2);
+      if (isOwner && typeof NeonIcon === "function") {
+        const cr = document.createElement("span");
+        cr.innerHTML = NeonIcon("crown", "nicon-sm") + " ";
+        cr.style.color = "#f5c518";
+        nameSpan.appendChild(cr);
+      }
+      nameSpan.appendChild(document.createTextNode(
+        `${p.name || "Player"}${id === this.myId ? " " + t("mp_you") : ""} · ${planeName} C${p.cons || 0}${p.god ? " GOD" : ""}${p.afk ? " AFK" : ""}${offline}`));
       if (skinObj) div.style.borderColor = skinObj.color;
       const teamSpan = document.createElement("span");
       teamSpan.style.color = p.team === "red" ? "#ff0055" : "#00aaff";
@@ -3043,7 +3066,7 @@ const MP = {
       teamSpan.textContent = p.team === "red" ? "RED" : "BLUE";
       const readySpan = document.createElement("span");
       readySpan.className = "mp-ready-badge" + (p.ready ? " on" : " off");
-      readySpan.textContent = p.bot ? "🤖 READY"
+      readySpan.textContent = p.bot ? "READY"
         : p.ready ? "READY" : t("mp_not_ready");
       div.appendChild(nameSpan);
       div.appendChild(readySpan);
@@ -3065,7 +3088,7 @@ const MP = {
       const rs2 = this._readySummary();
       const waitNames = this._notReadyNames();
       readyNote.textContent = rs2.allReady
-        ? `✅ ${t("mp_all_ready")} ${rs2.ready}/${rs2.total}`
+        ? `${t("mp_all_ready")} ${rs2.ready}/${rs2.total}`
         : `${t("mp_wait_ready")} ${rs2.ready}/${rs2.total} · ` +
           (waitNames.length
             ? `${t("mp_waiting_names")}${waitNames.join(", ")}`
@@ -3113,10 +3136,10 @@ const MP = {
     Object.entries(this.players).forEach(([id, p]) => {
       if (id === this.myId || !inView(p.x, p.y)) return;
       if (!p.alive) {
-        ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.team === "red" ? "#ff0055" : "#00aaff"; ctx.font = "700 12px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = glowOn ? 8 : 0; ctx.textAlign = "center"; ctx.fillText("☠️ " + (p.name || "Player"), p.x, p.y); ctx.restore(); return;
+        ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.team === "red" ? "#ff0055" : "#00aaff"; ctx.font = "700 12px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = glowOn ? 8 : 0; ctx.textAlign = "center"; ctx.fillText("" + (p.name || "Player"), p.x, p.y); ctx.restore(); return;
       }
       if (window.NeonDecor?.renderRemotePlayer) window.NeonDecor.renderRemotePlayer(ctx, p, !glowOn);
-      const badges = `${p.god ? "⚡GOD " : ""}${p.afk ? "◈AFK" : ""}`.trim();
+      const badges = `${p.god ? "GOD " : ""}${p.afk ? "◈AFK" : ""}`.trim();
       if (badges) {
         ctx.save(); ctx.fillStyle = p.god ? "#ffee00" : "#00ff9d";
         ctx.font = "800 10px Orbitron, 'Noto Sans TC', sans-serif"; ctx.textAlign = "center";

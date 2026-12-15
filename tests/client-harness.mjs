@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261215-uifix7') && read("sw.js").includes('20261215-uifix7'),
+assert.ok(html.includes('20261215-uifix8') && read("sw.js").includes('20261215-uifix8'),
   "VERSION bumped in index + sw");
 // NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
 assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
@@ -37,15 +37,20 @@ for (const [f, marks] of Object.entries({
   "engine.js": ["activeEvent","synerg","NeonChaos"],
   "chaos.js": ["NeonChaos","chaosCashoutBonus","chaosDecodeBuild","mpStep"],
   "multiplayer.js": ["_decodeMechEv","barrelTiers","NeonRender"],
-  "index.html": ["play-primary","menu-tabbar","quick-tile"],
+  "index.html": ["play-primary","top-util","quick-tile","data-icon"],
+  "icons.js": ["NeonIcon","NEON_ICON_PATHS","NeonStripIcons"],
   "save.js": ["mapId","haptics"],
 })) for (const m of marks) assert.ok(read(f).includes(m), `${f} missing mega marker ${m}`);
-// uifix7: Glow FORCED ON: body has no no-glow class; locked ON UI.
-assert.ok(!html.includes('<body data-state="MENU" class="no-glow">'), "body not no-glow (forced glow)");
+// uifix8: Glow toggle restored, default OFF; minimap/HD forced.
+assert.ok(!html.includes("menu-tabbar") && !html.includes('id="tab-armory-btn"')
+  && !html.includes('id="tab-cons-btn"'), "bottom dock removed (uifix8)");
+assert.ok(html.includes('id="open-gacha-btn"') && html.includes('id="ach-btn"')
+  && html.indexOf('id="open-gacha-btn"') < html.indexOf('id="help-btn"'),
+  "draw + achievements in top row beside help");
 assert.ok(html.includes("body.no-glow *") && html.includes("text-shadow:none!important")
   && html.includes("body.no-glow #scanlines{opacity:0!important}"), "no-glow CSS override");
-assert.ok(html.includes('id="set-glow-btn" aria-pressed="true" disabled>ON 🔒'), "glow locked ON");
-assert.ok(html.includes('id="set-map-btn" aria-pressed="true" disabled>ON 🔒'), "radar minimap locked ON");
+assert.ok(html.includes('id="set-glow-btn" aria-pressed="false">OFF'), "glow toggle default OFF, enabled");
+assert.ok(html.includes('id="set-map-btn" aria-pressed="true" disabled>ON'), "radar minimap locked ON");
 assert.ok(html.includes('id="menu-map-select"'), "lobby map selection stays");
 assert.ok(html.includes('data-i18n="set_glow_note"'), "glow note i18n");
 // No ungated non-zero shadowBlur in canvas code.
@@ -139,6 +144,7 @@ const documentStub = {
     return elements.get(id);
   },
   createElement() { return makeEl(); },
+  createTextNode(text) { return { nodeType: 3, textContent: String(text) }; },
   querySelector() { return null; },
   querySelectorAll() { return []; },
   addEventListener() {}
@@ -239,11 +245,16 @@ const testCode = `
     { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true,
       setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true });
   assert.equal(fresh.settings.uiCollapseVer, 1);
-  // uifix7: glow + minimap + HD FORCED; saved OFF/false/smooth overridden.
-  assert.equal(fresh.settings.neonGlow, true, "fresh glow forced ON");
-  assert.equal(fresh.settings.glowDefaultVer, 2);
-  assert.equal(SaveSys.sanitize({ settings: { neonGlow: false, glowDefaultVer: 1 } }).settings.neonGlow, true,
-    "saved glow OFF overridden");
+  // uifix8: glow toggle default OFF + one-time migration;
+  // minimap + HD still FORCED.
+  assert.equal(fresh.settings.neonGlow, false, "fresh glow default OFF");
+  assert.equal(fresh.settings.glowDefaultVer, 3);
+  assert.equal(SaveSys.sanitize({ settings: { neonGlow: true, glowDefaultVer: 2 } }).settings.neonGlow, false,
+    "uifix7 forced-ON migrated OFF once");
+  assert.equal(SaveSys.sanitize({ settings: { neonGlow: true, glowDefaultVer: 3 } }).settings.neonGlow, true,
+    "glow ON persists after migration");
+  assert.equal(SaveSys.sanitize({ settings: { neonGlow: false, glowDefaultVer: 3 } }).settings.neonGlow, false,
+    "glow OFF persists after migration");
   assert.equal(SaveSys.sanitize({ settings: { showMinimap: false } }).settings.showMinimap, true,
     "saved minimap false overridden");
   assert.equal(SaveSys.sanitize({ settings: { qualityMode: "smooth" } }).settings.qualityMode, "hd",

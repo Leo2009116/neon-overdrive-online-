@@ -651,7 +651,7 @@ function damagePlayer(amount) {
     player.hp = Math.round(player.maxHp * 0.3);
     player.hurtCd = 90;
     shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 300, color: currentPlanePalette().light, alpha: 0.95 });
-    addFloatText(player.x, player.y - 36, "⬢ AEGIS!", currentPlanePalette().light);
+    addFloatText(player.x, player.y - 36, "AEGIS!", currentPlanePalette().light);
     AudioSys.playPowerup();
   }
   updateHUD(true);
@@ -765,7 +765,7 @@ function refreshSynergies(announce) {
     SYNERGIES.forEach((sg, i) => {
       if (!(fresh & (1 << i))) return;
       const name = isEn ? sg.nameEn : sg.nameZh;
-      addFloatText(player.x, player.y - 52, "✦ " + name, currentPlanePalette().light);
+      addFloatText(player.x, player.y - 52, name, currentPlanePalette().light);
       if (typeof NeonUI !== "undefined" && NeonUI.toast) {
         NeonUI.toast(t("synergy_unlocked") + name, "gold");
       }
@@ -787,7 +787,7 @@ function zapFromSP(x, y, exclude, dmg) {
     pts.push({ x: x + (next.x - x) * f + j, y: y + (next.y - y) * f + j });
   }
   lightningBolts.push({ pts, life: 8, color: pal.primary });
-  addFloatText(next.x, next.y - 14, "⚡" + Math.round(dmg), pal.light);
+  addFloatText(next.x, next.y - 14, String(Math.round(dmg)), pal.light);
   next.hp -= dmg;
   if (next.hp <= 0) handleEnemyDeath(next, enemies.indexOf(next));
 }
@@ -1043,7 +1043,7 @@ function eventStepSP() {
                     y: clampToMap(ev.y + (Math.random() - 0.5) * 90, 8),
                     r: 5.5, type: "XP", val: 8 });
       }
-      addFloatText(ev.x, ev.y - 30, "🎁 +40 HP", "#ffee00");
+      addFloatText(ev.x, ev.y - 30, "+40 HP", "#ffee00");
       addParticles(ev.x, ev.y, "#ffee00", 16);
       AudioSys.playPowerup();
       endEventSP();
@@ -1174,7 +1174,7 @@ function stepSimulation() {
       player.constTick = 0;
       const tgt = findNearestEnemy(player.x, player.y, 700);
       const bx = tgt ? tgt.x : player.x, by = tgt ? tgt.y : player.y;
-      addFloatText(bx, by - 40, "⬢ EVENT HORIZON", currentPlanePalette().light);
+      addFloatText(bx, by - 40, "EVENT HORIZON", currentPlanePalette().light);
       constAoe(bx, by, 320, getEffectivePlayerDmg() * 1.6, currentPlanePalette().primary, { pull: true, slow: true });
     }
   }
@@ -1419,7 +1419,7 @@ function stepSimulation() {
           if (nextC) {
             nextC.hp -= finalDmg * 0.55;
             shockwaves.push({ x: nextC.x, y: nextC.y, r: 4, maxR: 40, color: currentPlanePalette().light, alpha: 0.85 });
-            addFloatText(nextC.x, nextC.y - 12, "⚡CHAIN", currentPlanePalette().light);
+            addFloatText(nextC.x, nextC.y - 12, "CHAIN", currentPlanePalette().light);
             if (nextC.hp <= 0) handleEnemyDeath(nextC, enemies.indexOf(nextC));
           }
         }

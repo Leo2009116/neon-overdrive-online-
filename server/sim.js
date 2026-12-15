@@ -223,11 +223,11 @@ export const MECH = {
 // Event wire codes (snapshot `ev` array, see server/sim.js):
 // [code, x, y, remainMs, aux]; aux per type is documented there.
 export const EVENT_DEFS = [
-  { id: "meteor",    code: 0, durationSec: 14, nameZh: "☄️ 流星雨",   nameEn: "☄️ Meteor Shower" },
-  { id: "blackhole", code: 1, durationSec: 16, nameZh: "🕳️ 黑洞",     nameEn: "🕳️ Black Hole" },
-  { id: "coin2x",    code: 2, durationSec: 20, nameZh: "🪙 雙倍金幣", nameEn: "🪙 Double Coins" },
-  { id: "chest",     code: 3, durationSec: 30, nameZh: "🎁 寶箱",     nameEn: "🎁 Treasure Chest" },
-  { id: "elite",     code: 4, durationSec: 25, nameZh: "👹 精英突襲", nameEn: "👹 Elite Raid" }
+  { id: "meteor",    code: 0, durationSec: 14, nameZh: "流星雨",   nameEn: "Meteor Shower" },
+  { id: "blackhole", code: 1, durationSec: 16, nameZh: "黑洞",     nameEn: "Black Hole" },
+  { id: "coin2x",    code: 2, durationSec: 20, nameZh: "雙倍金幣", nameEn: "Double Coins" },
+  { id: "chest",     code: 3, durationSec: 30, nameZh: "寶箱",     nameEn: "Treasure Chest" },
+  { id: "elite",     code: 4, durationSec: 25, nameZh: "精英突襲", nameEn: "Elite Raid" }
 ];
 export const EVENT_BY_CODE = EVENT_DEFS.slice().sort((a, b) => a.code - b.code);
 

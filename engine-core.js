@@ -90,8 +90,9 @@ function applyPendingQualityMode() {
   return true;
 }
 // Fake ray-tracing lighting budget (render-only; consumed by
-// engine-render.js NeonRender). uifix7: Neon Glow + HD/HDR are
-// FORCED, so the full level-3 profile is the default. Only the
+// engine-render.js NeonRender). HD/HDR is FORCED (uifix7);
+// Neon Glow is a user toggle again (uifix8, default OFF), so
+// glow OFF returns the zero profile. Only the
 // emergency governor sheds: bullet light pools FIRST, then
 // reflections, then event lights; directional wash + cast
 // shadows survive longest; tier 3 sheds everything (FPS rescue
@@ -99,9 +100,10 @@ function applyPendingQualityMode() {
 function lightingProfile() {
   const off = { level: 0, pools: 0, eventLights: 0, reflections: false,
     shadows: false, directional: 0, poolAlpha: 0 };
-  // Glow forced ON (uifix7): no setting can disable lighting.
-  if (typeof SaveSys !== "undefined" && SaveSys.data?.settings)
-    SaveSys.data.settings.neonGlow = true;
+  // Glow toggle (uifix8): OFF disables the lighting budget.
+  const glow = typeof SaveSys !== "undefined" &&
+    SaveSys.data?.settings?.neonGlow === true; // default OFF
+  if (!glow) return off;
   const tier = window.__neonVfxTier || 0;
   if (tier >= 3) return off;
   if (qualityMode === "hd") {
