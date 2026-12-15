@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261216-uifix30") && sw.includes("20261216-uifix30"),
+  assert.ok(html.includes("20261216-uifix31") && sw.includes("20261216-uifix31"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -426,7 +426,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   // Battle particle trail wiring + shedding.
   const engine = read("engine.js");
   for (const needle of ["NeonDecor.engineNozzles(player.skinId)", "_moveSpeedFrac",
-    "false /* uifix7: HD forced, no smooth mode */", "particles.length < [150, 110][_tier]",
+    "false /* uifix7: HD forced, no smooth mode */", "particles.length >= [150, 110, 80, 45][_tier]",
     "trail: true"])
     assert.ok(engine.includes(needle), "trail wired: " + needle);
   assert.ok(!decorSrc.includes("[-0.34, 0, 0.34]"), "third nozzle removed");
@@ -843,7 +843,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
           `${id} trail/flame ${ratio.toFixed(2)} stage${stage} e${eLvl} sf${sf}`);
       }
     }
-    assert.ok(read("engine.js").includes("decay: 0.022"), "particle trail longer-lived");
+    assert.ok(read("engine.js").includes("decay: 0.018"), "particle trail longer-lived");
     const eng = read("engine.js");
     assert.ok(eng.includes("engineTrailOrigin(player.skinId"), "particles spawn behind flame");
     assert.ok(eng.includes("_pal.trail"), "particles darker trail colour");
@@ -1007,12 +1007,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix30");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix31");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261216-uifix30");
+    assert.equal(stamp, "20261216-uifix31");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
@@ -1180,6 +1180,18 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     const iMeta = lobby.indexOf("lobby-hero-meta");
     const iMode = lobby.indexOf("lobby-mode-seg");
     assert.ok(iMeta > -1 && iMode > iMeta, "lobby order hero<mode");
+  }
+
+  // uifix31: trail visible glow-off + boost intensifies
+  {
+    const decor = read("decor.js"), engine = read("engine.js");
+    assert.ok(decor.includes("0.30 + eLvl * 0.02"), "trail wider");
+    assert.ok(decor.includes("[1, 1.15, 0.40]"), "trail alpha up");
+    assert.ok(decor.includes("Bright centre streak"), "centre streak");
+    assert.ok(decor.includes("boostFrac"), "boost trail param");
+    assert.ok(engine.includes("player._trailBoost"), "boost feeds trail");
+    assert.ok(engine.includes("particles.shift()"), "particle trail not starved");
+    assert.ok(!read("chaos.js").includes("auraR"), "no charge circle");
   }
 
 console.log("lobby-test: all assertions passed");

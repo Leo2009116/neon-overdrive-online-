@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix30");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix31");
 const I18N = {
   zh: {
     sub_title: "2.5D 霓虹彈幕生存 × 固定彈幕身份 × 多人團隊對戰",

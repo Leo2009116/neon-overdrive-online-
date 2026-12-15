@@ -199,6 +199,11 @@ assert.equal(C.chaosInfectionNext(3), "explode", "infection hop cap");
   assert.equal(JSON.stringify(C.chaosHeatButtonState(24)), JSON.stringify({ pct: 24, tier: 0, ready: false }));
   assert.equal(JSON.stringify(C.chaosHeatButtonState(25)), JSON.stringify({ pct: 25, tier: 1, ready: true }));
   assert.equal(JSON.stringify(C.chaosHeatButtonState(250)), JSON.stringify({ pct: 100, tier: 4, ready: true }));
+  // uifix31: circular charging ring removed, release ring kept
+  assert.ok(!src.includes("auraR"), "charge aura circle gone");
+  assert.ok(!src.includes("maxR: 70 + 25 * after"), "tier-up ring gone");
+  assert.ok(src.includes("maxR: fx.ringR"), "release shockwave kept");
+  assert.ok(src.includes("core diamond"), "core flash replaces circle");
   // All 6 planes have distinct heat colours (decor palette seeds)
   const decor = readFileSync(new URL("decor.js", root), "utf8");
   const block = decor.match(/SHIELD_COLORS = \{([^}]+)\}/)[1];
