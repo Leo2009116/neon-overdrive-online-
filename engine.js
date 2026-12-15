@@ -938,8 +938,8 @@ function freeSpotSP(minC, maxC) {
 }
 function startEventSP(forceType) {
   // Poison never starts during a boss wave (fairness).
-  const pool = EVENT_DEFS.filter(d =>
-    d.id !== "poison" || !(typeof wave !== "undefined" && wave % 5 === 0));
+  const pool = EVENT_DEFS.filter(d => !d.retired &&
+    (d.id !== "poison" || !(typeof wave !== "undefined" && wave % 5 === 0)));
   const def = forceType
     ? EVENT_DEFS.find(d => d.id === forceType)
     : pool[Math.floor(Math.random() * pool.length)];
