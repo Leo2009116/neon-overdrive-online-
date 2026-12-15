@@ -52,6 +52,64 @@ function chaosCashoutBonus(heat) {
   return Math.round(heat * 2 * tier); // tier4/100 heat -> 800 coins
 }
 
+// ----- uifix2 lobby enhancements （開始界面強化） -----
+// SPLICE/ANCHOR/HEAT/GHOST levels 0-10, bought with coins on the
+// start screen, persisted in SaveSys.data.chaosEnh. Effects are
+// modest + capped; SP chaos systems only (MP untouched).
+const CHAOS_ENH_MAX = 10;
+const CHAOS_ENH_DEFS = [
+  { id: "splice", icon: "🧬", zh: "基因編輯", en: "Splice" },
+  { id: "anchor", icon: "⚓", zh: "維度錨點", en: "Anchor" },
+  { id: "heat",   icon: "🔥", zh: "狂熱引擎", en: "Heat" },
+  { id: "ghost",  icon: "👻", zh: "幽靈艦隊", en: "Ghost" }
+];
+function chaosEnhClamp(v) {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(CHAOS_ENH_MAX, n)) : 0;
+}
+function chaosEnhLevels(raw) {
+  const r = (raw && typeof raw === "object") ? raw : {};
+  return { splice: chaosEnhClamp(r.splice), anchor: chaosEnhClamp(r.anchor),
+           heat: chaosEnhClamp(r.heat), ghost: chaosEnhClamp(r.ghost) };
+}
+// Cost to go from lvl -> lvl+1 (0 at max). Total/slot ~220k.
+function chaosEnhCost(id, lvl) {
+  const l = chaosEnhClamp(lvl);
+  if (l >= CHAOS_ENH_MAX) return 0;
+  return Math.round(1000 * Math.pow(1.65, l) / 10) * 10;
+}
+function chaosEnhEffects(raw) {
+  const L = chaosEnhLevels(raw);
+  return {
+    levels: L,
+    spliceHeatCost: Math.max(8, 15 - L.splice),          // 15 -> 8
+    spliceCdSec: 15 * (1 - 0.04 * L.splice),             // 15s -> 9s
+    spliceDmgMult: 1 + 0.02 * L.splice,                  // +20% cap
+    anchorCdSec: 45 - 2.5 * L.anchor,                    // 45s -> 20s
+    anchorDurSec: 60 + 6 * L.anchor,                     // 60s -> 120s
+    heatGainMult: 1 + 0.04 * L.heat,                     // +40% cap
+    cashoutMult: 1 + 0.05 * L.heat,                      // +50% cap
+    ghostHpMult: 1 + 0.08 * L.ghost,                     // +80% cap
+    ghostFireTicks: Math.max(60, 105 - 3 * L.ghost),     // 105 -> 75
+    ghostFragBonus: Math.floor(L.ghost / 3)              // +0..3 frags
+  };
+}
+function chaosEnhDescribe(id, lvl, en) {
+  const cur = chaosEnhEffects({ [id]: lvl });
+  const nxt = chaosEnhEffects({ [id]: Math.min(CHAOS_ENH_MAX, chaosEnhClamp(lvl) + 1) });
+  const f = {
+    splice: e => en ? `Splice ${e.spliceHeatCost}🔥 · CD ${e.spliceCdSec.toFixed(0)}s · gene DMG x${e.spliceDmgMult.toFixed(2)}`
+                    : `編輯 ${e.spliceHeatCost}🔥 · 冷卻 ${e.spliceCdSec.toFixed(0)}秒 · 基因傷害 x${e.spliceDmgMult.toFixed(2)}`,
+    anchor: e => en ? `Anchor CD ${e.anchorCdSec.toFixed(0)}s · lasts ${e.anchorDurSec}s`
+                    : `錨點冷卻 ${e.anchorCdSec.toFixed(0)}秒 · 維持 ${e.anchorDurSec}秒`,
+    heat:   e => en ? `Heat gain x${e.heatGainMult.toFixed(2)} · cash-out x${e.cashoutMult.toFixed(2)}`
+                    : `狂熱增益 x${e.heatGainMult.toFixed(2)} · Cash Out x${e.cashoutMult.toFixed(2)}`,
+    ghost:  e => en ? `Ghost HP x${e.ghostHpMult.toFixed(2)} · fire ${e.ghostFireTicks}t · +${e.ghostFragBonus} frags`
+                    : `幽靈 HP x${e.ghostHpMult.toFixed(2)} · 射速 ${e.ghostFireTicks}t · 碎片 +${e.ghostFragBonus}`
+  }[id];
+  return f ? { cur: f(cur), next: f(nxt) } : { cur: "", next: "" };
+}
+
 const CHAOS_FUSIONS = [
   { id: "storm-missiles", needs: ["tesla", "missile"],
     nameZh: "🌩️🚀 風暴飛彈", nameEn: "🌩️🚀 Storm Missiles" },
@@ -193,6 +251,9 @@ const NeonChaos = {
     if (typeof NeonUI !== "undefined" && NeonUI.toast) NeonUI.toast(msg, tone || "gold");
   },
   mods() { return chaosHeatMods(this.heat); },
+  enh() {
+    return chaosEnhEffects(typeof SaveSys !== "undefined" ? SaveSys.data?.chaosEnh : null);
+  },
   dmgMult() {
     let m = this.mods().dmgMult;
     if (this.devil.glass) m *= 2;
@@ -264,6 +325,7 @@ const NeonChaos = {
 
   // ----- heat / cashout -----
   addHeat(n) {
+    if (n > 0) n *= this.enh().heatGainMult;
     if (this.cashoutCd > 0) n *= 0.5;
     const before = chaosHeatTier(this.heat);
     this.heat = Math.max(0, Math.min(100, this.heat + n));
@@ -275,7 +337,7 @@ const NeonChaos = {
   },
   cashout() {
     if (state !== "PLAY" || !player || player.hp <= 0) return false;
-    const bonus = chaosCashoutBonus(this.heat);
+    const bonus = Math.round(chaosCashoutBonus(this.heat) * this.enh().cashoutMult);
     if (bonus <= 0) {
       this.toast("🔥 狂熱未夠（要 T1+ 先 cash out）", "🔥 Heat too low (need T1+)");
       return false;
@@ -1338,7 +1400,8 @@ Object.assign(NeonChaos, {
     ov.innerHTML = "";
     const title = document.createElement("div");
     title.style.cssText = "color:#00ff9d;font-weight:900;font-size:20px;text-align:center";
-    title.textContent = isEn ? "🧬 Pick 2 genes · 15🔥" : "🧬 揀 2 個基因 · 15🔥";
+    const _sc = this.enh().spliceHeatCost;
+    title.textContent = isEn ? `🧬 Pick 2 genes · ${_sc}🔥` : `🧬 揀 2 個基因 · ${_sc}🔥`;
     ov.appendChild(title);
     const row = document.createElement("div");
     row.className = "chaos-gene-row";
@@ -1372,13 +1435,14 @@ Object.assign(NeonChaos, {
   applySplice(a, b) {
     const combo = chaosGeneSplice(a, b);
     if (!combo) return false;
-    if (this.heat < 15) {
-      this.toast("🧬 狂熱不足（要15）", "🧬 Need 15 heat to splice", "pink");
+    const _enh = this.enh();
+    if (this.heat < _enh.spliceHeatCost) {
+      this.toast(`🧬 狂熱不足（要${_enh.spliceHeatCost}）`, `🧬 Need ${_enh.spliceHeatCost} heat to splice`, "pink");
       return false;
     }
-    this.heat -= 15;
+    this.heat -= _enh.spliceHeatCost;
     this.splice = combo;
-    this.spliceCdTick = 15 * 60;
+    this.spliceCdTick = Math.round(_enh.spliceCdSec * 60);
     this.toast("🧬 基因編輯完成：" + (this.isEn() ? combo.en : combo.zh),
       "🧬 Spliced: " + combo.en);
     addFloatText(player.x, player.y - 66, this.isEn() ? combo.en : combo.zh, "#00ff9d");
@@ -1389,6 +1453,7 @@ Object.assign(NeonChaos, {
     if (this.spliceCdTick > 0) this.spliceCdTick--;
     const s = this.splice;
     const gold = this.auctionFx.goldUntilWave >= wave;
+    const _spliceDmgMult = this.enh().spliceDmgMult;
     for (const b of [...bullets]) {
       if (b.kind !== "main") continue;
       if (!b._geneTagged) {
@@ -1399,6 +1464,7 @@ Object.assign(NeonChaos, {
           if (s.pierce) { b.pierce += s.pierce; b.pierce0 = (b.pierce0 || 1) + s.pierce; }
           if (s.ricochet) { b.ricochet += s.ricochet; b.ricochet0 = (b.ricochet0 || 0) + s.ricochet; }
           if (s.dmg) b.dmg *= s.dmg;
+          b.dmg *= _spliceDmgMult;
           b._gene = s;
         }
       }
@@ -1558,7 +1624,7 @@ Object.assign(NeonChaos, {
   spawnGhost(build, label) {
     const counts = (build && build.counts) || {};
     const shots = Math.max(1, Math.min(5, 1 + (counts.multishot || 0)));
-    const hp = 420 + wave * 60 + Object.values(counts).reduce((s, n) => s + n, 0) * 35;
+    const hp = Math.round((420 + wave * 60 + Object.values(counts).reduce((s, n) => s + n, 0) * 35) * this.enh().ghostHpMult);
     const a = this.rng() * Math.PI * 2;
     const ghost = {
       x: clampToMap(player.x + Math.cos(a) * 520, 30),
@@ -1587,7 +1653,7 @@ Object.assign(NeonChaos, {
       g.x = clampToMap(g.x + (tx - g.x) * 0.02, g.r);
       g.y = clampToMap(g.y + (ty - g.y) * 0.02, g.r);
       g.angle = Math.atan2(player.y - g.y, player.x - g.x);
-      if (g._ghostTick % 105 === 0) {
+      if (g._ghostTick % this.enh().ghostFireTicks === 0) {
         const n = g._ghostShots || 1;
         for (let i = 0; i < n; i++) {
           const ang = g.angle + (i - (n - 1) / 2) * 0.15;
@@ -1695,7 +1761,7 @@ Object.assign(NeonChaos, {
         x: player.x, y: player.y, hp: player.hp, shield: player.shield,
         heat: this.heat, dashCd: player.dashCd, burstCd: player.burstCd,
         parryCd: (typeof ParrySys !== "undefined" ? ParrySys.cd : 0),
-        untilTick: this.tick + 60 * 60
+        untilTick: this.tick + Math.round(this.enh().anchorDurSec * 60)
       };
       addFloatText(player.x, player.y - 58, "⚓ ANCHOR SET", "#00f3ff");
       this.toast("⚓ 錨點已放——再撳 V/⚓ 傳送返嚟（連 HP/狂熱/冷卻）",
@@ -1705,7 +1771,7 @@ Object.assign(NeonChaos, {
     }
     const a = this.anchor;
     this.anchor = null;
-    this.anchorCdTick = 45 * 60;
+    this.anchorCdTick = Math.round(this.enh().anchorCdSec * 60);
     shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 160, color: "#00f3ff", alpha: 0.9 });
     player.x = a.x; player.y = a.y;
     player.hp = Math.min(player.maxHp, Math.max(player.hp, a.hp));
@@ -1798,7 +1864,7 @@ Object.assign(NeonChaos, {
     if (!e || !player) return;
     this.addGraffiti(e.x, e.y, e.type === "BOSS" ? 30 : e.elite ? 10 : 4);
     if (e.type === "GHOST") {
-      const frags = 3 + Math.floor(this.rng() * 3);
+      const frags = 3 + Math.floor(this.rng() * 3) + this.enh().ghostFragBonus;
       this.fragments += frags;
       for (let i = 0; i < frags; i++) {
         gems.push({ x: clampToMap(e.x + (Math.random() - 0.5) * 110, 8),

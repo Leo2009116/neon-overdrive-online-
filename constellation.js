@@ -78,6 +78,30 @@ const CONSTELLATION_NODES = {
     { zh: "雙重新星", en: "Twin Nova", dz: "NOVA 後再爆一次 50% 回響", de: "NOVA echoes at 50% power" },
     { zh: "相位新星", en: "Phase Nova", dz: "WARP 原地引爆小型新星", de: "WARP detonates a mini nova at origin" },
     { zh: "終焉超新星", en: "Final Supernova", dz: "NOVA 傷害再 +30%、範圍再 +25% 並燃燒敵機", de: "NOVA +30% damage, +25% radius, ignites enemies" }
+  ],
+  ronin: [
+    { zh: "居合", en: "Iai", dz: "傷害 +8%", de: "+8% damage" },
+    { zh: "疾風步", en: "Gale Step", dz: "移動速度 +8%", de: "+8% move speed" },
+    { zh: "破甲", en: "Armor Break", dz: "暴擊率 +8%", de: "+8% crit chance" },
+    { zh: "殘心", en: "Zanshin", dz: "格擋窗口 +30%", de: "+30% parry window" },
+    { zh: "一閃", en: "Flash Slash", dz: "射速 +10%", de: "+10% fire rate" },
+    { zh: "無想", en: "Musou", dz: "傷害再 +10%，暴擊傷害 +40%", de: "+10% more damage, +40% crit damage" }
+  ],
+  manta: [
+    { zh: "寬翼", en: "Wide Wing", dz: "護盾 +20", de: "+20 shield" },
+    { zh: "洋流", en: "Ocean Current", dz: "移動速度 +6%，拾取範圍 +60", de: "+6% speed, +60 pickup radius" },
+    { zh: "潮汐", en: "Tide", dz: "每秒回復 0.5 生命", de: "Regenerate 0.5 HP/s" },
+    { zh: "深海", en: "Deep Sea", dz: "周圍敵機緩速 20%", de: "Nearby enemies 20% slower" },
+    { zh: "巨浪", en: "Great Wave", dz: "NOVA 回復 20 護盾", de: "NOVA restores 20 shield" },
+    { zh: "海神", en: "Sea God", dz: "傷害 +12%，護盾再 +20", de: "+12% damage, +20 more shield" }
+  ],
+  aegis: [
+    { zh: "神盾", en: "Aegis", dz: "護盾 +30", de: "+30 shield" },
+    { zh: "壁壘", en: "Bulwark", dz: "生命 +25", de: "+25 HP" },
+    { zh: "反震", en: "Rebound", dz: "格擋反彈傷害 +50%", de: "+50% parry reflect damage" },
+    { zh: "守護", en: "Guardian", dz: "護盾存在時傷害 +10%", de: "+10% damage while shield is up" },
+    { zh: "聖域", en: "Sanctuary", dz: "NOVA 回復 25 生命", de: "NOVA heals 25 HP" },
+    { zh: "不滅", en: "Immortal", dz: "致命一擊時以 30% 生命存活（每局一次）", de: "Survive a lethal hit at 30% HP (once per run)" }
   ]
 };
 
@@ -189,6 +213,30 @@ const ConstellationSys = {
         if (at(4)) e.novaEcho = Math.max(e.novaEcho, 0.5);
         if (at(5)) e.warpBomb = Math.max(e.warpBomb, 50);
         if (at(6)) { e.novaDmgMult *= 1.3; e.novaRadiusMult *= 1.25; e.novaBurn = true; }
+        break;
+      case "ronin":
+        if (at(1)) e.dmgMult *= 1.08;
+        if (at(2)) e.speedMult *= 1.08;
+        if (at(3)) e.critAdd += 0.08;
+        if (at(4)) e.parryWindowMult = 1.3;
+        if (at(5)) e.fireDelayMult *= 0.9;
+        if (at(6)) { e.dmgMult *= 1.10; e.critMultAdd += 0.4; }
+        break;
+      case "manta":
+        if (at(1)) e.shieldBonus += 20;
+        if (at(2)) { e.speedMult *= 1.06; e.magnetAdd += 60; }
+        if (at(3)) e.regen += 0.5;
+        if (at(4)) e.slowAura = Math.max(e.slowAura, 0.2);
+        if (at(5)) e.novaShield = Math.max(e.novaShield, 20);
+        if (at(6)) { e.dmgMult *= 1.12; e.shieldBonus += 20; }
+        break;
+      case "aegis":
+        if (at(1)) e.shieldBonus += 30;
+        if (at(2)) e.hpBonus += 25;
+        if (at(3)) e.parryReflectMult = 1.5;
+        if (at(4)) e.shieldDmg = 1.10;
+        if (at(5)) e.novaHeal = Math.max(e.novaHeal, 25);
+        if (at(6)) e.aegis = true;
         break;
     }
     // Hard caps (MP fairness + balance).

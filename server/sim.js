@@ -44,7 +44,8 @@ export const SKILL = {
 
 export const SKINS = [
   "vanguard", "phantom", "crimson", "gold", "emerald",
-  "starlight", "void", "tempest", "nova"
+  "starlight", "void", "tempest", "nova",
+  "ronin", "manta", "aegis" // uifix2 coin-unlockable hulls
 ];
 const SKIN_SET = new Set(SKINS);
 export const BOT_NAMES = ["VEX", "JUNO", "ORION", "NOVA-7", "KAIRO", "LYRA",
@@ -61,7 +62,8 @@ export function clampCons(v) {
 export const HULL_BONUS = {
   vanguard: [0, 0], phantom: [0.15, 0], crimson: [0, 0.20],
   gold: [0.12, 0.15], emerald: [0.22, 0.10], starlight: [0.18, 0.22],
-  void: [0.25, 0.18], tempest: [0.20, 0.15], nova: [0.15, 0.25]
+  void: [0.25, 0.18], tempest: [0.20, 0.15], nova: [0.15, 0.25],
+  ronin: [0.19, 0.17], manta: [0.16, 0.14], aegis: [0.14, 0.21]
 };
 
 export function constellationEffects(skinId, level) {
@@ -155,6 +157,30 @@ export function constellationEffects(skinId, level) {
       if (at(4)) e.novaEcho = Math.max(e.novaEcho, 0.5);
       if (at(5)) e.warpBomb = Math.max(e.warpBomb, 50);
       if (at(6)) { e.novaDmgMult *= 1.3; e.novaRadiusMult *= 1.25; e.novaBurn = true; }
+      break;
+    case "ronin":
+      if (at(1)) e.dmgMult *= 1.08;
+      if (at(2)) e.speedMult *= 1.08;
+      if (at(3)) e.critAdd += 0.08;
+      if (at(4)) e.parryWindowMult = 1.3;
+      if (at(5)) e.fireDelayMult *= 0.9;
+      if (at(6)) { e.dmgMult *= 1.10; e.critMultAdd += 0.4; }
+      break;
+    case "manta":
+      if (at(1)) e.shieldBonus += 20;
+      if (at(2)) { e.speedMult *= 1.06; e.magnetAdd += 60; }
+      if (at(3)) e.regen += 0.5;
+      if (at(4)) e.slowAura = Math.max(e.slowAura, 0.2);
+      if (at(5)) e.novaShield = Math.max(e.novaShield, 20);
+      if (at(6)) { e.dmgMult *= 1.12; e.shieldBonus += 20; }
+      break;
+    case "aegis":
+      if (at(1)) e.shieldBonus += 30;
+      if (at(2)) e.hpBonus += 25;
+      if (at(3)) e.parryReflectMult = 1.5;
+      if (at(4)) e.shieldDmg = 1.10;
+      if (at(5)) e.novaHeal = Math.max(e.novaHeal, 25);
+      if (at(6)) e.aegis = true;
       break;
   }
   e.dmgMult = Math.min(e.dmgMult, 1.65);

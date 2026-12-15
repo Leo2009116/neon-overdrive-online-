@@ -19,7 +19,11 @@ const SaveSys = {
     lang: "zh",
     settings: { sfx: true, neonGlow: false, glowDefaultVer: 1, showMinimap: true, showGodBtn: false, orientation: "auto", autoPickUpgrade: false, qualityMode: "auto", mapId: "neon-city", haptics: true, tutorialDone: false, uiCollapseVer: 1, uiCollapsed: { constellation: true, armory: true, mpPlane: true, mpAi: true, mpMatch: true, setGeneral: true, setAccount: true, setDisplay: true, setPromo: true, setAdvanced: true } },
     mpFirstWin: false,
-    uiLayout: {}
+    uiLayout: {},
+    // uifix2: lobby enhancements + core/thruster cosmetics.
+    chaosEnh: { splice: 0, anchor: 0, heat: 0, ghost: 0 },
+    coreSkin: "core-pulse", thrusterSkin: "jet-twin",
+    unlockedCores: ["core-pulse"], unlockedThrusters: ["jet-twin"]
   },
 
   // Validate/clamp every field before it touches this.data, so a
@@ -138,6 +142,25 @@ const SaveSys = {
         y: num(v.y, 0, -900, 900), opacity: num(v.opacity, 1, 0.25, 1)
       };
     });
+    // uifix2 lobby enhancements: levels 0-10, junk -> 0.
+    const rawEnh = (parsed.chaosEnh && typeof parsed.chaosEnh === "object" && !Array.isArray(parsed.chaosEnh))
+      ? parsed.chaosEnh : {};
+    out.chaosEnh = {
+      splice: lvl(rawEnh.splice, 10), anchor: lvl(rawEnh.anchor, 10),
+      heat: lvl(rawEnh.heat, 10), ghost: lvl(rawEnh.ghost, 10)
+    };
+    // uifix2 cosmetics: whitelist ids, base always owned, the
+    // selected one must be owned (import exploit guard).
+    const coreIds = (typeof CORE_SKINS !== "undefined" ? CORE_SKINS : []).map(c => c.id);
+    const jetIds = (typeof THRUSTER_SKINS !== "undefined" ? THRUSTER_SKINS : []).map(c => c.id);
+    out.unlockedCores = Array.isArray(parsed.unlockedCores)
+      ? [...new Set(parsed.unlockedCores.filter(id => coreIds.includes(id)))] : [];
+    if (coreIds.length && !out.unlockedCores.includes(coreIds[0])) out.unlockedCores.push(coreIds[0]);
+    out.unlockedThrusters = Array.isArray(parsed.unlockedThrusters)
+      ? [...new Set(parsed.unlockedThrusters.filter(id => jetIds.includes(id)))] : [];
+    if (jetIds.length && !out.unlockedThrusters.includes(jetIds[0])) out.unlockedThrusters.push(jetIds[0]);
+    out.coreSkin = out.unlockedCores.includes(parsed.coreSkin) ? parsed.coreSkin : (coreIds[0] || "core-pulse");
+    out.thrusterSkin = out.unlockedThrusters.includes(parsed.thrusterSkin) ? parsed.thrusterSkin : (jetIds[0] || "jet-twin");
     // Selected plane must actually be unlocked (import exploit).
     if (!out.unlockedSkins.includes(out.selectedSkin)) out.selectedSkin = DEFAULT_SKIN;
     return out;

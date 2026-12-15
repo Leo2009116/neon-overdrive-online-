@@ -109,3 +109,13 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node --test s
 - Build/loadout：機體卡 chunky 化 + UR/SSR 稀有度色邊、選中機體放大做 hero card、🧬⚓🔥👻 loadout slots 橫排、升級卡大圓角 + 稀有度色、基因編輯大卡揀選。
 
 Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node --test server/test.mjs`
+
+## 🛩️ Lobby Overhaul (20261215-uifix2)
+開始界面大改（Cyberpunk 2077 切角 panel + 危害黃點綴、Genshin 乾淨層次、PUBG 大廳佈局，全部原創 NEON 設計，冇用原作素材）：
+- 大廳：飛機做主角（即時動畫預覽 + 名稱/稀有度/命座/數值）、一個大 PLAY、模式改做單一 selector（經典/90秒每日/Co-op/鏡像/幽靈/聯機）、Build Code 收做細工具掣、抽獎/強化/命座/成就做底部 dock。
+- 四格強化：SPLICE / ANCHOR / HEAT / GHOST 喺開始界面撳入去用星幣強化（Lv.0-10，效果真接 chaos 系統：編輯成本/冷卻/傷害、錨點冷卻/維持、狂熱增益/Cash Out、幽靈 HP/射速/碎片）。
+- 新皮膚：飛機 +3（浪人/魔鬼魚/神盾，星幣解鎖，新剪影）、核心皮膚 x6（脈衝/光環/蜂巢/星芒/深淵之眼/日冕）、噴射皮膚 x6（雙子/太陽/紫焰/緋紅/翡翠/虛空），開始界面 🎨 皮膚三 tab 即時預覽，戰鬥入面反映。
+- AI 圖（只用 NVIDIA flux.2-klein-4b）：大廳背景、機身紋理、核心光暈，WebP 壓縮內嵌，載入失敗自動 fallback 程序繪圖。
+- 戰鬥 HUD 再 declutter：切角 panel、直屏隱藏 LV/星幣 pill。
+
+Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/client-harness.mjs && node tests/quality-sim.mjs && node tests/lobby-test.mjs && node --test server/test.mjs`

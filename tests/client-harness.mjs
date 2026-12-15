@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261215-uifix1') && read("sw.js").includes('20261215-uifix1'),
+assert.ok(html.includes('20261215-uifix2') && read("sw.js").includes('20261215-uifix2'),
   "VERSION bumped in index + sw");
 // NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
 assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
@@ -172,7 +172,7 @@ const testCode = `
   const sent = globalThis.__sent;
   const elements = globalThis.__elements;
 
-  // --- 9 fixed identities ---
+  // --- 12 fixed identities (9 original + 3 uifix2) ---
   const table = {
     vanguard: ["CIRCLE","STRAIGHT",0,0,1.10,1.00,1.00,150],
     phantom: ["STAR","WAVE",18,36,0.90,1.12,0.92,120],
@@ -182,9 +182,12 @@ const testCode = `
     starlight: ["STAR","STRAIGHT",0,0,0.95,1.08,0.96,155],
     void: ["CIRCLE","SPIRAL",48,34,1.25,0.80,1.02,125],
     tempest: ["LASER","WAVE",28,38,0.95,1.10,0.94,125],
-    nova: ["HEART","SPIRAL",38,30,1.15,0.90,1.05,120]
+    nova: ["HEART","SPIRAL",38,30,1.15,0.90,1.05,120],
+    ronin: ["LASER","STRAIGHT",0,0,0.92,1.14,0.96,130],
+    manta: ["DIAMOND","WAVE",44,44,1.02,0.98,0.98,145],
+    aegis: ["STAR","SPIRAL",30,28,1.08,0.96,1.03,140]
   };
-  assert.equal(HULL_SKINS.length, 9);
+  assert.equal(HULL_SKINS.length, 12);
   for (const [skin, exp] of Object.entries(table)) {
     const i = planeBulletIdentity(skin);
     assert.deepEqual([i.shape,i.traj,i.amp,i.period,i.scale,i.speed,i.dmg,i.ttl], exp, skin);

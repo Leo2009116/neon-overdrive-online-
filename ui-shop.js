@@ -222,15 +222,36 @@ function renderSkins() {
     chip.innerHTML = `<span class="skin-dot"></span><span class="skin-name">${cleanName}</span>` +
       (unlocked
         ? `<span class="skin-cons">C${lvl}/6</span><span class="cons-pips">${pips}</span>`
-        : `<span class="skin-lock" aria-label="${t("cons_locked")}">◇</span><span class="skin-cons">${skin.rarity || ""}</span>`);
+        : `<span class="skin-lock" aria-label="${t("cons_locked")}">◇</span><span class="skin-cons">${skin.cost ? "₵" + (typeof fmtCompact === "function" ? fmtCompact(skin.cost) : skin.cost) : (skin.rarity || "")}</span>`);
     chip.style.setProperty("--skin-color", skin.color);
     if (unlocked) chip.style.borderColor = skin.color;
     chip.onclick = () => {
       renderConstellationPanel(skin.id);
-      if (!unlocked) { AudioSys.playHit(); return; }
+      if (!SaveSys.data.unlockedSkins.includes(skin.id)) {
+        // uifix2 coin-unlockable hulls (lobby skin panel).
+        const infinite = typeof GodMode !== "undefined" && !!GodMode.infiniteCoins;
+        const coins = Math.max(0, Math.floor(Number(SaveSys.data.coins) || 0));
+        if (skin.cost && (infinite || coins >= skin.cost)) {
+          if (!infinite) SaveSys.data.coins = coins - skin.cost;
+          SaveSys.data.unlockedSkins.push(skin.id);
+          SaveSys.data.selectedSkin = skin.id;
+          SaveSys.save();
+          renderSkins();
+          if (typeof updateMenuText === "function") updateMenuText();
+          AudioSys.playPowerup();
+          return;
+        }
+        AudioSys.playHit();
+        if (skin.cost && typeof NeonUI !== "undefined") {
+          NeonUI.toast((SaveSys.data.lang === "en" ? "Need ₵" : "星幣不足 ₵") +
+            (typeof fmtCompact === "function" ? fmtCompact(skin.cost - coins) : skin.cost - coins), "danger");
+        }
+        return;
+      }
       SaveSys.data.selectedSkin = skin.id;
       SaveSys.save();
       renderSkins();
+      if (window.NeonLobby) NeonLobby.refresh();
       AudioSys.playPowerup();
     };
     bar.appendChild(chip);
