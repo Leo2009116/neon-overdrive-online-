@@ -1,3 +1,4 @@
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix30");
 // ============================================================
 // NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix7)
 // Start-screen lobby: hero plane centre stage, ONE PLAY +
