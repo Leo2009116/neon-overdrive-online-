@@ -210,3 +210,8 @@ Tests: `node tests/chaos-test.mjs && node tests/chaos-smoke.mjs && node tests/cl
 ## GOD 聯機修復 + 熱更新加速 (20261215-uifix22)
 - **GOD 聯機**：之前客機開 GOD 會俾房主 allowGod gate 靜靜食咗（面板顯示 ON 但完全唔生效，好似打唔到聯機）。修復：房主自己、房主允許客機 GOD、或者得一個真人打 AI 嘅房，GOD（無敵/一擊必殺/零冷卻）照常生效，AFK 託管都識移動開火；真人 PvP 房主未允許嗰陣會彈提示講明 GOD 唔生效，正常戰鬥唔受影響。GOD flags 每 ~2 秒自動重發，唔見咗嘅訊息會自己補返。
 - **熱更新加速**：開 app 版本檢查改為兩個來源（Pages + raw）平行競速，第一個新版答案即刻用，總上限 2 秒（之前逐個等最長 ~6-10 秒）；已經係最新版就即刻入 game，唔清 cache 唔 reload。仍然只喺開 app 檢查。
+
+## GOD 聯機全機凍結修復 (20261215-uifix23)
+- **根源**：GOD 零冷卻下，AFK/bot brain 每 tick（60Hz）狂放 nova/parry/warp，擊退將所有飛機釘死 + fx 洪流；手動三技能連撳達 20 msg/s 爆 server other-bucket（10/s），socket 被 4008 斷開而且唔會自動重連 — 全場飛機凍結。另 tick loop 一有 exception 就死，永不 reschedule。
+- **修復**：brain 技能節奏同 GOD 零冷卻脫鈎（nova 700ms/parry 500ms/warp 1000ms，server sim + PeerJS host 一致，手動 GOD 零冷卻不變）；client 技能全域節流 130ms；server rate-limit 改為 drop 多餘訊息唔斷線（持續洪水 600+ drops 先斷）；server DO / host / input tick loop 全部 try/catch 永遠 reschedule，單一 entity 出錯唔凍全場；NaN 座標/血量自動修正。GOD gate 語意不變（房主/打 AI 生效，真人 PvP 客機未獲允許彈提示）。
+- **注意**：server-auth 房要用新 sim 需要 `npx wrangler deploy`（client + PeerJS 路徑即時生效）。

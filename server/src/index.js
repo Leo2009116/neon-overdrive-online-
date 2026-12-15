@@ -263,11 +263,20 @@ export class Room {
     if (!CLIENT_TYPES.has(msg.type)) { this._violate(ws); return; }
     const kind = msg.type === "input" ? "input" : "other";
     if (!this._allowRate(ws, kind)) {
-      try { ws.close(4008, "rate-limit"); } catch (e) {}
-      this._onSocketGone(ws);
+      // uifix23: DROP excess messages, never close the socket for
+      // rate alone. GOD zero-cooldown skill spam legitimately
+      // bursts past the other-bucket; closing with 4008 is a
+      // definitive no-reconnect close, so every plane froze.
+      // Only a sustained flood (hundreds of drops) disconnects.
+      const b = this._buckets.get(ws);
+      if (b && (b.drops = (b.drops || 0) + 1) >= 600) {
+        try { ws.close(4008, "rate-limit"); } catch (e) {}
+        this._onSocketGone(ws);
+      }
       return;
     }
     const now = Date.now();
+    try {
     switch (msg.type) {
       case "join": this._handleJoin(ws, me, msg, now); break;
       case "leave": this._handleLeave(ws, me); break;
@@ -350,6 +359,7 @@ export class Room {
         break;
       }
     }
+    } catch (e) { /* uifix23: one bad message never kills the room */ }
   }
 
   _handleJoin(ws, me, msg, now) {
@@ -550,25 +560,33 @@ export class Room {
     const loop = () => {
       this._tickTimer = null;
       if (this.sim.phase !== "active") return;
-      const now = Date.now();
-      let steps = 0;
-      while (this._tickDeadline <= now && steps < 4 &&
-             this.sim.phase === "active") {
-        this.sim.tick(this._tickDeadline);
-        this._tickDeadline += TICK_MS;
-        steps++;
+      // uifix23: an exception in tick/broadcast must NEVER kill
+      // the loop (that froze every plane for the whole match).
+      try {
+        const now = Date.now();
+        let steps = 0;
+        while (this._tickDeadline <= now && steps < 4 &&
+               this.sim.phase === "active") {
+          try { this.sim.tick(this._tickDeadline); }
+          catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
+          this._tickDeadline += TICK_MS;
+          steps++;
+        }
+        if (steps === 0) { // timer fired early; just reschedule
+          this._tickTimer = unref(setTimeout(loop,
+            Math.max(0, this._tickDeadline - Date.now())));
+          return;
+        }
+        if (this._tickDeadline <= now) {
+          // Still behind after catch-up cap: drop the debt.
+          this._tickDeadline = now + TICK_MS;
+        }
+        this._afterTick(now);
+      } catch (e) {
+        this._tickErrors = (this._tickErrors || 0) + 1;
+        this._tickDeadline = Date.now() + TICK_MS;
       }
-      if (steps === 0) { // timer fired early; just reschedule
-        this._tickTimer = unref(setTimeout(loop,
-          Math.max(0, this._tickDeadline - Date.now())));
-        return;
-      }
-      if (this._tickDeadline <= now) {
-        // Still behind after catch-up cap: drop the debt.
-        this._tickDeadline = now + TICK_MS;
-      }
-      this._afterTick(now);
-      if (this.sim.phase === "active") {
+      if (this.sim.phase === "active" && !this._tickTimer) {
         this._tickTimer = unref(setTimeout(loop,
           Math.max(0, this._tickDeadline - Date.now())));
       }
@@ -581,8 +599,8 @@ export class Room {
 
   _tickOnce(now) {
     if (this.sim.phase !== "active") { this._stopTickLoop(); return; }
-    this.sim.tick(now);
-    this._afterTick(now);
+    try { this.sim.tick(now); this._afterTick(now); }
+    catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
   }
 
   _afterTick(now) {

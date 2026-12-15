@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261215-uifix22') && read("sw.js").includes('20261215-uifix22'),
+assert.ok(html.includes('20261215-uifix23') && read("sw.js").includes('20261215-uifix23'),
   "VERSION bumped in index + sw");
 // uifix22: GOD in MP must not silently do nothing.
 assert.ok(read("multiplayer.js").includes("_godAllowedHere") &&
@@ -33,6 +33,13 @@ assert.ok(read("multiplayer.js").includes("_godAllowedHere") &&
 assert.ok(read("server/sim.js").includes("_godAllowed") &&
   read("data.js").includes("mp_god_restricted"),
   "server god gate + i18n (uifix22)");
+// uifix23: GOD online all-planes-freeze fix.
+assert.ok(read("multiplayer.js").includes("_brainNovaAt") &&
+  read("multiplayer.js").includes("_skillSentAt._any") &&
+  read("server/sim.js").includes("_brainNovaAt") &&
+  read("server/sim.js").includes("_sanitizeEntity") &&
+  read("server/src/index.js").includes("DROP excess messages"),
+  "brain cadence + global skill throttle + tick/rate guards (uifix23)");
 // NVIDIA deep-debug fixes: MP pause-quit leaves session, exitLobby hides overlays, skill/ready throttle.
 assert.ok(read("ui.js").includes("MP.exitLobby(); return;"), "MP pause-quit guard");
 assert.ok(read("multiplayer.js").includes('"settings-overlay","account-overlay","pause-overlay"'), "exitLobby overlay cleanup");

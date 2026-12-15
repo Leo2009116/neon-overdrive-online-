@@ -956,12 +956,25 @@ export class Sim {
   }
 
   _addFx(k, x, y, team, id) {
-    if (this.fx.length < 60) {
+    if (this.fx.length < 60 && Number.isFinite(x) && Number.isFinite(y)) {
       this.fx.push({ k, x: Math.round(x), y: Math.round(y), team: team || "", id: id || "" });
     }
   }
 
+  // uifix23: a non-finite position must never poison the match
+  // (NaN spreads through hypot/interpolation and every plane
+  // freezes on screen). Reset to arena centre, keep playing.
+  _sanitizeEntity(e) {
+    if (!Number.isFinite(e.x)) e.x = CONFIG.MAP_SIZE / 2;
+    if (!Number.isFinite(e.y)) e.y = CONFIG.MAP_SIZE / 2;
+    if (!Number.isFinite(e.angle)) e.angle = 0;
+    if (e.hp !== undefined && !Number.isFinite(e.hp)) e.hp = e.maxHp || CONFIG.PLAYER_HP;
+    e.x = Math.max(0, Math.min(CONFIG.MAP_SIZE, e.x));
+    e.y = Math.max(0, Math.min(CONFIG.MAP_SIZE, e.y));
+  }
+
   _resolveCollision(entity, radius) {
+    this._sanitizeEntity(entity);
     for (const o of this.obstacles) {
       const d = Math.hypot(entity.x - o.x, entity.y - o.y);
       const minD = radius + o.r;
@@ -1634,7 +1647,15 @@ export class Sim {
             incoming = true; break;
           }
         }
-        if (incoming && (!p.bot || this.rng() < 0.6)) this.applySkill(id, "parry", p.angle, now);
+        // uifix23: brain skill cadence is independent of GOD zero
+        // cooldown. Without this gate a godCd AFK/bot brain fired
+        // nova/parry/warp EVERY tick: knockback pinning every plane
+        // and flooding snapshots with fx (all planes froze).
+        if (incoming && now >= (p._brainParryAt || 0) &&
+            (!p.bot || this.rng() < 0.6)) {
+          p._brainParryAt = now + 500;
+          this.applySkill(id, "parry", p.angle, now);
+        }
       }
       let foesNear = 0;
       for (const o of this.players.values()) {
@@ -1646,8 +1667,13 @@ export class Sim {
         const dx = e.x - p.x, dy = e.y - p.y;
         if (dx * dx + dy * dy < 90000) foesNear++;
       }
-      if (foesNear >= 2) this.applySkill(id, "nova", p.angle, now);
-      if (p.hp <= 30 && targetIsPlayer && dist < 380) {
+      if (foesNear >= 2 && now >= (p._brainNovaAt || 0)) {
+        p._brainNovaAt = now + 700; // uifix23 brain cadence (see parry)
+        this.applySkill(id, "nova", p.angle, now);
+      }
+      if (p.hp <= 30 && targetIsPlayer && dist < 380 &&
+          now >= (p._brainWarpAt || 0)) {
+        p._brainWarpAt = now + 1000;
         this.applySkill(id, "warp", Math.atan2(p.y - ty, p.x - tx), now);
       }
     }
@@ -1998,16 +2024,21 @@ export class Sim {
         continue;
       }
       // Disconnected humans in grace: AFK brain if allowed, else idle.
+      // uifix23: one entity throwing must never freeze the match.
       const brainDriven = p.bot || p.afk || (!p.connected && !this.afkDisabled);
-      if (brainDriven) this._brainStep(id, p, dt, now);
-      else if (p.connected) this._humanStep(id, p, dt, now);
+      try {
+        if (brainDriven) this._brainStep(id, p, dt, now);
+        else if (p.connected) this._humanStep(id, p, dt, now);
+      } catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
+      this._sanitizeEntity(p);
       if (!p.alive) continue;
       const fx = p.fx || {};
       if (fx.regen > 0) p.hp = Math.min(p.maxHp, p.hp + fx.regen * dt);
       if (p.maxShield > 0 && p.shield < p.maxShield) {
         p.shield = Math.min(p.maxShield, p.shield + dt * 2.5 * (fx.shieldRegenMult || 1));
       }
-      this._periodic(id, p, now);
+      try { this._periodic(id, p, now); }
+      catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
       if (p.infectedUntil && now >= p.infectedUntil) {
         p.infectedUntil = 0; p.infectHops = 0;
         this._addFx("virus", p.x, p.y, p.team, id);
@@ -2022,7 +2053,8 @@ export class Sim {
       }
     }
 
-    this._stepBullets(dt);
+    try { this._stepBullets(dt); }
+    catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; this.bullets = this.bullets.filter(b => Number.isFinite(b.x) && Number.isFinite(b.y)); }
 
     if (this.mode === "coopboss" && !this._coopBossDown &&
         !this.enemies.some(e => e.boss)) {
@@ -2179,8 +2211,10 @@ export class Sim {
         }
       }
     }
-    this._mechStep(now);
-    this._eventStep(now);
+    try { this._mechStep(now); } catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
+    try { this._eventStep(now); } catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
+    for (const p of this.players.values()) this._sanitizeEntity(p);
+    for (const e of this.enemies) this._sanitizeEntity(e);
     return true;
   }
 

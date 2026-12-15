@@ -797,7 +797,13 @@ const MP = {
     if (!me.godCd && _now < _cdUntil) return false; // don't spam server other-bucket during CD
     this._skillSentAt = this._skillSentAt || {};
     if (this._skillSentAt[skill] != null && _now - this._skillSentAt[skill] < 150) return false;
+    // uifix23: GLOBAL skill throttle too. Per-skill 150ms x3 skills
+    // = 20 msg/s under GOD zero-cooldown, bursting the server
+    // other-bucket (10/s) and getting the socket closed — every
+    // plane froze. 130ms global keeps us under the bucket.
+    if (this._skillSentAt._any != null && _now - this._skillSentAt._any < 130) return false;
     this._skillSentAt[skill] = _now;
+    this._skillSentAt._any = _now;
     const angle = Number.isFinite(InputSys.angle) ? InputSys.angle : me.angle;
     if (this._simulates()) return this.hostApplySkill(this.myId, skill, angle, target);
     // Intent only; server/host validates cooldown/effects.
@@ -2124,11 +2130,23 @@ const MP = {
       const incoming = this.bullets.some(b => b.team !== p.team &&
         Math.hypot(b.x - p.x, b.y - p.y) < 150 &&
         (b.vx * (p.x - b.x) + b.vy * (p.y - b.y)) > 0);
-      if (incoming && (!p.bot || Math.random() < 0.6)) this.hostApplySkill(id, "parry", p.angle);
+      // uifix23: brain skill cadence independent of GOD zero
+      // cooldown (mirrors server/sim.js): godCd brain nova/parry/
+      // warp every tick pinned every plane + flooded fx.
+      if (incoming && now >= (p._brainParryAt || 0) &&
+          (!p.bot || Math.random() < 0.6)) {
+        p._brainParryAt = now + 500;
+        this.hostApplySkill(id, "parry", p.angle);
+      }
       const foesNear = Object.values(this.players).filter(o => o.alive && o.team !== p.team && Math.hypot(o.x - p.x, o.y - p.y) < 300).length
         + this.enemies.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < 300).length;
-      if (foesNear >= 2) this.hostApplySkill(id, "nova", p.angle);
-      if (p.hp <= 30 && targetIsPlayer && dist < 380) {
+      if (foesNear >= 2 && now >= (p._brainNovaAt || 0)) {
+        p._brainNovaAt = now + 700;
+        this.hostApplySkill(id, "nova", p.angle);
+      }
+      if (p.hp <= 30 && targetIsPlayer && dist < 380 &&
+          now >= (p._brainWarpAt || 0)) {
+        p._brainWarpAt = now + 1000;
         this.hostApplySkill(id, "warp", Math.atan2(p.y - ty, p.x - tx));
       }
     }
@@ -2273,7 +2291,8 @@ const MP = {
     let deadline = performance.now() + stepMs;
     const loop = () => {
       if (!this.active || !this._simulates()) { this._tickTimer = null; return; }
-      this.hostTick();
+      // uifix23: exception must never kill the tick loop.
+      try { this.hostTick(); } catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
       deadline += stepMs;
       const now = performance.now();
       if (deadline < now - 100) deadline = now + stepMs;
@@ -2286,7 +2305,7 @@ const MP = {
     this._inputDeadline = performance.now() + stepMs;
     const loop = () => {
       if (!this.active || this._simulates()) { this._inputTimer = null; return; }
-      this.clientSendInput();
+      try { this.clientSendInput(); } catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
       this._inputDeadline += stepMs;
       const now = performance.now();
       if (this._inputDeadline < now - 100) this._inputDeadline = now + stepMs;
@@ -2301,12 +2320,12 @@ const MP = {
     const now = performance.now();
     if (now - (this._lastInputSentAt || 0) < 1000 / MP_CONFIG.INPUT_RATE - 0.5) return;
     clearTimeout(this._inputTimer);
-    this.clientSendInput();
+    try { this.clientSendInput(); } catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
     const stepMs = 1000 / MP_CONFIG.INPUT_RATE;
     this._inputDeadline = performance.now() + stepMs;
     const loop = () => {
       if (!this.active || this._simulates()) { this._inputTimer = null; return; }
-      this.clientSendInput();
+      try { this.clientSendInput(); } catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
       this._inputDeadline += stepMs;
       const t = performance.now();
       if (this._inputDeadline < t - 100) this._inputDeadline = t + stepMs;
@@ -2344,7 +2363,12 @@ const MP = {
     const dt = 1 / MP_CONFIG.TICK_RATE;
     const nowMs = performance.now();
     Object.entries(this.players).forEach(([id, p]) => {
-      if (p.bot || p.afk) this._brainStep(id, p, dt, nowMs);
+      // uifix23: NaN position must not freeze every plane.
+      if (!Number.isFinite(p.x)) p.x = MAP_SIZE / 2;
+      if (!Number.isFinite(p.y)) p.y = MAP_SIZE / 2;
+      if (!Number.isFinite(p.hp)) p.hp = p.maxHp || MP_CONFIG.PLAYER_HP;
+      try { if (p.bot || p.afk) this._brainStep(id, p, dt, nowMs); }
+      catch (e) { this._tickErrors = (this._tickErrors || 0) + 1; }
       if (!p.alive) return;
       const fx = p.fx || {};
       if (fx.regen > 0) p.hp = Math.min(p.maxHp, p.hp + fx.regen * dt);

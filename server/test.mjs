@@ -249,6 +249,70 @@ test("god solo vs AI + AFK: moves, shoots, damages, invincible (uifix22)", () =>
   assert.equal(g.b.god, false, "real PvP non-owner god still gated");
 });
 
+test("god online freeze: brain skill cadence, all planes keep moving (uifix23)", () => {
+  // User report: GOD online, sometimes ALL airplanes can't move.
+  // godCd brain nova/parry/warp every tick pinned planes + fx flood.
+  const sim = makeSim();
+  const a = sim.addHuman({ id: "a", name: "Solo", skin: "void", cons: 6 });
+  sim.setSettings("a", { aiCount: 5, mode: "classic", afkDisabled: false, allowGod: false });
+  sim.setReady("a", true);
+  let now = 1000;
+  assert.ok(sim.startMatch("a", now));
+  sim.setGod("a", { inv: true, ohk: true, cd: true });
+  sim.setAfk("a", true);
+  let i = 0;
+  for (const p of sim.players.values()) {
+    p.x = 1700 + (i % 3) * 180; p.y = 1700 + Math.floor(i / 3) * 180; i++;
+  }
+  const dist = new Map([...sim.players.values()].map(p => [p.id, 0]));
+  const prev = new Map([...sim.players.values()].map(p => [p.id, { x: p.x, y: p.y }]));
+  let novaFx = 0;
+  for (let t = 0; t < 1800; t++) {
+    now += 1000 / CONFIG.TICK_RATE;
+    if (t % 120 === 0) sim.setGod("a", { inv: true, ohk: true, cd: true }); // 2s resend
+    sim.tick(now);
+    const st = sim.stateMessage(now);
+    novaFx += st.fx.filter(f => f[0] === "nova").length;
+    for (const p of sim.players.values()) {
+      assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y), "finite pos");
+      const pr = prev.get(p.id);
+      if (p.alive && pr) dist.set(p.id, dist.get(p.id) + Math.hypot(p.x - pr.x, p.y - pr.y));
+      prev.set(p.id, { x: p.x, y: p.y });
+    }
+  }
+  // 30s at brain nova cadence 700ms => at most ~43 brain novas
+  // (+periodic void fx), never 1800 (one per tick).
+  assert.ok(novaFx < 120, `brain nova bounded, got ${novaFx} in 30s`);
+  assert.ok(dist.get("a") > 1000, `god plane kept moving (${Math.round(dist.get("a"))}px)`);
+  const movedBots = [...sim.players.values()].filter(p => p.bot && dist.get(p.id) > 500).length;
+  assert.ok(movedBots >= 3, `bots kept moving (${movedBots}/5)`);
+});
+
+test("tick guards: NaN + entity exception never freeze match (uifix23)", () => {
+  const { sim, a, b, now } = duel();
+  sim.obstacles = [];
+  place(a, 1000, 1800); place(b, 1400, 1800, Math.PI);
+  a.x = NaN; a.y = Infinity; a.hp = NaN;
+  sim.tick(now + 17);
+  assert.ok(Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.hp),
+    "NaN sanitized");
+  // One entity throwing in brain step: others still tick.
+  sim.setAfk("a", true);
+  const orig = sim._brainStep.bind(sim);
+  let thrown = 0;
+  sim._brainStep = (id, p, dt, n) => {
+    if (id === "a" && thrown < 5) { thrown++; throw new Error("boom"); }
+    return orig(id, p, dt, n);
+  };
+  const bx = b.x;
+  sim.applyInput("b", { seq: 1, mx: 1, my: 0, angle: 0, shoot: false }, now + 20);
+  let n2 = now + 20;
+  for (let t = 0; t < 30; t++) { n2 += 1000 / CONFIG.TICK_RATE; sim.tick(n2); }
+  assert.equal(thrown, 5);
+  assert.ok(sim._tickErrors >= 5, "errors counted, loop alive");
+  assert.ok(b.x !== bx, "other plane kept moving despite entity exception");
+});
+
 test("timer finish, result/MVP, rematch reset", () => {
   const { sim, a, b } = duel({ durationMs: 2000 });
   sim.scores.red = 3; sim.scores.blue = 1; a.kills = 3; b.kills = 1; b.deaths = 3;
@@ -452,15 +516,22 @@ test("room: duplicate join idempotent; malformed dropped; flood closes 4008", ()
   const big = connect(room, "client");
   room.webSocketMessage(big, "x".repeat(5000));
   assert.equal(big.closedWith?.code, 4009);
-  // Input flood closes 4008.
+  // uifix23: rate excess is DROPPED, not closed (GOD skill spam
+  // froze every plane via definitive 4008). Only a sustained
+  // flood (600+ drops) closes 4008.
   const guest = connect(room, "client"); joinAs(room, guest, "Guesty");
   room.webSocketMessage(host, JSON.stringify({ type: "settings", aiCount: 0, mode: "pvp" }));
   room.webSocketMessage(host, JSON.stringify({ type: "start" }));
-  for (let i = 0; i < 400 && !guest.closedWith; i++) {
+  for (let i = 0; i < 400; i++) {
     room.webSocketMessage(guest, JSON.stringify(
       { type: "input", seq: i, mx: 1, my: 0, angle: 0, shoot: true }));
   }
-  assert.equal(guest.closedWith?.code, 4008, "flood closed");
+  assert.equal(guest.closedWith, null, "burst dropped, socket stays open");
+  for (let i = 400; i < 1600 && !guest.closedWith; i++) {
+    room.webSocketMessage(guest, JSON.stringify(
+      { type: "input", seq: i, mx: 1, my: 0, angle: 0, shoot: true }));
+  }
+  assert.equal(guest.closedWith?.code, 4008, "sustained flood closed");
   room.dispose();
 });
 
@@ -1291,4 +1362,27 @@ test("uifix16 coopboss: boss spawns scaled, kill finishes shared win", () => {
   sim.tick(now + 17);
   assert.ok(sim.finished, "boss down finishes match");
   assert.ok(sim.scores.red >= 10 && sim.scores.blue >= 10, "shared reward scores");
+});
+
+test("room: god skill spam rate-limit drops, never closes socket (uifix23)", () => {
+  const { room } = makeRoom();
+  const host = connect(room, "host");
+  const hw = joinAs(room, host, "Hosty");
+  room.webSocketMessage(host, JSON.stringify(
+    { type: "settings", aiCount: 2, mode: "pvp", afkDisabled: false, allowGod: false }));
+  room.webSocketMessage(host, JSON.stringify({ type: "ready", on: true }));
+  room.webSocketMessage(host, JSON.stringify({ type: "start" }));
+  assert.equal(room.sim.phase, "active");
+  room.webSocketMessage(host, JSON.stringify({ type: "god", inv: true, ohk: true, cd: true }));
+  // GOD zero-cooldown skill spam far past other-bucket (10/s):
+  // excess must be dropped, socket must stay open, match flows.
+  for (let i = 0; i < 120; i++) {
+    room.webSocketMessage(host, JSON.stringify(
+      { type: "skill", skill: ["parry", "nova", "warp"][i % 3], angle: 0 }));
+  }
+  assert.equal(host.closedWith, null, "rate limit must not close socket");
+  room._tickOnce(Date.now());
+  assert.ok(host.last("state"), "state still flowing after skill spam");
+  assert.ok(room.sim.players.get(hw.yourId), "player still in match");
+  room.dispose();
 });
