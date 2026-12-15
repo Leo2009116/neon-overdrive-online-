@@ -103,7 +103,7 @@
     // engine trail flames
     ctx.save(); ctx.globalAlpha=.8; ctx.strokeStyle=shieldColorFor(model); ctx.lineWidth=1.6;
     for(const side of[-1,1]){ ctx.beginPath();
-      ctx.moveTo(-r*.7,side*r*.35); ctx.lineTo(-r*(1.1+stage*.28+Math.sin(now*.02+side)*.15),side*r*.12);
+      ctx.moveTo(-r*.7,side*r*.35); ctx.lineTo(-r*(1.85+stage*.45+Math.sin(now*.02+side)*.2),side*r*.12); // uifix26 longer
       ctx.lineTo(-r*.7,side*r*.05); ctx.closePath(); ctx.stroke(); }
     ctx.restore();
     // evolved wings per plane
@@ -172,6 +172,11 @@
       primary,
       light: mixColor(primary, "#ffffff", 0.48),
       deep: mixColor(primary, "#02040a", 0.58),
+      // uifix26: trail colours deepened (same hue, lower
+      // lightness) so the ribbon/particles read darker than
+      // the bright flame core but stay visible on dark bg.
+      trail: mixColor(primary, "#02040a", 0.42),
+      trailDeep: mixColor(primary, "#02040a", 0.62),
       glow: withAlpha(primary, 0.34),
       faint: withAlpha(primary, 0.13),
       core: "#ffffff"
@@ -315,9 +320,30 @@
       ? Math.max(0, Math.min(1.6, speedFrac)) : 0.4;
     return r * (1.85 + (stage || 0) * 0.10 + eLvl * 0.24) * (0.72 + 0.38 * sf); // uifix15 longer
   }
-  // Twin fading ribbon trail from the two nozzles, plane colour
-  // only. Drawn under the flames; alpha stays low so bullets and
-  // enemies remain clearer than the trail (uifix1 lesson).
+  // uifix26: jet flames ~70% longer than uifix25 (same scaling
+  // with stage/engine level/speed/boost via speedFrac, same
+  // per-plane nozzle positions + splay angles, always two).
+  const FLAME_LEN_MULT = 1.7;
+  function engineFlameLen(r, stage, engineLvl, speedFrac, flick = 0) {
+    const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
+    const sf = Math.min(1.6, speedFrac || 0.4);
+    return r * (1.45 + (stage || 0) * 0.14 + eLvl * 0.14 + flick) *
+      (0.85 + 0.3 * sf) * FLAME_LEN_MULT;
+  }
+  // Trail origin sits BEHIND the flame tip: rearward past the
+  // longest flicker flame along the nozzle's splay angle, so
+  // the visual order is plane -> flame -> trail with no trail
+  // starting inside/overlapping the flame (uifix26).
+  function engineTrailOrigin(model, r, stage, engineLvl, speedFrac, ni = 0) {
+    const nz = engineNozzlesFor(model)[ni] || engineNozzlesFor(model)[0];
+    const flameLen = engineFlameLen(r, stage, engineLvl, speedFrac, 0.14);
+    const back = flameLen + r * 0.14; // small gap past flame tip
+    return { x: nz.x * r - back, y: nz.y * r + nz.splay * back,
+             flameLen, nozzle: nz };
+  }
+  // Twin fading ribbon trail BEHIND the two jet flames, darker
+  // plane colour only. Alpha stays low so bullets and enemies
+  // remain clearer than the trail (uifix1 lesson).
   function drawEngineTrail(ctx, model, r, stage, lowGlow, engineLvl = 0,
       speedFrac = 0.4, trailScale = 1) {
     const pal = paletteFor(model);
@@ -329,21 +355,24 @@
     ctx.save();
     const nozzles = engineNozzlesFor(model);
     for (let ni = 0; ni < nozzles.length; ni++) {
-      const cy = nozzles[ni].y * r, nx = nozzles[ni].x * r;
-      const tipY = cy * 0.55 + nozzles[ni].splay * len;
+      const org = engineTrailOrigin(model, r, stage, eLvl, speedFrac, ni);
+      const cy = org.y, nx = org.x; // behind flame tip (uifix26)
+      const tipY = cy + nozzles[ni].splay * len;
       // Three tapered layers = cheap fade, no gradient alloc.
-      const layers = [[1, 1.15, 0.15], [0.68, 0.8, 0.2], [0.4, 0.45, 0.28]];
+      // Darker trail palette (uifix26); alpha nudged up a touch
+      // so the deepened colour still reads on the dark bg.
+      const layers = [[1, 1.15, 0.22], [0.68, 0.8, 0.28], [0.4, 0.45, 0.36]];
       for (let li = 0; li < layers.length; li++) {
         const L = len * layers[li][0], w = wid * layers[li][1];
         ctx.beginPath();
         ctx.moveTo(nx, cy - w);
-        ctx.quadraticCurveTo(nx - L * 0.55, cy - w * 0.3,
+        ctx.quadraticCurveTo(nx - L * 0.55, cy - w * 0.3 + nozzles[ni].splay * L * 0.5,
           nx - L, tipY);
-        ctx.quadraticCurveTo(nx - L * 0.55, cy + w * 0.3,
+        ctx.quadraticCurveTo(nx - L * 0.55, cy + w * 0.3 + nozzles[ni].splay * L * 0.5,
           nx, cy + w);
         ctx.closePath();
         ctx.globalAlpha = layers[li][2] * baseAlpha;
-        ctx.fillStyle = li === 2 ? pal.light : pal.primary;
+        ctx.fillStyle = li === 0 ? pal.trailDeep : pal.trail;
         ctx.fill();
       }
     }
@@ -389,7 +418,7 @@
     for (let ni = 0; ni < nozzles.length; ni++) {
       const nz = nozzles[ni];
       const flick = Math.sin(now * 0.045 + ni * 2.1) * 0.14;
-      const len = r * (1.45 + stage * 0.14 + eLvl * 0.14 + flick) * (0.85 + 0.3 * Math.min(1.6, speedFrac || 0.4)); // uifix15 longer flames
+      const len = engineFlameLen(r, stage, eLvl, speedFrac, flick); // uifix26 ~70% longer
       const wid = r * (0.15 + eLvl * 0.012);
       flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, lowGlow ? 0.55 : 0.85, nz.splay);
       flame(nz.x * r, nz.y * r, len * 0.55, wid * 0.5, jetPal.light, 0.95, nz.splay);
@@ -403,12 +432,16 @@
       // EACH of the two nozzles (never a centre/third nozzle).
       ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.5 * k;
       for (let ni = 0; ni < nozzles.length; ni++) {
-        const cy = nozzles[ni].y * r;
+        const nz = nozzles[ni];
         for (let i = 0; i < 2; i++) {
+          // Rings trail behind the (longer) flame tip, along
+          // each nozzle angle — never inside the flame.
+          const back = engineFlameLen(r, stage, eLvl, speedFrac, 0.14) +
+            r * (0.45 + i * 0.7);
           ctx.globalAlpha = 0.4 - i * 0.15;
           ctx.beginPath();
-          ctx.ellipse(-r * (2.1 + i * 0.65),
-            cy + nozzles[ni].splay * r * (1.6 + i * 0.65),
+          ctx.ellipse(nz.x * r - back,
+            nz.y * r + nz.splay * back,
             r * 0.07, r * (0.2 - i * 0.05), 0, 0, Math.PI * 2);
           ctx.stroke();
         }
@@ -557,7 +590,7 @@
 
   window.NeonDecor = {
     growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, paletteFor, paletteFromColor, mixColor, withAlpha,
-    drawArmorLayers, drawEngineTrail, engineTrailLen,
+    drawArmorLayers, drawEngineTrail, engineTrailLen, engineFlameLen, engineTrailOrigin,
     engineNozzles: model => engineNozzlesFor(model),
     lineArtSVG, lineArtPaths: { hull: HULL_LINE },
     drawShieldOutline, drawPlaneCore, drawShipModel, enemyHullPath, drawCastShadow,
