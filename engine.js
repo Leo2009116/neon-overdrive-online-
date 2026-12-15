@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix30");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix31");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -1158,11 +1158,21 @@ function stepSimulation() {
     // uifix6 twin engine trail: speed fraction drives ribbon
     // length (decor) + particle emission below.
     player._moveSpeedFrac = Math.min(1, len) * (player.dashActive > 0 ? 1.6 : _boost); // boost lengthens twin trails
+    // uifix31: trail intensity follows boost + stacks so the
+    // 加速帶 visibly flares while boosting.
+    player._trailBoost = (typeof NeonChaos !== "undefined" && NeonChaos.boostTick > 0)
+      ? Math.min(1, 0.55 + Math.min(20, NeonChaos.boostStacks || 0) * 0.025)
+      : Math.max(0, (player._trailBoost || 0) - 0.04);
     const _tier = (typeof window !== "undefined" && window.__neonVfxTier) || 0;
     const _smooth = typeof SaveSys !== "undefined" &&
       false /* uifix7: HD forced, no smooth mode */;
-    if (_tier <= 1 && !_smooth && ((player._trailTick = (player._trailTick || 0) + 1) % 2 === 0) &&
-        particles.length < [150, 110][_tier]) {
+    // uifix31: particle trail must not starve when the shared
+    // particle pool is full (wave 12+ combat) — recycle the
+    // oldest particle instead of skipping emission; tier 2
+    // sheds to every 4th tick rather than nothing.
+    if (!_smooth && ((player._trailTick = (player._trailTick || 0) + 1) %
+        (_tier <= 1 ? 2 : 4) === 0)) {
+      if (particles.length >= [150, 110, 80, 45][_tier]) particles.shift();
       // One particle per nozzle (always exactly two), plane
       // colour, longer-lived/bigger as engine level rises.
       const eLvl = Math.max(0, Math.min(10, player.engineLvl || 0));
@@ -1188,8 +1198,8 @@ function stepSimulation() {
           // flame (faster + longer-lived, same caps/emission).
           vx: -(ca - sa * (nz.splay || 0)) * 1.6,
           vy: -(sa + ca * (nz.splay || 0)) * 1.6,
-          life: 1, decay: 0.022 - eLvl * 0.0008,
-          color: col, size: 1.8 + eLvl * 0.22, trail: true
+          life: 1, decay: 0.018 - eLvl * 0.0008,
+          color: col, size: 2.5 + eLvl * 0.25, trail: true
         });
       });
     }

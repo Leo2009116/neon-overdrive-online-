@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix30");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix31");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -492,8 +492,8 @@ const NeonChaos = {
     if (after > before && player) {
       const pal = this.planePal();
       addFloatText(player.x, player.y - 56, "HEAT T" + after, pal.light);
-      if (typeof shockwaves !== "undefined")
-        shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 70 + 25 * after, color: pal.primary, alpha: 0.9 });
+      // uifix31: no circular charging ring on tier-up (user:
+      // 不要那個圓圈儲能) — streamers + core flash only.
       this._heatFlash = 16;
       this.spawnChargeFx(6 + 3 * after);
       AudioSys.playPowerup();
@@ -1217,28 +1217,37 @@ const NeonChaos = {
       this.boostStacks, this.vfxTier());
     c.save();
     c.lineCap = "round";
-    // Aura ring around the core, pulsing with tier/boost.
-    const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.08;
-    const auraR = (player.r || 16) * (1.7 + 0.18 * tier) * pulse;
-    const auraA = Math.min(0.85, spec.auraAlpha +
-      (boosting ? 0.30 * (this.boostTick / this._boostFxTicks) : 0) +
-      (this._heatFlash ? 0.25 * (this._heatFlash / 20) : 0));
-    c.globalAlpha = auraA * 0.35;
-    c.fillStyle = pal.primary;
-    c.beginPath(); c.arc(player.x, player.y, auraR, 0, Math.PI * 2); c.fill();
-    c.globalAlpha = auraA;
-    c.strokeStyle = pal.primary; c.lineWidth = 2.4;
-    if (glowOn) { c.shadowColor = pal.primary; c.shadowBlur = 14; }
-    c.beginPath(); c.arc(player.x, player.y, auraR, 0, Math.PI * 2); c.stroke();
-    c.shadowBlur = 0;
+    // uifix31: circular charging aura/ring REMOVED (user:
+    // 不要那個圓圈儲能). Charging reads via converging
+    // streamers + a small rotating core diamond flash only.
+    // Release shockwave rings in boost() are kept.
+    if (tier || boosting || this._heatFlash) {
+      const flashA = Math.min(0.9, spec.auraAlpha * 2.2 +
+        (boosting ? 0.35 * (this.boostTick / this._boostFxTicks) : 0) +
+        (this._heatFlash ? 0.4 * (this._heatFlash / 20) : 0));
+      const dr = (player.r || 16) * (0.34 + 0.05 * tier) *
+        (1 + Math.sin(performance.now() * 0.01) * 0.12);
+      const rot = performance.now() * 0.004;
+      c.globalAlpha = flashA;
+      c.fillStyle = pal.light;
+      if (glowOn) { c.shadowColor = pal.primary; c.shadowBlur = 12; }
+      c.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = rot + i * Math.PI / 2;
+        const px = player.x + Math.cos(a) * dr, py = player.y + Math.sin(a) * dr;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.closePath(); c.fill();
+      c.shadowBlur = 0;
+    }
     // Converging streamers (charging energy into the core).
     for (const f of this.heatFx) {
       const x1 = player.x + Math.cos(f.ang) * (f.dist + 16);
       const y1 = player.y + Math.sin(f.ang) * (f.dist + 16);
       const x2 = player.x + Math.cos(f.ang) * f.dist;
       const y2 = player.y + Math.sin(f.ang) * f.dist;
-      c.globalAlpha = Math.max(0.15, Math.min(0.95, f.dist / 90));
-      c.strokeStyle = f.color; c.lineWidth = f.size;
+      c.globalAlpha = Math.max(0.3, Math.min(1, f.dist / 80));
+      c.strokeStyle = f.color; c.lineWidth = f.size * 1.35;
       c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
     }
     c.restore();

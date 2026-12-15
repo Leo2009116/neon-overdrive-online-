@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix30");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix31");
 (function () {
   const style = document.createElement("style");
   style.id = "neon-decor-theme";
@@ -350,13 +350,22 @@
   // plane colour only. Alpha stays low so bullets and enemies
   // remain clearer than the trail (uifix1 lesson).
   function drawEngineTrail(ctx, model, r, stage, lowGlow, engineLvl = 0,
-      speedFrac = 0.4, trailScale = 1) {
+      speedFrac = 0.4, trailScale = 1, boostFrac = 0) {
     const pal = paletteFor(model);
     const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
+    // uifix31: boost visibly intensifies the trail (length,
+    // width, alpha) on top of the speedFrac lengthening.
+    const bf = Math.max(0, Math.min(1, Number(boostFrac) || 0));
     const len = engineTrailLen(r, stage, eLvl, speedFrac) *
-      (Number.isFinite(trailScale) ? Math.max(0.2, Math.min(1, trailScale)) : 1);
-    const wid = r * (0.15 + eLvl * 0.012);
-    const baseAlpha = (lowGlow ? 0.75 : 1) * Math.min(1.25, 0.7 + eLvl * 0.055);
+      (Number.isFinite(trailScale) ? Math.max(0.2, Math.min(1, trailScale)) : 1) *
+      (1 + 0.35 * bf);
+    // uifix31 root cause: trail was r*0.15 wide (~2.4px) at
+    // alpha ~0.11-0.19 in a darkened colour with glow OFF
+    // (default) — effectively invisible in battle. Wider,
+    // brighter layers + centre streak below; still darker
+    // than the flame core.
+    const wid = r * (0.30 + eLvl * 0.02) * (1 + 0.7 * bf);
+    const baseAlpha = Math.min(1.2, 0.9 + eLvl * 0.04) * (1 + 0.45 * bf);
     ctx.save();
     const nozzles = engineNozzlesFor(model);
     for (let ni = 0; ni < nozzles.length; ni++) {
@@ -366,7 +375,7 @@
       // Three tapered layers = cheap fade, no gradient alloc.
       // Darker trail palette (uifix26); alpha nudged up a touch
       // so the deepened colour still reads on the dark bg.
-      const layers = [[1, 1.15, 0.22], [0.68, 0.8, 0.28], [0.4, 0.45, 0.36]];
+      const layers = [[1, 1.15, 0.40], [0.68, 0.8, 0.52], [0.4, 0.5, 0.65]];
       for (let li = 0; li < layers.length; li++) {
         const L = len * layers[li][0], w = wid * layers[li][1];
         ctx.beginPath();
@@ -376,10 +385,20 @@
         ctx.quadraticCurveTo(nx - L * 0.55, cy + w * 0.3 + nozzles[ni].splay * L * 0.5,
           nx, cy + w);
         ctx.closePath();
-        ctx.globalAlpha = layers[li][2] * baseAlpha;
+        ctx.globalAlpha = Math.min(1, layers[li][2] * baseAlpha);
         ctx.fillStyle = li === 0 ? pal.trailDeep : pal.trail;
         ctx.fill();
       }
+      // Bright centre streak: reads even with Neon Glow OFF.
+      ctx.beginPath();
+      ctx.moveTo(nx, cy);
+      ctx.quadraticCurveTo(nx - len * 0.55,
+        cy + nozzles[ni].splay * len * 0.5, nx - len * 0.92, tipY);
+      ctx.globalAlpha = Math.min(1, 0.55 * baseAlpha);
+      ctx.strokeStyle = pal.primary;
+      ctx.lineWidth = Math.max(1.6, wid * 0.42);
+      ctx.lineCap = "round";
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -387,14 +406,14 @@
   // flames. Silhouette-following only — no ring around the plane.
   // lowGlow (VFX tier>=2 / glow off) skips flames' outer layer.
   function drawArmorLayers(ctx, model, accent, r, stage, lowGlow, engineLvl = 0,
-      speedFrac = 0.4, trailScale = 1) {
+      speedFrac = 0.4, trailScale = 1, boostFrac = 0) {
     const pal = paletteFor(model);
     const now = performance.now();
     // Engine flames: plane colour only; length/width/intensity
     // and the twin trail grow with THIS plane's engine level.
     // Nozzle count is fixed at two (uifix6).
     const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
-    drawEngineTrail(ctx, model, r, stage, lowGlow, eLvl, speedFrac, trailScale);
+    drawEngineTrail(ctx, model, r, stage, lowGlow, eLvl, speedFrac, trailScale, boostFrac);
     const jetPal = pal;
     const k = Math.max(1, r / 28); // crisp lines at hero size
     ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "round";
@@ -640,7 +659,7 @@
       drawArmorLayers(ctx, skin.model || "vanguard", accent, _r, stage, lowGlow,
         player.engineLvl || 0,
         Number.isFinite(player._moveSpeedFrac) ? player._moveSpeedFrac : 0.4,
-        player._trailScale || 1);
+        player._trailScale || 1, player._trailBoost || 0);
       const shieldCol = shieldColorFor(skin.model || skin.id || "vanguard");
       drawPlaneCore(ctx, skin.model || "vanguard", player.r || 16, shieldCol, lowGlow,
         player.coreLvl || 0);
@@ -714,7 +733,7 @@
       // MP: core/engine bonuses are disabled and levels are not
       // synced, so every MP ship renders base core/engine in its
       // own plane colour — never the local player's levels.
-      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, 16, stage, lowGlow, 0, 0.55, 1);
+      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, 16, stage, lowGlow, 0, 0.55, 1, p._trailBoost || 0);
       drawPlaneCore(ctx, p.skin || "vanguard", 16, shieldCol, lowGlow, 0);
       if (p.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
