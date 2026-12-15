@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261216-uifix28") && sw.includes("20261216-uifix28"),
+  assert.ok(html.includes("20261216-uifix29") && sw.includes("20261216-uifix29"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -422,7 +422,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "trail longer at Lv10");
   assert.ok(D.engineTrailLen(16, 0, 5, 1.6) > D.engineTrailLen(16, 0, 5, 0),
     "trail longer when fast");
-  assert.ok(D.engineTrailLen(16, 5, 10, 99) < 16 * 18, "trail length capped (uifix28 longer than flame)");
+  assert.ok(D.engineTrailLen(16, 5, 10, 99) < 16 * 18, "trail length capped (uifix29 longer than flame)");
   // Battle particle trail wiring + shedding.
   const engine = read("engine.js");
   for (const needle of ["NeonDecor.engineNozzles(player.skinId)", "_moveSpeedFrac",
@@ -834,7 +834,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       assert.ok(lum(pal.trailDeep) < lum(pal.trail), id + " trailDeep darker still");
       assert.ok(lum(pal.trail) > 18, id + " trail still visible on dark bg");
     }
-    // uifix28: trail longer than flame, all 6 planes/combos
+    // uifix29: trail longer than flame, all 6 planes/combos
     for (const id of ids) {
       for (const [stage, eLvl, sf] of [[0,0,0.4],[2,5,1],[5,10,1.6],[0,0,0],[5,10,0.4]]) {
         const ratio = D.engineTrailLen(16, stage, eLvl, sf) /
@@ -980,13 +980,23 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(!html.includes("for (var i = 0; i < sources.length"),
       "no sequential source loop (was up to ~10s)");
     assert.ok(html.includes("boot-update-note"), "updating indicator");
-    assert.ok(html.includes('location.replace(location.pathname + "?v="'),
-      "cache-bust reload");
+    // uifix29: address hardcoded, custom-server option deleted
+    assert.ok(html.includes('var HOT_BASE = "https://leo2009116.github.io/neon-overdrive-online-/";'),
+      "hot-update base hardcoded to official address");
+    assert.ok(html.includes('HOT_BASE + "version.txt?t="'),
+      "boot check reads version.txt under hardcoded base");
+    assert.ok(html.includes('location.replace(HOT_BASE + "?v="'),
+      "cache-bust reload to hardcoded address");
+    assert.ok(!html.includes("hot-base-input") && !html.includes("hot-base-save-btn") &&
+              !html.includes("set_hot_base"),
+      "custom hot-update setting UI deleted");
+    assert.ok(html.includes('localStorage.removeItem("neon_hot_base")'),
+      "legacy custom URL cleaned up on boot");
     assert.ok(sw.includes('endsWith("/version.txt")') &&
               sw.includes('cache: "no-store"'), "SW version.txt network-only");
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261216-uifix28");
+    assert.equal(stamp, "20261216-uifix29");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");

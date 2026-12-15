@@ -1842,14 +1842,6 @@
       <div class="settings-section">
         <button type="button" class="section-collapse-btn settings-section-btn" id="set-advanced-collapse-btn" aria-expanded="false" aria-controls="set-advanced-collapse-body"><span class="settings-section-title"><span data-icon="circuit"></span><span data-i18n="set_group_advanced">進階與存檔</span></span><span class="settings-section-summary" id="set-advanced-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
         <div class="collapsible-body collapsed" id="set-advanced-collapse-body"><div class="settings-section-inner">
-    <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-      <span data-i18n="set_hot_base">熱更新伺服器網址（留空＝只用本地）</span>
-      <div style="display:flex;gap:6px;">
-        <input type="text" id="hot-base-input" placeholder="https://your.host/neon/" style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid var(--border-subtle);background:rgba(4,8,16,.36);color:var(--accent);font-family:var(--font-mono);font-size:.75rem;">
-        <button type="button" class="icon-btn" id="hot-base-save-btn" style="border-color:var(--success);color:var(--success);" data-i18n="btn_save">儲存</button>
-      </div>
-      <div id="hot-base-msg" style="font-size:.68rem;color:var(--text-muted);min-height:14px;"></div>
-    </div>
     <div class="setting-row"><span style="color:var(--danger);" data-i18n="set_reset">重置所有存檔</span><button type="button" class="icon-btn" id="set-reset-btn" style="border-color:var(--danger);color:var(--danger);" data-i18n="set_reset_btn">重置</button></div>
         </div></div>
       </div>
@@ -2016,7 +2008,11 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261216-uifix28"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261216-uifix29"; // bump on every release: busts SW + CDN cache for all game JS
+  // uifix29: hot-update address is HARDCODED (user request);
+  // the custom-server setting was deleted. Boot check and the
+  // update reload always target this official address.
+  var HOT_BASE = "https://leo2009116.github.io/neon-overdrive-online-/";
   var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {
@@ -2031,33 +2027,6 @@
       s.onerror = function () { if (!done) { done = true; clearTimeout(t); s.remove(); rej(new Error("load fail " + src)); } };
       document.body.appendChild(s);
     });
-  }
-
-  async function fetchTexts(base, ver, useCache) {
-    var texts = [];
-    for (var i = 0; i < FILES.length; i++) {
-      var ctrl = new AbortController();
-      var timer = setTimeout(function(){ ctrl.abort(); }, 6000);
-      var r = await fetch(base + FILES[i] + "?v=" + encodeURIComponent(ver), {
-        cache: useCache ? "default" : "no-store",
-        signal: ctrl.signal
-      });
-      clearTimeout(timer);
-      if (!r.ok) throw new Error("fetch fail " + FILES[i]);
-      texts.push(await r.text());
-    }
-    return texts;
-  }
-
-  function loadTexts(texts) {
-    // Inline execution in order: synchronous, no Blob URL dependency.
-    texts.forEach(function (txt, i) {
-      var s = document.createElement("script");
-      s.textContent = txt + "\n//# sourceURL=hot/" + FILES[i];
-      document.body.appendChild(s);
-      s.remove();
-    });
-    return Promise.resolve();
   }
 
   // Visible build stamp: user screenshot can prove which build ran.
@@ -2079,12 +2048,14 @@
       } catch (e) {}
     }
 
-    var base = "";
-    try { base = localStorage.getItem("neon_hot_base") || ""; } catch (e) {}
-    if (base && !/^https:\/\//i.test(base)) base = ""; // https only
-    if (base && base.slice(-1) !== "/") base += "/";
+    // uifix29: legacy custom hot-update URL is ignored and
+    // cleaned up (no save wipe); address is hardcoded above.
+    try {
+      localStorage.removeItem("neon_hot_base");
+      localStorage.removeItem("neon_hot_ver");
+    } catch (e) {}
     // Parallel preload: downloads overlap, execution stays ordered.
-    if (!base) FILES.forEach(function (f) {
+    FILES.forEach(function (f) {
       var l = document.createElement("link");
       l.rel = "preload"; l.as = "script"; l.href = f + "?v=" + VERSION;
       document.head.appendChild(l);
@@ -2097,33 +2068,6 @@
         typeof draw === "function" &&
         typeof MP.enterLobby === "function" &&
         typeof MP._skinColor === "function" && typeof MP._palette === "function";
-    }
-
-    if (base) {
-      var hotExecuted = false;
-      try {
-        var mCtrl = new AbortController();
-        var mTimer = setTimeout(function () { mCtrl.abort(); }, 5000);
-        var r = await fetch(base + "manifest.json?t=" + Date.now(), { cache: "no-store", signal: mCtrl.signal });
-        clearTimeout(mTimer);
-        if (r.ok) {
-          var m = await r.json();
-          var localVer = "";
-          try { localVer = localStorage.getItem("neon_hot_ver") || ""; } catch (e) {}
-          var ver = m.version || "1.0.0";
-          var isSameVer = (ver === localVer);
-          var texts = await fetchTexts(base, ver, isSameVer);
-          hotExecuted = true; // partial execution: local fallback would redeclare let/const and explode
-          await loadTexts(texts);
-          if (!bootHealthy()) { showBootError(new Error("hot boot health check failed")); return; }
-          try { localStorage.setItem("neon_hot_ver", ver); } catch (e) {}
-          document.dispatchEvent(new Event("neon-ready"));
-          return;
-        }
-      } catch (e) {
-        if (hotExecuted) { showBootError(e); return; }
-        console.warn("[HOT] 遠端伺服器無法連線，自動切換回本地檔案:", e);
-      }
     }
 
     // Loader must survive a stale/mixed CDN deploy (new index.html
@@ -2240,7 +2184,8 @@
     return "reload";
   }
   window.NeonBootUpdate = { parse: bootParseVersion,
-    decide: bootUpdateDecision, newer: bootVersionNewer, version: VERSION };
+    decide: bootUpdateDecision, newer: bootVersionNewer, version: VERSION,
+    base: HOT_BASE };
   (async function () {
     var note = null;
     try {
@@ -2257,7 +2202,7 @@
     // caches or reloads.
     var found = await new Promise(function (resolve) {
       var sources = [
-        "version.txt?t=" + Date.now(),
+        HOT_BASE + "version.txt?t=" + Date.now(),
         "https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/version.txt?t=" + Date.now()
       ];
       var settled = 0, best = null, done = false;
@@ -2305,7 +2250,7 @@
             await Promise.all(regs.map(function (r) { return r.update().catch(function () {}); }));
           }
         } catch (e) {}
-        location.replace(location.pathname + "?v=" + encodeURIComponent(found));
+        location.replace(HOT_BASE + "?v=" + encodeURIComponent(found));
         return;
       }
     } catch (e) { /* proceed with cached */ }

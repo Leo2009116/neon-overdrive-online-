@@ -23,7 +23,7 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261216-uifix28') && read("sw.js").includes('20261216-uifix28'),
+assert.ok(html.includes('20261216-uifix29') && read("sw.js").includes('20261216-uifix29'),
   "VERSION bumped in index + sw");
 // uifix22: GOD in MP must not silently do nothing.
 assert.ok(read("multiplayer.js").includes("_godAllowedHere") &&
@@ -78,9 +78,17 @@ for (const f of ["decor.js","engine-render.js","engine-core.js","multiplayer.js"
 for (const needed of ["settings-scroll", "settings-actions", "set-general-collapse-btn",
                       "set-display-collapse-btn", "set-promo-collapse-btn",
                       "set-advanced-collapse-btn", "set-general-summary",
-                      "hot-base-input", "hot-base-save-btn", "set-reset-btn"]) {
+                      "set-reset-btn"]) {
   assert.ok(html.includes(needed), `settings missing ${needed}`);
 }
+// uifix29: hot-update address hardcoded, custom option deleted
+assert.ok(html.includes('var HOT_BASE = "https://leo2009116.github.io/neon-overdrive-online-/";'),
+  "hot-update base hardcoded");
+assert.ok(html.includes('HOT_BASE + "version.txt?t="') &&
+          html.includes('location.replace(HOT_BASE + "?v="'),
+  "boot check + update reload use hardcoded base");
+assert.ok(!html.includes("hot-base-input") && !html.includes("set_hot_base"),
+  "custom hot-update setting UI deleted");
 for (const g of ["general", "account", "display", "promo", "advanced"]) {
   assert.ok(html.includes(`aria-expanded="false" aria-controls="set-${g}-collapse-body"`),
     `settings ${g} collapsed by default`);

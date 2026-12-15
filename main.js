@@ -58,12 +58,6 @@ document.addEventListener("neon-ready", () => {
     }
   });
 
-  try {
-    const base = localStorage.getItem("neon_hot_base") || "";
-    const input = document.getElementById("hot-base-input");
-    if (input) input.value = base;
-  } catch (e) {}
-
   // Infinite coins is a spend-bypass only; it must never rewrite
   // the real balance (turning it off used to leave max coins saved).
   document.addEventListener("visibilitychange", () => {
