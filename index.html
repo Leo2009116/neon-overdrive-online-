@@ -2008,7 +2008,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261216-uifix34"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261216-uifix35"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.
@@ -2073,10 +2073,30 @@
     return withTimeout(Promise.all(jobs), 800);
   }
   var bootStarted = false;
-  function bootOnce() {
+  // uifix35: in the Capacitor APK the bundled index cannot
+  // location.replace to the remote site (external navigation
+  // is blocked/intercepted), so the update banner hung forever
+  // and the fixed code never loaded — chicken-and-egg. Instead
+  // the APK loads the newer build's JS directly from HOT_BASE
+  // into this page (same origin for save data, no navigation).
+  var assetBase = "";
+  var assetVersion = VERSION;
+  function bootOnce(base, ver) {
     if (bootStarted) return;
     bootStarted = true;
+    if (base) assetBase = base;
+    if (ver) assetVersion = ver;
+    try {
+      var st = document.getElementById("build-stamp");
+      if (st) st.textContent = assetVersion;
+    } catch (e) {}
     boot();
+  }
+  function isCapacitorShell() {
+    try {
+      return location.protocol === "capacitor:" ||
+        location.hostname === "localhost";
+    } catch (e) { return false; }
   }
 
   async function boot() {
@@ -2098,7 +2118,7 @@
     // Parallel preload: downloads overlap, execution stays ordered.
     FILES.forEach(function (f) {
       var l = document.createElement("link");
-      l.rel = "preload"; l.as = "script"; l.href = f + "?v=" + VERSION;
+      l.rel = "preload"; l.as = "script"; l.href = assetBase + f + "?v=" + assetVersion;
       document.head.appendChild(l);
     });
     function bootHealthy() {
@@ -2128,8 +2148,8 @@
       var lastErr = null;
       for (var attempt = 0; attempt < (deployBroken ? 0 : 3); attempt++) {
         try {
-          var bust = attempt === 0 ? VERSION : VERSION + "-r" + attempt + "-" + Date.now();
-          await loadScript(file + "?v=" + bust, 10000);
+          var bust = attempt === 0 ? assetVersion : assetVersion + "-r" + attempt + "-" + Date.now();
+          await loadScript(assetBase + file + "?v=" + bust, 10000);
           return;
         } catch (e) {
           lastErr = e;
@@ -2170,7 +2190,7 @@
       document.getElementById("boot-reload-btn").onclick = function () { location.reload(); };
       // One automatic reload (guarded) heals most stale-mix cases.
       try {
-        var k = "neon_boot_reloaded_" + VERSION;
+        var k = "neon_boot_reloaded_" + assetVersion;
         if (!sessionStorage.getItem(k)) {
           sessionStorage.setItem(k, "1");
           setTimeout(function () { location.reload(); }, 1200);
@@ -2184,14 +2204,14 @@
         // uifix30 anti-mix: every asset carries its build stamp.
         // A stale index + fresh JS (or vice versa) must never run
         // mixed — clear caches and reload the pinned build once.
-        if (window.__NEON_ASSET_VERSION__ !== VERSION) {
-          var mk = "neon_mix_reloaded_" + VERSION;
+        if (window.__NEON_ASSET_VERSION__ !== assetVersion) {
+          var mk = "neon_mix_reloaded_" + assetVersion;
           var mtried = false;
           try { mtried = sessionStorage.getItem(mk) === "1"; } catch (e) {}
           if (!mtried) {
             try { sessionStorage.setItem(mk, "1"); } catch (e) {}
             await clearUpdateCaches();
-            location.replace(HOT_BASE + "?v=" + encodeURIComponent(VERSION));
+            location.replace(HOT_BASE + "?v=" + encodeURIComponent(assetVersion));
             // uifix34: if navigation is blocked (WebView), don't
             // sit on a dead lobby — reload once; the session
             // guard above prevents a loop.
@@ -2199,7 +2219,7 @@
             return;
           }
           throw new Error("mixed build assets: " + FILES[i] + " is " +
-            window.__NEON_ASSET_VERSION__ + ", index is " + VERSION);
+            window.__NEON_ASSET_VERSION__ + ", index is " + assetVersion);
         }
       }
       if (!bootHealthy()) throw new Error("boot health check failed");
@@ -2245,8 +2265,16 @@
     if (!bootVersionNewer(running, found) || alreadyTried) return "proceed";
     return "reload";
   }
+  // uifix35: Capacitor shell cannot navigate to HOT_BASE;
+  // load the newer build's assets in-page instead.
+  function bootUpdateAction(running, found, alreadyTried, capacitor) {
+    if (!bootVersionNewer(running, found)) return "proceed";
+    if (capacitor) return "remote";
+    return alreadyTried ? "proceed" : "reload";
+  }
   window.NeonBootUpdate = { parse: bootParseVersion,
-    decide: bootUpdateDecision, newer: bootVersionNewer, version: VERSION,
+    decide: bootUpdateDecision, action: bootUpdateAction,
+    newer: bootVersionNewer, version: VERSION,
     base: HOT_BASE, race: withTimeout };
   (async function () {
     var note = null;
@@ -2303,7 +2331,17 @@
       var key = "neon_boot_update_" + found;
       var tried = false;
       try { tried = sessionStorage.getItem(key) === "1"; } catch (e) {}
-      if (bootUpdateDecision(VERSION, found, tried) === "reload") {
+      var action = bootUpdateAction(VERSION, found, tried, isCapacitorShell());
+      if (action === "remote") {
+        // APK: no navigation (blocked) — stream the new build
+        // in-page. Save data stays on this origin.
+        if (note) note.textContent = "更新中… " + found;
+        await clearUpdateCaches();
+        if (note) note.remove();
+        bootOnce(HOT_BASE, found);
+        return;
+      }
+      if (action === "reload") {
         try { sessionStorage.setItem(key, "1"); } catch (e) {}
         if (note) note.textContent = "更新中… " + found;
         // Drop our SW caches so the reload cannot resurrect the
@@ -2325,7 +2363,7 @@
     bootOnce();
   })();
 
-  if ("serviceWorker" in navigator) {
+  if ("serviceWorker" in navigator && !isCapacitorShell()) {
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("sw.js?v=" + VERSION).catch(function () {});
     });
