@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix35");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix36");
 // ============================================================
 // NEON OVERDRIVE ONLINE // parry.js
 // 完美格擋
