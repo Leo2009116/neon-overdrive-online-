@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix35");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix36");
 // ============================================================
 // NEON OVERDRIVE ONLINE // ui.js
 // 暫停/設置/promo/聯機 UI
@@ -47,7 +47,6 @@ bindPress("nova-btn", () => { if (typeof MP !== "undefined" && MP.active) MP.use
 bindPress("parry-btn", () => { if (typeof MP !== "undefined" && MP.active) MP.useSkill("parry"); else ParrySys.start(); });
 bindPress("hud-afk-btn", () => AfkSys.toggleAutoBattle());
 bindPress("afk-Quick-btn", () => AfkSys.toggleAutoBattle());
-bindClick("pause-afk-btn", () => { AfkSys.toggleAutoBattle(); resumeFromPause(); });
 
 // tp-close handled by RadarWarp.bind() (ui-teleport.js).
 
@@ -55,8 +54,8 @@ document.querySelectorAll("[data-close]").forEach(btn => {
   btn.onclick = () => handleSubModalClose(btn.getAttribute("data-close"));
 });
 
-// DIY = pre-battle button layout only. Menu entry opens it; HUD /
-// pause entries are battle-locked (toast, no state change).
+// DIY = pre-battle button layout only. Settings entry opens it;
+// battle-locked while a run is active (toast, no state change).
 bindClick("set-diy-btn", () => {
   // Keep returnToPause/resumePlayOnClose: settings may have been
   // opened mid-battle. DIY is battle-locked then, so a failed open
@@ -64,7 +63,6 @@ bindClick("set-diy-btn", () => {
   document.getElementById("settings-overlay")?.classList.add("hidden");
   if (!DiySys.open()) openSettingsModal();
 });
-bindClick("pause-diy-btn", () => { DiySys.open(); });
 
 function openSettingsModal() {
   document.getElementById("settings-overlay")?.classList.remove("hidden");

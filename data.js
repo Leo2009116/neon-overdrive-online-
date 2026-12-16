@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix35");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix36");
 const I18N = {
   zh: {
     sub_title: "2.5D 霓虹彈幕生存 × 固定彈幕身份 × 多人團隊對戰",
@@ -23,8 +23,8 @@ const I18N = {
     msg_orient_lock_fail: "瀏覽器唔俾鎖定方向：入全屏或者用 APK 先鎖到，而家照跟你部機方向玩。",
     msg_orient_auto: "自動方向：戰鬥中橫直自由 rotate",
     god_banner: "未兌換優惠碼：紀錄與成就暫停",
-    pause_title: "戰術暫停", pause_sub: "隨時調整裝備或切換自動巡航",
-    btn_resume: "▶ 繼續作戰", btn_pause_afk: "切換 AFK 託管並繼續", btn_quit_run: "結算並返回基地",
+    pause_title: "戰術暫停", pause_sub: "繼續作戰或調整設定",
+    btn_resume: "▶ 繼續作戰", btn_quit_run: "結算並返回基地",
     lvl_title: "{{icon:sparkle}} 系統升級", lvl_sub: "三選一戰術模組強化",
     btn_reroll: "重抽模組", btn_takeall: "全拿三個模組！",
     afk_title: "{{icon:bot}} 自動巡航收益", afk_desc: "離線自動採集星幣（上限 12 小時）",
@@ -108,7 +108,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     gacha_dup_note: "重複機體升命座 C1-C6，滿命轉星幣；SR 出基礎機命座",
     cons_title: "命座 CONSTELLATION", cons_locked: "未解鎖", cons_current: "出戰機體", cons_tap_hint: "撳機體睇命座技能", cons_max: "滿命", gacha_1: "單抽 (150 ₵)", gacha_10: "十連抽 (1350 ₵)", gacha_free: "免費單抽",
     acc_name_ph: "輸入名稱...", acc_code_ph: "匯出或貼上存檔碼...",
-    pause_diy: "打開 DIY 工坊", pause_settings: "系統設置",
+    pause_settings: "系統設置",
     promo_placeholder2: "輸入優惠碼解鎖...", promo_active_ph: "優惠碼已兌換生效",
     promo_status_ok: "已兌換", promo_status_no: "未驗證",
     msg_promo_active: "專屬優惠碼已生效（解鎖特權紀錄）", msg_not_enough_coins: "星幣不足：需要 {cost}，你有 {have}",
@@ -163,8 +163,8 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     msg_orient_lock_fail: "Browser refused orientation lock: use fullscreen or the APK to lock. Layout still follows your device.",
     msg_orient_auto: "Auto orientation: rotate freely in battle",
     god_banner: "UNVERIFIED PERKS: RECORDS & TROPHIES PAUSED",
-    pause_title: "TACTICAL PAUSE", pause_sub: "Adjust loadout or toggle AFK autopilot",
-    btn_resume: "▶ RESUME", btn_pause_afk: "AFK AUTO & RESUME", btn_quit_run: "SETTLE & QUIT",
+    pause_title: "TACTICAL PAUSE", pause_sub: "Resume or adjust settings",
+    btn_resume: "▶ RESUME", btn_quit_run: "SETTLE & QUIT",
     lvl_title: "{{icon:sparkle}} SYSTEM UPGRADE", lvl_sub: "Select 1 of 3 tactical modules",
     btn_reroll: "Reroll", btn_takeall: "Take All 3!",
     afk_title: "{{icon:bot}} AFK REWARDS", afk_desc: "Auto-mine coins offline (Max 12h)",
@@ -248,7 +248,7 @@ layout_pause: "Pause Button", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     gacha_dup_note: "Duplicate hulls raise constellation C1-C6; maxed converts to coins. SR = base hull copy",
     cons_title: "CONSTELLATION", cons_locked: "Locked", cons_current: "Deployed hull", cons_tap_hint: "Tap a hull to view constellation skills", cons_max: "MAX", gacha_1: "Roll x1 (150 ₵)", gacha_10: "Roll x10 (1350 ₵)", gacha_free: "Free Roll",
     acc_name_ph: "Enter name...", acc_code_ph: "Export or paste save code...",
-    pause_diy: "Open DIY Workshop", pause_settings: "Settings",
+    pause_settings: "Settings",
     promo_placeholder2: "Enter promo code...", promo_active_ph: "Promo code active",
     promo_status_ok: "Redeemed", promo_status_no: "Not verified",
     msg_promo_active: "Promo code active (perks records unlocked)", msg_not_enough_coins: "Not enough coins: need {cost}, you have {have}",

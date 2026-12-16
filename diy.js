@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix35");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix36");
 // ============================================================
 // NEON OVERDRIVE ONLINE // diy.js
 // DIY 工坊：純按鍵佈局（戰前限定），彈幕固定跟隨機體身份
@@ -142,14 +142,8 @@ const DiySys = {
       ["PLAY", "PAUSE", "LEVEL_UP", "GAMEOVER"].includes(state);
   },
   syncLockButtons() {
-    const locked = this.isBattleLocked();
-    ["pause-diy-btn"].forEach(id => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.toggle("diy-locked", locked);
-      el.setAttribute("aria-disabled", locked ? "true" : "false");
-    });
-    return locked;
+    // uifix36: pause-menu DIY button removed; DIY opens from settings.
+    return this.isBattleLocked();
   },
   open() {
     if (this.isBattleLocked()) {

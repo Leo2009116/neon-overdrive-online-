@@ -1856,14 +1856,12 @@
   <div class="panel" style="max-width:400px;text-align:center;">
     <button type="button" class="close-x-btn" id="pause-resume-x">✕</button>
     <h2 style="color:var(--accent);margin-bottom:6px;" ><span data-icon="pause"></span><span data-i18n="pause_title">戰術暫停</span></h2>
-    <p class="sub" data-i18n="pause_sub">隨時調整裝備或切換自動巡航</p>
+    <p class="sub" data-i18n="pause_sub">繼續作戰或調整設定</p>
     <div style="margin:12px 0;padding:10px;background:var(--bg-card);border-radius:10px;border:1px solid var(--border-subtle);font-family:var(--font-cyber);">
       <div style="font-size:.8rem;color:var(--text-muted);">WAVE: <strong id="pause-wave-txt" style="color:#fff;">1</strong> ｜ <strong id="pause-coins-txt" style="color:var(--warning);">0</strong> ₵</div>
     </div>
     <div class="btn-row" style="flex-direction:column;">
       <button type="button" class="action-btn" id="pause-resume-btn" data-i18n="btn_resume">▶ 繼續作戰</button>
-      <button type="button" class="action-btn btn-success" id="pause-afk-btn" data-i18n="btn_pause_afk">切換 AFK 託管並繼續</button>
-      <button type="button" class="action-btn btn-secondary" id="pause-diy-btn" data-i18n="pause_diy">打開 DIY 工坊</button>
       <button type="button" class="action-btn btn-secondary" id="pause-settings-btn" data-i18n="pause_settings">系統設置</button>
       <button type="button" class="action-btn btn-danger" id="pause-quit-btn" data-i18n="btn_quit_run">結算並返回基地</button>
     </div>
@@ -2008,7 +2006,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261216-uifix35"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261216-uifix36"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.

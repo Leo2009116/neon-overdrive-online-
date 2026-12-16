@@ -267,8 +267,18 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261216-uifix35") && sw.includes("20261216-uifix35"),
+  assert.ok(html.includes("20261216-uifix36") && sw.includes("20261216-uifix36"),
     "build stamp uifix8");
+  // uifix36: pause menu keeps resume/settings/quit only;
+  // AFK toggle stays on HUD, DIY opens from settings.
+  for (const banned of ['id="pause-afk-btn"', 'id="pause-diy-btn"',
+                        "btn_pause_afk", "pause_diy"])
+    assert.ok(!html.includes(banned) && !read("ui.js").includes(banned) &&
+              !read("data.js").includes(banned) && !read("diy.js").includes(banned),
+      "pause button gone: " + banned);
+  for (const kept of ['id="pause-resume-btn"', 'id="pause-settings-btn"',
+                      'id="pause-quit-btn"', 'id="hud-afk-btn"', 'id="set-diy-btn"'])
+    assert.ok(html.includes(kept), "kept entry: " + kept);
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
   const totalB64 = assets.reduce((s, a) => s + a.length, 0);
@@ -1007,12 +1017,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix35");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix36");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261216-uifix35");
+    assert.equal(stamp, "20261216-uifix36");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
