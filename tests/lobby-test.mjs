@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261216-uifix34") && sw.includes("20261216-uifix34"),
+  assert.ok(html.includes("20261216-uifix35") && sw.includes("20261216-uifix35"),
     "build stamp uifix8");
   const assets = lobby.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g) || [];
   assert.equal(assets.length, 1, "only lobby background AI asset remains");
@@ -1007,12 +1007,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix34");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix35");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261216-uifix34");
+    assert.equal(stamp, "20261216-uifix35");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
@@ -1053,8 +1053,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "no unbounded cache/SW await in boot path");
     assert.ok(html.includes("bootOnce") && html.includes("}, 4500);"),
       "watchdog clears indicator and boots within ~4.5s");
-    assert.ok((html.match(/await clearUpdateCaches\(\);/g) || []).length === 2,
-      "both update + mix reload paths use raced cleanup");
+    assert.ok((html.match(/await clearUpdateCaches\(\);/g) || []).length === 3,
+      "update + mix + capacitor-remote paths use raced cleanup");
     // simulate hanging cleanup: race must still resolve
     const wctx = vm.createContext({ console, setTimeout, Promise });
     vm.runInContext(
@@ -1064,6 +1064,27 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     await wctx.__w(new Promise(() => {}), 60); // never resolves
     assert.ok(Date.now() - t0 < 1000, "hanging promise raced out");
     await wctx.__w(Promise.reject(new Error("x")), 60); // rejection swallowed
+    // uifix35: Capacitor APK cannot location.replace to the
+    // remote site (blocked navigation = stuck banner, fixed
+    // code never loads). APK streams newer JS in-page instead.
+    assert.ok(html.includes("function bootUpdateAction") &&
+              html.includes("function isCapacitorShell") &&
+              html.includes("bootOnce(HOT_BASE, found)"),
+      "capacitor remote-asset update path wired");
+    assert.ok(html.includes("assetBase + file") &&
+              html.includes("assetVersion"),
+      "loader honours remote asset base + version");
+    const actx = vm.createContext({ console });
+    vm.runInContext(
+      html.match(/function bootVersionNewer[\s\S]*?\n  }\n/)[0] +
+      html.match(/function bootUpdateAction[\s\S]*?\n  }\n/)[0] +
+      ";globalThis.__a = bootUpdateAction;", actx);
+    assert.equal(actx.__a("20261216-uifix34", "20261216-uifix35", false, true), "remote");
+    assert.equal(actx.__a("20261216-uifix34", "20261216-uifix35", true, true), "remote",
+      "capacitor ignores session guard (no navigation loop possible)");
+    assert.equal(actx.__a("20261216-uifix35", "20261216-uifix35", false, true), "proceed");
+    assert.equal(actx.__a("20261216-uifix34", "20261216-uifix35", false, false), "reload");
+    assert.equal(actx.__a("20261216-uifix34", null, false, true), "proceed", "offline APK boots bundled");
     assert.ok(!B.bootVersionNewer("20261215-uifix21", "20261215-uifix9"));
   }
 
