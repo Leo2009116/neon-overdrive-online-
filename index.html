@@ -2008,7 +2008,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261216-uifix33"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261216-uifix34"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.
@@ -2037,6 +2037,47 @@
     stamp.style.cssText = "position:fixed;right:6px;bottom:4px;z-index:6;color:rgba(0,243,255,.55);font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.08em;pointer-events:none;text-shadow:0 0 6px rgba(0,243,255,.6)";
     document.body.appendChild(stamp);
   } catch (e) {}
+
+  // uifix34: every update-flow await gets a hard timeout.
+  // Root cause of stuck 「更新中…」 in the Capacitor APK: the
+  // cache/SW cleanup promises (caches.keys/delete,
+  // getRegistrations/update) can hang forever in a WebView
+  // with no SW support, so location.replace was never reached
+  // and boot() never ran — banner over a dead lobby forever.
+  function withTimeout(promise, ms) {
+    return Promise.race([
+      Promise.resolve(promise).catch(function () {}),
+      new Promise(function (r) { setTimeout(r, ms); })
+    ]);
+  }
+  function clearUpdateCaches() {
+    var jobs = [];
+    try {
+      if ("caches" in window) {
+        jobs.push(caches.keys().then(function (keys) {
+          return Promise.all(keys
+            .filter(function (k) { return k.startsWith("neon-ovd-online-"); })
+            .map(function (k) { return caches.delete(k); }));
+        }));
+      }
+    } catch (e) {}
+    try {
+      if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+          return Promise.all(regs.map(function (r) {
+            return r.update ? r.update().catch(function () {}) : null;
+          }));
+        }));
+      }
+    } catch (e) {}
+    return withTimeout(Promise.all(jobs), 800);
+  }
+  var bootStarted = false;
+  function bootOnce() {
+    if (bootStarted) return;
+    bootStarted = true;
+    boot();
+  }
 
   async function boot() {
     if (document.fonts && document.fonts.ready) {
@@ -2149,15 +2190,12 @@
           try { mtried = sessionStorage.getItem(mk) === "1"; } catch (e) {}
           if (!mtried) {
             try { sessionStorage.setItem(mk, "1"); } catch (e) {}
-            try {
-              if ("caches" in window) {
-                var mkeys = await caches.keys();
-                await Promise.all(mkeys
-                  .filter(function (k) { return k.startsWith("neon-ovd-online-"); })
-                  .map(function (k) { return caches.delete(k); }));
-              }
-            } catch (e) {}
+            await clearUpdateCaches();
             location.replace(HOT_BASE + "?v=" + encodeURIComponent(VERSION));
+            // uifix34: if navigation is blocked (WebView), don't
+            // sit on a dead lobby — reload once; the session
+            // guard above prevents a loop.
+            setTimeout(function () { location.reload(); }, 1800);
             return;
           }
           throw new Error("mixed build assets: " + FILES[i] + " is " +
@@ -2209,9 +2247,17 @@
   }
   window.NeonBootUpdate = { parse: bootParseVersion,
     decide: bootUpdateDecision, newer: bootVersionNewer, version: VERSION,
-    base: HOT_BASE };
+    base: HOT_BASE, race: withTimeout };
   (async function () {
     var note = null;
+    // uifix34 watchdog: whatever hangs (fetch, cache, SW, nav),
+    // the indicator clears and the game boots within ~4.5s.
+    setTimeout(function () {
+      if (!bootStarted) {
+        if (note) note.remove();
+        bootOnce();
+      }
+    }, 4500);
     try {
       note = document.createElement("div");
       note.id = "boot-update-note";
@@ -2262,24 +2308,21 @@
         if (note) note.textContent = "更新中… " + found;
         // Drop our SW caches so the reload cannot resurrect the
         // stale build; registration refreshes on next load.
-        try {
-          if ("caches" in window) {
-            var keys = await caches.keys();
-            await Promise.all(keys
-              .filter(function (k) { return k.startsWith("neon-ovd-online-"); })
-              .map(function (k) { return caches.delete(k); }));
-          }
-          if ("serviceWorker" in navigator) {
-            var regs = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(regs.map(function (r) { return r.update().catch(function () {}); }));
-          }
-        } catch (e) {}
+        // uifix34: hard 800ms cap — these promises can hang
+        // forever in a Capacitor WebView (stuck 更新中 bug).
+        await clearUpdateCaches();
         location.replace(HOT_BASE + "?v=" + encodeURIComponent(found));
+        // If navigation is blocked/still here, boot the current
+        // (internally consistent) build instead of hanging.
+        setTimeout(function () {
+          if (note) note.remove();
+          bootOnce();
+        }, 1800);
         return;
       }
     } catch (e) { /* proceed with cached */ }
     if (note) note.remove();
-    boot();
+    bootOnce();
   })();
 
   if ("serviceWorker" in navigator) {
