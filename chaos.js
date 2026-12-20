@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix48");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix49");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -1221,7 +1221,6 @@ const NeonChaos = {
       if (!e.repeat && e.code === "KeyC" && state === "PLAY" &&
           !(typeof MP !== "undefined" && MP.active)) this.boost();
     });
-    this.ensureMenuButtons();
   },
   updateHud(force) {
     const now = performance.now();
@@ -1288,27 +1287,6 @@ const NeonChaos = {
     if (this.event) bits.push("EVENT " + this.event.kind);
     if (!this.rewindUsed) bits.push("REWIND ×1");
     return bits;
-  },
-  ensureMenuButtons() {
-    if (document.getElementById("chaos-menu-row")) return;
-    const startBtn = document.getElementById("start-btn");
-    if (!startBtn || !startBtn.parentElement) return;
-    const row = document.createElement("div");
-    row.id = "chaos-menu-row";
-    row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0";
-    const mk = (id, label, fn) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.id = id; b.className = "action-btn btn-secondary";
-      b.style.cssText = "flex:1 1 30%;min-width:104px;font-size:.8rem;padding:9px 4px";
-      b.textContent = label;
-      b.onclick = fn;
-      row.appendChild(b);
-    };
-    mk("chaos-daily-btn", "90秒每日", () => this.startMode("daily"));
-    mk("chaos-coop-btn", "Co-op Boss", () => this.startMode("coop"));
-    mk("chaos-mirror-btn", "鏡像Boss", () => this.startMode("mirror"));
-    mk("chaos-build-btn", "Build Code", () => this.buildCodeFlow());
-    startBtn.parentElement.insertBefore(row, startBtn.nextSibling);
   },
   currentBuild() {
     return {
@@ -1422,7 +1400,6 @@ if (typeof window !== "undefined") {
   // Menu buttons + HUD exist before first run.
   document.addEventListener("neon-ready", () => {
     NeonChaos.ensureHud();
-    NeonChaos.ensureMenuButtons();
     NeonChaos.ensureRematchBtn();
   });
 }
@@ -1846,22 +1823,6 @@ Object.assign(NeonChaos, {
       AudioSys.playPowerup();
     }
   },
-  async ghostFleetFlow() {
-    const input = await NeonUI.prompt(
-      this.isEn()
-        ? "Paste a Build Code to fight its ghost (blank = your own build):"
-        : "貼 Build Code 打佢嘅幽靈（留空 = 打自己個 build）：",
-      { placeholder: "NEON1...." });
-    let build = this.currentBuild();
-    if (input) {
-      build = chaosDecodeBuild(input);
-      if (!build) {
-        this.toast("Build Code 無效", "Invalid Build Code", "pink");
-        return;
-      }
-    }
-    this.startMode("ghost", build);
-  },
 
   // ----- 6. Viral Infection -----
   spawnVirus(hops, x, y) {
@@ -2145,19 +2106,6 @@ Object.assign(NeonChaos, {
     if (this.graffitiCharge > 0) bits.push("ART " + Math.floor(this.graffitiCharge) + "%");
     if (this.fragments) bits.push("FRAG " + this.fragments);
     return bits.concat(_statusBits());
-  };
-  const _menu = NeonChaos.ensureMenuButtons.bind(NeonChaos);
-  NeonChaos.ensureMenuButtons = function () {
-    _menu();
-    const row = document.getElementById("chaos-menu-row");
-    if (!row || document.getElementById("chaos-ghost-btn")) return;
-    const b = document.createElement("button");
-    b.type = "button"; b.id = "chaos-ghost-btn";
-    b.className = "action-btn btn-secondary";
-    b.style.cssText = "flex:1 1 30%;min-width:104px;font-size:.8rem;padding:9px 4px";
-    b.textContent = "幽靈艦隊";
-    b.onclick = () => this.ghostFleetFlow();
-    row.appendChild(b);
   };
 })();
 

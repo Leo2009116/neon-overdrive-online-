@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix48");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix49");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -6,7 +6,7 @@
 
 let player = null;
 let bullets = [], enemyBullets = [], missiles = [], enemies = [], gems = [];
-let supplyCrates = [], blackHoles = [], particles = [], floatTexts = [], shockwaves = [], lightningBolts = [], afterimages = [];
+let particles = [], floatTexts = [], shockwaves = [], lightningBolts = [], afterimages = [];
 let obstacles = [];
 // Mega-update map/mechanism/event state (render reads these):
 // currentMapId -> MAPS[currentMapId] static layout + theme;
@@ -155,7 +155,7 @@ function initRun() {
   };
 
   bullets = []; enemyBullets = []; missiles = []; enemies = []; gems = [];
-  supplyCrates = []; blackHoles = []; particles = []; floatTexts = [];
+  particles = []; floatTexts = [];
   shockwaves = []; lightningBolts = []; afterimages = [];
   trailSegs = []; vampMotes = []; muzzleFlashes = [];
   currentChoices = []; choosingUpgrade = false; upgradeLockoutUntil = 0;

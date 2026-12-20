@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261220-uifix48") && sw.includes("20261220-uifix48"),
+  assert.ok(html.includes("20261220-uifix49") && sw.includes("20261220-uifix49"),
     "build stamp uifix8");
   // uifix36: pause menu keeps resume/settings/quit only;
   // AFK toggle stays on HUD, DIY opens from settings.
@@ -295,9 +295,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       assert.ok(!src.includes(banned), f + " no " + banned);
   }
   assert.ok(!html.includes("lobby-skin-tabs"), "tab CSS removed");
-  assert.ok(html.includes(".lobby-upg-card{"), "upgrade card CSS");
-  assert.ok(html.includes("@media (max-width:430px){.lobby-upg-grid{grid-template-columns:1fr}}"),
-    "upgrade cards stack on phones");
+  assert.ok(!html.includes(".lobby-upg-card{"), "dead upgrade card CSS removed uifix49");
   // engine wiring: SP stats/mechanics + MP disabled note
   const engine = read("engine.js");
   for (const needle of ["permDerived(permLevel(d))", "upgFx.dmgMult", "upgFx.speedMult",
@@ -315,8 +313,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(shop.includes(needle), "armory has " + needle);
   // skin selection pics: minimalist line art, distinct shapes
   const decorSrc = read("decor.js");
-  const artStub = read("skin-art.js");
-  assert.ok(!artStub.includes("data:image"), "skin-art stub holds no AI pics");
+  assert.ok(!html.includes("data:image/jpeg;base64"), "covered 193KB bg removed uifix49");
   assert.ok(!lobby.includes("NEON_SKIN_ART") && !shop.includes("NEON_SKIN_ART"),
     "selection UI uses line art, not AI pics");
   {
@@ -583,10 +580,10 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "glass alphas capped: max " + Math.max(...alphas));
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(bgDecls),
     "no opaque hex surface fill in glass layer");
-  // Background image kept, scrim lightened (image itself untouched)
+  // uifix49: covered 193KB index bg removed; lobby WebP layer is the visible bg
   assert.ok(html.includes("rgba(4,6,12,.26),rgba(4,6,12,.38) 60%,rgba(4,6,12,.50)"),
     "menu bg image scrim lightened");
-  assert.ok(html.includes('url("data:image/jpeg;base64,'), "background image intact");
+  assert.ok(!html.includes('url("data:image/jpeg;base64,'), "covered bg removed uifix49");
   // Canvas minimap glass fill; inline JS UI surfaces translucent
   assert.ok(read("engine-render.js").includes("window.__uiGlassScale"),
     "minimap glass fill");
@@ -1017,12 +1014,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix48");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix49");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261220-uifix48");
+    assert.equal(stamp, "20261220-uifix49");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
