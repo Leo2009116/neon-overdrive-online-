@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix41");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix42");
 (function () {
   const style = document.createElement("style");
   style.id = "neon-decor-theme";
@@ -395,26 +395,47 @@
       const org = engineTrailOrigin(model, r, stage, eLvl, speedFrac, ni);
       const cy = org.y, nx = org.x; // behind flame tip (uifix26)
       const tipY = cy + nozzles[ni].splay * len;
+      // uifix42 root cause of the detached look: the trail head
+      // sat behind the MAX-flicker flame tip while the flame
+      // itself tapers to a thin point and usually flickers
+      // shorter, so a blunt thick ribbon floated behind a thin
+      // spike with a visible gap. Fix: each trail layer grows a
+      // tapered neck reaching 30% into the flame (drawn first,
+      // flame renders on top), widening from inside the flame
+      // to the full trail head — plane -> flame -> trail is one
+      // connected plume at every flicker phase, SP and MP alike
+      // (shared drawArmorLayers). Trail length/origin unchanged.
+      const nz = nozzles[ni];
+      const neckBack = org.flameLen * 0.3;
+      const hx = nz.x * r - neckBack;
+      const hy = nz.y * r + nz.splay * neckBack;
       // Three tapered layers = cheap fade, no gradient alloc.
       // Darker trail palette (uifix26); alpha nudged up a touch
       // so the deepened colour still reads on the dark bg.
       const layers = [[1, 1.15, 0.40], [0.68, 0.8, 0.52], [0.4, 0.5, 0.65]];
       for (let li = 0; li < layers.length; li++) {
         const L = len * layers[li][0], w = wid * layers[li][1];
+        const hw = Math.min(w * 0.45, r * 0.19); // neck half-width, capped inside flame (double-debug)
         ctx.beginPath();
-        ctx.moveTo(nx, cy - w);
+        ctx.moveTo(hx, hy - hw);
+        ctx.quadraticCurveTo(hx + (nx - hx) * 0.55,
+          (hy - hw) + ((cy - w) - (hy - hw)) * 0.55, nx, cy - w);
         ctx.quadraticCurveTo(nx - L * 0.55, cy - w * 0.3 + nozzles[ni].splay * L * 0.5,
           nx - L, tipY);
         ctx.quadraticCurveTo(nx - L * 0.55, cy + w * 0.3 + nozzles[ni].splay * L * 0.5,
           nx, cy + w);
+        ctx.quadraticCurveTo(hx + (nx - hx) * 0.55,
+          (hy + hw) + ((cy + w) - (hy + hw)) * 0.55, hx, hy + hw);
         ctx.closePath();
         ctx.globalAlpha = Math.min(1, layers[li][2] * baseAlpha);
         ctx.fillStyle = li === 0 ? pal.trailDeep : pal.trail;
         ctx.fill();
       }
       // Bright centre streak: reads even with Neon Glow OFF.
+      // uifix42: streak also starts inside the flame (hx,hy).
       ctx.beginPath();
-      ctx.moveTo(nx, cy);
+      ctx.moveTo(hx, hy);
+      ctx.quadraticCurveTo((hx + nx) / 2, (hy + cy) / 2, nx, cy);
       ctx.quadraticCurveTo(nx - len * 0.55,
         cy + nozzles[ni].splay * len * 0.5, nx - len * 0.92, tipY);
       ctx.globalAlpha = Math.min(1, 0.55 * baseAlpha);
@@ -448,7 +469,7 @@
       ctx.quadraticCurveTo(cx - len * 0.55, cy - wid * 0.35 + splay * len * 0.5, cx - len, tipY);
       ctx.quadraticCurveTo(cx - len * 0.55, cy + wid * 0.35 + splay * len * 0.5, cx, cy + wid);
       ctx.closePath();
-      ctx.globalAlpha = alpha * 0.6; ctx.fillStyle = col; ctx.fill(); // uifix41 fuller flame body
+      ctx.globalAlpha = alpha * 0.72; ctx.fillStyle = col; ctx.fill(); // uifix42 solid flame body meets trail neck
       ctx.globalAlpha = Math.min(1, alpha + 0.15);
       ctx.strokeStyle = col; ctx.lineWidth = 1.8 * k; ctx.stroke();
       { // uifix32: flame hot core always (lobby parity)
@@ -467,7 +488,7 @@
       const flick = Math.sin(now * 0.045 + ni * 2.1) * 0.14;
       const len = engineFlameLen(r, stage, eLvl, speedFrac, flick) *
         (1 + 0.55 * Math.max(0, Math.min(1, Number(boostFrac) || 0))); // uifix33 flame surge
-      const wid = r * (0.21 + eLvl * 0.012); // uifix41 wider flame meets trail width
+      const wid = r * (0.25 + eLvl * 0.012); // uifix42 flame base ~ trail width, no thin-spike gap
       flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, 0.85, nz.splay); // uifix32 lobby parity
       flame(nz.x * r, nz.y * r, len * 0.55, wid * 0.5, jetPal.light, 0.95, nz.splay);
       ctx.globalAlpha = 0.8; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4 * k;

@@ -816,7 +816,7 @@
     border:1px solid rgba(0,243,255,.35);padding:2px 8px;font-family:var(--font-mono)}
   .hud-badge.gold-text{color:var(--warning)}
   .fps-pill{font-size:.6rem;opacity:.72;padding:2px 6px}
-  #mp-diag{font-size:.58rem!important;opacity:.75}
+  #mp-diag{font-size:.58rem!important;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   #low-hp-vignette{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;
     transition:opacity .25s ease;
     background:radial-gradient(ellipse at center,transparent 52%,rgba(255,0,85,.55) 100%)}
@@ -2008,7 +2008,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261220-uifix41"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261220-uifix42"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.
