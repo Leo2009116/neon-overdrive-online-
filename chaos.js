@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix50");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix51");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -1475,7 +1475,7 @@ const CHAOS_GENE_COMBOS = {
 function chaosApplyModFlag(out, g) {
   if (g === "homing")
     out.homing = Math.min(0.18, Math.max(out.homing || 0, 0.1));
-  if (g === "drone") out.surround = 1; // 子彈包圍 ring (uifix50)
+  if (g === "drone") out.surround = 1; // 子彈包圍: shot bullets orbit (uifix51)
   if (g === "split" || g === "orbital")
     out.splitAt = Math.max(16, Math.min(out.splitAt || 22, 22));
   if (g === "pierce") out.pierce = Math.min(4, (out.pierce || 0) + 1);
@@ -1699,34 +1699,16 @@ Object.assign(NeonChaos, {
   spliceStep() {
     const s = this.splice;
     const _spliceDmgMult = this.enh().spliceDmgMult;
-    // 子彈包圍 (uifix50, replaces drone mod, same id): 8 bullets
-    // orbit at r=78; contact hit 0.55x effDmg x mod mult, 24-tick
-    // per-enemy ICD (~1.4x effDmg/s/target, well under orbital
-    // blade 1.4x per 18t). Active whenever picked in an unlocked
-    // slot, regardless of which pair combo won the blend.
-    if ((this.spliceActive || []).includes("drone") && player) {
-      this._surroundAngle = (this._surroundAngle || 0) + 0.045;
-      const dmg = getEffectivePlayerDmg() * 0.55 * _spliceDmgMult;
-      for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
-        if (!e || e.hp <= 0) continue;
-        if (e._surroundCd > 0) { e._surroundCd--; continue; }
-        for (let k = 0; k < 8; k++) {
-          const a = this._surroundAngle + k * Math.PI / 4;
-          const bx = player.x + Math.cos(a) * 78;
-          const by = player.y + Math.sin(a) * 78;
-          if (Math.hypot(e.x - bx, e.y - by) < e.r + 10) {
-            e._surroundCd = 24;
-            e.flashTick = 5;
-            e.hp -= dmg;
-            addParticles(bx, by, "#ffee00", 2);
-            if (e.hp <= 0) handleEnemyDeath(e, i);
-            break;
-          }
-        }
-      }
-    }
-    for (const b of [...bullets]) {
+    // 子彈包圍 (uifix51, user correction): NOT extra ring bullets.
+    // The player's own fired main bullets are captured into an
+    // orbit around the plane, spread evenly into a surround ring,
+    // then released toward the current aim (homing combo: nearest
+    // enemy). Same bullet count/damage; ttl extended by the hold
+    // so range/DPS are preserved. Id "drone" kept for saves.
+    const SURROUND_HOLD = 36, SURROUND_R = 66, SURROUND_CAP = 28;
+    const surroundOn = (this.spliceActive || []).includes("drone") && !!player;
+    const normAng = a => Math.atan2(Math.sin(a), Math.cos(a));
+    for (const b of bullets) {
       if (b.kind !== "main") continue;
       if (!b._geneTagged) {
         b._geneTagged = true;
@@ -1738,10 +1720,67 @@ Object.assign(NeonChaos, {
           b.dmg *= _spliceDmgMult;
           b._gene = s;
         }
+        if (surroundOn) {
+          b._surroundState = "orbit";
+          b._surroundSeq = (this._surroundSeq = (this._surroundSeq || 0) + 1);
+          b._surroundHeld = 0;
+          b._surroundAngle = b.baseAngle;
+          b._surroundR = 30;
+          b._surroundSpread = normAng(b.baseAngle - (player.angle || 0));
+          b.ttl = (b.ttl || 360) + SURROUND_HOLD;
+        }
       }
+    }
+    if (surroundOn) {
+      const orbiting = bullets
+        .filter(b => b._surroundState === "orbit")
+        .sort((x, y) => x._surroundSeq - y._surroundSeq);
+      this._surroundSpin = (this._surroundSpin || 0) + 0.06;
+      const release = b => {
+        b._surroundState = "released";
+        let ang = (player.angle || 0) + (b._surroundSpread || 0);
+        if (b._gene && b._gene.homing) {
+          const tgt = findNearestEnemy(player.x, player.y, 700);
+          if (tgt) ang = Math.atan2(tgt.y - b.y, tgt.x - b.x);
+        }
+        BulletSys.reanchor(b, ang, true);
+      };
+      // Cap: oldest release early so the ring never stalls DPS.
+      while (orbiting.length > SURROUND_CAP) release(orbiting.shift());
+      orbiting.forEach((b, i) => {
+        b._surroundHeld++;
+        if (b._surroundHeld >= SURROUND_HOLD) { release(b); return; }
+        // Slide to an evenly-spaced slot so the shot bullets form
+        // a full surround ring, rotating slowly around the plane.
+        const target = this._surroundSpin +
+          (i * Math.PI * 2) / Math.max(1, orbiting.length);
+        const diff = normAng(target - b._surroundAngle);
+        b._surroundAngle += Math.max(-0.16, Math.min(0.16, diff));
+        b._surroundR += (SURROUND_R - b._surroundR) * 0.22;
+        b.px = b.x; b.py = b.y;
+        b.x = player.x + Math.cos(b._surroundAngle) * b._surroundR;
+        b.y = player.y + Math.sin(b._surroundAngle) * b._surroundR;
+        b.vx = b.x - b.px; b.vy = b.y - b.py;
+        b.baseAngle = b._surroundAngle + Math.PI / 2; // tangent facing
+      });
+      this._surroundCount = orbiting.filter(
+        b => b._surroundState === "orbit").length;
+    } else {
+      // Mod turned off mid-run: never leave shot bullets stuck.
+      for (const b of bullets)
+        if (b._surroundState === "orbit") {
+          b._surroundState = "released";
+          BulletSys.reanchor(b, (player ? player.angle || 0 : 0) +
+            (b._surroundSpread || 0), true);
+        }
+      this._surroundCount = 0;
+    }
+    for (const b of [...bullets]) {
+      if (b.kind !== "main" || b._surroundState === "orbit") continue;
       const g = b._gene;
       if (!g) continue;
-      if (g.splitAt && !b._geneSplit && (b.age || 0) >= g.splitAt) {
+      const effAge = (b.age || 0) - (b._surroundHeld || 0);
+      if (g.splitAt && !b._geneSplit && effAge >= g.splitAt) {
         b._geneSplit = true;
         for (const off of [-0.42, 0.42]) {
           const ang = b.baseAngle + off;
@@ -1766,7 +1805,7 @@ Object.assign(NeonChaos, {
           }
         }
       }
-      if (g.leech && !g.zap && !b._geneLeeched && (b.age || 0) > 30) {
+      if (g.leech && !g.zap && !b._geneLeeched && effAge > 30) {
         const near = findNearestEnemy(b.x, b.y, 90);
         if (near) {
           b._geneLeeched = true;
@@ -2065,21 +2104,13 @@ Object.assign(NeonChaos, {
       c.beginPath(); c.arc(g.x, g.y, g.r, 0, Math.PI * 2); c.stroke();
       c.restore();
     }
-    if ((this.spliceActive || []).includes("drone") && state === "PLAY") {
-      // 子彈包圍 ring bullets (uifix50).
+    if (this._surroundCount > 0 && state === "PLAY") {
+      // 子彈包圍 (uifix51): faint guide ring only — the ring
+      // bullets themselves are the player's real shot bullets,
+      // drawn by the normal bullet renderer.
       c.save();
-      c.fillStyle = "#ffee00";
-      c.strokeStyle = "rgba(255,238,0,.35)"; c.lineWidth = 2;
-      c.beginPath(); c.arc(player.x, player.y, 78, 0, Math.PI * 2); c.stroke();
-      for (let k = 0; k < 8; k++) {
-        const a = (this._surroundAngle || 0) + k * Math.PI / 4;
-        const bx = player.x + Math.cos(a) * 78;
-        const by = player.y + Math.sin(a) * 78;
-        c.beginPath(); c.arc(bx, by, 7, 0, Math.PI * 2); c.fill();
-        c.fillStyle = "#fffbe0";
-        c.beginPath(); c.arc(bx, by, 3, 0, Math.PI * 2); c.fill();
-        c.fillStyle = "#ffee00";
-      }
+      c.strokeStyle = "rgba(255,238,0,.28)"; c.lineWidth = 2;
+      c.beginPath(); c.arc(player.x, player.y, 66, 0, Math.PI * 2); c.stroke();
       c.restore();
     }
     if (this.alarm) {
