@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix40");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix41");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -577,10 +577,10 @@ function updateHUD(force) {
     if (_hudVals[id] === q) return; _hudVals[id] = q;
     const e = el(id); if (e) e.style.width = q; };
 
-  setT("hp-text", `${Math.ceil(player.hp)}/${player.maxHp}`);
-  setW("hp-bar", `${Math.max(0, (player.hp / player.maxHp) * 100)}%`);
-  setT("shield-text", `${Math.ceil(player.shield)}/${player.maxShield}`);
-  setW("shield-bar", player.maxShield > 0 ? `${Math.max(0, (player.shield / player.maxShield) * 100)}%` : "0%");
+  setT("hp-text", `${Math.ceil(Math.min(player.hp, player.maxHp))}/${Math.ceil(player.maxHp)}`); // uifix41 no 402/401.25
+  setW("hp-bar", `${Math.min(100, Math.max(0, (player.hp / player.maxHp) * 100))}%`);
+  setT("shield-text", `${Math.ceil(Math.min(player.shield, player.maxShield))}/${Math.ceil(player.maxShield)}`);
+  setW("shield-bar", player.maxShield > 0 ? `${Math.min(100, Math.max(0, (player.shield / player.maxShield) * 100))}%` : "0%");
   setT("lvl-text", player.lvl);
   setW("xp-bar", `${Math.min(100, (player.xp / player.nextXp) * 100)}%`);
   setT("wave-text", wave);
@@ -1113,7 +1113,16 @@ function stepSimulation() {
   if (bullets.length > 400) bullets.splice(0, bullets.length - 400);
   if (enemyBullets.length > 300) enemyBullets.splice(0, enemyBullets.length - 300);
   if (gems.length > 300) gems.splice(0, gems.length - 300);
-  if (enemies.length > 140) enemies.splice(0, enemies.length - 140);
+  if (enemies.length > 140) {
+    // uifix41: recycle oldest NON-boss first; splicing index 0
+    // could silently delete the boss (no loot/win handling).
+    let excess = enemies.length - 140;
+    for (let i = 0; i < enemies.length && excess > 0;) {
+      if (enemies[i].type !== "BOSS") { enemies.splice(i, 1); excess--; }
+      else i++;
+    }
+    if (excess > 0) enemies.splice(0, excess); // all bosses: cap wins
+  }
 
   // slowmoTick is decremented once per frame in main.js gameLoop only.
   const ts = Number.isFinite(timeScale) ? Math.min(1, Math.max(0.1, timeScale)) : 1;

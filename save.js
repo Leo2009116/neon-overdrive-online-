@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix40");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix41");
 // ============================================================
 // NEON OVERDRIVE ONLINE // save.js
 // ============================================================
@@ -370,7 +370,15 @@ const SaveSys = {
           }
         } catch (e) {}
       }
-    } catch (e) { console.warn("[SaveSys] load failed:", e); }
+    } catch (e) {
+      console.warn("[SaveSys] load failed:", e);
+      // uifix41: quarantine corrupt raw save before defaults +
+      // next save() overwrite it forever (single backup key).
+      try {
+        const rawBad = localStorage.getItem(this.key);
+        if (rawBad) localStorage.setItem(this.key + "_corrupt_backup", rawBad);
+      } catch (e2) {}
+    }
   },
 
   save() {

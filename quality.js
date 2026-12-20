@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix40");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix41");
 // ============================================================
 // NEON OVERDRIVE ONLINE // quality.js
 // Quality pack: frame diagnostics, game-feel feedback, adaptive

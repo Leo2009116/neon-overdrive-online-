@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix40");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix41");
 let _booted = false;
 document.addEventListener("neon-ready", () => {
   if (_booted) return; // duplicate dispatch must not spawn a 2nd rAF chain
@@ -112,6 +112,15 @@ function _qualityGovernor(frameMs) {
   const inPlay = (typeof state !== "undefined" && state === "PLAY") ||
     (typeof MP !== "undefined" && MP.active && state !== "PAUSE");
   const p95Ms = window.__neonFrameStats?.p95Ms || _frameEmaMs;
+  if (window.__neonPendingDprDegrade && !inPlay) {
+    if (dprCap <= mode.floor) window.__neonPendingDprDegrade = false;
+    else {
+    window.__neonPendingDprDegrade = false;
+    setDprCap(Math.max(mode.floor, dprCap - 0.25));
+    _govCooldownUntil = performance.now() + 2500;
+    return;
+    }
+  }
   if (performance.now() < _govCooldownUntil) { _govSlow = 0; _govFast = 0; return; }
   // Degrade only on in-play samples; recovery may count anywhere
   // (DPR restore itself is gated to outside play below).
@@ -125,7 +134,10 @@ function _qualityGovernor(frameMs) {
     const tier = window.__neonVfxTier || 0;
     if (tier < 3) { setVfxTier(tier + 1); _govSlow = 0; _govCooldownUntil = performance.now() + 2500; }
     else if (_govSlow > 90 && dprCap > mode.floor) {
-      setDprCap(Math.max(mode.floor, dprCap - 0.25));
+      // uifix41: no canvas realloc mid-battle (Android corruption);
+      // defer DPR step-down to first out-of-play frame.
+      if (!inPlay) setDprCap(Math.max(mode.floor, dprCap - 0.25));
+      else window.__neonPendingDprDegrade = true;
       _govSlow = 0; _govCooldownUntil = performance.now() + 2500;
     }
   } else if (_govFast > 240) {
