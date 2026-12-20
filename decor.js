@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix43");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix44");
 (function () {
   const style = document.createElement("style");
   style.id = "neon-decor-theme";
@@ -98,15 +98,15 @@
   };
   function growthStage(p){ const lvl=p.lvl||1, cons=p.cons||p.consLvl||0;
     return Math.max(0,Math.min(5,Math.floor((lvl-1)/3)+Math.ceil(cons/2))); }
-  function drawGrowth(ctx,model,accent,r,stage,now,lowGlow){
+  function drawGrowth(ctx,model,accent,r,stage,now,lowGlow,jetVis=1){
     if(stage<=0) return; const g=GROWTH[model]||GROWTH.vanguard;
     const s=1+stage*0.07;
-    // engine trail flames
-    ctx.save(); ctx.globalAlpha=.8; ctx.strokeStyle=shieldColorFor(model); ctx.lineWidth=1.6;
+    // engine trail flames (uifix44: idle fade with plume)
+    if(jetVis>0.02){ ctx.save(); ctx.globalAlpha=.8*jetVis; ctx.strokeStyle=shieldColorFor(model); ctx.lineWidth=1.6;
     for(const side of[-1,1]){ ctx.beginPath();
       ctx.moveTo(-r*.7,side*r*.35); ctx.lineTo(-r*(1.85+stage*.45+Math.sin(now*.02+side)*.2),side*r*.12); // uifix26 longer
       ctx.lineTo(-r*.7,side*r*.05); ctx.closePath(); ctx.stroke(); }
-    ctx.restore();
+    ctx.restore(); }
     // evolved wings per plane
     ctx.save(); ctx.strokeStyle=accent; ctx.lineWidth=2; ctx.shadowColor=accent; ctx.shadowBlur=lowGlow?0:8;
     for(const side of[-1,1]){ ctx.beginPath();
@@ -352,7 +352,7 @@
   const FLAME_LEN_MULT = 1.7;
   function engineFlameLen(r, stage, engineLvl, speedFrac, flick = 0) {
     const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
-    const sf = Math.min(1.6, speedFrac || 0.4);
+    const sf = Math.max(0, Math.min(1.6, Number.isFinite(speedFrac) ? speedFrac : 0.4)); // uifix44 idle sf=0 stays 0
     return r * (1.45 + (stage || 0) * 0.14 + eLvl * 0.14 + flick) *
       (0.85 + 0.3 * sf) * FLAME_LEN_MULT;
   }
@@ -367,11 +367,41 @@
     return { x: nz.x * r - back, y: nz.y * r + nz.splay * back,
              flameLen, nozzle: nz };
   }
+  // uifix44: jet plume visibility from speed (user: 噴射喺唔郁
+  // 嘅時候消失). Smoothstep so slow drift fades in gently and
+  // idle (speedFrac -> 0) fully hides flame + trails; lobby
+  // hero passes 0.18 so its plume stays on.
+  function jetVisibility(speedFrac) {
+    const sf = Number.isFinite(speedFrac) ? speedFrac : 0.4;
+    const t = Math.max(0, Math.min(1, (sf - 0.02) / 0.14));
+    return t * t * (3 - 2 * t);
+  }
+  // Per-entity smoothing toward jetVisibility target: fade out
+  // ~0.45s, fade in ~0.3s, no pop/flicker at the threshold.
+  // First sight snaps to target (lobby recreates its object).
+  function smoothJetVis(entity, speedFrac) {
+    const target = jetVisibility(speedFrac);
+    if (!entity || typeof entity !== "object") return target;
+    const now = performance.now();
+    if (!Number.isFinite(entity._plumeVis)) {
+      entity._plumeVis = target; entity._plumeAt = now;
+      return target;
+    }
+    const dt = Math.max(0, Math.min(0.05,
+      (now - (entity._plumeAt || now)) / 1000));
+    entity._plumeAt = now;
+    const rate = target > entity._plumeVis ? 3.5 : 2.2;
+    const step = rate * dt;
+    entity._plumeVis = Math.abs(target - entity._plumeVis) <= step
+      ? target
+      : entity._plumeVis + Math.sign(target - entity._plumeVis) * step;
+    return entity._plumeVis;
+  }
   // Twin fading ribbon trail BEHIND the two jet flames, darker
   // plane colour only. Alpha stays low so bullets and enemies
   // remain clearer than the trail (uifix1 lesson).
   function drawEngineTrail(ctx, model, r, stage, lowGlow, engineLvl = 0,
-      speedFrac = 0.4, trailScale = 1, boostFrac = 0) {
+      speedFrac = 0.4, trailScale = 1, boostFrac = 0, jetVis = 1) {
     const pal = paletteFor(model);
     const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
     // uifix31: boost visibly intensifies the trail (length,
@@ -388,7 +418,8 @@
     // brighter layers + centre streak below; still darker
     // than the flame core.
     const wid = r * (0.30 + eLvl * 0.02) * (1 + 0.15 * bf);
-    const baseAlpha = Math.min(1.2, 0.9 + eLvl * 0.04) * (1 + 0.45 * bf);
+    const baseAlpha = Math.min(1.2, 0.9 + eLvl * 0.04) * (1 + 0.45 * bf) *
+      Math.max(0, Math.min(1, Number.isFinite(jetVis) ? jetVis : 1)); // uifix44 idle fade
     ctx.save();
     const nozzles = engineNozzlesFor(model);
     for (let ni = 0; ni < nozzles.length; ni++) {
@@ -450,14 +481,18 @@
   // flames. Silhouette-following only — no ring around the plane.
   // lowGlow (VFX tier>=2 / glow off) skips flames' outer layer.
   function drawArmorLayers(ctx, model, accent, r, stage, lowGlow, engineLvl = 0,
-      speedFrac = 0.4, trailScale = 1, boostFrac = 0) {
+      speedFrac = 0.4, trailScale = 1, boostFrac = 0, jetVis = 1) {
     const pal = paletteFor(model);
     const now = performance.now();
     // Engine flames: plane colour only; length/width/intensity
     // and the twin trail grow with THIS plane's engine level.
     // Nozzle count is fixed at two (uifix6).
     const eLvl = Math.max(0, Math.min(10, Math.floor(Number(engineLvl) || 0)));
-    drawEngineTrail(ctx, model, r, stage, lowGlow, eLvl, speedFrac, trailScale, boostFrac);
+    // uifix44: idle -> plume gone (flame, trail, rings); alpha
+    // fade only, geometry untouched so uifix42 neck stays joined.
+    const jv = Math.max(0, Math.min(1, Number.isFinite(jetVis) ? jetVis : 1));
+    if (jv > 0.02)
+      drawEngineTrail(ctx, model, r, stage, lowGlow, eLvl, speedFrac, trailScale, boostFrac, jv);
     const jetPal = pal;
     const k = Math.max(1, r / 28); // crisp lines at hero size
     ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "round";
@@ -470,7 +505,7 @@
       ctx.quadraticCurveTo(cx - len * 0.55, cy + wid * 0.35 + splay * len * 0.5, cx, cy + wid);
       ctx.closePath();
       ctx.globalAlpha = alpha * 0.72; ctx.fillStyle = col; ctx.fill(); // uifix42 solid flame body meets trail neck
-      ctx.globalAlpha = Math.min(1, alpha + 0.15);
+      ctx.globalAlpha = Math.min(1, alpha + 0.15 * jv); // uifix44 outline fades too
       ctx.strokeStyle = col; ctx.lineWidth = 1.8 * k; ctx.stroke();
       { // uifix32: flame hot core always (lobby parity)
         ctx.beginPath();
@@ -483,20 +518,20 @@
       ctx.globalAlpha = 1;
     };
     const nozzles = engineNozzlesFor(model);
-    for (let ni = 0; ni < nozzles.length; ni++) {
+    for (let ni = 0; jv > 0.02 && ni < nozzles.length; ni++) {
       const nz = nozzles[ni];
       const flick = Math.sin(now * 0.045 + ni * 2.1) * 0.14;
       const len = engineFlameLen(r, stage, eLvl, speedFrac, flick) *
         (1 + 0.55 * Math.max(0, Math.min(1, Number(boostFrac) || 0))); // uifix33 flame surge
       const wid = r * (0.25 + eLvl * 0.012); // uifix42 flame base ~ trail width, no thin-spike gap
-      flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, 0.85, nz.splay); // uifix32 lobby parity
-      flame(nz.x * r, nz.y * r, len * 0.55, wid * 0.5, jetPal.light, 0.95, nz.splay);
-      ctx.globalAlpha = 0.8; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4 * k;
+      flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, 0.85 * jv, nz.splay); // uifix32 lobby parity
+      flame(nz.x * r, nz.y * r, len * 0.55, wid * 0.5, jetPal.light, 0.95 * jv, nz.splay);
+      ctx.globalAlpha = 0.8 * jv; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4 * k;
       ctx.beginPath();
       ctx.ellipse((nz.x - 0.03) * r, nz.y * r, r * 0.06, wid * 1.05, 0, 0, Math.PI * 2);
       ctx.stroke(); ctx.globalAlpha = 1;
     }
-    if (eLvl >= 10) { // uifix32 exhaust rings always
+    if (eLvl >= 10 && jv > 0.02) { // uifix32 exhaust rings; uifix44 idle hides
       // Max-engine exhaust rings: twin rings trailing behind
       // EACH of the two nozzles (never a centre/third nozzle).
       ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.5 * k;
@@ -507,7 +542,7 @@
           // each nozzle angle — never inside the flame.
           const back = engineFlameLen(r, stage, eLvl, speedFrac, 0.14) +
             r * (0.45 + i * 0.7);
-          ctx.globalAlpha = 0.4 - i * 0.15;
+          ctx.globalAlpha = (0.4 - i * 0.15) * jv;
           ctx.beginPath();
           ctx.ellipse(nz.x * r - back,
             nz.y * r + nz.splay * back,
@@ -660,6 +695,7 @@
   window.NeonDecor = {
     growthStage, GROWTH, SHIELD_COLORS, shieldColorFor, shieldBreathAlpha, paletteFor, paletteFromColor, mixColor, withAlpha,
     drawArmorLayers, drawEngineTrail, engineTrailLen, engineFlameLen, engineTrailOrigin, TRAIL_FLAME_RATIO,
+    jetVisibility, smoothJetVis,
     engineNozzles: model => engineNozzlesFor(model),
     lineArtSVG, lineArtPaths: { hull: HULL_LINE },
     drawShieldOutline, drawPlaneCore, drawShipModel, enemyHullPath, drawCastShadow,
@@ -697,7 +733,9 @@
       // (hitbox player.r unchanged); detail layers always on,
       // lowGlow now only sheds shadowBlur.
       const _vr = (player.r || 16) * ((player.r || 16) <= 20 ? 1.35 : 1);
-      drawGrowth(ctx, skin.model || "vanguard", accent, _vr, stage, performance.now(), lowGlow);
+      const _sf = Number.isFinite(player._moveSpeedFrac) ? player._moveSpeedFrac : 0.4;
+      const _jv = smoothJetVis(player, _sf); // uifix44 once per frame
+      drawGrowth(ctx, skin.model || "vanguard", accent, _vr, stage, performance.now(), lowGlow, _jv);
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       const _r = _vr;
       drawShipModel(ctx, skin.model || "vanguard", accent, _r);
@@ -709,9 +747,8 @@
       drawShipModel(ctx, skin.model || "vanguard", accent, _r);
       drawGlowStroke(ctx, accent, Math.max(2.5, _r * 0.09), 7, lowGlow);
       drawArmorLayers(ctx, skin.model || "vanguard", accent, _r, stage, lowGlow,
-        player.engineLvl || 0,
-        Number.isFinite(player._moveSpeedFrac) ? player._moveSpeedFrac : 0.4,
-        player._trailScale || 1, player._trailBoost || 0);
+        player.engineLvl || 0, _sf,
+        player._trailScale || 1, player._trailBoost || 0, _jv);
       const shieldCol = shieldColorFor(skin.model || skin.id || "vanguard");
       drawPlaneCore(ctx, skin.model || "vanguard", _r, shieldCol, lowGlow,
         player.coreLvl || 0);
@@ -777,7 +814,9 @@
       const shieldCol = shieldColorFor(p.skin || "vanguard");
       const stage = growthStage(p);
       const _vr = 16 * 1.35; // uifix32 match local battle visual
-      drawGrowth(ctx, p.skin || "vanguard", planeCol, _vr, stage, performance.now(), lowGlow);
+      const _sf = Number.isFinite(p._moveSpeedFrac) ? p._moveSpeedFrac : 0.55;
+      const _jv = smoothJetVis(p, _sf); // uifix44 once per frame
+      drawGrowth(ctx, p.skin || "vanguard", planeCol, _vr, stage, performance.now(), lowGlow, _jv);
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       drawShipModel(ctx, p.skin || "vanguard", planeCol, _vr);
       ctx.fillStyle = this._hullGradient(ctx, p.skin || "vanguard", _vr);
@@ -786,7 +825,8 @@
       // MP: core/engine bonuses are disabled and levels are not
       // synced, so every MP ship renders base core/engine in its
       // own plane colour — never the local player's levels.
-      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, _vr, stage, lowGlow, 0, 0.55, 1, p._trailBoost || 0);
+      drawArmorLayers(ctx, p.skin || "vanguard", planeCol, _vr, stage, lowGlow, 0, _sf, 1,
+        p._trailBoost || 0, _jv);
       drawPlaneCore(ctx, p.skin || "vanguard", _vr, shieldCol, lowGlow, 0);
       if (p.shield > 0) {
         const pulse = Math.sin(performance.now() * 0.008) * 0.025;
