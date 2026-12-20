@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix44");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix45");
 (function () {
   const style = document.createElement("style");
   style.id = "neon-decor-theme";
@@ -98,15 +98,12 @@
   };
   function growthStage(p){ const lvl=p.lvl||1, cons=p.cons||p.consLvl||0;
     return Math.max(0,Math.min(5,Math.floor((lvl-1)/3)+Math.ceil(cons/2))); }
-  function drawGrowth(ctx,model,accent,r,stage,now,lowGlow,jetVis=1){
+  function drawGrowth(ctx,model,accent,r,stage,now,lowGlow){
     if(stage<=0) return; const g=GROWTH[model]||GROWTH.vanguard;
     const s=1+stage*0.07;
-    // engine trail flames (uifix44: idle fade with plume)
-    if(jetVis>0.02){ ctx.save(); ctx.globalAlpha=.8*jetVis; ctx.strokeStyle=shieldColorFor(model); ctx.lineWidth=1.6;
-    for(const side of[-1,1]){ ctx.beginPath();
-      ctx.moveTo(-r*.7,side*r*.35); ctx.lineTo(-r*(1.85+stage*.45+Math.sin(now*.02+side)*.2),side*r*.12); // uifix26 longer
-      ctx.lineTo(-r*.7,side*r*.05); ctx.closePath(); ctx.stroke(); }
-    ctx.restore(); }
+    // uifix45: growth trail-flames REMOVED — duplicate jet system
+    // overlapping armor flame+trail (user circled two jets).
+    // One coherent plume only: drawArmorLayers. Wings remain.
     // evolved wings per plane
     ctx.save(); ctx.strokeStyle=accent; ctx.lineWidth=2; ctx.shadowColor=accent; ctx.shadowBlur=lowGlow?0:8;
     for(const side of[-1,1]){ ctx.beginPath();
@@ -322,13 +319,16 @@
   // and trails emit along each nozzle's angle, ~atan(splay)):
   // vanguard 5deg, phantom 12deg, nova 8deg, manta 21deg,
   // starlight -6deg (inward), void 16deg. Still exactly two.
+  // uifix45: twin plume must read as ONE thruster (user:
+  // "This is two 噴射") — near-parallel, close, symmetric.
+  // Old splay up to 0.38 + wide spacing made two diverging jets.
   const NOZZLE_BY_MODEL = {
-    vanguard:  { x: -0.55, y: 0.20, splay: 0.08 },  // close centre pair
-    phantom:   { x: -0.62, y: 0.14, splay: 0.22 },  // narrow, swept back
-    nova:      { x: -0.50, y: 0.30, splay: 0.14 },  // mid-wide
-    manta:     { x: -0.42, y: 0.52, splay: 0.38 },  // wide wing-tip pair
-    starlight: { x: -0.58, y: 0.24, splay: -0.10 }, // slim, inward
-    void:      { x: -0.48, y: 0.40, splay: 0.28 }   // wide/low
+    vanguard:  { x: -0.55, y: 0.18, splay: 0.02 },
+    phantom:   { x: -0.62, y: 0.14, splay: 0.05 },
+    nova:      { x: -0.50, y: 0.24, splay: 0.035 },
+    manta:     { x: -0.42, y: 0.34, splay: 0.07 },
+    starlight: { x: -0.58, y: 0.20, splay: -0.02 },
+    void:      { x: -0.48, y: 0.28, splay: 0.06 }
   };
   function engineNozzlesFor(model) {
     const n = NOZZLE_BY_MODEL[model] || NOZZLE_BY_MODEL.vanguard;
@@ -735,7 +735,7 @@
       const _vr = (player.r || 16) * ((player.r || 16) <= 20 ? 1.35 : 1);
       const _sf = Number.isFinite(player._moveSpeedFrac) ? player._moveSpeedFrac : 0.4;
       const _jv = smoothJetVis(player, _sf); // uifix44 once per frame
-      drawGrowth(ctx, skin.model || "vanguard", accent, _vr, stage, performance.now(), lowGlow, _jv);
+      drawGrowth(ctx, skin.model || "vanguard", accent, _vr, stage, performance.now(), lowGlow);
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       const _r = _vr;
       drawShipModel(ctx, skin.model || "vanguard", accent, _r);
@@ -816,7 +816,7 @@
       const _vr = 16 * 1.35; // uifix32 match local battle visual
       const _sf = Number.isFinite(p._moveSpeedFrac) ? p._moveSpeedFrac : 0.55;
       const _jv = smoothJetVis(p, _sf); // uifix44 once per frame
-      drawGrowth(ctx, p.skin || "vanguard", planeCol, _vr, stage, performance.now(), lowGlow, _jv);
+      drawGrowth(ctx, p.skin || "vanguard", planeCol, _vr, stage, performance.now(), lowGlow);
       ctx.scale(1 + stage * 0.05, 1 + stage * 0.05);
       drawShipModel(ctx, p.skin || "vanguard", planeCol, _vr);
       ctx.fillStyle = this._hullGradient(ctx, p.skin || "vanguard", _vr);
