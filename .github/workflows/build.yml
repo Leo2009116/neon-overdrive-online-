@@ -26,18 +26,21 @@ jobs:
           mkdir -p www
           cp index.html www/
           cp *.js www/
+          cp version.txt www/
           # loader 檔案必須齊全，缺任何一個就 fail deploy，
           # 唔好再靜靜哋 publish 一個撳唔到掣嘅 menu 出去
-          for f in afk.js audio.js constellation.js data.js decor.js diy.js engine-core.js engine-render.js engine.js gacha.js god.js layout-editor.js main.js multiplayer.js net.js parry.js save.js sw.js systems.js ui-core.js ui-shop.js ui-teleport.js ui.js; do
+          for f in version.txt icons.js data.js constellation.js save.js gacha.js decor.js parry.js audio.js god.js afk.js diy.js layout-editor.js systems.js engine-core.js engine.js chaos.js engine-render.js net.js multiplayer.js quality.js ui-core.js ui-shop.js ui-teleport.js ui.js lobby.js main.js sw.js; do
             if [ ! -f "www/$f" ]; then
               echo "❌ 錯誤：www 入面找不到 $f，deploy 中止"
               exit 1
             fi
           done
           if [ -f "manifest.json" ]; then cp manifest.json www/; fi
-          TIMESTAMP=$(date +%s)
-          echo "{\"version\": \"$TIMESTAMP\"}" > www/manifest.json
-          echo "✅ 資源已準備好 (v$TIMESTAMP)"
+          STAMP=$(tr -d " \n\r" < www/version.txt)
+          grep -q "var VERSION = \"$STAMP\"" www/index.html || { echo "❌ index VERSION != version.txt ($STAMP)"; exit 1; }
+          grep -q "const VERSION = \"$STAMP\"" www/sw.js || { echo "❌ sw VERSION != version.txt ($STAMP)"; exit 1; }
+          for f in icons.js data.js constellation.js save.js gacha.js decor.js parry.js audio.js god.js afk.js diy.js layout-editor.js systems.js engine-core.js engine.js chaos.js engine-render.js net.js multiplayer.js quality.js ui-core.js ui-shop.js ui-teleport.js ui.js lobby.js main.js; do grep -q "__NEON_ASSET_VERSION__=\"$STAMP\"" "www/$f" || { echo "❌ $f stamp != $STAMP"; exit 1; }; done
+          echo "✅ 資源已準備好 ($STAMP)"
           ls -1 www
 
       - name: 自動部署熱更新到 gh-pages
@@ -64,18 +67,21 @@ jobs:
           mkdir -p www
           cp index.html www/
           cp *.js www/
+          cp version.txt www/
           # loader 檔案必須齊全，缺任何一個就 fail deploy，
           # 唔好再靜靜哋 publish 一個撳唔到掣嘅 menu 出去
-          for f in afk.js audio.js constellation.js data.js decor.js diy.js engine-core.js engine-render.js engine.js gacha.js god.js layout-editor.js main.js multiplayer.js net.js parry.js save.js sw.js systems.js ui-core.js ui-shop.js ui-teleport.js ui.js; do
+          for f in version.txt icons.js data.js constellation.js save.js gacha.js decor.js parry.js audio.js god.js afk.js diy.js layout-editor.js systems.js engine-core.js engine.js chaos.js engine-render.js net.js multiplayer.js quality.js ui-core.js ui-shop.js ui-teleport.js ui.js lobby.js main.js sw.js; do
             if [ ! -f "www/$f" ]; then
               echo "❌ 錯誤：www 入面找不到 $f，deploy 中止"
               exit 1
             fi
           done
           if [ -f "manifest.json" ]; then cp manifest.json www/; fi
-          TIMESTAMP=$(date +%s)
-          echo "{\"version\": \"$TIMESTAMP\"}" > www/manifest.json
-          echo "✅ 資源已準備好 (v$TIMESTAMP)"
+          STAMP=$(tr -d " \n\r" < www/version.txt)
+          grep -q "var VERSION = \"$STAMP\"" www/index.html || { echo "❌ index VERSION != version.txt ($STAMP)"; exit 1; }
+          grep -q "const VERSION = \"$STAMP\"" www/sw.js || { echo "❌ sw VERSION != version.txt ($STAMP)"; exit 1; }
+          for f in icons.js data.js constellation.js save.js gacha.js decor.js parry.js audio.js god.js afk.js diy.js layout-editor.js systems.js engine-core.js engine.js chaos.js engine-render.js net.js multiplayer.js quality.js ui-core.js ui-shop.js ui-teleport.js ui.js lobby.js main.js; do grep -q "__NEON_ASSET_VERSION__=\"$STAMP\"" "www/$f" || { echo "❌ $f stamp != $STAMP"; exit 1; }; done
+          echo "✅ 資源已準備好 ($STAMP)"
           ls -1 www
 
       - name: 3. 配置 Node.js 22
@@ -92,69 +98,3 @@ jobs:
       - name: 5. 建立 Capacitor Android 工程
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "NeonOverdriveOnline" "com.cyber.neonoverdriveonline" --web-dir www
-          npx cap add android
-
-      - name: 6. 注入全屏、硬體加速與網路權限
-        run: |
-          npx cap copy android
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          STYLES="android/app/src/main/res/values/styles.xml"
-          STRINGS="android/app/src/main/res/values/strings.xml"
-
-          sed -i 's|android:name=".MainActivity"|android:name=".MainActivity"\n            android:screenOrientation="fullSensor"\n            android:hardwareAccelerated="true"|g' "$MANIFEST" || true
-          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />|g' "$MANIFEST" || true
-
-          if [ -f "$STYLES" ]; then
-            sed -i '/<style name="AppTheme"/,/<\/style>/ {
-              /<item name="android:windowFullscreen">/! s|</style>|    <item name="android:windowFullscreen">true</item>\n    </style>|g
-            }' "$STYLES" || true
-          fi
-          if [ -f "$STRINGS" ]; then
-            sed -i 's|<string name="app_name">.*</string>|<string name="app_name">NEON OVERDRIVE ONLINE</string>|g' "$STRINGS" || true
-            sed -i 's|<string name="title_activity_main">.*</string>|<string name="title_activity_main">NEON OVERDRIVE ONLINE</string>|g' "$STRINGS" || true
-          fi
-
-      - name: 7. 編譯 Release APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
-
-      - name: 8. 智能處理金鑰與簽名 APK
-        run: |
-          if [ -f "release-key.jks" ]; then
-            echo "✅ 使用倉庫中已存在的 release-key.jks"
-          else
-            echo "🔑 自動生成簽名金鑰..."
-            keytool -genkeypair -v -keystore release-key.jks -alias neonkey \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass 123456 -keypass 123456 \
-              -dname "CN=NEON OVERDRIVE ONLINE, OU=Cyber, O=Neon, L=HK, ST=HK, C=HK"
-          fi
-          APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner 2>/dev/null | sort -V | tail -n 1)
-          ZIPALIGN=$(find $ANDROID_HOME/build-tools -name zipalign 2>/dev/null | sort -V | tail -n 1)
-          UNSIGNED=android/app/build/outputs/apk/release/app-release-unsigned.apk
-          if [ -f "$UNSIGNED" ] && [ -n "$APKSIGNER" ]; then
-            if [ -n "$ZIPALIGN" ]; then
-              $ZIPALIGN -f 4 "$UNSIGNED" app-release-aligned.apk
-            else
-              cp "$UNSIGNED" app-release-aligned.apk
-            fi
-            $APKSIGNER sign --ks release-key.jks --ks-pass pass:123456 \
-              --key-pass pass:123456 --ks-key-alias neonkey \
-              --out NeonOverdriveOnline.apk app-release-aligned.apk
-            echo "✅ APK 簽名完成"
-          else
-            echo "❌ 找不到 APK 或 apksigner"
-            exit 1
-          fi
-
-      - name: 9. 上傳 APK 成品
-        uses: actions/upload-artifact@v4
-        with:
-          name: NeonOverdriveOnline-APK
-          path: NeonOverdriveOnline.apk
-          retention-days: 30
-          if-no-files-found: error
