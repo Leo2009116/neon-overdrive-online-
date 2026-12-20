@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261220-uifix38") && sw.includes("20261220-uifix38"),
+  assert.ok(html.includes("20261220-uifix39") && sw.includes("20261220-uifix39"),
     "build stamp uifix8");
   // uifix36: pause menu keeps resume/settings/quit only;
   // AFK toggle stays on HUD, DIY opens from settings.
@@ -1017,12 +1017,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix38");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix39");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261220-uifix38");
+    assert.equal(stamp, "20261220-uifix39");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");

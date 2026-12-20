@@ -1061,6 +1061,7 @@
   .lobby-panel #game-title-el{font-size:1.28rem;letter-spacing:.1em;line-height:1.15;
     text-shadow:0 0 18px rgba(0,243,255,.65)}
   .lobby-panel .sub{display:none}
+  #lobby-version{display:inline-block;margin-top:3px;padding:2px 8px;font-family:'Share Tech Mono',monospace;font-size:.68rem;letter-spacing:.06em;color:#9beaff;background:rgba(6,10,20,.72);border:1px solid rgba(0,243,255,.4);border-radius:999px;pointer-events:none}
   .lobby-panel .top-bar-actions .icon-btn{min-height:44px;padding:6px 10px;font-size:.72rem;
     background:rgba(6,10,20,.72);border:1px solid rgba(190,240,255,.35);
     clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
@@ -1600,6 +1601,7 @@
     <div class="top-bar">
       <div>
         <h1 id="game-title-el">NEON OVERDRIVE ONLINE</h1>
+        <div id="lobby-version" aria-label="Version"></div>
         <p class="sub" style="margin-bottom:0;" data-i18n="sub_title">2.5D 霓虹彈幕生存 × DIY 戰機 × 多人團隊對戰</p>
       </div>
       <div class="top-bar-actions">
@@ -2006,7 +2008,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261220-uifix38"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261220-uifix39"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.
@@ -2032,6 +2034,8 @@
     var stamp = document.createElement("div");
     stamp.id = "build-stamp";
     stamp.textContent = VERSION;
+    var lv = document.getElementById("lobby-version");
+    if (lv) lv.textContent = VERSION;
     stamp.style.cssText = "position:fixed;right:6px;bottom:4px;z-index:6;color:rgba(0,243,255,.55);font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.08em;pointer-events:none;text-shadow:0 0 6px rgba(0,243,255,.6)";
     document.body.appendChild(stamp);
   } catch (e) {}
