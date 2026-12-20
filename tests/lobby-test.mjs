@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261220-uifix41") && sw.includes("20261220-uifix41"),
+  assert.ok(html.includes("20261220-uifix42") && sw.includes("20261220-uifix42"),
     "build stamp uifix8");
   // uifix36: pause menu keeps resume/settings/quit only;
   // AFK toggle stays on HUD, DIY opens from settings.
@@ -1017,12 +1017,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix41");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix42");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261220-uifix41");
+    assert.equal(stamp, "20261220-uifix42");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
@@ -1259,6 +1259,19 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(decor.includes("0.30 + eLvl * 0.02"), "trail wider");
     assert.ok(decor.includes("[1, 1.15, 0.40]"), "trail alpha up");
     assert.ok(decor.includes("Bright centre streak"), "centre streak");
+    // uifix42: trail neck reaches into the flame so plane ->
+    // flame -> trail renders as one connected plume (no gap
+    // behind the flickering flame tip), SP + MP shared path.
+    assert.ok(decor.includes("neckBack = org.flameLen * 0.3"),
+      "trail neck inside flame");
+    assert.ok(decor.includes("0.25 + eLvl * 0.012"),
+      "flame base width meets trail");
+    // uifix42: MP diag compact one-liner (raw telemetry wrapped
+    // over WARP radar/version stamp); CSS guards against wrap.
+    const mp = read("multiplayer.js"), html2 = read("index.html");
+    assert.ok(!mp.includes("SERVER-AUTH 60Hz"), "no raw telemetry in MP HUD");
+    assert.ok(html2.includes("#mp-diag{font-size:.58rem!important;opacity:.75;white-space:nowrap"),
+      "mp-diag nowrap");
     assert.ok(decor.includes("boostFrac"), "boost trail param");
     assert.ok(engine.includes("player._trailBoost"), "boost feeds trail");
     assert.ok(engine.includes("particles.shift()"), "particle trail not starved");

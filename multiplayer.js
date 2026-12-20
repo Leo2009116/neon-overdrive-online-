@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix41");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix42");
 // ============================================================
 // NEON OVERDRIVE ONLINE // multiplayer.js
 // PVE + PVP 混合大亂鬥版 (終極完美修復)
@@ -3031,14 +3031,12 @@ const MP = {
       const d = (typeof Net !== "undefined" && Net.diagnostics) ? Net.diagnostics() : {};
       const age = this._simulates() ? (d.lastMsgAgeMs ?? "—")
         : (this._lastStateAt ? Math.round(performance.now() - this._lastStateAt) : "—");
-      const label = this.serverAuth
-        ? `SERVER-AUTH 60Hz · tick ${this._serverTick ?? "—"}`
-        : d.transport === "peerjs" ? "PEERJS-HOST"
-        : String(d.transport || "?").toUpperCase();
-      const net = window.NeonQualityPack ? NeonQualityPack.netStats() : null;
-      const netTxt = net && !this._simulates() ? ` · jit ${net.jitterMs}ms · interp ${net.interpMs}ms` : "";
-      const p95Txt = window.__neonFrameStats ? ` · p95 ${window.__neonFrameStats.p95Ms}ms` : "";
-      diagEl.textContent = `${t("mp_diag")} ${label} · ${age}ms${netTxt} · ${window.__neonFps || "—"}FPS${p95Txt}${this._reconnecting ? " · …" : ""}`;
+      // uifix42: compact one-line diag. The old raw telemetry
+      // (SERVER-AUTH/tick/jit/interp/p95) wrapped to 4 lines,
+      // inflating the left HUD box over the WARP radar + version
+      // stamp. Normal play only needs latency + FPS (+ "…" while
+      // reconnecting); no debug toggle exists to hide it behind.
+      diagEl.textContent = `${t("mp_diag")} ${age}ms · ${window.__neonFps || "—"}FPS${this._reconnecting ? " · …" : ""}`;
     }
     const timerEl = document.getElementById("mp-timer");
     if (timerEl) {
