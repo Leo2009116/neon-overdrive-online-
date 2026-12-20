@@ -36,6 +36,7 @@ jobs:
             fi
           done
           if [ -f "manifest.json" ]; then cp manifest.json www/; fi
+          cp icon-192.png icon-512.png favicon.png icon.svg www/
           STAMP=$(tr -d " \n\r" < www/version.txt)
           grep -q "var VERSION = \"$STAMP\"" www/index.html || { echo "❌ index VERSION != version.txt ($STAMP)"; exit 1; }
           grep -q "const VERSION = \"$STAMP\"" www/sw.js || { echo "❌ sw VERSION != version.txt ($STAMP)"; exit 1; }
@@ -77,6 +78,7 @@ jobs:
             fi
           done
           if [ -f "manifest.json" ]; then cp manifest.json www/; fi
+          cp icon-192.png icon-512.png favicon.png icon.svg www/
           STAMP=$(tr -d " \n\r" < www/version.txt)
           grep -q "var VERSION = \"$STAMP\"" www/index.html || { echo "❌ index VERSION != version.txt ($STAMP)"; exit 1; }
           grep -q "const VERSION = \"$STAMP\"" www/sw.js || { echo "❌ sw VERSION != version.txt ($STAMP)"; exit 1; }
@@ -121,6 +123,24 @@ jobs:
             sed -i 's|<string name="app_name">.*</string>|<string name="app_name">NEON OVERDRIVE ONLINE</string>|g' "$STRINGS" || true
             sed -i 's|<string name="title_activity_main">.*</string>|<string name="title_activity_main">NEON OVERDRIVE ONLINE</string>|g' "$STRINGS" || true
           fi
+
+      - name: 6b. 注入自訂 app icon (mipmap + adaptive)
+        run: |
+          RES="android/app/src/main/res"
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "$RES/mipmap-$d"
+            cp "android-icons/mipmap-$d/ic_launcher.png" "$RES/mipmap-$d/ic_launcher.png"
+            cp "android-icons/mipmap-$d/ic_launcher_round.png" "$RES/mipmap-$d/ic_launcher_round.png"
+            cp "android-icons/mipmap-$d/ic_launcher_foreground.png" "$RES/mipmap-$d/ic_launcher_foreground.png"
+          done
+          mkdir -p "$RES/values"
+          cat > "$RES/values/ic_launcher_background.xml" <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#04060C</color>
+          </resources>
+          XML
+          echo "✅ app icon 已注入"
 
       - name: 7. 編譯 Release APK
         run: |

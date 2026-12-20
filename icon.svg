@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="75%">
+      <stop offset="0%" stop-color="#0b1e3a"/>
+      <stop offset="55%" stop-color="#060b1c"/>
+      <stop offset="100%" stop-color="#04060c"/>
+    </radialGradient>
+    <linearGradient id="hull" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7df9ff"/>
+      <stop offset="55%" stop-color="#00f3ff"/>
+      <stop offset="100%" stop-color="#0090ff"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="35%" stop-color="#ff5fd2"/>
+      <stop offset="100%" stop-color="#ff007f" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="248" r="178" fill="none" stroke="#00f3ff" stroke-opacity="0.28" stroke-width="6"/>
+  <circle cx="256" cy="248" r="146" fill="none" stroke="#ff007f" stroke-opacity="0.22" stroke-width="4" stroke-dasharray="26 18"/>
+  <!-- twin trails -->
+  <polygon points="218,352 238,352 226,462" fill="#00f3ff" opacity="0.55"/>
+  <polygon points="274,352 294,352 286,462" fill="#00f3ff" opacity="0.55"/>
+  <!-- flame -->
+  <polygon points="256,468 226,348 256,378 286,348" fill="url(#flame)"/>
+  <!-- wings -->
+  <polygon points="256,150 96,356 196,330 218,386 256,356" fill="#ff007f"/>
+  <polygon points="256,150 416,356 316,330 294,386 256,356" fill="#ff007f"/>
+  <!-- hull -->
+  <polygon points="256,58 318,330 286,392 256,362 226,392 194,330" fill="url(#hull)" stroke="#d9fdff" stroke-width="8" stroke-linejoin="round"/>
+  <!-- canopy -->
+  <polygon points="256,128 282,252 256,286 230,252" fill="#06122b"/>
+  <polygon points="256,150 272,238 256,260 240,238" fill="#bffcff"/>
+  <!-- wing lights -->
+  <circle cx="128" cy="332" r="13" fill="#ffffff"/>
+  <circle cx="384" cy="332" r="13" fill="#ffffff"/>
+</svg>
