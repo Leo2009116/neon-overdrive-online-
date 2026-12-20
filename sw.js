@@ -1,4 +1,4 @@
-const VERSION = "20261220-uifix40"; // keep in sync with index.html VERSION
+const VERSION = "20261220-uifix41"; // keep in sync with index.html VERSION
 const CACHE = "neon-ovd-online-v7-" + VERSION;
 // uifix30 anti-mix: precache ONLY version-pinned assets. The old
 // unversioned "./" + "./index.html" entries let a stale index run
@@ -13,7 +13,7 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE)
     .then(c => Promise.all(FILES.map(f => c.add(f))))
     .then(() => self.skipWaiting())
-    .catch(() => caches.delete(CACHE)));
+    .catch(err => caches.delete(CACHE).then(() => { throw err; }))); // uifix41: failed precache must not activate
 });
 
 self.addEventListener("activate", e => {

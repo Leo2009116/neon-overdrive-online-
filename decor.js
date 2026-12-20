@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix40");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix41");
 (function () {
   const style = document.createElement("style");
   style.id = "neon-decor-theme";
@@ -363,7 +363,7 @@
   function engineTrailOrigin(model, r, stage, engineLvl, speedFrac, ni = 0) {
     const nz = engineNozzlesFor(model)[ni] || engineNozzlesFor(model)[0];
     const flameLen = engineFlameLen(r, stage, engineLvl, speedFrac, 0.14);
-    const back = flameLen + r * 0.14; // small gap past flame tip
+    const back = flameLen + r * 0.02; // uifix41: near-zero gap, trail touches flame tip
     return { x: nz.x * r - back, y: nz.y * r + nz.splay * back,
              flameLen, nozzle: nz };
   }
@@ -448,7 +448,7 @@
       ctx.quadraticCurveTo(cx - len * 0.55, cy - wid * 0.35 + splay * len * 0.5, cx - len, tipY);
       ctx.quadraticCurveTo(cx - len * 0.55, cy + wid * 0.35 + splay * len * 0.5, cx, cy + wid);
       ctx.closePath();
-      ctx.globalAlpha = alpha * 0.3; ctx.fillStyle = col; ctx.fill();
+      ctx.globalAlpha = alpha * 0.6; ctx.fillStyle = col; ctx.fill(); // uifix41 fuller flame body
       ctx.globalAlpha = Math.min(1, alpha + 0.15);
       ctx.strokeStyle = col; ctx.lineWidth = 1.8 * k; ctx.stroke();
       { // uifix32: flame hot core always (lobby parity)
@@ -467,7 +467,7 @@
       const flick = Math.sin(now * 0.045 + ni * 2.1) * 0.14;
       const len = engineFlameLen(r, stage, eLvl, speedFrac, flick) *
         (1 + 0.55 * Math.max(0, Math.min(1, Number(boostFrac) || 0))); // uifix33 flame surge
-      const wid = r * (0.15 + eLvl * 0.012);
+      const wid = r * (0.21 + eLvl * 0.012); // uifix41 wider flame meets trail width
       flame(nz.x * r, nz.y * r, len, wid, jetPal.primary, 0.85, nz.splay); // uifix32 lobby parity
       flame(nz.x * r, nz.y * r, len * 0.55, wid * 0.5, jetPal.light, 0.95, nz.splay);
       ctx.globalAlpha = 0.8; ctx.strokeStyle = jetPal.light; ctx.lineWidth = 1.4 * k;

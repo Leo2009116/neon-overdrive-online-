@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix40");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix41");
 // ============================================================
 // NEON OVERDRIVE ONLINE // multiplayer.js
 // PVE + PVP 混合大亂鬥版 (終極完美修復)
@@ -1207,6 +1207,8 @@ const MP = {
     this._reconnecting = false;
     this._needsResync = false;
     if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
+    if (this._reconnectAckTimer) { clearTimeout(this._reconnectAckTimer); this._reconnectAckTimer = null; }
+    this._suppressDropOnce = false;
   },
 
   enterLobby() {
@@ -1309,7 +1311,10 @@ const MP = {
   // leaving never ends it). Reconnect with resume token, backoff
   // up to ~50s, before giving up visibly.
   _onServerDrop(session, info) {
-    if (session !== this._sessionSeq || this._reconnecting || !this.serverAuth) return;
+    if (session !== this._sessionSeq) return;
+    if (this._suppressDropOnce) { this._suppressDropOnce = false; return; }
+    if (this._reconnecting || !this.serverAuth) return;
+    this._welcomed = false; // uifix41: re-join must re-welcome
     // Definitive closes must not auto-reconnect: 4006 replaced
     // (duplicate socket would ping-pong takeover), 4008 rate
     // limit, 4009 too large.
@@ -1325,16 +1330,34 @@ const MP = {
     const deadline = Date.now() + 50000;
     let attempt = 0;
     const tryOnce = async () => {
-      if (session !== this._sessionSeq) { this._reconnecting = false; return; }
+      this._suppressDropOnce = false;
+      if (session !== this._sessionSeq) return;
       try {
         await Net.reconnectServer("client", 6000);
         if (session !== this._sessionSeq) return;
         this.serverAuth = Net._transport === "server" && Net.auth === 2;
         Net.send(this._joinPayload(true)); // resume token restores seat/team/owner
-        this._reconnecting = false;
-        this.setStatus(t("mp_reconnected"));
-        this.syncGod();
-        if (this.active) this.clientSendInput();
+        // uifix41: not reconnected until app-level welcome ack.
+        // No ack in 6s = rejected/silent re-join: close and retry
+        // inside the same 50s deadline (drop handler suppressed).
+        if (this._reconnectAckTimer) clearTimeout(this._reconnectAckTimer);
+        this._reconnectAckTimer = setTimeout(() => {
+          if (session !== this._sessionSeq || !this._reconnecting || this._welcomed) return;
+          attempt++;
+          this._suppressDropOnce = true;
+          try { if (typeof Net !== "undefined" && Net._ws) Net._ws.close(); } catch (e) {}
+          if (Date.now() >= deadline) {
+            this._reconnecting = false;
+            this.clearMatchTimers();
+            this.active = false;
+            document.getElementById("mp-hud")?.classList.add("hidden");
+            document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
+            this.setStatus(t("mp_reconnect_fail"));
+            setTimeout(() => { if (session === this._sessionSeq && !this._welcomed) this.exitLobby(); }, 2500);
+            return;
+          }
+          this._reconnectTimer = setTimeout(tryOnce, Math.min(8000, 1000 * Math.pow(2, attempt - 1)));
+        }, 6000);
       } catch (e) {
         if (session !== this._sessionSeq) { this._reconnecting = false; return; }
         // Definitive failures (room gone / slot gone / full):
@@ -1690,6 +1713,13 @@ const MP = {
     if (data.type === "welcome") {
       this._joinRejected = false;
       this._welcomed = true;
+      if (this._reconnectAckTimer) { clearTimeout(this._reconnectAckTimer); this._reconnectAckTimer = null; }
+      this._suppressDropOnce = false; // welcome proves suppressed close moot
+      if (this._reconnecting) {
+        this._reconnecting = false;
+        this.setStatus(t("mp_reconnected"));
+        if (this.active) this.clientSendInput();
+      }
       if (data.auth === 2) this.serverAuth = true;
       if (this._safeId(data.yourId)) this.myId = data.yourId;
       this.myTeam = data.yourTeam === "red" ? "red" : "blue";
@@ -1881,12 +1911,26 @@ const MP = {
         "server-unavailable": "net_server_unavailable" }[data.code];
       this.setStatus(typeof data.msgKey === "string" ? t(data.msgKey)
         : codeKey ? t(codeKey) : t("mp_error_generic"));
+      if (this._reconnecting && !this._welcomed) {
+        // Re-join rejected: stop reconnect machinery, fail visibly.
+        this._reconnecting = false;
+        if (this._reconnectAckTimer) { clearTimeout(this._reconnectAckTimer); this._reconnectAckTimer = null; }
+        this._suppressDropOnce = false;
+        this.active = false;
+        document.getElementById("mp-hud")?.classList.add("hidden");
+        document.getElementById("mp-lobby-overlay")?.classList.remove("hidden");
+        const rs = this._sessionSeq;
+        setTimeout(() => { if (rs === this._sessionSeq && !this._welcomed) this.exitLobby(); }, 1500);
+        return;
+      }
       if (this._welcomed || this.active) {
         // In-room error (e.g. rejected start/settings): stay put.
         this.renderLobbyPlayers();
         return;
       }
       this._joinRejected = true;
+      this._reconnecting = false;
+      if (this._reconnectAckTimer) { clearTimeout(this._reconnectAckTimer); this._reconnectAckTimer = null; }
       const session = this._sessionSeq;
       document.getElementById("mp-mode-select")?.classList.remove("hidden");
       document.getElementById("mp-join-form")?.classList.add("hidden");
@@ -2255,6 +2299,9 @@ const MP = {
 
     this._snapshots = [];
     this._serverTick = null;
+    // uifix41: fresh 3s grace for first state of THIS match;
+    // stale _lastStateAt from last match closed healthy rematch WS.
+    this._lastStateAt = performance.now();
     this._telCounted = false;
     if (window.NeonQualityPack) NeonQualityPack.resetNet();
     // Server-auth: EVERYONE (owner included) sends input intent;
