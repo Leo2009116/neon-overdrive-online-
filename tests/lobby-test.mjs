@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261216-uifix36") && sw.includes("20261216-uifix36"),
+  assert.ok(html.includes("20261220-uifix37") && sw.includes("20261220-uifix37"),
     "build stamp uifix8");
   // uifix36: pause menu keeps resume/settings/quit only;
   // AFK toggle stays on HUD, DIY opens from settings.
@@ -983,10 +983,10 @@ const read = f => readFileSync(new URL(f, root), "utf8");
               html.includes("raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/version.txt"),
       "version.txt + raw fallback (CDN-stale-proof)");
     // uifix22 speed: parallel race, 2s hard cap, no sequential 3s+3s
-    assert.ok(html.includes("sources.forEach") && html.includes("finish(v)"),
-      "version sources raced in parallel, first newer wins");
-    assert.ok(html.includes("setTimeout(function () { finish(best); }, 2000)"),
-      "2s hard cap on boot update check");
+    assert.ok(html.includes("sources.forEach") && html.includes("foundInfo"),
+      "version sources parallel, Pages authoritative (uifix37)");
+    assert.ok(html.includes("setTimeout(function () { finish(); }, 2500)"),
+      "2.5s hard cap on boot update check");
     assert.ok(!html.includes("for (var i = 0; i < sources.length"),
       "no sequential source loop (was up to ~10s)");
     assert.ok(html.includes("boot-update-note"), "updating indicator");
@@ -1017,12 +1017,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix36");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix37");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261216-uifix36");
+    assert.equal(stamp, "20261220-uifix37");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
@@ -1061,8 +1061,8 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(!html.includes("await caches.keys()") &&
               !html.includes("await navigator.serviceWorker.getRegistrations()"),
       "no unbounded cache/SW await in boot path");
-    assert.ok(html.includes("bootOnce") && html.includes("}, 4500);"),
-      "watchdog clears indicator and boots within ~4.5s");
+    assert.ok(html.includes("bootOnce") && html.includes("}, 8000);"),
+      "watchdog clears indicator and boots within ~8s");
     assert.ok((html.match(/await clearUpdateCaches\(\);/g) || []).length === 3,
       "update + mix + capacitor-remote paths use raced cleanup");
     // simulate hanging cleanup: race must still resolve
@@ -1096,6 +1096,23 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.equal(actx.__a("20261216-uifix34", "20261216-uifix35", false, false), "reload");
     assert.equal(actx.__a("20261216-uifix34", null, false, true), "proceed", "offline APK boots bundled");
     assert.ok(!B.bootVersionNewer("20261215-uifix21", "20261215-uifix9"));
+    // uifix37: Pages version authoritative, raw preflighted,
+    // Capacitor mismatch never navigates externally, guard
+    // expires, stamp committed only after health check.
+    assert.ok(html.includes("foundInfo") && html.includes("pages: true"),
+      "Pages version.txt authoritative over raw");
+    assert.ok(html.includes("preflight") && html.includes("FILES[FILES.length - 1]"),
+      "remote preflight first+last asset before executing JS");
+    assert.ok(html.includes("if (isCapacitorShell()) { location.reload(); return; }"),
+      "Capacitor mismatch reloads bundled, no external nav");
+    assert.ok(html.includes("60000") && html.includes("String(Date.now())"),
+      "reload guard expires after 60s");
+    assert.ok(yml.includes("cp version.txt www/") &&
+              !yml.includes("TIMESTAMP"),
+      "manifest.json not overwritten, version.txt deployed");
+    const healthIdx = html.indexOf("boot health check failed");
+    const stampIdx = html.indexOf('st.textContent = assetVersion');
+    assert.ok(stampIdx > healthIdx, "stamp only after health check");
   }
 
   // uifix19 picker removed; uifix21 read-only line also deleted
