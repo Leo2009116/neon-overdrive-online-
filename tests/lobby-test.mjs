@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261220-uifix45") && sw.includes("20261220-uifix45"),
+  assert.ok(html.includes("20261220-uifix46") && sw.includes("20261220-uifix46"),
     "build stamp uifix8");
   // uifix36: pause menu keeps resume/settings/quit only;
   // AFK toggle stays on HUD, DIY opens from settings.
@@ -1017,12 +1017,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix45");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix46");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261220-uifix45");
+    assert.equal(stamp, "20261220-uifix46");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
@@ -1313,6 +1313,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       assert.ok(fading > 0.7 && fading < 1, "jet fades out gradually " + fading);
     }
     assert.ok(decor.includes("boostFrac"), "boost trail param");
+    assert.ok(decor.includes("0.25 + 0.75 * bf"), "long trail only on heat boost");
     assert.ok(engine.includes("player._trailBoost"), "boost feeds trail");
     assert.ok(engine.includes("particles.shift()"), "particle trail not starved");
     assert.ok(!read("chaos.js").includes("auraR"), "no charge circle");

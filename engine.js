@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix45");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix46");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -1220,6 +1220,7 @@ function stepSimulation() {
     }
   } else {
     player._moveSpeedFrac = player.boostTick > 0 ? 1 : 0; // uifix44 smoothing fades plume; boost-pad launch keeps it
+    player._trailBoost = Math.max(0, (player._trailBoost || 0) - 0.04); // uifix46 no stale long trail after idle
   }
 
   player.x = clampToMap(player.x, player.r);

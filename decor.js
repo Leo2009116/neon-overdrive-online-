@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix45");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix46");
 (function () {
   const style = document.createElement("style");
   style.id = "neon-decor-theme";
@@ -409,9 +409,12 @@
     const bf = Math.max(0, Math.min(1, Number(boostFrac) || 0));
     // uifix33 加速感: trail stretches much longer + thinner
     // while boosting (was +35% length +70% width = blob).
+    // uifix46: long trail set ONLY during 狂熱加速 (user:
+    // 長啲個套改為狂熱加速先有). Normal move = short basic
+    // plume (25% trail), boost grows it to full + stretch.
     const len = engineTrailLen(r, stage, eLvl, speedFrac) *
       (Number.isFinite(trailScale) ? Math.max(0.2, Math.min(1, trailScale)) : 1) *
-      (1 + 1.1 * bf);
+      (0.25 + 0.75 * bf) * (1 + 1.1 * bf);
     // uifix31 root cause: trail was r*0.15 wide (~2.4px) at
     // alpha ~0.11-0.19 in a darkened colour with glow OFF
     // (default) — effectively invisible in battle. Wider,
@@ -419,7 +422,7 @@
     // than the flame core.
     const wid = r * (0.30 + eLvl * 0.02) * (1 + 0.15 * bf);
     const baseAlpha = Math.min(1.2, 0.9 + eLvl * 0.04) * (1 + 0.45 * bf) *
-      Math.max(0, Math.min(1, Number.isFinite(jetVis) ? jetVis : 1)); // uifix44 idle fade
+      Math.max(0, Math.min(1, Number.isFinite(jetVis) ? jetVis : 1)) * (0.45 + 0.55 * bf); // uifix44 idle fade, uifix46 boost-only long trail
     ctx.save();
     const nozzles = engineNozzlesFor(model);
     for (let ni = 0; ni < nozzles.length; ni++) {
