@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix39");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix40");
 // ============================================================
 // NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix7)
 // Start-screen lobby: hero plane centre stage, ONE PLAY +
@@ -63,6 +63,24 @@ const NeonLobby = {
     this._built = true;
     overlay.classList.add("lobby-overlay");
     panel.classList.add("lobby-panel");
+    // uifix40: version pill created here, not only in index.html.
+    // Hot update streams remote JS into an older bundled shell
+    // whose index.html may predate #lobby-version, so the static
+    // element never existed on device. Inline styles for the
+    // same reason: old shell CSS lacks the pill rule too.
+    (() => {
+      const title = document.getElementById("game-title-el");
+      if (!title) return;
+      let pill = document.getElementById("lobby-version");
+      if (!pill) {
+        pill = document.createElement("div");
+        pill.id = "lobby-version";
+        pill.setAttribute("aria-label", "Version");
+      }
+      pill.textContent = window.__NEON_ASSET_VERSION__ || "";
+      pill.style.cssText = "display:inline-block;position:relative;z-index:5;margin-top:4px;padding:3px 10px;font-family:'Share Tech Mono',monospace;font-size:.72rem;font-weight:700;letter-spacing:.06em;color:#04121a;background:#00f3ff;border:1px solid #9beaff;border-radius:999px;pointer-events:none;text-shadow:none";
+      title.insertAdjacentElement("afterend", pill);
+    })();
     // AI lobby backdrop (optional layer over the CSS gradient).
     const bg = document.createElement("div");
     bg.className = "lobby-bg";

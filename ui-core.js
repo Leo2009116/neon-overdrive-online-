@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix39");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix40");
 // ============================================================
 // NEON OVERDRIVE ONLINE // ui-core.js
 // bind/i18n/翻譯，由 ui.js 拆出
