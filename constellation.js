@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261216-uifix36");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix37");
 // ============================================================
 // NEON OVERDRIVE ONLINE // constellation.js
 // 飛機命座 C0-C6：抽獎重複同一隻機 -> 命座 +1（滿 C6 轉星幣）

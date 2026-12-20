@@ -2006,7 +2006,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261216-uifix36"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261220-uifix37"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.
@@ -2084,10 +2084,9 @@
     bootStarted = true;
     if (base) assetBase = base;
     if (ver) assetVersion = ver;
-    try {
-      var st = document.getElementById("build-stamp");
-      if (st) st.textContent = assetVersion;
-    } catch (e) {}
+    // uifix37: stamp is only committed after boot health check
+    // passes, so a failed remote load never displays the new
+    // version while running (or failing on) the old build.
     boot();
   }
   function isCapacitorShell() {
@@ -2209,6 +2208,10 @@
           if (!mtried) {
             try { sessionStorage.setItem(mk, "1"); } catch (e) {}
             await clearUpdateCaches();
+            // uifix37: inside Capacitor external navigation is
+            // blocked; reload the bundled consistent build and
+            // retry the update on next open instead.
+            if (isCapacitorShell()) { location.reload(); return; }
             location.replace(HOT_BASE + "?v=" + encodeURIComponent(assetVersion));
             // uifix34: if navigation is blocked (WebView), don't
             // sit on a dead lobby — reload once; the session
@@ -2221,6 +2224,10 @@
         }
       }
       if (!bootHealthy()) throw new Error("boot health check failed");
+      try {
+        var st = document.getElementById("build-stamp");
+        if (st) st.textContent = assetVersion;
+      } catch (e) {}
       document.dispatchEvent(new Event("neon-ready"));
     } catch (err) {
       showBootError(err);
@@ -2277,13 +2284,13 @@
   (async function () {
     var note = null;
     // uifix34 watchdog: whatever hangs (fetch, cache, SW, nav),
-    // the indicator clears and the game boots within ~4.5s.
+    // the indicator clears and the game boots within ~8s.
     setTimeout(function () {
       if (!bootStarted) {
         if (note) note.remove();
         bootOnce();
       }
-    }, 4500);
+    }, 8000); // uifix37: covers version+preflight+clear budgets
     try {
       note = document.createElement("div");
       note.id = "boot-update-note";
@@ -2296,51 +2303,89 @@
     // NEWER answer wins immediately; both settled or a 2s hard
     // cap -> boot instantly. Already-current path never clears
     // caches or reloads.
-    var found = await new Promise(function (resolve) {
+    var foundInfo = await new Promise(function (resolve) {
+      // uifix37: Pages version.txt is deployed atomically with
+      // the assets, so it is authoritative. raw main can signal
+      // a build minutes before gh-pages assets exist; trusting
+      // it first caused stamp-mismatch boot failures. Raw is
+      // only a fallback when Pages fails, and is preflighted.
       var sources = [
-        HOT_BASE + "version.txt?t=" + Date.now(),
-        "https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/version.txt?t=" + Date.now()
+        { url: HOT_BASE + "version.txt?t=" + Date.now(), pages: true },
+        { url: "https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/version.txt?t=" + Date.now(), pages: false }
       ];
-      var settled = 0, best = null, done = false;
-      var cap = setTimeout(function () { finish(best); }, 2000);
-      function finish(v) {
+      var settled = 0, pagesV = null, rawV = null, done = false;
+      var cap = setTimeout(function () { finish(); }, 2500);
+      function finish() {
         if (done) return;
-        done = true; clearTimeout(cap); resolve(v);
+        done = true; clearTimeout(cap);
+        resolve(pagesV ? { v: pagesV, pages: true }
+                       : { v: rawV, pages: false });
       }
       sources.forEach(function (src) {
         var ctrl = new AbortController();
-        var timer = setTimeout(function () { ctrl.abort(); }, 2000);
-        fetch(src, { cache: "no-store", signal: ctrl.signal })
+        var timer = setTimeout(function () { ctrl.abort(); }, 2500);
+        fetch(src.url, { cache: "no-store", signal: ctrl.signal })
           .then(function (r) { return r.ok ? r.text() : null; })
           .then(function (txt) {
             clearTimeout(timer);
             var v = bootParseVersion(txt);
-            if (v && bootVersionNewer(VERSION, v)) { finish(v); return; }
-            if (v && !best) best = v;
-            if (++settled >= sources.length) finish(best);
+            if (v && src.pages) pagesV = v;
+            if (v && !src.pages) rawV = v;
+            if (pagesV && bootVersionNewer(VERSION, pagesV)) { finish(); return; }
+            if (++settled >= sources.length) finish();
           })
           .catch(function () {
             clearTimeout(timer);
-            if (++settled >= sources.length) finish(best);
+            if (++settled >= sources.length) finish();
           });
       });
     });
+    var found = foundInfo.v;
     try {
       var key = "neon_boot_update_" + found;
       var tried = false;
-      try { tried = sessionStorage.getItem(key) === "1"; } catch (e) {}
+      try {
+        // uifix37: guard expires after 60s so a stale-CDN first
+        // attempt cannot block updates for the whole session.
+        var triedAt = parseInt(sessionStorage.getItem(key) || "0", 10);
+        tried = triedAt > 0 && (Date.now() - triedAt) < 60000;
+      } catch (e) {}
       var action = bootUpdateAction(VERSION, found, tried, isCapacitorShell());
       if (action === "remote") {
         // APK: no navigation (blocked) — stream the new build
         // in-page. Save data stays on this origin.
         if (note) note.textContent = "更新中… " + found;
+        // uifix37 preflight: verify the first AND last remote
+        // assets already carry the new stamp before executing
+        // any remote JS. If the deploy has not landed yet,
+        // boot the bundled consistent build and retry next open
+        // instead of half-executing a mixed set.
+        var preOk = true;
+        try {
+          var preFiles = [FILES[0], FILES[FILES.length - 1]];
+          var preTexts = await Promise.all(preFiles.map(function (pf) {
+            return Promise.race([
+              fetch(HOT_BASE + pf + "?v=" + encodeURIComponent(found), { cache: "no-store" })
+                .then(function (r) { if (!r.ok) throw new Error("preflight " + r.status); return r.text(); }),
+              new Promise(function (_, rej) { setTimeout(function () { rej(new Error("preflight timeout")); }, 3000); })
+            ]);
+          }));
+          preOk = preTexts.every(function (ptxt) {
+            return ptxt.indexOf('__NEON_ASSET_VERSION__="' + found + '"') >= 0;
+          });
+        } catch (e) { preOk = false; }
+        if (!preOk) {
+          if (note) note.remove();
+          bootOnce();
+          return;
+        }
         await clearUpdateCaches();
         if (note) note.remove();
         bootOnce(HOT_BASE, found);
         return;
       }
       if (action === "reload") {
-        try { sessionStorage.setItem(key, "1"); } catch (e) {}
+        try { sessionStorage.setItem(key, String(Date.now())); } catch (e) {}
         if (note) note.textContent = "更新中… " + found;
         // Drop our SW caches so the reload cannot resurrect the
         // stale build; registration refreshes on next load.
