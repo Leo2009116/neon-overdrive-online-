@@ -225,4 +225,34 @@ assert.equal(C.chaosInfectionNext(3), "explode", "infection hop cap");
   assert.ok(html.includes("body.no-glow #chaos-boost-edge"), "glow toggle kills edge glow");
 }
 
+
+// uifix51: 子彈包圍 = shot bullets orbit then release, no extras
+{
+  const N = C.NeonChaos;
+  ctx.player = { x: 1000, y: 1000, angle: 0, skinId: "vanguard", hp: 100, maxHp: 100 };
+  ctx.bullets = [];
+  ctx.BulletSys = { reanchor(b, ang) { b.baseAngle = ang; } };
+  ctx.findNearestEnemy = () => null;
+  N.spliceActive = ["drone"];
+  N.splice = C.chaosGeneSplice("drone");
+  const mk = a => ({ kind: "main", x: 1016, y: 1000, px: 1016, py: 1000,
+    baseAngle: a, speed: 11, dmg: 10, pierce: 1, ricochet: 0, age: 1, ttl: 100 });
+  for (let i = 0; i < 4; i++) ctx.bullets.push(mk(-0.21 + i * 0.14));
+  N.spliceStep();
+  assert.equal(ctx.bullets.length, 4, "no extra bullets added");
+  assert.ok(ctx.bullets.every(b => b._surroundState === "orbit"), "shot bullets captured into orbit");
+  assert.ok(ctx.bullets.every(b => b.ttl === 136), "ttl extended by hold");
+  for (let t = 0; t < 20; t++) N.spliceStep();
+  const angs = ctx.bullets.map(b => Math.atan2(b.y - 1000, b.x - 1000)).sort((a, b) => a - b);
+  for (let i = 1; i < 4; i++)
+    assert.ok(angs[i] - angs[i - 1] > 1.0, "bullets spread around plane, not clustered");
+  assert.ok(ctx.bullets.every(b =>
+    Math.abs(Math.hypot(b.x - 1000, b.y - 1000) - 66) < 6), "orbit radius ~66");
+  for (let t = 0; t < 20; t++) N.spliceStep();
+  assert.ok(ctx.bullets.every(b => b._surroundState === "released"), "released after hold");
+  assert.ok(ctx.bullets.every(b => Math.abs(b.baseAngle) < 0.25), "released toward aim + spread");
+  assert.equal(ctx.bullets.length, 4, "bullet count preserved end to end");
+  assert.ok(!src.includes("_surroundCd"), "uifix50 added-ring damage removed");
+}
+
 console.log("chaos-test: all assertions passed");
