@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix45");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix46");
 let _booted = false;
 document.addEventListener("neon-ready", () => {
   if (_booted) return; // duplicate dispatch must not spawn a 2nd rAF chain
