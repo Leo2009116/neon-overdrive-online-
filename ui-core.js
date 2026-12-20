@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix49");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix50");
 // ============================================================
 // NEON OVERDRIVE ONLINE // ui-core.js
 // bind/i18n/翻譯，由 ui.js 拆出
@@ -102,7 +102,12 @@ const NeonUI = {
   toast(msg, tone = "cyan") {
     // Queue, max 3 visible, top-centre stack: never covers the
     // bottom-right skill arc. Extra toasts wait their turn.
-    this._toastQueue.push({ msg: String(msg), tone });
+    // uifix50: dedupe identical toasts (GRAFFITI NOVA x3 stack).
+    msg = String(msg);
+    if (this._toastQueue.some(q => q.msg === msg)) return;
+    const stack = document.getElementById("neon-toast-stack");
+    if (stack && [...stack.children].some(el => el.dataset.msg === msg)) return;
+    this._toastQueue.push({ msg, tone });
     if (this._toastQueue.length > 12) this._toastQueue.splice(0, this._toastQueue.length - 12);
     this._drainToasts();
   },
@@ -121,14 +126,24 @@ const NeonUI = {
       el.setAttribute("role", "status");
       el.textContent = (typeof NeonStripIcons === "function") ? NeonStripIcons(msg) : msg;
       el.dataset.tone = tone;
+      el.dataset.msg = msg;
       stack.appendChild(el);
       this._toastActive++;
       requestAnimationFrame(() => el.classList.add("show"));
       setTimeout(() => {
         el.classList.remove("show");
-        setTimeout(() => { el.remove(); this._toastActive--; this._drainToasts(); }, 220);
-      }, 2800);
+        setTimeout(() => {
+          if (!el.isConnected) return; // cleared on lobby entry
+          el.remove(); this._toastActive--; this._drainToasts();
+        }, 140);
+      }, 1600); // uifix50: snappier (was 2800, felt slow to leave)
     }
+  },
+  clearToasts() {
+    // uifix50: battle toasts die on battle exit / lobby entry.
+    this._toastQueue.length = 0;
+    this._toastActive = 0;
+    document.getElementById("neon-toast-stack")?.replaceChildren();
   },
   _modal({ title, body, input, confirmText, cancelText, danger }) {
     return new Promise(resolve => {

@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix49");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix50");
 // ============================================================
 // NEON OVERDRIVE ONLINE // ui.js
 // 暫停/設置/promo/聯機 UI
@@ -15,6 +15,7 @@ bindClick("pause-resume-btn", resumeFromPause);
 bindClick("pause-resume-x", resumeFromPause);
 
 function backToMainMenuFromRun() {
+  if (typeof NeonUI !== "undefined") NeonUI.clearToasts();
   // MP pause-quit must leave the session, not orphan it behind menu.
   if (typeof MP !== "undefined" && (MP.active || (typeof Net !== "undefined" && Net.roomCode))) {
     document.getElementById("pause-overlay")?.classList.add("hidden");

@@ -116,7 +116,7 @@ assert.ok(src.includes("devil-legendary") && src.includes("devil-greed") && src.
 
 
 // chaos2 pure logic
-assert.deepEqual([...C.chaosOwnedGenes({})].sort(), ["pierce", "split"], "starter genes");
+assert.deepEqual([...C.chaosOwnedGenes({})].sort(), ["drone", "pierce", "split"], "starter genes incl bullet-surround");
 assert.ok(C.chaosOwnedGenes({ missile: 1, tesla: 1 }).includes("homing"));
 const splice = C.chaosGeneSplice("homing", "split");
 assert.equal(splice.id, "homing+split");
@@ -124,6 +124,9 @@ assert.ok(splice.homing > 0 && splice.splitAt > 0, "homing x split mod blend");
 assert.equal(C.chaosGeneSplice("split", "split").id, "split", "duplicate mod deduped to single");
 assert.ok(C.chaosGeneSplice(["homing","split","pierce","bounce","chain"]).dmg <= 1.30, "5-mod dmg capped");
 assert.ok(C.chaosGeneSplice("orbital", "drone").dmg > 1, "generic hybrid blends");
+assert.equal(C.chaosGeneSplice("drone").surround, 1, "uifix50 bullet-surround flag, id kept");
+assert.ok(!C.chaosGeneSplice("drone").homing, "surround no longer grants homing");
+assert.equal(C.chaosGeneSplice("drone", "homing").zh, "包圍追蹤彈");
 assert.equal(C.chaosAlarmScale("freeze", 0), 0);
 assert.ok(C.chaosAlarmScale("burst", 0) > 1 && C.chaosAlarmScale("burst", 1) < 1, "rhythm burst");
 assert.equal(C.chaosGraffitiCharge(30, 90), 100, "graffiti charge capped");

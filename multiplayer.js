@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix49");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix50");
 // ============================================================
 // NEON OVERDRIVE ONLINE // multiplayer.js
 // PVE + PVP 混合大亂鬥版 (終極完美修復)
@@ -1278,6 +1278,7 @@ const MP = {
   },
 
   exitLobby() {
+    if (typeof NeonUI !== "undefined") NeonUI.clearToasts();
     this._clearDeployGate();
     if (typeof DiySys !== "undefined") DiySys.closeForBattle();
     document.body.classList.remove("mp-active");
