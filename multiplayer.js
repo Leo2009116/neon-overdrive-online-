@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix43");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix44");
 // ============================================================
 // NEON OVERDRIVE ONLINE // multiplayer.js
 // PVE + PVP 混合大亂鬥版 (終極完美修復)
@@ -3190,8 +3190,23 @@ const MP = {
       ctx.restore();
     });
 
+    // uifix44: jet plume follows ACTUAL rendered movement.
+    // Speed frac from position delta (interp for remote,
+    // prediction for own) vs full speed 4.3px/frame*60.
+    const _plumeSpeed = p => {
+      const now = performance.now();
+      if (Number.isFinite(p._plumePx) && now - p._plumePt <= 250) {
+        const dt = Math.max(0.008, Math.min(0.1, (now - p._plumePt) / 1000));
+        const d = Math.hypot(p.x - p._plumePx, p.y - p._plumePy);
+        p._moveSpeedFrac = d > 90 ? 0 // respawn/warp snap, not motion
+          : Math.min(1, (d / dt) / (MP_CONFIG.PLAYER_SPEED * 60));
+      } else { p._moveSpeedFrac = 0; delete p._plumeVis; } // stale/first sight: snap, no flash
+      p._plumePx = p.x; p._plumePy = p.y; p._plumePt = now;
+    };
+
     Object.entries(this.players).forEach(([id, p]) => {
       if (id === this.myId || !inView(p.x, p.y)) return;
+      _plumeSpeed(p);
       if (!p.alive) {
         ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.team === "red" ? "#ff0055" : "#00aaff"; ctx.font = "700 12px Orbitron, 'Noto Sans TC', sans-serif"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = glowOn ? 8 : 0; ctx.textAlign = "center"; ctx.fillText("" + (p.name || "Player"), p.x, p.y); ctx.restore(); return;
       }
@@ -3214,6 +3229,11 @@ const MP = {
 
     if (me.alive) {
       // Own plane uses the same skin model as everyone else.
+      _plumeSpeed(me);
+      // Pre-smooth on persistent me: render gets a spread copy,
+      // so _plumeVis updates there would be lost each frame.
+      if (window.NeonDecor?.smoothJetVis)
+        window.NeonDecor.smoothJetVis(me, me._moveSpeedFrac);
       if (window.NeonDecor?.renderRemotePlayer) {
         window.NeonDecor.renderRemotePlayer(ctx, { ...me, name: this.myName + " " + t("mp_you") }, !glowOn);
       }

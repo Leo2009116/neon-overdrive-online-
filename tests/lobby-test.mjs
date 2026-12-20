@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261220-uifix43") && sw.includes("20261220-uifix43"),
+  assert.ok(html.includes("20261220-uifix44") && sw.includes("20261220-uifix44"),
     "build stamp uifix8");
   // uifix36: pause menu keeps resume/settings/quit only;
   // AFK toggle stays on HUD, DIY opens from settings.
@@ -1017,12 +1017,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix43");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix44");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261220-uifix43");
+    assert.equal(stamp, "20261220-uifix44");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
@@ -1283,6 +1283,35 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "empty chaos status hidden");
     assert.ok(html2.includes("#orient-toast{visibility:hidden"),
       "orient toast hidden until show");
+    // uifix44: jet plume disappears when not moving, fades
+    // smoothly (smoothstep 0.02..0.16 + per-entity smoothing),
+    // SP actual displacement + MP position-delta speed.
+    assert.ok(decor.includes("jetVisibility"), "jet visibility fn");
+    assert.ok(decor.includes("smoothJetVis"), "jet smoothing fn");
+    assert.ok(engine.includes("_disp"), "SP actual displacement speed");
+    assert.ok(mp.includes("_plumeSpeed"), "MP delta speed for jet");
+    assert.ok(decor.includes("jetVis>0.02") && decor.includes(".8*jetVis"),
+      "growth trail flames fade with plume");
+    assert.ok(!engine.includes("Math.min(1, len) * Math.min(1, _disp)"),
+      "analog speed not squared");
+    {
+      const dctx = { window: {}, performance, console,
+        document: { createElement: () => ({ style: {} }), head: { appendChild() {} } } };
+      vm.createContext(dctx);
+      vm.runInContext(decor + "\n;globalThis.__d = window.NeonDecor;", dctx);
+      const D = dctx.__d;
+      assert.equal(D.jetVisibility(0), 0, "idle jet hidden");
+      assert.equal(D.jetVisibility(0.02), 0, "jet fade floor");
+      assert.equal(D.jetVisibility(0.16), 1, "jet full at 0.16");
+      assert.equal(D.jetVisibility(0.18), 1, "lobby hero plume stays");
+      const mid = D.jetVisibility(0.09);
+      assert.ok(mid > 0.4 && mid < 0.6, "jet mid fade " + mid);
+      const ent = {};
+      assert.equal(D.smoothJetVis(ent, 1), 1, "first sight snaps");
+      ent._plumeAt -= 100; // 100ms later, now idle
+      const fading = D.smoothJetVis(ent, 0);
+      assert.ok(fading > 0.7 && fading < 1, "jet fades out gradually " + fading);
+    }
     assert.ok(decor.includes("boostFrac"), "boost trail param");
     assert.ok(engine.includes("player._trailBoost"), "boost feeds trail");
     assert.ok(engine.includes("particles.shift()"), "particle trail not starved");

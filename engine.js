@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix43");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix44");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -1161,13 +1161,18 @@ function stepSimulation() {
     const normY = my / (len > 1 ? len : 1);
     const _boost = (typeof NeonChaos !== "undefined" && NeonChaos.boostSpeed) ? NeonChaos.boostSpeed() : 1;
     const spd = player.speed * _boost * (player.dashActive > 0 ? 2.6 : 1); // god speed = sim rate (main.js), not player-only
+    const _px = player.x, _py = player.y;
     player.x = clampToMap(player.x + normX * spd, player.r);
     player.y = clampToMap(player.y + normY * spd, player.r);
     player.lastDirX = normX; player.lastDirY = normY;
     collideObstacles(player, player.r);
     // uifix6 twin engine trail: speed fraction drives ribbon
-    // length (decor) + particle emission below.
-    player._moveSpeedFrac = Math.min(1, len) * (player.dashActive > 0 ? 1.6 : _boost); // boost lengthens twin trails
+    // length (decor) + particle emission below. uifix44: use
+    // ACTUAL displacement (wall/obstacle-blocked = not moving,
+    // plume fades) scaled by input magnitude.
+    const _disp = spd > 0 ? Math.hypot(player.x - _px, player.y - _py) / spd : 0;
+    player._moveSpeedFrac = Math.min(1, _disp) * // _disp already incl. analog len
+      (player.dashActive > 0 ? 1.6 : _boost); // boost lengthens twin trails
     // uifix31: trail intensity follows boost + stacks so the
     // 加速帶 visibly flares while boosting.
     player._trailBoost = (typeof NeonChaos !== "undefined" && NeonChaos.boostTick > 0)
@@ -1180,8 +1185,8 @@ function stepSimulation() {
     // particle pool is full (wave 12+ combat) — recycle the
     // oldest particle instead of skipping emission; tier 2
     // sheds to every 4th tick rather than nothing.
-    if (!_smooth && ((player._trailTick = (player._trailTick || 0) + 1) %
-        (_tier <= 1 ? 2 : 4) === 0)) {
+    if (!_smooth && _disp > 0.02 && ((player._trailTick = (player._trailTick || 0) + 1) %
+        (_tier <= 1 ? 2 : 4) === 0)) { // uifix44 no trail particles when blocked/idle
       if (particles.length >= [150, 110, 80, 45][_tier]) particles.shift();
       // One particle per nozzle (always exactly two), plane
       // colour, longer-lived/bigger as engine level rises.
@@ -1214,7 +1219,7 @@ function stepSimulation() {
       });
     }
   } else {
-    player._moveSpeedFrac = (player._moveSpeedFrac || 0) * 0.9;
+    player._moveSpeedFrac = player.boostTick > 0 ? 1 : 0; // uifix44 smoothing fades plume; boost-pad launch keeps it
   }
 
   player.x = clampToMap(player.x, player.r);
