@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix49");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix50");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -1421,7 +1421,7 @@ const CHAOS_GENES = [
   { id: "chain", zh: "連鎖", en: "Chain", needs: "tesla" },
   { id: "leech", zh: "吸血", en: "Leech", needs: "vamp" },
   { id: "orbital", zh: "環繞", en: "Orbital", needs: "orbital" },
-  { id: "drone", zh: "無人機", en: "Drone", needs: "drone" }
+  { id: "drone", zh: "子彈包圍", en: "Bullet Surround", needs: null } // uifix50: id kept for save compat
 ];
 function chaosOwnedGenes(counts) {
   const c = counts || {};
@@ -1466,15 +1466,16 @@ const CHAOS_GENE_COMBOS = {
   "chain+split": { zh: "連鎖分裂彈", en: "Chain Splitter", splitAt: 22, zap: 1 },
   "chain+homing": { zh: "追蹤電鏈", en: "Homing Chain", homing: 0.12, zap: 1 },
   "leech+pierce": { zh: "吸血穿心彈", en: "Leech Piercer", pierce: 2, leech: 1 },
-  "drone+homing": { zh: "蜂群導引彈", en: "Swarm Guide", homing: 0.16, splitAt: 30 },
+  "drone+homing": { zh: "包圍追蹤彈", en: "Surround Tracker", homing: 0.10, surround: 1 },
   "orbital+split": { zh: "環繞分裂彈", en: "Orbital Splitter", splitAt: 16, ricochet: 1 }
 };
 // Generic mod flag, hard-capped so 5-mod blends cannot run away:
 // homing <=0.18, pierce <=+4, ricochet <=+3, splitAt >=16,
 // zap/leech once, combo dmg <=x1.30 (see chaosGeneSplice).
 function chaosApplyModFlag(out, g) {
-  if (g === "homing" || g === "drone")
+  if (g === "homing")
     out.homing = Math.min(0.18, Math.max(out.homing || 0, 0.1));
+  if (g === "drone") out.surround = 1; // 子彈包圍 ring (uifix50)
   if (g === "split" || g === "orbital")
     out.splitAt = Math.max(16, Math.min(out.splitAt || 22, 22));
   if (g === "pierce") out.pierce = Math.min(4, (out.pierce || 0) + 1);
@@ -1698,6 +1699,33 @@ Object.assign(NeonChaos, {
   spliceStep() {
     const s = this.splice;
     const _spliceDmgMult = this.enh().spliceDmgMult;
+    // 子彈包圍 (uifix50, replaces drone mod, same id): 8 bullets
+    // orbit at r=78; contact hit 0.55x effDmg x mod mult, 24-tick
+    // per-enemy ICD (~1.4x effDmg/s/target, well under orbital
+    // blade 1.4x per 18t). Active whenever picked in an unlocked
+    // slot, regardless of which pair combo won the blend.
+    if ((this.spliceActive || []).includes("drone") && player) {
+      this._surroundAngle = (this._surroundAngle || 0) + 0.045;
+      const dmg = getEffectivePlayerDmg() * 0.55 * _spliceDmgMult;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        if (!e || e.hp <= 0) continue;
+        if (e._surroundCd > 0) { e._surroundCd--; continue; }
+        for (let k = 0; k < 8; k++) {
+          const a = this._surroundAngle + k * Math.PI / 4;
+          const bx = player.x + Math.cos(a) * 78;
+          const by = player.y + Math.sin(a) * 78;
+          if (Math.hypot(e.x - bx, e.y - by) < e.r + 10) {
+            e._surroundCd = 24;
+            e.flashTick = 5;
+            e.hp -= dmg;
+            addParticles(bx, by, "#ffee00", 2);
+            if (e.hp <= 0) handleEnemyDeath(e, i);
+            break;
+          }
+        }
+      }
+    }
     for (const b of [...bullets]) {
       if (b.kind !== "main") continue;
       if (!b._geneTagged) {
@@ -2035,6 +2063,23 @@ Object.assign(NeonChaos, {
       c.globalAlpha = Math.min(0.4, (g.life / 700) * 0.4);
       c.strokeStyle = g.color; c.lineWidth = 2;
       c.beginPath(); c.arc(g.x, g.y, g.r, 0, Math.PI * 2); c.stroke();
+      c.restore();
+    }
+    if ((this.spliceActive || []).includes("drone") && state === "PLAY") {
+      // 子彈包圍 ring bullets (uifix50).
+      c.save();
+      c.fillStyle = "#ffee00";
+      c.strokeStyle = "rgba(255,238,0,.35)"; c.lineWidth = 2;
+      c.beginPath(); c.arc(player.x, player.y, 78, 0, Math.PI * 2); c.stroke();
+      for (let k = 0; k < 8; k++) {
+        const a = (this._surroundAngle || 0) + k * Math.PI / 4;
+        const bx = player.x + Math.cos(a) * 78;
+        const by = player.y + Math.sin(a) * 78;
+        c.beginPath(); c.arc(bx, by, 7, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#fffbe0";
+        c.beginPath(); c.arc(bx, by, 3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#ffee00";
+      }
       c.restore();
     }
     if (this.alarm) {
