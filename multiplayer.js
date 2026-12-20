@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix42");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix43");
 // ============================================================
 // NEON OVERDRIVE ONLINE // multiplayer.js
 // PVE + PVP 混合大亂鬥版 (終極完美修復)
@@ -2289,6 +2289,9 @@ const MP = {
     document.getElementById("mp-hud")?.classList.remove("hidden");
     document.getElementById("hud")?.classList.add("hidden");
     document.getElementById("active-skills-hud")?.classList.remove("hidden");
+    // uifix43: SP chaos heat HUD must not carry into MP.
+    const _ch = document.getElementById("chaos-hud");
+    if (_ch) _ch.style.display = "none";
     if (typeof DiySys !== "undefined") DiySys.applyLayout();
     document.body.classList.add("mp-active");
     this._fx = []; this._fxRender = [];

@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix42");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix43");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -1277,6 +1277,10 @@ const NeonChaos = {
     if (document.getElementById("chaos-hud")) return;
     const hud = document.createElement("div");
     hud.id = "chaos-hud";
+    // uifix43: hidden until updateHud shows it in SP. Default
+    // visible left a static HEAT T0/boost/empty-status bar in MP
+    // (updateHud never runs there) overlapping the skill arc.
+    hud.style.display = "none";
     const coarse = typeof matchMedia !== "undefined" &&
       matchMedia("(pointer:coarse)").matches;
     hud.innerHTML =
