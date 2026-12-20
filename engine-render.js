@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix48");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix49");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine-render.js
 // 小地圖 + 主渲染，由 engine.js 拆出
@@ -213,13 +213,6 @@ const NeonRender = (() => {
           r: Array.isArray(t) ? t[2] : t.r, progress: Array.isArray(t) ? t[3] : t.progress }));
       return [base];
     });
-    if (!events.length && !mp) {
-      // Legacy SP pools (declared in engine.js, previously unused).
-      const legacy = [];
-      if (typeof blackHoles !== "undefined") blackHoles.forEach(b => legacy.push({ type: "black-hole", ...b }));
-      if (typeof supplyCrates !== "undefined") supplyCrates.forEach(b => legacy.push({ type: "chest", ...b }));
-      events = legacy;
-    }
     const theme = resolveTheme(src, opts);
     const def = mapDefFor(theme.id, src, opts);
     let mechanisms = collectList(src, opts, "mechanisms",
@@ -1426,13 +1419,14 @@ function draw() {
     const frac = b.power0 ? Math.max(0, Math.min(1, (b.cancelHp ?? b.power0) / b.power0)) : 1;
     ctx.save();
     ctx.globalAlpha = 0.45 + 0.55 * frac;
-    renderBulletShape(ctx, b, { ...bulletOpts, visualR: (b.visualR || b.r) * (0.55 + 0.45 * frac) });
+    bulletOpts.visualR = (b.visualR || b.r) * (0.55 + 0.45 * frac);
+    renderBulletShape(ctx, b, bulletOpts);
     ctx.restore();
   });
 
   // --- VFX layer, all before enemy bullets ---
-  particles.slice(-[180,130,80,45][vfxTier]).forEach(p => {
-    if (!inView(p.x, p.y)) return;
+  for (let pi = Math.max(0, particles.length - [180,130,80,45][vfxTier]); pi < particles.length; pi++) { const p = particles[pi];
+    if (!inView(p.x, p.y)) continue;
     ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
     if (vfxTier <= 1 && (p.vx || p.vy)) {
       // Motion streaks read better than dots (HD/Auto only).
@@ -1446,9 +1440,9 @@ function draw() {
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
-  });
-  shockwaves.slice(-[18,14,9,5][vfxTier]).forEach(s => {
-    if (!inView(s.x, s.y)) return;
+  }
+  for (let si = Math.max(0, shockwaves.length - [18,14,9,5][vfxTier]); si < shockwaves.length; si++) { const s = shockwaves[si];
+    if (!inView(s.x, s.y)) continue;
     if (glowOn) {
       ctx.strokeStyle = s.color;
       ctx.globalAlpha = Math.max(0, Math.min(1, s.alpha)) * 0.3;
@@ -1465,7 +1459,7 @@ function draw() {
       ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 0.78, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.globalAlpha = 1;
-  });
+  }
   drawLightningBolts(glowOn);
   drawTrailSegs(inView, glowOn);
   drawVampMotes(glowOn);
@@ -1503,13 +1497,15 @@ function draw() {
   });
 
   if (typeof NeonChaos !== "undefined") NeonChaos.drawWorld(ctx);
+  if (floatTexts.length) {
+    ctx.font = "700 12px 'Share Tech Mono', Orbitron, 'Noto Sans TC', monospace";
+    ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(4,6,12,.85)"; ctx.lineWidth = 3;
+  }
   floatTexts.forEach(f => {
     if (!inView(f.x, f.y)) return;
     ctx.fillStyle = f.color;
     ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
-    ctx.font = "700 12px 'Share Tech Mono', Orbitron, 'Noto Sans TC', monospace";
-    ctx.textAlign = "center";
-    ctx.strokeStyle = "rgba(4,6,12,.85)"; ctx.lineWidth = 3;
     ctx.strokeText(f.txt, f.x, f.y);
     ctx.fillText(f.txt, f.x, f.y);
     ctx.globalAlpha = 1;

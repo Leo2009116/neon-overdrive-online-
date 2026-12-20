@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix48");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix49");
 // ============================================================
 // NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix7)
 // Start-screen lobby: hero plane centre stage, ONE PLAY +
@@ -101,7 +101,6 @@ const NeonLobby = {
     });
     if (modeCard) modeCard.classList.add("lobby-hide");
     // Chaos wall-of-buttons + decorative slots: replaced below.
-    $("chaos-menu-row")?.classList.add("lobby-hide");
     $("open-mp-btn-2")?.classList.add("lobby-hide");
     $("deploy-hint")?.classList.add("lobby-hide");
 

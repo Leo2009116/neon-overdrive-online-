@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix48");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix49");
 // ============================================================
 // NEON OVERDRIVE ONLINE // ui-teleport.js
 // uifix11: WARP 融入雷達 map — 長按雷達小地圖 (~400ms) 放大
@@ -359,9 +359,6 @@ const RadarWarp = {
 };
 // Compatibility shims (old names used by ui.js/engine-core/tests).
 function openWarpMap() { return RadarWarp.openMap(null); }
-function openTeleportGrid() { return openWarpMap(); }
-function closeTeleportGrid() { RadarWarp.cancel(); }
-function buildTeleportGrid() { /* uifix11: grid retired, radar map instead */ }
 if (typeof document !== "undefined") {
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", () => RadarWarp.bind());
