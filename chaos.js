@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix44");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix45");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -348,9 +348,7 @@ const NeonChaos = {
   heat: 0, lastKillTick: -9999, tick: 0, boostCd: 0, boostTick: 0, boostSpeedMult: 1, boostFireMult: 1, boostStacks: 0,
   heatFx: [], _heatFlash: 0, _boostFxTier: 0, _boostFxTicks: 1,
   fusions: [], devil: {}, // devil flags: greed/glass
-  stolen: null, // {kind, untilTick, fireTick}
   event: null, nextEventTick: 2700, eventSeq: 0,
-  gamble: null, nextGambleTick: 3600,
   snapshots: [], rewindUsed: false, ghost: null,
   beatStart: 0, lastBeat: -1, beatBuffTick: 0,
   modeTicksLeft: 0, bossRef: null, won: false, runGen: 0, _timerWarned: 0,
@@ -411,9 +409,8 @@ const NeonChaos = {
     this._timerWarned = 0;
     this.heat = 0; this.lastKillTick = -9999; this.tick = 0; this.boostCd = 0; this.boostTick = 0; this.boostSpeedMult = 1; this.boostFireMult = 1; this.boostStacks = 0;
     this.heatFx = []; this._heatFlash = 0; this._boostFxTier = 0;
-    this.fusions = []; this.devil = {}; this.stolen = null;
+    this.fusions = []; this.devil = {};
     this.event = null; this.nextEventTick = 2700; this.eventSeq = 0;
-    this.gamble = null; this.nextGambleTick = 3600;
     this.snapshots = []; this.rewindUsed = false; this.ghost = null;
     this.beatStart = performance.now(); this.lastBeat = -1; this.beatBuffTick = 0;
     this.won = false; this.bossRef = null;
@@ -545,7 +542,7 @@ const NeonChaos = {
       this.stackMods().fireMult;
   },
 
-  // ----- kills: heat, thief, steal, boss win -----
+  // ----- kills: heat, thief, boss win -----
   onKill(e) {
     if (!e || !player) return;
     this.lastKillTick = this.tick;
@@ -558,14 +555,6 @@ const NeonChaos = {
           r: 6, type: "COIN", val: Math.round(loot / 6) });
       }
       addFloatText(e.x, e.y - 34, "THIEF LOOT!", "#ffee00");
-    }
-    if (e.elite && e.type !== "BOSS") {
-      const kind = e.type === "SNIPER" ? "sniper" : e.type === "TANK" ? "scatter" : "laser";
-      this.stolen = { kind, untilTick: this.tick + 30 * 60, fireTick: 0 };
-      const names = { sniper: "狙擊炮", scatter: "散射炮", laser: "雷射" };
-      this.toast("偷到精英武器：" + names[kind] + "（30秒）",
-        "Stole elite weapon: " + kind + " (30s)");
-      addFloatText(player.x, player.y - 64, names[kind] + " 30s", "#00ff9d");
     }
     if (e.type === "BOSS" && e._weak) { const wi = enemies.indexOf(e._weak); if (wi >= 0) enemies.splice(wi, 1); }
     if (e.type === "BOSS" && (this.mode === "coop" || this.mode === "mirror") && !this.won) {
@@ -812,48 +801,8 @@ const NeonChaos = {
     if (this.tick % 20 === 0) addParticles(e.x, e.y, "#ffee00", 2);
   },
 
-  // ----- warp gamble -----
-  gambleStep() {
-    if (!this.gamble && this.tick >= this.nextGambleTick) {
-      const a = this.rng() * Math.PI * 2;
-      this.gamble = {
-        x: clampToMap(player.x + Math.cos(a) * 420, 60),
-        y: clampToMap(player.y + Math.sin(a) * 420, 60),
-        untilTick: this.tick + 20 * 60
-      };
-      this.toast("Warp 賭博房出現——入唔入你揀", "Warp gamble portal — enter if you dare");
-    }
-    if (!this.gamble) return;
-    if (this.tick > this.gamble.untilTick) {
-      this.gamble = null; this.nextGambleTick = this.tick + 3600; return;
-    }
-    if (Math.hypot(player.x - this.gamble.x, player.y - this.gamble.y) < 52) {
-      const g = this.gamble;
-      this.gamble = null; this.nextGambleTick = this.tick + 3600;
-      // Teleport to a random sector either way.
-      player.x = clampToMap(400 + this.rng() * (MAP_SIZE - 800), player.r);
-      player.y = clampToMap(400 + this.rng() * (MAP_SIZE - 800), player.r);
-      player.hurtCd = Math.max(player.hurtCd, 45);
-      shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: 180, color: "#ff00aa", alpha: 0.95 });
-      if (this.rng() < 0.5) {
-        const coins = 300 + Math.round(this.rng() * 300);
-        runCoins += coins;
-        player.hp = Math.min(player.maxHp, player.hp + 40);
-        player.pendingUpgrades++;
-        this.toast("寶藏房！+" + coins + " 星幣 +40HP +1升級",
-          "Treasure! +" + coins + " coins +40HP +1 upgrade");
-        if (state === "PLAY") triggerLevelUp();
-      } else {
-        this.heat = Math.max(0, this.heat - 40);
-        for (let i = 0; i < 3; i++) spawnEnemy(false, { elite: true });
-        this.toast("陷阱房！精英突襲，狂熱-40", "Trap! Elite ambush, heat -40", "pink");
-        damagePlayer(18);
-      }
-      AudioSys.playNova();
-    }
-  },
 
-  // ----- stolen weapon / fusions fire -----
+  // ----- fusions fire -----
   fireBullet(angle, speed, dmg, kind, extra) {
     const idn = planeBulletIdentity(player.skinId);
     bullets.push(BulletSys.init(Object.assign({
@@ -864,23 +813,6 @@ const NeonChaos = {
       team: "player", ownerId: "player", skinId: player.skinId,
       color: player.skinColor || "#00f3ff"
     }, extra || {}), { identity: idn, straight: true }));
-  },
-  stolenStep() {
-    if (!this.stolen) return;
-    if (this.tick > this.stolen.untilTick) {
-      this.stolen = null;
-      this.toast("偷嚟嘅武器到期", "Stolen weapon expired");
-      return;
-    }
-    const s = this.stolen;
-    if (++s.fireTick < (s.kind === "sniper" ? 55 : s.kind === "scatter" ? 42 : 7)) return;
-    s.fireTick = 0;
-    const a = player.angle;
-    const dmg = getEffectivePlayerDmg();
-    if (s.kind === "sniper") this.fireBullet(a, 19, dmg * 3.2, "main", { pierce: 6, r: 4 });
-    else if (s.kind === "scatter") {
-      for (let i = -3; i <= 3; i++) this.fireBullet(a + i * 0.11, 12, dmg * 0.55, "main", { ttl: 42 });
-    } else this.fireBullet(a + (Math.random() - 0.5) * 0.02, 17, dmg * 0.32, "main", { pierce: 3 });
   },
   fusionStep() {
     if (this.fusions.includes("storm-missiles") && this.tick % 100 === 0) {
@@ -1079,8 +1011,6 @@ const NeonChaos = {
     this.snapshotStep();
     this.eventStep();
     if (state !== "PLAY") return;
-    this.gambleStep();
-    this.stolenStep();
     this.fusionStep();
     this.beatStep();
     for (const e of [...enemies]) {
@@ -1137,19 +1067,6 @@ const NeonChaos = {
         c.lineTo(MAP_SIZE / 2 + Math.cos(a) * MAP_SIZE, MAP_SIZE / 2 + Math.sin(a) * MAP_SIZE);
         c.stroke();
       }
-      c.restore();
-    }
-    if (this.gamble) {
-      const g = this.gamble;
-      c.save();
-      c.translate(g.x, g.y);
-      c.rotate(performance.now() * 0.003);
-      c.strokeStyle = "#ff00aa"; c.lineWidth = 4;
-      c.beginPath(); c.arc(0, 0, 44, 0, Math.PI * 2); c.stroke();
-      c.rotate(-performance.now() * 0.003);
-      c.fillStyle = "#ff00aa"; c.font = "900 34px Orbitron, sans-serif";
-      c.textAlign = "center"; c.textBaseline = "middle";
-      c.fillText("?", 0, 2);
       c.restore();
     }
     // Boss weak point + laser telegraph/fire.
@@ -1369,7 +1286,6 @@ const NeonChaos = {
     const bits = [];
     if (this.modeTicksLeft > 0) bits.push("TIME " + Math.ceil(this.modeTicksLeft / 60) + "s");
     if (this.event) bits.push("EVENT " + this.event.kind);
-    if (this.stolen) bits.push("STEAL " + Math.ceil((this.stolen.untilTick - this.tick) / 60) + "s");
     if (!this.rewindUsed) bits.push("REWIND ×1");
     return bits;
   },

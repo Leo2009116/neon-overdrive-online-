@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix44");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix45");
 // ============================================================
 // NEON OVERDRIVE ONLINE // layout-editor.js
 // PUBG-style drag layout editor: fullscreen overlay, drag the

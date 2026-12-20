@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261220-uifix44") && sw.includes("20261220-uifix44"),
+  assert.ok(html.includes("20261220-uifix45") && sw.includes("20261220-uifix45"),
     "build stamp uifix8");
   // uifix36: pause menu keeps resume/settings/quit only;
   // AFK toggle stays on HUD, DIY opens from settings.
@@ -813,7 +813,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   const ids = ["vanguard", "phantom", "nova", "manta", "starlight", "void"];
   const splays = ids.map(id => D.engineNozzles(id)[1].splay);
   assert.equal(new Set(splays).size, 6, "6 distinct nozzle angles: " + splays);
-  assert.ok(Math.max(...splays.map(Math.abs)) >= 0.35, "angles pronounced");
+  assert.ok(Math.max(...splays.map(Math.abs)) <= 0.08, "twin plume near-parallel, one thruster");
   for (const id of ids) assert.equal(D.engineNozzles(id).length, 2, id + " two nozzles");
   // trail longer than uifix13 formula at same stage/level/speed
   const oldLen = 16 * (1.35 + 2 * 0.08 + 5 * 0.17) * (0.72 + 0.38);
@@ -1017,12 +1017,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix44");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix45");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261220-uifix44");
+    assert.equal(stamp, "20261220-uifix45");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
@@ -1283,15 +1283,15 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "empty chaos status hidden");
     assert.ok(html2.includes("#orient-toast{visibility:hidden"),
       "orient toast hidden until show");
-    // uifix44: jet plume disappears when not moving, fades
+    // uifix45: jet plume disappears when not moving, fades
     // smoothly (smoothstep 0.02..0.16 + per-entity smoothing),
     // SP actual displacement + MP position-delta speed.
     assert.ok(decor.includes("jetVisibility"), "jet visibility fn");
     assert.ok(decor.includes("smoothJetVis"), "jet smoothing fn");
     assert.ok(engine.includes("_disp"), "SP actual displacement speed");
     assert.ok(mp.includes("_plumeSpeed"), "MP delta speed for jet");
-    assert.ok(decor.includes("jetVis>0.02") && decor.includes(".8*jetVis"),
-      "growth trail flames fade with plume");
+    assert.ok(!decor.includes("engine trail flames (uifix44"),
+      "duplicate growth jet removed, one plume only");
     assert.ok(!engine.includes("Math.min(1, len) * Math.min(1, _disp)"),
       "analog speed not squared");
     {

@@ -114,10 +114,10 @@ run(`player.dashCd = 0;`);
 assert.equal(run(`teleportToPoint(-9999, 99999)`), true);
 assert.ok(run(`player.x`) >= 16 && run(`player.y`) <= 3600 - 16, "warp clamped to arena");
 
-// Kill -> heat + elite steal
+// Kill -> heat (elite weapon steal removed uifix45)
 run(`spawnEnemy(false, { elite: true }); const _e = enemies[enemies.length-1]; handleEnemyDeath(_e, enemies.length-1);`);
 assert.ok(run(`NeonChaos.heat`) > 0, "kill builds heat");
-assert.ok(run(`!!NeonChaos.stolen`), "elite weapon stolen");
+assert.ok(run(`NeonChaos.stolen === undefined`), "no elite weapon steal");
 for (let i = 0; i < 120; i++) run(`stepSimulation()`);
 
 // Fusions via upgrade counts
@@ -144,10 +144,9 @@ for (const kind of ["storm", "laser", "thief"]) {
 }
 assert.equal(run(`state`), "PLAY", "events no crash");
 
-// Warp gamble resolve
-run(`NeonChaos.gamble = { x: player.x, y: player.y, untilTick: NeonChaos.tick + 600 };
-     NeonChaos.gambleStep();`);
-assert.equal(run(`NeonChaos.gamble`), null, "gamble resolved on enter");
+// Warp gamble room removed uifix45
+assert.ok(run(`NeonChaos.gamble === undefined && NeonChaos.gambleStep === undefined`),
+  "no warp gamble room");
 
 // Rewind: snapshot then lethal damage
 run(`player.hp = 50; NeonChaos.snapshots = []; NeonChaos.rewindUsed = false;
