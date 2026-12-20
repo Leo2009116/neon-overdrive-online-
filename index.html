@@ -126,8 +126,8 @@
   .orient-group{display:flex;gap:6px;flex:1}
   .orient-btn{flex:1;min-height:44px;padding:8px 4px;border-radius:8px;background:rgba(15,23,42,.9);border:1.5px solid var(--border-subtle);color:var(--text-muted);font-weight:900;font-size:.82rem;cursor:pointer;font-family:var(--font-cyber);letter-spacing:.05em;touch-action:manipulation}
   .orient-btn.selected{border-color:var(--accent);color:#02141c;background:linear-gradient(92deg,var(--accent),#a5fbff);box-shadow:0 0 16px rgba(0,243,255,.65);text-shadow:none}
-  #orient-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(160%);max-width:min(92vw,480px);background:rgba(6,10,20,.96);border:1.5px solid var(--warning);color:#fff;border-radius:10px;padding:9px 14px;font-size:.78rem;font-weight:800;text-align:center;z-index:96;transition:transform .3s ease;pointer-events:none;box-shadow:0 0 22px rgba(255,238,0,.45);font-family:var(--font-cyber)}
-  #orient-toast.show{transform:translateX(-50%) translateY(0)}
+  #orient-toast{visibility:hidden;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(160%);max-width:min(92vw,480px);background:rgba(6,10,20,.96);border:1.5px solid var(--warning);color:#fff;border-radius:10px;padding:9px 14px;font-size:.78rem;font-weight:800;text-align:center;z-index:96;transition:transform .3s ease,visibility 0s .3s;pointer-events:none;box-shadow:0 0 22px rgba(255,238,0,.45);font-family:var(--font-cyber)}
+  #orient-toast.show{visibility:visible;transition:transform .3s ease,visibility 0s;transform:translateX(-50%) translateY(0)}
   @media (orientation:portrait){#hud{gap:5px}.hud-group{max-width:47vw}.hud-top-right{max-width:47vw}#mp-hud{padding:6px 8px}.mp-hud-box{padding:5px 8px}}
   .afk-active-pill{border-color:var(--success)!important;color:var(--success)!important}
   .spinner{width:40px;height:40px;border:3.5px solid rgba(0,243,255,.2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
@@ -965,6 +965,8 @@
     opacity:0;transition:opacity .25s;
     box-shadow:inset 0 0 90px 18px var(--heat-col,#ffb300)}
   body.no-glow #chaos-boost-edge{opacity:0!important}
+  body.mp-active #chaos-boost-edge{opacity:0!important}
+  #chaos-status:empty{display:none}
   #chaos-status{background:rgba(4,6,12,.72);border:1px solid rgba(0,243,255,.45);
     border-radius:999px;padding:6px 11px;color:#aef4ff;font-size:12px;font-weight:800;
     white-space:normal;overflow-wrap:anywhere;line-height:1.4;
@@ -2008,7 +2010,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261220-uifix42"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261220-uifix43"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.

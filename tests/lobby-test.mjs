@@ -267,7 +267,7 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261220-uifix42") && sw.includes("20261220-uifix42"),
+  assert.ok(html.includes("20261220-uifix43") && sw.includes("20261220-uifix43"),
     "build stamp uifix8");
   // uifix36: pause menu keeps resume/settings/quit only;
   // AFK toggle stays on HUD, DIY opens from settings.
@@ -1017,12 +1017,12 @@ const read = f => readFileSync(new URL(f, root), "utf8");
       "SW precache all-or-nothing");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix42");'),
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix43");'),
         f + " carries uifix30 asset stamp");
     }
     // version.txt sync: index == sw == version.txt (release gate)
     const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261220-uifix42");
+    assert.equal(stamp, "20261220-uifix43");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");
@@ -1272,6 +1272,17 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(!mp.includes("SERVER-AUTH 60Hz"), "no raw telemetry in MP HUD");
     assert.ok(html2.includes("#mp-diag{font-size:.58rem!important;opacity:.75;white-space:nowrap"),
       "mp-diag nowrap");
+    // uifix43 bottom-right: SP chaos HUD hidden by default + on
+    // MP beginMatch (static HEAT/boost/empty status overlapped
+    // skill arc); empty orient-toast must not peek at bottom.
+    assert.ok(read("chaos.js").includes('hud.style.display = "none"'),
+      "chaos hud hidden by default");
+    assert.ok(mp.includes('getElementById("chaos-hud")'),
+      "MP hides chaos hud");
+    assert.ok(html2.includes("#chaos-status:empty{display:none}"),
+      "empty chaos status hidden");
+    assert.ok(html2.includes("#orient-toast{visibility:hidden"),
+      "orient toast hidden until show");
     assert.ok(decor.includes("boostFrac"), "boost trail param");
     assert.ok(engine.includes("player._trailBoost"), "boost feeds trail");
     assert.ok(engine.includes("particles.shift()"), "particle trail not starved");
