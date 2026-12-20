@@ -128,17 +128,18 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
-      - name: 8. 智能處理金鑰與簽名 APK
+      - name: 8. 固定金鑰簽名 APK
+        env:
+          NEON_KEYSTORE_BASE64: ${{ secrets.NEON_KEYSTORE_BASE64 }}
+          NEON_KEYSTORE_PASSWORD: ${{ secrets.NEON_KEYSTORE_PASSWORD }}
+          NEON_KEY_ALIAS: ${{ secrets.NEON_KEY_ALIAS }}
+          NEON_KEY_PASSWORD: ${{ secrets.NEON_KEY_PASSWORD }}
         run: |
-          if [ -f "release-key.jks" ]; then
-            echo "✅ 使用倉庫中已存在的 release-key.jks"
-          else
-            echo "🔑 自動生成簽名金鑰..."
-            keytool -genkeypair -v -keystore release-key.jks -alias neonkey \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass 123456 -keypass 123456 \
-              -dname "CN=NEON OVERDRIVE ONLINE, OU=Cyber, O=Neon, L=HK, ST=HK, C=HK"
+          if [ -z "$NEON_KEYSTORE_BASE64" ] || [ -z "$NEON_KEYSTORE_PASSWORD" ]; then
+            echo "❌ 缺少簽名 secrets，中止（唔再隨機生成 key）"
+            exit 1
           fi
+          echo "$NEON_KEYSTORE_BASE64" | base64 -d > release-key.p12
           APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner 2>/dev/null | sort -V | tail -n 1)
           ZIPALIGN=$(find $ANDROID_HOME/build-tools -name zipalign 2>/dev/null | sort -V | tail -n 1)
           UNSIGNED=android/app/build/outputs/apk/release/app-release-unsigned.apk
@@ -148,10 +149,10 @@ jobs:
             else
               cp "$UNSIGNED" app-release-aligned.apk
             fi
-            $APKSIGNER sign --ks release-key.jks --ks-pass pass:123456 \
-              --key-pass pass:123456 --ks-key-alias neonkey \
+            $APKSIGNER sign --ks release-key.p12 --ks-pass "pass:$NEON_KEYSTORE_PASSWORD" \
+              --key-pass "pass:$NEON_KEY_PASSWORD" --ks-key-alias "$NEON_KEY_ALIAS" \
               --out NeonOverdriveOnline.apk app-release-aligned.apk
-            echo "✅ APK 簽名完成"
+            echo "✅ APK 固定金鑰簽名完成"
           else
             echo "❌ 找不到 APK 或 apksigner"
             exit 1
