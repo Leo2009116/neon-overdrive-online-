@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix52-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix53-test");
 (function () {
   const style = document.createElement("style");
   style.id = "neon-decor-theme";
@@ -772,13 +772,18 @@
       ctx.scale(1, 0.88);
       ctx.lineJoin = "round";
       const eCol = e.stunTick > 0 ? "#64748b" : (e.color || "#ff0055");
-      enemyHullPath(ctx, e);
+      // uifix53: every enemy is a plane (hull model by type).
+      const eModel = e.planeModel || { BOSS: "void", SPEEDER: "phantom",
+        SPLITTER: "nova", MINI: "nova", SNIPER: "starlight",
+        TANK: "manta" }[e.type] || "vanguard";
+      drawShipModel(ctx, eModel, eCol, e.r * 1.25);
       ctx.fillStyle = "#060a14"; ctx.fill();
+      drawShipModel(ctx, eModel, eCol, e.r * 1.25);
       drawGlowStroke(ctx, eCol, 2, 5, lowGlow);
       if (!lowGlow) {
         // Inner plate + spine detail (graphics pass).
         ctx.save(); ctx.scale(0.62, 0.62);
-        enemyHullPath(ctx, e);
+        drawShipModel(ctx, eModel, eCol, e.r * 1.25);
         ctx.strokeStyle = eCol; ctx.globalAlpha = 0.45; ctx.lineWidth = 2.4;
         ctx.stroke(); ctx.restore();
         ctx.strokeStyle = eCol; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.6;

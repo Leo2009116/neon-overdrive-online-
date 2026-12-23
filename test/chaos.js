@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix52-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix53-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -59,7 +59,7 @@ function chaosHeatMods(heat) {
 // damage +3%, fire rate +2% (delay /1.02-per-stack additive),
 // move speed +1.5%, heat gain +4%. Stacks reset on run start,
 // never persisted. Heat also charges 50% faster at base.
-const CHAOS_HEAT_GAIN_BASE = 1.5;
+const CHAOS_HEAT_GAIN_BASE = 0.75; // uifix53: non-ram charge slower (was 1.5)
 function chaosBoostStackMods(stacks) {
   const n = Math.max(0, Math.floor(stacks || 0));
   return {
@@ -67,7 +67,7 @@ function chaosBoostStackMods(stacks) {
     dmgMult: 1 + 0.03 * n,
     fireMult: 1 / (1 + 0.02 * n),   // delay multiplier
     speedMult: 1 + 0.015 * n,
-    heatGainMult: 1 + 0.04 * n
+    heatGainMult: 1 // uifix53: stacks never speed charge
   };
 }
 // uifix25: compact heat HUD text. The old single nowrap line
@@ -129,7 +129,8 @@ function chaosBoostSpec(heat, enh) {
   const tier = chaosHeatTier(heat);
   if (tier < 1) return null;
   const e = enh || {};
-  const speedMult = 1 + [0, 0.45, 0.65, 0.85, 1.10][tier] * (e.boostPowerMult || 1);
+  // uifix53: shooter frenzy weaker than ram planes (x0.7 potency)
+  const speedMult = 1 + [0, 0.45, 0.65, 0.85, 1.10][tier] * 0.7 * (e.boostPowerMult || 1);
   const ticks = Math.round([0, 120, 160, 200, 240][tier] * (e.boostDurMult || 1));
   return { tier, speedMult: Math.min(2.45, speedMult),
     ticks: Math.min(330, ticks), fireMult: 1 - 0.08 * tier };
@@ -473,10 +474,15 @@ const NeonChaos = {
       });
     }
   },
+  planeId() {
+    return (typeof player !== "undefined" && player && player.skinId) ||
+      (typeof SaveSys !== "undefined" && SaveSys.data?.selectedSkin) || "vanguard";
+  },
+  isRam() { return chaosIsRamPlane(this.planeId()); },
   addHeat(n) {
-    // uifix24: base heat charge +50%, plus +4%/boost stack.
-    if (n > 0) n *= CHAOS_HEAT_GAIN_BASE * this.stackMods().heatGainMult *
-      this.enh().heatGainMult;
+    if (this.isRam()) { this.heat = 100; return; } // infinite frenzy
+    // uifix53: slower charge, stacks do not speed it.
+    if (n > 0) n *= CHAOS_HEAT_GAIN_BASE * this.enh().heatGainMult;
     if (this.boostCd > 0) n *= 0.5; // post-boost heat-gain penalty
     const before = chaosHeatTier(this.heat);
     const prevHeat = this.heat;
@@ -498,6 +504,13 @@ const NeonChaos = {
   },
   boost() {
     if (state !== "PLAY" || !player || player.hp <= 0) return false;
+    if (this.isRam()) { // always-on stronger frenzy, no heat cost
+      const rs = chaosRamSpec();
+      this.heat = 100; this.boostTick = 999999;
+      this.boostSpeedMult = rs.speedMult; this.boostFireMult = 1;
+      this._boostFxTier = 4; this._boostFxTicks = 999999;
+      this.updateHud(true); return true;
+    }
     const spec = chaosBoostSpec(this.heat, this.enh());
     if (!spec) {
       this.toast("狂熱未夠（要 T1+ 先加速）", "Heat too low (need T1+ to boost)");
@@ -534,6 +547,7 @@ const NeonChaos = {
   // Speed/fire multipliers consumed by engine.js movement+fire.
   // Stack speed/fire apply all run; boost burst multiplies on top.
   boostSpeed() {
+    if (this.isRam()) return chaosRamSpec().speedMult;
     return (this.boostTick > 0 ? this.boostSpeedMult : 1) *
       this.stackMods().speedMult;
   },
@@ -1264,7 +1278,7 @@ const NeonChaos = {
       picks: (this.splicePicks || []).length,
       active: (this.spliceActive || []).length,
       stacks: this.boostStacks || 0,
-      boostSec: this.boostTick > 0 ? this.boostTick / 60 : 0
+      boostSec: this.isRam() ? 99 : (this.boostTick > 0 ? this.boostTick / 60 : 0)
     });
     heatEl.textContent = "";
     lines.forEach((ln, i) => {
@@ -1431,6 +1445,36 @@ const CHAOS_GENES = [
   { id: "orbital", zh: "環繞", en: "Orbital", needs: "orbital" },
   { id: "drone", zh: "子彈包圍", en: "Bullet Surround", needs: null } // uifix50: id kept for save compat
 ];
+// uifix53 test overhaul: 8 mods distributed, each of 6 planes
+// fixed 5 mods. Seeded-random 2 planes (phantom+manta) fire no
+// bullets: infinite stronger 狂熱加速, damage by ramming; their
+// mods reinterpret on collision (homing=steer, pierce=pass ram,
+// bounce=knockback, chain=zap, leech=heal, split=shockwave,
+// orbital=blades, drone=surround shield ring).
+const CHAOS_RAM_PLANES = ["phantom", "manta"];
+const CHAOS_PLANE_MODS = {
+  vanguard:  ["split", "pierce", "bounce", "chain", "drone"],
+  phantom:   ["homing", "pierce", "bounce", "leech", "orbital"],
+  nova:      ["split", "chain", "leech", "orbital", "drone"],
+  manta:     ["homing", "split", "bounce", "leech", "drone"],
+  starlight: ["homing", "pierce", "bounce", "chain", "orbital"],
+  void:      ["homing", "split", "pierce", "chain", "leech"]
+};
+function chaosIsRamPlane(id) { return CHAOS_RAM_PLANES.includes(id); }
+function chaosPlaneMods(id) {
+  return [...(CHAOS_PLANE_MODS[id] || CHAOS_PLANE_MODS.vanguard)];
+}
+function chaosRamSpec() {
+  return { speedMult: 2.55, ramDmgMult: 2.4, selfDmgMult: 0.45, infinite: true };
+}
+function chaosCollisionDmg(kind, wave) {
+  const w = Math.max(0, Math.floor(wave || 0));
+  if (kind === "ram") return { toEnemy: 55 + w * 6, toPlayer: 6 + Math.min(6, w) };
+  if (kind === "boss") return { toEnemy: 30, toPlayer: 34 };
+  if (kind === "elite") return { toEnemy: 30, toPlayer: 20 };
+  if (kind === "plane-plane") return { toEnemy: 18 + w * 2, toPlayer: 0 };
+  return { toEnemy: 26 + w * 3, toPlayer: 10 + Math.min(10, w) };
+}
 function chaosOwnedGenes(counts) {
   const c = counts || {};
   return CHAOS_GENES.filter(g => !g.needs || (c[g.needs] || 0) > 0).map(g => g.id);
@@ -1692,14 +1736,13 @@ Object.assign(NeonChaos, {
   // capped blends; enhancement adds mod DMG
   // potency only (see chaosEnhEffects).
   activateSpliceFromSave() {
-    const picks = chaosValidSplicePair(
-      typeof SaveSys !== "undefined" ? SaveSys.data?.spliceGenes : null);
+    // uifix53: mods fixed per plane (5 each); SP all 5 active,
+    // MP first 2 for fairness. Ram planes start frenzy on.
+    const picks = chaosPlaneMods(this.planeId());
     const isMp = typeof MP !== "undefined" && MP.active;
-    const lv = (typeof SaveSys !== "undefined" &&
-      typeof permLevel === "function") ? permLevel(SaveSys.data)
-      : (typeof SaveSys !== "undefined" ? SaveSys.data?.permLvl : 0);
     this.splicePicks = picks;
-    this.spliceActive = chaosActiveMods(picks, lv, isMp);
+    this.spliceActive = isMp ? picks.slice(0, 2) : [...picks];
+    if (this.isRam() && !isMp) { this.heat = 100; this.boost(); }
     // Combo/hybrid uses ONLY currently-unlocked mods.
     this.splice = chaosGeneSplice(this.spliceActive);
     return this.splice;

@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix52-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix53-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -281,7 +281,7 @@ function spawnEnemy(forceBoss = false, opts = {}) {
     // meant ~35s at wave 5 before upgrades. -22% HP keeps the
     // fight long but not a wall. See tests/quality-sim.mjs.
     const hp = 620 + wave * 220;
-    const boss = { x, y, r: 36, hp, maxHp: hp, speed: 1.15, color: "#ff0055", type: "BOSS", xpVal: 50, shootTick: 0, stunTick: 0, angle: 0, elite: false, flank: 0, dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0 };
+    const boss = { x, y, r: 36, hp, maxHp: hp, speed: 1.15, color: "#ff0055", type: "BOSS", planeModel: "void", xpVal: 50, shootTick: 0, stunTick: 0, angle: 0, elite: false, flank: 0, dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0 };
     enemies.push(boss);
     if (typeof NeonChaos !== "undefined") NeonChaos.decorateBoss(boss, opts);
     return;
@@ -296,7 +296,9 @@ function spawnEnemy(forceBoss = false, opts = {}) {
   else if (wave >= 4 && roll >= 0.4 && roll < 0.54) { type = "SNIPER"; r = 14; hp = 32 + wave * 13; speed = 1.35; color = "#00f3ff"; xpVal = 6; }
   else if (wave >= 3 && roll > 0.84) { type = "TANK"; r = 24; hp = 100 + wave * 48; speed = 1.05; color = "#b829ff"; xpVal = 10; }
 
-  const enemy = { x, y, r, hp, maxHp: hp, speed, color, type, xpVal,
+  const planeModel = { CHASER: "vanguard", SPEEDER: "phantom",
+    SPLITTER: "nova", SNIPER: "starlight", TANK: "manta" }[type] || "vanguard";
+  const enemy = { x, y, r, hp, maxHp: hp, speed, color, type, xpVal, planeModel,
     shootTick: Math.floor(Math.random() * 60), stunTick: 0, angle: 0,
     elite: !!opts.elite, flank: Math.random() < 0.5 ? -1 : 1,
     dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0 };
@@ -741,7 +743,7 @@ function handleEnemyDeath(e, index) {
         y: clampToMap(e.y, 9),
         r: 9,
         hp: 15 + wave * 6, maxHp: 15 + wave * 6, speed: 2.5,
-        color: "#00ff9d", type: "MINI", xpVal: 2, shootTick: 0, stunTick: 0, angle: 0,
+        color: "#00ff9d", type: "MINI", planeModel: "nova", xpVal: 2, shootTick: 0, stunTick: 0, angle: 0,
         elite: false, flank: Math.random() < 0.5 ? -1 : 1,
         dodgeTick: 0, dodgeCdTick: 0, dodgeDir: 1, retreatTick: 0, retreatCdTick: 0
       });
@@ -1306,6 +1308,8 @@ function stepSimulation() {
   const effDelay = (player.overdriveBuffTick > 0 ? player.fireDelay * 0.55 : player.fireDelay) *
     ((player.synergyMask & 8) ? 0.92 : 1) *
     ((typeof NeonChaos !== "undefined" && NeonChaos.boostFire) ? NeonChaos.boostFire() : 1);
+  const ramPlane = typeof NeonChaos !== "undefined" && NeonChaos.isRam();
+  if (ramPlane) firing = false; // uifix53: ram planes fire no bullets
   if (!firing) player.fireTick = Math.min(player.fireTick + 1, effDelay);
   else player.fireTick++;
   if (firing && player.fireTick >= effDelay) {
@@ -1370,7 +1374,7 @@ function stepSimulation() {
     }
   }
 
-  if (player.droneLvl > 0) {
+  if (player.droneLvl > 0 && !ramPlane) { // ram: no drone bullets
     player.droneAngle += 0.05;
     player.droneTick++;
     if (player.droneTick > ((player.synergyMask & 4) ? 16 : 25) && target && (AfkSys.autoBattle || firing)) {
@@ -1660,14 +1664,67 @@ function stepSimulation() {
 
     if (e.contactCd > 0) e.contactCd--;
     if (Math.hypot(player.x - e.x, player.y - e.y) < e.r + player.r && !(e.contactCd > 0)) {
-      e.contactCd = 45;
-      const outcome = e.type === "WEAKPOINT" ? "blocked" : damagePlayer(e.type === "BOSS" ? 40 : e.elite ? 22 : 10 + Math.min(10, wave));
+      // uifix53: plane-plane collision damages BOTH, incl player.
+      e.contactCd = 30;
+      const ram = typeof NeonChaos !== "undefined" && NeonChaos.isRam();
+      const kind = ram ? "ram" : e.type === "BOSS" ? "boss" : e.elite ? "elite" : "normal";
+      const cd = typeof chaosCollisionDmg === "function"
+        ? chaosCollisionDmg(kind, wave) : { toEnemy: 26, toPlayer: 12 };
+      const outcome = e.type === "WEAKPOINT" ? "blocked" : damagePlayer(cd.toPlayer);
       if (enemies.indexOf(e) < 0) continue;
-      // Contact trade only when the hit actually landed. Self-
-      // damage 15 (was 50: ramming one-shot wave-1 chasers).
-      if (outcome === "hit" || outcome === "dead") {
-        e.hp -= 15;
-        if (e.hp <= 0) handleEnemyDeath(e, i);
+      if (outcome === "hit" || outcome === "dead" || outcome === "blocked" || outcome === "parried") {
+        let dmg = cd.toEnemy * (ram ? getEffectivePlayerDmg() / 22 : 1);
+        const mods = (typeof NeonChaos !== "undefined" && NeonChaos.spliceActive) || [];
+        e.hp -= dmg; e.flashTick = 6;
+        addParticles(e.x, e.y, e.color, ram ? 10 : 5);
+        addFloatText(e.x, e.y - e.r - 8, Math.round(dmg) + "", ram ? "#ffe94d" : "#fff");
+        if (ram && mods.includes("leech"))
+          player.hp = Math.min(player.maxHp, player.hp + dmg * 0.06);
+        if (ram && mods.includes("split"))
+          constAoe(e.x, e.y, 90, dmg * 0.35, currentPlanePalette().primary, {});
+        if (ram && mods.includes("chain")) {
+          const nxt = findNearestEnemy(e.x, e.y, 260, e);
+          if (nxt) { nxt.hp -= dmg * 0.5; nxt.flashTick = 6;
+            if (nxt.hp <= 0) handleEnemyDeath(nxt, enemies.indexOf(nxt)); }
+        }
+        // Separation knockback (bounce mod = stronger); pierce ram passes through.
+        if (!(ram && mods.includes("pierce"))) {
+          const ka = Math.atan2(e.y - player.y, e.x - player.x);
+          const kb = mods.includes("bounce") ? 46 : 26;
+          e.x = clampToMap(e.x + Math.cos(ka) * kb, e.r);
+          e.y = clampToMap(e.y + Math.sin(ka) * kb, e.r);
+        }
+        if (e.hp <= 0 && enemies.indexOf(e) >= 0) handleEnemyDeath(e, enemies.indexOf(e));
+      }
+    }
+  }
+
+  // uifix53: enemy plane vs enemy plane collision (both hurt).
+  // Grid-free pair pass every 3rd tick, per-enemy cooldown.
+  if ((eventTick % 3) === 0) {
+    for (let i = 0; i < enemies.length; i++) {
+      const a = enemies[i];
+      if (!a || a.hp <= 0 || a.type === "WEAKPOINT") continue;
+      if (a._planeCollCd > 0) { a._planeCollCd -= 3; continue; }
+      for (let j = i + 1; j < enemies.length; j++) {
+        const b = enemies[j];
+        if (!b || b.hp <= 0 || b.type === "WEAKPOINT") continue;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const rr = a.r + b.r;
+        if (dx * dx + dy * dy >= rr * rr) continue;
+        const cd = chaosCollisionDmg("plane-plane", wave);
+        a.hp -= cd.toEnemy; b.hp -= cd.toEnemy;
+        a.flashTick = b.flashTick = 5;
+        a._planeCollCd = b._planeCollCd = 36;
+        const d = Math.hypot(dx, dy) || 1, push = (rr - d) / 2 + 4;
+        a.x = clampToMap(a.x - dx / d * push, a.r);
+        a.y = clampToMap(a.y - dy / d * push, a.r);
+        b.x = clampToMap(b.x + dx / d * push, b.r);
+        b.y = clampToMap(b.y + dy / d * push, b.r);
+        addParticles((a.x + b.x) / 2, (a.y + b.y) / 2, "#ffd23c", 4);
+        if (b.hp <= 0) handleEnemyDeath(b, enemies.indexOf(b));
+        if (a.hp <= 0) { handleEnemyDeath(a, enemies.indexOf(a)); break; }
+        break;
       }
     }
   }

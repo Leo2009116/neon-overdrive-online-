@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix52-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix53-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix7)
 // Start-screen lobby: hero plane centre stage, ONE PLAY +
@@ -410,7 +410,13 @@ refresh() {
           `<span>${en ? "SPD" : "速度"} +${Math.round((skin.spdBonus || 0) * 100)}%</span>` +
           `<span>${en ? "DMG" : "傷害"} +${Math.round((skin.dmgBonus || 0) * 100)}%</span>` +
           `<span style="color:${pal.primary}">${typeof NeonIcon === "function" ? NeonIcon("core") : ""} ${en ? "Permanent Upgrade" : "永久升級"} Lv${permLv}/100</span>` +
-          (equipped ? `<span style="color:#5fffc0">${en ? "EQUIPPED" : "已裝備"}</span>` : "");
+          (equipped ? `<span style="color:#5fffc0">${en ? "EQUIPPED" : "已裝備"}</span>` : "") +
+          // uifix53: fixed 5 mods per plane + ram label (less text)
+          `<span>${(typeof chaosPlaneMods === "function" ? chaosPlaneMods(skin.id) : [])
+            .map(id => { const g = (typeof CHAOS_GENES !== "undefined" ? CHAOS_GENES : [])
+              .find(x => x.id === id); return g ? (en ? g.en : g.zh) : id; }).join("·")}</span>` +
+          ((typeof chaosIsRamPlane === "function" && chaosIsRamPlane(skin.id))
+            ? `<span style="color:#ffe94d">${en ? "RAM · NO BULLETS · ∞ BOOST" : "撞擊機·無子彈·無限狂熱"}</span>` : "");
       }
       const unlockBtn = document.getElementById("lobby-hero-unlock");
       if (unlockBtn) {
