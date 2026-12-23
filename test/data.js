@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix52-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix53-test");
 const I18N = {
   zh: {
     sub_title: "2.5D 霓虹彈幕生存 × 固定彈幕身份 × 多人團隊對戰",
@@ -752,7 +752,7 @@ const ACHIEVEMENTS_LIST = [
   { id: "mp_first_win",   icon: "medal", zh: "首場勝利",     en: "First Victory",  descZh: "首次贏得多人對戰",      descEn: "Win a multiplayer match",       reward: 800  }
 ];
 
-const MAP_SIZE = 3600;
+const MAP_SIZE = 4800; // uifix53: bigger map (was 3600)
 
 const ARMORY_DEFS = [
   { key: "dmgLvl", base: 100, max: 15 },
@@ -847,7 +847,7 @@ function ensureAuxSkillsLoop() {
       }
     }
 
-    if (player.missileLvl > 0 && typeof findNearestEnemy === "function" && Array.isArray(bullets)) {
+    if (player.missileLvl > 0 && !(typeof NeonChaos !== "undefined" && NeonChaos.isRam()) && typeof findNearestEnemy === "function" && Array.isArray(bullets)) { // ram: no bullets
       player.missileTick = (player.missileTick || 0) + 1;
       if (player.missileTick >= 7) {
         player.missileTick = 0;
@@ -1037,10 +1037,13 @@ const MAP_DEFS = [
   }
 ];
 const MAPS = {};
+const MAP_LAYOUT_SCALE = MAP_SIZE / 3600; // defs authored at 3600
 for (const def of MAP_DEFS) {
   const seen = new Set();
   const obstacles = [];
-  for (const [x, y, r] of def.obstacles) {
+  for (const [ox, oy, orr] of def.obstacles) {
+    const x = ox * MAP_LAYOUT_SCALE, y = oy * MAP_LAYOUT_SCALE;
+    const r = orr * 1.12;
     for (const o of [{ x, y, r }, { x: MAP_SIZE - x, y: MAP_SIZE - y, r }]) {
       const k = o.x + "," + o.y + "," + o.r;
       if (!seen.has(k)) { seen.add(k); obstacles.push(o); }
@@ -1050,10 +1053,10 @@ for (const def of MAP_DEFS) {
     id: def.id, nameZh: def.nameZh, nameEn: def.nameEn,
     descZh: def.descZh, descEn: def.descEn, theme: def.theme,
     obstacles,
-    barrels: def.barrels.map(([x, y]) => ({ x, y, r: MECH.BARREL_R })),
-    portals: def.portals.map(([x, y, to]) => ({ x, y, r: MECH.PORTAL_R, to })),
-    boosts: def.boosts.map(([x, y, angle]) => ({ x, y, r: MECH.BOOST_R, angle })),
-    wells: def.wells.map(([x, y, r, strength]) => ({ x, y, r, strength }))
+    barrels: def.barrels.map(([x, y]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: MECH.BARREL_R })),
+    portals: def.portals.map(([x, y, to]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: MECH.PORTAL_R, to })),
+    boosts: def.boosts.map(([x, y, angle]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: MECH.BOOST_R, angle })),
+    wells: def.wells.map(([x, y, r, strength]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: r * MAP_LAYOUT_SCALE, strength }))
   };
 }
 const MAP_IDS = Object.keys(MAPS);
