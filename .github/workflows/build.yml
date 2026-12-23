@@ -37,6 +37,7 @@ jobs:
           done
           if [ -f "manifest.json" ]; then cp manifest.json www/; fi
           cp icon-192.png icon-512.png favicon.png icon.svg www/
+          if [ -d test ]; then mkdir -p www/test && cp test/index.html test/*.js test/version.txt www/test/ && cp manifest.json icon-192.png icon-512.png favicon.png icon.svg www/test/ 2>/dev/null || true; echo "test preview included"; fi
           STAMP=$(tr -d " \n\r" < www/version.txt)
           grep -q "var VERSION = \"$STAMP\"" www/index.html || { echo "❌ index VERSION != version.txt ($STAMP)"; exit 1; }
           grep -q "const VERSION = \"$STAMP\"" www/sw.js || { echo "❌ sw VERSION != version.txt ($STAMP)"; exit 1; }
