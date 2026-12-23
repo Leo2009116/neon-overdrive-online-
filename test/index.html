@@ -876,19 +876,6 @@
   #chaos-heat .heat-l2{font-size:.92em;color:var(--heat-col,#ffd166)}
   /* uifix27: boost button wears equipped plane colour; fill
      width = heat %, ready pulses, insufficient dims */
-  #chaos-boost-btn{pointer-events:none;min-height:48px;padding:10px 16px;
-    background:linear-gradient(90deg,var(--heat-col,#ffb300) var(--heat-pct,0%),
-      rgba(6,10,20,.82) var(--heat-pct,0%));
-    border:2px solid var(--heat-col,#ffb300);border-radius:14px;
-    color:#fff;font-weight:900;font-size:14px;letter-spacing:.04em;cursor:pointer;
-    text-shadow:0 1px 6px rgba(0,0,0,.85);
-    box-shadow:0 4px 0 var(--heat-deep,#9a6a00),0 8px 16px rgba(0,0,0,.45);
-    transition:opacity .2s,filter .2s}
-  #chaos-boost-btn[data-ready="0"]{opacity:.55;filter:saturate(.35)}
-  #chaos-boost-btn[data-ready="1"]{animation:chaos-boost-pulse 1.1s ease-in-out infinite}
-  @keyframes chaos-boost-pulse{
-    0%,100%{box-shadow:0 4px 0 var(--heat-deep,#9a6a00),0 0 6px var(--heat-col,#ffb300)}
-    50%{box-shadow:0 4px 0 var(--heat-deep,#9a6a00),0 0 22px var(--heat-col,#ffb300)}}
   
   /* uifix27: screen-edge glow while boosting, plane colour;
      opacity driven from chaos.js, fades with boost time */
@@ -953,7 +940,6 @@
       width:calc(100vw - 152px);max-width:calc(100vw - 152px);gap:6px}
     #chaos-heat{font-size:11px;padding:6px 9px;flex:1 1 100%}
     #chaos-status{flex:1 1 100%}
-    #chaos-boost-btn{min-height:48px;padding:9px 13px;font-size:13px}
     #chaos-status{font-size:11px;padding:5px 9px}
     #active-skills-hud{right:calc(10px + var(--safe-r));bottom:calc(12px + var(--safe-b));gap:8px}
     .skill-btn{width:56px;height:56px}
@@ -1081,8 +1067,6 @@
     .hud-badge:has(#coin-text){display:none}
     #chaos-heat,#chaos-status{border-radius:0;
       clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
-    #chaos-boost-btn{border-radius:0;
-      clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
   }
   .perm-card{grid-column:1/-1}
   .splice-picker{margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,255,157,.35)}
@@ -1229,10 +1213,6 @@
   .skill-cd-overlay{background:rgba(0,0,0,calc(.46 * var(--glass-scale,1)))}
   #chaos-heat{background:rgba(4,6,12,calc(.34 * var(--glass-scale,1)))}
   #chaos-status{background:rgba(4,6,12,calc(.32 * var(--glass-scale,1)))}
-  #chaos-boost-btn{background:linear-gradient(90deg,
-      color-mix(in srgb,var(--heat-col) calc(72% * var(--glass-scale,1)),transparent) var(--heat-pct,0%),
-      rgba(6,10,20,calc(.34 * var(--glass-scale,1))) var(--heat-pct,0%));
-    color:#fff;border:2px solid var(--heat-col,#ffb300);text-shadow:0 1px 8px rgba(0,0,0,.8)}
   #god-panel{background:rgba(6,12,24,calc(.42 * var(--glass-scale,1)))}
   .stat-pill,.hud-badge,.fps-pill{text-shadow:0 1px 8px rgba(0,0,0,.85)}
   /* toasts / banners */
@@ -1288,8 +1268,6 @@
     border:1.5px dashed rgba(255,0,85,.6);color:#ff8fb3;font-weight:900;
     background:rgba(255,0,85,calc(.10 * var(--glass-scale,1)));font-family:var(--font-cyber);font-size:.8rem}
   .tp-panel{width:min(560px,94vw)}
-  #chaos-boost-btn{display:inline-flex;align-items:center;gap:6px}
-  #chaos-boost-btn .neon-icon{width:16px;height:16px}
 
   /* uifix12: transparency slider + plane carousel */
   #set-ui-transparency{width:100%;min-height:44px;accent-color:var(--accent);cursor:pointer;background:transparent}
@@ -1332,14 +1310,12 @@
     font-family:var(--font-cyber,monospace);font-weight:900;font-size:20px;
     letter-spacing:.08em;color:#ffe94d;text-shadow:0 0 14px rgba(255,180,0,.75),0 2px 4px #000}
   #chaos-combo:not(:empty){display:block}
-  #chaos-boost-btn{min-height:60px;font-size:16px;border-radius:18px;padding:12px 20px}
   #chaos-heat{font-size:13px;padding:8px 14px}
   .skill-btn{width:64px;height:64px}
   #parry-btn{width:80px;height:80px}
   @media (orientation:portrait) and (max-width:600px){
     .skill-btn{width:62px;height:62px}
     #parry-btn{width:78px;height:78px}
-    #chaos-boost-btn{min-height:58px;font-size:15px}
     .lobby-mode-chip{min-height:60px}
     .lobby-play-row #start-btn{min-height:68px}
   }
@@ -1884,7 +1860,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261223-uifix54-test"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261223-uifix55-test"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.

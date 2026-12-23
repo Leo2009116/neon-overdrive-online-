@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix54-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix55-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -60,15 +60,37 @@ function chaosHeatMods(heat) {
 // move speed +1.5%, heat gain +4%. Stacks reset on run start,
 // never persisted. Heat also charges 50% faster at base.
 const CHAOS_HEAT_GAIN_BASE = 0.75; // uifix53: non-ram charge slower (was 1.5)
+// uifix55: frenzy always on, NO charge/heat limit, no button.
+// Stacks grow over time (+1/2.5s) and kills (+1, ram +2),
+// capped at 60 so speed/collision stay controllable on phone
+// (no tunneling/camera break). Dmg/fire stack effect caps at
+// 30 stacks; collision caps x2.5 shooter / x3.0 ram.
+const CHAOS_FRENZY_STACK_CAP = 60;
 function chaosBoostStackMods(stacks) {
-  const n = Math.max(0, Math.floor(stacks || 0));
+  const n = Math.min(CHAOS_FRENZY_STACK_CAP,
+    Math.max(0, Math.floor(stacks || 0)));
+  const d = Math.min(30, n);
   return {
     stacks: n,
-    dmgMult: 1 + 0.03 * n,
-    fireMult: 1 / (1 + 0.02 * n),   // delay multiplier
-    speedMult: 1 + 0.015 * n,
-    heatGainMult: 1 // uifix53: stacks never speed charge
+    dmgMult: 1 + 0.03 * d,
+    fireMult: 1 / (1 + 0.02 * d),   // delay multiplier
+    speedMult: 1 + 0.006 * n,
+    collisionMult: Math.min(2.5, 1 + 0.03 * n),
+    ramCollisionMult: Math.min(3.0, 1 + 0.04 * n),
+    heatGainMult: 1
   };
+}
+function chaosFrenzySpeed(stacks, isRam) {
+  const n = Math.min(CHAOS_FRENZY_STACK_CAP,
+    Math.max(0, Math.floor(stacks || 0)));
+  // Ram base x2.55 stronger; shooter base x1.77 (old T4 x0.7).
+  // Total caps: ram x3.10, shooter x2.30.
+  return isRam ? Math.min(3.10, 2.55 * (1 + 0.004 * n))
+    : Math.min(2.30, 1.77 * (1 + 0.006 * n));
+}
+function chaosFrenzyCollisionMult(stacks, isRam) {
+  const m = chaosBoostStackMods(stacks);
+  return isRam ? m.ramCollisionMult : m.collisionMult;
 }
 // uifix25: compact heat HUD text. The old single nowrap line
 // overflowed narrow phones (user screenshot wave 42: text cut
@@ -125,13 +147,8 @@ function chaosHeatButtonState(heat) {
   const tier = chaosHeatTier(h);
   return { pct: h, tier, ready: tier >= 1 };
 }
-// uifix54: 狂熱加速 auto always-on. Ram planes infinite;
-// shooters auto-fire as soon as T1 charge is ready and the
-// previous burst ends (seamless chain, no button press).
-function chaosAutoBoostReady(heat, boostTick, isRam) {
-  if (isRam) return true;
-  return (boostTick || 0) <= 0 && chaosHeatTier(heat) >= 1;
-}
+// uifix55: always ready — no charge, no press, no button.
+function chaosAutoBoostReady(heat, boostTick, isRam) { return true; }
 function chaosBoostSpec(heat, enh) {
   const tier = chaosHeatTier(heat);
   if (tier < 1) return null;
@@ -353,7 +370,7 @@ function chaosMirrorScale(playerDmg, multishot) {
 const NeonChaos = {
   mode: "classic", // classic | daily | coop | mirror | build
   seed: 0, rng: Math.random,
-  heat: 0, lastKillTick: -9999, tick: 0, boostCd: 0, boostTick: 0, boostSpeedMult: 1, boostFireMult: 1, boostStacks: 0,
+  heat: 100, lastKillTick: -9999, tick: 0, boostCd: 0, boostTick: 999999, boostSpeedMult: 1.77, boostFireMult: 0.68, boostStacks: 0, _stackTick: 0,
   heatFx: [], _heatFlash: 0, _boostFxTier: 0, _boostFxTicks: 1,
   fusions: [], devil: {}, // devil flags: greed/glass
   event: null, nextEventTick: 2700, eventSeq: 0,
@@ -415,7 +432,7 @@ const NeonChaos = {
   onRunStart() {
     this.runGen++; // stale endMode timeouts from prior runs die here
     this._timerWarned = 0;
-    this.heat = 0; this.lastKillTick = -9999; this.tick = 0; this.boostCd = 0; this.boostTick = 0; this.boostSpeedMult = 1; this.boostFireMult = 1; this.boostStacks = 0;
+    this.heat = 100; this.lastKillTick = -9999; this.tick = 0; this.boostCd = 0; this.boostTick = 999999; this.boostSpeedMult = 1.77; this.boostFireMult = 0.68; this.boostStacks = 0; this._stackTick = 0;
     this.heatFx = []; this._heatFlash = 0; this._boostFxTier = 0;
     this.fusions = []; this.devil = {};
     this.event = null; this.nextEventTick = 2700; this.eventSeq = 0;
@@ -486,93 +503,40 @@ const NeonChaos = {
       (typeof SaveSys !== "undefined" && SaveSys.data?.selectedSkin) || "vanguard";
   },
   isRam() { return chaosIsRamPlane(this.planeId()); },
-  addHeat(n) {
-    if (this.isRam()) { this.heat = 100; return; } // infinite frenzy
-    // uifix53: slower charge, stacks do not speed it.
-    if (n > 0) n *= CHAOS_HEAT_GAIN_BASE * this.enh().heatGainMult;
-    if (this.boostCd > 0) n *= 0.5; // post-boost heat-gain penalty
-    const before = chaosHeatTier(this.heat);
-    const prevHeat = this.heat;
-    this.heat = Math.max(0, Math.min(100, this.heat + n));
-    const after = chaosHeatTier(this.heat);
-    // uifix27: charging streamers converge into the core,
-    // plane-coloured, denser at higher tier.
-    if (this.heat > prevHeat && typeof player !== "undefined" && player)
-      this.spawnChargeFx(chaosHeatFxSpec(after, this.boostStacks, this.vfxTier()).chargePerKill);
-    if (after > before && player) {
-      const pal = this.planePal();
-      addFloatText(player.x, player.y - 56, "HEAT T" + after, pal.light);
-      // uifix31: no circular charging ring on tier-up (user:
-      // 不要那個圓圈儲能) — streamers + core flash only.
-      this._heatFlash = 16;
-      this.spawnChargeFx(6 + 3 * after);
-      AudioSys.playPowerup();
-    }
+  addHeat(n) { this.heat = 100; }, // uifix55: no charge limit
+  gainStack(n) {
+    this.boostStacks = Math.min(CHAOS_FRENZY_STACK_CAP,
+      (this.boostStacks || 0) + n);
   },
   autoBoostStep() {
-    if (!chaosAutoBoostReady(this.heat, this.boostTick, this.isRam())) return false;
-    if (this.isRam() && this.boostTick > 900000) return true;
+    // +1 stack every 2.5s alive; kills add more (onKill).
+    if (++this._stackTick >= 150) { this._stackTick = 0; this.gainStack(1); }
     return this.boost();
   },
   boost() {
     if (state !== "PLAY" || !player || player.hp <= 0) return false;
-    if (this.isRam()) { // always-on stronger frenzy, no heat cost
-      const rs = chaosRamSpec();
-      this.heat = 100; this.boostTick = 999999;
-      this.boostSpeedMult = rs.speedMult; this.boostFireMult = 1;
-      this._boostFxTier = 4; this._boostFxTicks = 999999;
-      this.updateHud(true); return true;
-    }
-    const spec = chaosBoostSpec(this.heat, this.enh());
-    if (!spec) {
-      this.toast("狂熱未夠（要 T1+ 先加速）", "Heat too low (need T1+ to boost)");
-      return false;
-    }
-    this.heat = 0;
-    this.boostStacks = (this.boostStacks || 0) + 1; // uifix24 infinite
-    this.boostTick = spec.ticks;
-    this.boostSpeedMult = spec.speedMult;
-    this.boostFireMult = spec.fireMult;
-    this.boostCd = 300; // 5s halved heat gain after boost
-    // uifix27: release FX in plane colour, scaling with the
-    // tier consumed + stack count.
-    const pal = this.planePal();
-    const fx = chaosHeatFxSpec(spec.tier, this.boostStacks, this.vfxTier());
-    this._boostFxTier = spec.tier;
-    this._boostFxTicks = Math.max(1, spec.ticks);
-    addFloatText(player.x, player.y - 60,
-      (this.isEn() ? "BOOST +" : "狂熱加速 +") +
-        Math.round((spec.speedMult - 1) * 100) + "%", pal.light);
-    addFloatText(player.x, player.y - 82,
-      (this.isEn() ? "STACK x" : "狂熱疊加 x") + this.boostStacks, pal.primary);
-    shockwaves.push({ x: player.x, y: player.y, r: 10, maxR: fx.ringR, color: pal.primary, alpha: 0.95 });
-    shockwaves.push({ x: player.x, y: player.y, r: 6, maxR: Math.round(fx.ringR * 0.65), color: pal.light, alpha: 0.8 });
-    if (typeof addParticles === "function") {
-      addParticles(player.x, player.y, pal.primary, fx.burst);
-      addParticles(player.x, player.y, pal.light, Math.ceil(fx.burst / 2));
-    }
-    this._heatFlash = 20;
-    AudioSys.playPowerup();
-    this.updateHud(true);
+    this.heat = 100; this.boostTick = 999999;
+    this.boostSpeedMult = chaosFrenzySpeed(this.boostStacks, this.isRam());
+    this.boostFireMult = this.isRam() ? 1 : 0.68;
+    this._boostFxTier = 4; this._boostFxTicks = 999999;
     return true;
+  },
+  collisionMult() {
+    return chaosFrenzyCollisionMult(this.boostStacks, this.isRam());
   },
   // Speed/fire multipliers consumed by engine.js movement+fire.
   // Stack speed/fire apply all run; boost burst multiplies on top.
-  boostSpeed() {
-    if (this.isRam()) return chaosRamSpec().speedMult;
-    return (this.boostTick > 0 ? this.boostSpeedMult : 1) *
-      this.stackMods().speedMult;
-  },
+  boostSpeed() { return chaosFrenzySpeed(this.boostStacks, this.isRam()); },
   boostFire() {
-    return (this.boostTick > 0 ? this.boostFireMult : 1) *
-      this.stackMods().fireMult;
+    return (this.isRam() ? 1 : 0.68) * this.stackMods().fireMult;
   },
 
   // ----- kills: heat, thief, boss win -----
   onKill(e) {
     if (!e || !player) return;
     this.lastKillTick = this.tick;
-    this.addHeat(e.type === "BOSS" ? 30 : e.elite ? 14 : e.type === "THIEF" ? 10 : 4);
+    this.gainStack(this.isRam() ? 2 : 1); // uifix55 kill stacks
+    this.addHeat(0);
     if (e.type === "THIEF") {
       const loot = 220 + Math.round(this.rng() * 180);
       for (let i = 0; i < 6; i++) {
@@ -1019,7 +983,7 @@ const NeonChaos = {
     this.tick++;
     if (this.boostCd > 0) this.boostCd--;
     if (this.boostTick > 0) this.boostTick--;
-    this.autoBoostStep(); // uifix54: no press needed
+    this.autoBoostStep(); // uifix55: always on, stacks grow
     // uifix27: converging charge streamers + ambient charging.
     if (this._heatFlash > 0) this._heatFlash--;
     for (let i = this.heatFx.length - 1; i >= 0; i--) {
@@ -1031,10 +995,7 @@ const NeonChaos = {
     if (_fxSpec.ambientEvery && this.tick % _fxSpec.ambientEvery === 0)
       this.spawnChargeFx(_fxSpec.ambientCount);
     if (this.beatBuffTick > 0) this.beatBuffTick--;
-    // Heat decay after 4s without a kill.
-    if (this.tick - this.lastKillTick > 240 && this.heat > 0) {
-      this.heat = Math.max(0, this.heat - 0.06);
-    }
+    this.heat = 100; // uifix55: never decays, no charge limit
     this.snapshotStep();
     this.eventStep();
     if (state !== "PLAY") return;
@@ -1229,9 +1190,7 @@ const NeonChaos = {
       matchMedia("(pointer:coarse)").matches;
     hud.innerHTML =
        '<div id="chaos-combo" aria-label="Combo"></div>' +
-       '<div id="chaos-heat">狂熱 HEAT T0</div>' +
-      '<div id="chaos-boost-btn" role="status" aria-label="Auto heat boost">' +
-        '<span data-icon="flame"></span><span id="chaos-boost-label">AUTO</span></div>' +
+       '<div id="chaos-heat">狂熱 HEAT T4</div>' +
       '<div id="chaos-status" role="status"></div>';
     document.body.appendChild(hud);
     if (!document.getElementById("chaos-boost-edge")) {
@@ -1240,7 +1199,7 @@ const NeonChaos = {
       document.body.appendChild(edge);
     }
     if (typeof NeonIconHydrate === "function") NeonIconHydrate(hud);
-    // uifix54: status only, auto-activates; no press / KeyC.
+    document.getElementById("chaos-boost-btn")?.remove(); // uifix55: no button
   },
   updateHud(force) {
     const now = performance.now();
@@ -1260,15 +1219,6 @@ const NeonChaos = {
     hud.style.setProperty("--heat-light", pal.light);
     hud.style.setProperty("--heat-deep", pal.deep || pal.primary);
     hud.style.setProperty("--heat-pct", bs.pct.toFixed(1) + "%");
-    const btn = document.getElementById("chaos-boost-btn");
-    if (btn) {
-      const active = this.isRam() || this.boostTick > 0;
-      btn.dataset.ready = active ? "1" : "0";
-      btn.dataset.tier = String(bs.tier);
-      const lab = document.getElementById("chaos-boost-label");
-      if (lab) lab.textContent = active ? "AUTO ●" :
-        "AUTO " + Math.min(100, Math.floor(this.heat / 25 * 100)) + "%";
-    }
     heatEl.dataset.tier = String(bs.tier);
     const edge = document.getElementById("chaos-boost-edge");
     if (edge) {
@@ -1287,7 +1237,7 @@ const NeonChaos = {
       picks: (this.splicePicks || []).length,
       active: (this.spliceActive || []).length,
       stacks: this.boostStacks || 0,
-      boostSec: this.isRam() ? 99 : (this.boostTick > 0 ? this.boostTick / 60 : 0)
+      boostSec: 0
     });
     heatEl.textContent = "";
     lines.forEach((ln, i) => {
