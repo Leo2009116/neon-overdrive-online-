@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix54-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix55-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -1673,7 +1673,8 @@ function stepSimulation() {
       const outcome = e.type === "WEAKPOINT" ? "blocked" : damagePlayer(cd.toPlayer);
       if (enemies.indexOf(e) < 0) continue;
       if (outcome === "hit" || outcome === "dead" || outcome === "blocked" || outcome === "parried") {
-        let dmg = cd.toEnemy * (ram ? getEffectivePlayerDmg() / 22 : 1);
+        let dmg = cd.toEnemy * (ram ? getEffectivePlayerDmg() / 22 : 1) *
+          ((typeof NeonChaos !== "undefined" && NeonChaos.collisionMult) ? NeonChaos.collisionMult() : 1); // uifix55 stack collision
         const mods = (typeof NeonChaos !== "undefined" && NeonChaos.spliceActive) || [];
         e.hp -= dmg; e.flashTick = 6;
         addParticles(e.x, e.y, e.color, ram ? 10 : 5);
