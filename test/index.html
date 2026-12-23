@@ -876,7 +876,7 @@
   #chaos-heat .heat-l2{font-size:.92em;color:var(--heat-col,#ffd166)}
   /* uifix27: boost button wears equipped plane colour; fill
      width = heat %, ready pulses, insufficient dims */
-  #chaos-boost-btn{pointer-events:auto;min-height:48px;padding:10px 16px;
+  #chaos-boost-btn{pointer-events:none;min-height:48px;padding:10px 16px;
     background:linear-gradient(90deg,var(--heat-col,#ffb300) var(--heat-pct,0%),
       rgba(6,10,20,.82) var(--heat-pct,0%));
     border:2px solid var(--heat-col,#ffb300);border-radius:14px;
@@ -889,7 +889,7 @@
   @keyframes chaos-boost-pulse{
     0%,100%{box-shadow:0 4px 0 var(--heat-deep,#9a6a00),0 0 6px var(--heat-col,#ffb300)}
     50%{box-shadow:0 4px 0 var(--heat-deep,#9a6a00),0 0 22px var(--heat-col,#ffb300)}}
-  #chaos-boost-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--heat-deep,#9a6a00)}
+  
   /* uifix27: screen-edge glow while boosting, plane colour;
      opacity driven from chaos.js, fades with boost time */
   #chaos-boost-edge{position:fixed;inset:0;z-index:7;pointer-events:none;
@@ -1884,7 +1884,7 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261223-uifix53-test"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20261223-uifix54-test"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.
