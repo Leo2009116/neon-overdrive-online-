@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix53-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix54-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -124,6 +124,13 @@ function chaosHeatButtonState(heat) {
   const h = Math.max(0, Math.min(100, Number(heat) || 0));
   const tier = chaosHeatTier(h);
   return { pct: h, tier, ready: tier >= 1 };
+}
+// uifix54: 狂熱加速 auto always-on. Ram planes infinite;
+// shooters auto-fire as soon as T1 charge is ready and the
+// previous burst ends (seamless chain, no button press).
+function chaosAutoBoostReady(heat, boostTick, isRam) {
+  if (isRam) return true;
+  return (boostTick || 0) <= 0 && chaosHeatTier(heat) >= 1;
 }
 function chaosBoostSpec(heat, enh) {
   const tier = chaosHeatTier(heat);
@@ -501,6 +508,11 @@ const NeonChaos = {
       this.spawnChargeFx(6 + 3 * after);
       AudioSys.playPowerup();
     }
+  },
+  autoBoostStep() {
+    if (!chaosAutoBoostReady(this.heat, this.boostTick, this.isRam())) return false;
+    if (this.isRam() && this.boostTick > 900000) return true;
+    return this.boost();
   },
   boost() {
     if (state !== "PLAY" || !player || player.hp <= 0) return false;
@@ -1007,6 +1019,7 @@ const NeonChaos = {
     this.tick++;
     if (this.boostCd > 0) this.boostCd--;
     if (this.boostTick > 0) this.boostTick--;
+    this.autoBoostStep(); // uifix54: no press needed
     // uifix27: converging charge streamers + ambient charging.
     if (this._heatFlash > 0) this._heatFlash--;
     for (let i = this.heatFx.length - 1; i >= 0; i--) {
@@ -1217,10 +1230,8 @@ const NeonChaos = {
     hud.innerHTML =
        '<div id="chaos-combo" aria-label="Combo"></div>' +
        '<div id="chaos-heat">狂熱 HEAT T0</div>' +
-      '<button type="button" id="chaos-boost-btn" aria-label="Heat boost (C)">' +
-        '<span data-icon="flame"></span>' +
-        (this.isEn() ? "BOOST" : "狂熱加速") +
-        (coarse ? "" : " (C)") + '</button>' +
+      '<div id="chaos-boost-btn" role="status" aria-label="Auto heat boost">' +
+        '<span data-icon="flame"></span><span id="chaos-boost-label">AUTO</span></div>' +
       '<div id="chaos-status" role="status"></div>';
     document.body.appendChild(hud);
     if (!document.getElementById("chaos-boost-edge")) {
@@ -1229,13 +1240,7 @@ const NeonChaos = {
       document.body.appendChild(edge);
     }
     if (typeof NeonIconHydrate === "function") NeonIconHydrate(hud);
-    document.getElementById("chaos-boost-btn").addEventListener("pointerdown", e => {
-      e.preventDefault(); e.stopPropagation(); this.boost();
-    });
-    window.addEventListener("keydown", e => {
-      if (!e.repeat && e.code === "KeyC" && state === "PLAY" &&
-          !(typeof MP !== "undefined" && MP.active)) this.boost();
-    });
+    // uifix54: status only, auto-activates; no press / KeyC.
   },
   updateHud(force) {
     const now = performance.now();
@@ -1257,8 +1262,12 @@ const NeonChaos = {
     hud.style.setProperty("--heat-pct", bs.pct.toFixed(1) + "%");
     const btn = document.getElementById("chaos-boost-btn");
     if (btn) {
-      btn.dataset.ready = bs.ready ? "1" : "0";
+      const active = this.isRam() || this.boostTick > 0;
+      btn.dataset.ready = active ? "1" : "0";
       btn.dataset.tier = String(bs.tier);
+      const lab = document.getElementById("chaos-boost-label");
+      if (lab) lab.textContent = active ? "AUTO ●" :
+        "AUTO " + Math.min(100, Math.floor(this.heat / 25 * 100)) + "%";
     }
     heatEl.dataset.tier = String(bs.tier);
     const edge = document.getElementById("chaos-boost-edge");
