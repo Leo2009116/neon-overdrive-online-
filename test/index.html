@@ -1,0 +1,2297 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>NEON OVERDRIVE ONLINE</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+<link rel="apple-touch-icon" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Noto+Sans+TC:wght@500;700;900&family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg-main:#04060c; --bg-panel:rgba(6,10,20,.95); --bg-card:rgba(12,18,34,.9);
+    --border-subtle:rgba(0,243,255,.35); --border-focus:#00f3ff;
+    --accent:#00f3ff; --accent-hover:#00bcd4;
+    --neon-pink:#ff007f; --neon-purple:#b829ff;
+    --success:#00ff9d; --warning:#ffee00; --danger:#ff0055; --purple:#b829ff;
+    --text-main:#f0f8ff; --text-muted:#7dd3fc;
+    --font-cyber:'Orbitron','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    --font-ui:'Rajdhani','Orbitron','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    --font-mono:'Share Tech Mono',monospace;
+  }
+  *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+  body,html{width:100%;height:100%;overflow:hidden;background:var(--bg-main);font-family:var(--font-ui);color:var(--text-main);touch-action:none;-webkit-font-smoothing:antialiased}
+  #gameCanvas{position:fixed;inset:0;z-index:0;display:block;touch-action:none}
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;background:rgba(4,6,12,.92);z-index:20;padding:16px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .modal-overlay{justify-content:center;background:rgba(3,5,10,.88);z-index:45}
+  .hidden{display:none!important}
+  .panel{background:var(--bg-panel);border:1.5px solid var(--border-subtle);border-radius:14px;padding:18px 20px;width:100%;max-width:720px;box-shadow:0 0 24px rgba(0,243,255,.12),0 12px 32px rgba(0,0,0,.8);margin:auto;position:relative}
+  .close-x-btn{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:8px;background:rgba(255,0,85,.14);border:1.5px solid rgba(255,0,85,.55);color:#ff4d88;font-size:1.05rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:10}
+  .close-x-btn:hover{background:var(--danger);color:#fff}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  .top-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border-subtle)}
+  .top-bar-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  h1{font-size:clamp(1.35rem,3.8vw,2rem);font-weight:900;letter-spacing:2px;color:var(--accent);line-height:1.1;text-shadow:0 0 10px rgba(0,243,255,.8),0 0 26px rgba(0,243,255,.35);font-family:var(--font-cyber)}
+  h2,h3,h4{font-family:var(--font-cyber);letter-spacing:1px}
+  .sub{color:var(--text-muted);font-size:.78rem;margin-bottom:10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:8px 0 12px}
+  .card{background:var(--bg-card);border:1.5px solid var(--border-subtle);border-radius:10px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;position:relative;cursor:pointer;text-align:left;color:var(--text-main);font-family:inherit;width:100%;transition:.15s}
+  .card:hover{border-color:var(--accent);background:rgba(15,23,42,.95);box-shadow:0 0 16px rgba(0,243,255,.35)}
+  .card h3{font-size:.86rem;margin-bottom:2px;color:#fff}
+  .card p{font-size:.72rem;color:var(--text-muted);margin-bottom:6px;line-height:1.25}
+  .card .price{font-weight:800;color:var(--warning);font-size:.84rem;font-family:var(--font-cyber)}
+  .card .tag{position:absolute;top:8px;right:8px;font-size:.65rem;background:rgba(0,243,255,.14);color:var(--accent);padding:2px 6px;border-radius:99px;font-weight:700;border:1px solid rgba(0,243,255,.35);font-family:var(--font-cyber)}
+  .skin-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;scrollbar-width:thin}
+  .skin-chip{flex:0 0 auto;padding:5px 10px;border-radius:99px;background:var(--bg-card);border:1.5px solid var(--border-subtle);font-size:.74rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:5px;color:var(--text-main);font-family:inherit}
+  .skin-chip.selected{border-color:var(--success);background:rgba(0,255,157,.14);color:#fff;box-shadow:0 0 12px rgba(0,255,157,.5)}
+  .skin-chip.locked{opacity:.5;cursor:not-allowed}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+  button.action-btn{appearance:none;border:1.5px solid rgba(0,243,255,.5);border-radius:10px;padding:10px 16px;font-size:.88rem;font-weight:800;cursor:pointer;color:#04060c;background:var(--accent);display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;min-width:125px;font-family:inherit;box-shadow:0 0 14px rgba(0,243,255,.45);transition:.15s}
+  button.action-btn:hover{filter:brightness(1.12);box-shadow:0 0 22px rgba(0,243,255,.75)}
+  button.btn-secondary{background:rgba(15,23,42,.9);color:var(--text-main);border:1.5px solid var(--border-subtle);box-shadow:none}
+  button.btn-purple{background:var(--purple);color:#fff;border-color:#e879f9;box-shadow:0 0 14px rgba(184,41,255,.5)}
+  button.btn-success{background:var(--success);color:#04060c;border-color:#a7f3d0;box-shadow:0 0 14px rgba(0,255,157,.45)}
+  button.btn-danger{background:var(--danger);color:#fff;border-color:#fda4af;box-shadow:0 0 14px rgba(255,0,85,.5)}
+  button.btn-pink{background:var(--neon-pink);color:#fff;border-color:#ff80bf;box-shadow:0 0 14px rgba(255,0,127,.55)}
+  .icon-btn{opacity:var(--diy-opacity,1);background:var(--bg-card);border:1.5px solid var(--border-subtle);color:var(--text-main);padding:5px 9px;border-radius:8px;font-size:.74rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-family:inherit}
+  .icon-btn:hover{border-color:var(--accent);color:#fff;box-shadow:0 0 10px rgba(0,243,255,.5)}
+  #hud{position:fixed;top:0;left:0;right:0;padding:10px 14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:10;gap:8px}
+  .hud-group{display:flex;flex-direction:column;gap:5px;background:rgba(6,10,20,.88);padding:7px 11px;border-radius:10px;border:1.5px solid var(--border-subtle);pointer-events:auto;box-shadow:0 0 14px rgba(0,243,255,.15)}
+  .hud-top-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .bar-wrap{width:145px;height:9px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;border:1px solid rgba(0,243,255,.25)}
+  .bar-fill{height:100%;width:100%;transition:width .12s linear}
+  #hp-bar{background:var(--success);box-shadow:0 0 8px var(--success)}
+  #shield-bar{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+  #xp-bar{background:var(--purple);box-shadow:0 0 8px var(--purple)}
+  .stat-pill{font-size:.78rem;font-weight:800;display:flex;align-items:center;gap:5px;font-family:var(--font-cyber)}
+  .gold-text{color:var(--warning);text-shadow:0 0 8px rgba(255,238,0,.6)}
+  .fps-pill{font-size:.72rem;font-weight:900;color:var(--success);border:1px solid rgba(0,255,157,.4);padding:3px 7px;border-radius:6px;background:rgba(0,255,157,.08);font-family:var(--font-mono)}
+  #boss-hud{position:fixed;top:68px;left:50%;transform:translateX(-50%);width:min(440px,88vw);background:rgba(6,10,20,.92);border:1.5px solid var(--danger);border-radius:10px;padding:6px 12px;z-index:11;pointer-events:none;text-align:center;box-shadow:0 0 20px rgba(255,0,85,.5)}
+  #boss-hud .b-title{font-size:.74rem;font-weight:900;color:var(--danger);letter-spacing:1.5px;margin-bottom:4px;font-family:var(--font-cyber)}
+  #boss-bar-wrap{width:100%;height:9px;background:rgba(255,0,85,.15);border-radius:99px;overflow:hidden}
+  #boss-bar{width:100%;height:100%;background:var(--danger);transition:width .1s linear;box-shadow:0 0 10px var(--danger)}
+
+  #active-skills-hud{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:calc(16px + env(safe-area-inset-right));display:flex;flex-direction:column;gap:10px;z-index:12;pointer-events:auto}
+  .skill-btn{width:56px;height:56px;border-radius:50%;background:rgba(6,10,20,.92);border:2px solid var(--accent);color:#fff;font-weight:900;font-size:.62rem;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;font-family:var(--font-cyber);box-shadow:0 0 14px rgba(0,243,255,.4)}
+  .skill-btn.nova{border-color:var(--neon-pink);box-shadow:0 0 14px rgba(255,0,127,.5)}
+  .skill-btn.parry{border-color:var(--warning);box-shadow:0 0 14px rgba(255,238,0,.5)}
+  .skill-btn.afk-active{border-color:var(--success);width:48px;height:48px;align-self:flex-end}
+  .skill-btn.afk-active.afk-on{background:rgba(0,255,157,.25)}
+  .skill-btn{opacity:var(--diy-opacity,1)} .skill-btn.on-cd{opacity:calc(var(--diy-opacity,1)*.5);border-color:var(--border-subtle);box-shadow:none}
+  .skill-cd-overlay{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.72);height:0%;transition:height .1s linear;pointer-events:none}
+
+  #teleport-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(3,5,10,.72);backdrop-filter:blur(3px)}
+  .tp-panel{background:rgba(6,10,20,.97);border:2px solid var(--neon-purple);border-radius:16px;padding:16px;width:min(360px,92vw);box-shadow:0 0 34px rgba(184,41,255,.55);position:relative}
+  .tp-head{color:var(--neon-purple);font-weight:900;font-size:.95rem;letter-spacing:1px;text-align:center;text-shadow:0 0 12px rgba(184,41,255,.8);font-family:var(--font-cyber)}
+  .tp-sub{color:var(--text-muted);font-size:.7rem;text-align:center;margin:4px 0 12px}
+  .tp-close{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:8px;background:rgba(255,0,85,.16);border:1.5px solid rgba(255,0,85,.6);color:#ff4d88;font-weight:900;cursor:pointer}
+  #god-panel{position:fixed;top:68px;left:14px;background:rgba(6,10,20,.96);border:1.5px solid var(--warning);border-radius:12px;padding:10px;z-index:30;width:244px;pointer-events:auto;max-height:78vh;overflow-y:auto;box-shadow:0 0 22px rgba(255,238,0,.4)}
+  #god-panel h4{color:var(--warning);font-size:.78rem;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+  .god-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;font-size:.72rem}
+  .god-toggle{padding:3px 8px;border-radius:6px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-muted);font-weight:800;cursor:pointer;font-size:.68rem;font-family:var(--font-cyber)}
+  .god-toggle.active{background:var(--warning);color:#04060c;border-color:#fff}
+  #god-penalty-banner{position:fixed;top:42px;left:50%;transform:translateX(-50%);background:rgba(255,0,85,.9);color:#fff;font-size:.7rem;font-weight:800;padding:3px 12px;border-radius:99px;z-index:25;pointer-events:none;box-shadow:0 0 16px rgba(255,0,85,.8)}
+  #ach-toast{position:fixed;top:calc(10px + env(safe-area-inset-top));max-width:min(86vw,340px);font-size:.78rem;left:50%;transform:translateX(-50%) translateY(-130%);background:rgba(6,10,20,.96);border:2px solid var(--warning);border-radius:10px;padding:6px 12px;display:flex;align-items:center;gap:8px;z-index:95;transition:transform .3s ease;pointer-events:none;box-shadow:0 0 22px rgba(255,238,0,.6)}
+  #ach-toast.show{transform:translateX(-50%) translateY(0)}
+  .ach-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;max-height:50vh;overflow-y:auto;margin:10px 0;padding-right:4px}
+  .ach-item{background:var(--bg-card);border:1.5px solid var(--border-subtle);border-radius:10px;padding:10px;display:flex;align-items:center;gap:10px;opacity:.48}
+  .ach-item.unlocked{opacity:1;border-color:var(--warning);background:rgba(255,238,0,.08);box-shadow:0 0 14px rgba(255,238,0,.25)}
+  .ach-icon{font-size:1.4rem}
+  .gacha-box{text-align:center;padding:14px;background:rgba(0,0,0,.35);border-radius:10px;margin:10px 0;border:1px dashed var(--border-subtle)}
+  .gacha-results-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-top:10px;max-height:210px;overflow-y:auto}
+  .gacha-item{padding:8px;border-radius:8px;background:var(--bg-card);border:1.5px solid var(--border-subtle);font-size:.76rem;font-weight:700;text-align:center}
+  .rarity-SSR{border-color:var(--warning);color:var(--warning);box-shadow:0 0 12px rgba(255,238,0,.4)}
+  .rarity-UR{border-color:var(--neon-pink);color:#ff80bf;box-shadow:0 0 14px rgba(255,0,127,.6)}
+  .rarity-SR{border-color:var(--purple);color:#d8b4fe}
+  .rarity-R{border-color:var(--accent);color:var(--text-muted)}
+  #tutorial-overlay{z-index:80}
+  .tutorial-panel{max-width:420px;text-align:center}
+  #tutorial-text{font-size:1rem;line-height:1.65;color:#e8fbff;min-height:84px;display:flex;align-items:center;justify-content:center}
+  #tutorial-dots{color:var(--accent);letter-spacing:.35em;margin:8px 0 14px}
+  .help-list{text-align:left;font-size:.8rem;color:var(--text-muted);line-height:1.55;margin:8px 0 14px;display:flex;flex-direction:column;gap:6px}
+  .setting-row{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:10px;margin-bottom:7px}
+  .orient-group{display:flex;gap:6px;flex:1}
+  .orient-btn{flex:1;min-height:44px;padding:8px 4px;border-radius:8px;background:rgba(15,23,42,.9);border:1.5px solid var(--border-subtle);color:var(--text-muted);font-weight:900;font-size:.82rem;cursor:pointer;font-family:var(--font-cyber);letter-spacing:.05em;touch-action:manipulation}
+  .orient-btn.selected{border-color:var(--accent);color:#02141c;background:linear-gradient(92deg,var(--accent),#a5fbff);box-shadow:0 0 16px rgba(0,243,255,.65);text-shadow:none}
+  #orient-toast{visibility:hidden;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(160%);max-width:min(92vw,480px);background:rgba(6,10,20,.96);border:1.5px solid var(--warning);color:#fff;border-radius:10px;padding:9px 14px;font-size:.78rem;font-weight:800;text-align:center;z-index:96;transition:transform .3s ease,visibility 0s .3s;pointer-events:none;box-shadow:0 0 22px rgba(255,238,0,.45);font-family:var(--font-cyber)}
+  #orient-toast.show{visibility:visible;transition:transform .3s ease,visibility 0s;transform:translateX(-50%) translateY(0)}
+  @media (orientation:portrait){#hud{gap:5px}.hud-group{max-width:47vw}.hud-top-right{max-width:47vw}#mp-hud{padding:6px 8px}.mp-hud-box{padding:5px 8px}}
+  .afk-active-pill{border-color:var(--success)!important;color:var(--success)!important}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:.55;background:repeating-linear-gradient(to bottom,rgba(0,243,255,.035) 0 1px,transparent 1px 3px)} html[data-vfx-tier="1"] #scanlines{opacity:.3} html[data-vfx-tier="2"] #scanlines{opacity:.12} html[data-vfx-tier="3"] #scanlines{opacity:0}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.7) 100%)}
+
+  /* 多人模式 HUD 樣式 */
+  #mp-hud{position:fixed;top:0;left:0;right:0;padding:8px 12px;z-index:11;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:8px}
+  .mp-hud-box{background:rgba(6,10,20,.92);border:1.5px solid var(--border-subtle);border-radius:10px;padding:6px 12px;pointer-events:auto}
+  #mp-score-display{display:flex;gap:16px;align-items:center;font-family:var(--font-cyber);font-weight:900;font-size:1.15rem}
+  #mp-red-score{color:#ff0055;text-shadow:0 0 10px rgba(255,0,85,.7)}
+  #mp-blue-score{color:#00aaff;text-shadow:0 0 10px rgba(0,170,255,.7)}
+  #mp-timer{font-family:var(--font-mono);font-size:1.25rem;color:var(--warning);font-weight:900;letter-spacing:.06em;text-shadow:0 0 12px rgba(255,238,0,.55)}
+  #mp-timer.mp-timer-warn{color:#ff9500;text-shadow:0 0 14px rgba(255,149,0,.8)}
+  #mp-timer.mp-timer-final{color:#ff0055;font-size:1.45rem;text-shadow:0 0 18px rgba(255,0,85,.95);animation:mpTimerPulse .5s ease-in-out infinite alternate}
+  @keyframes mpTimerPulse{from{transform:scale(1)}to{transform:scale(1.14)}}
+  #mp-result-kd .kd-row{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:4px;border-radius:8px;background:rgba(12,18,34,.9);font-size:.8rem;font-family:var(--font-mono)}
+  #mp-result-kd .kd-row.kd-mvp{border:1.5px solid var(--warning);box-shadow:0 0 14px rgba(255,238,0,.35)}
+  #mp-my-team{font-family:var(--font-cyber);font-weight:900;font-size:.85rem}
+  #mp-my-hp-bar{height:100%;background:var(--success);transition:width .15s linear}
+
+  /* MP HUD compact + no SP/MP overlap */
+  body.mp-active #hud{display:none!important}
+  body.mp-active #build-stamp{right:auto!important;left:6px;bottom:6px}
+  body[data-state="PLAY"] #build-stamp{top:calc(58px + env(safe-area-inset-top));bottom:auto!important;left:6px;right:auto!important;opacity:.6}
+  #mp-hud{padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))}
+  #mp-hud-left{max-width:min(36vw,170px)}
+  #mp-hud-right{max-width:min(58vw,320px)}
+  #mp-hud .bar-wrap{width:min(30vw,140px)!important}
+  #mp-hud-btns{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:3px;pointer-events:auto}
+  #mp-hud-btns .icon-btn{padding:4px 7px;font-size:.62rem;min-height:28px}
+  @media (orientation:portrait){
+    #mp-hud{gap:5px}
+    .mp-hud-box{padding:5px 7px}
+    #mp-score-display{font-size:.95rem;gap:8px}
+    #mp-timer{font-size:.82rem}
+    #mp-my-team{font-size:.72rem}
+    #mp-hud-btns .icon-btn{padding:3px 5px;font-size:.56rem}
+  }
+
+  /* CYBERPUNK // NEON OVERDRIVE skin */
+  body{background:radial-gradient(ellipse at 50% -10%,rgba(184,41,255,.22),transparent 55%),radial-gradient(ellipse at 85% 110%,rgba(0,243,255,.16),transparent 50%),linear-gradient(rgba(0,243,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(0,243,255,.045) 1px,transparent 1px),var(--bg-main);background-size:auto,auto,44px 44px,44px 44px,auto}
+  .overlay{background:linear-gradient(160deg,rgba(20,4,36,.92),rgba(4,6,12,.94) 55%,rgba(0,26,34,.92))}
+  #menu-overlay{background:linear-gradient(180deg,rgba(4,6,12,.26),rgba(4,6,12,.38) 60%,rgba(4,6,12,.50)) center/cover no-repeat}
+  .panel,.tp-panel,#god-panel{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));border-radius:0;box-shadow:0 0 0 1px rgba(0,243,255,.25),0 0 28px rgba(0,243,255,.22),inset 0 0 32px rgba(184,41,255,.08)}
+  h1{text-shadow:2px 0 rgba(255,0,127,.75),-2px 0 rgba(0,243,255,.85),0 0 22px rgba(0,243,255,.8);text-transform:uppercase}
+  h2,h3,.stat-pill,.icon-btn,button.action-btn{letter-spacing:.08em;text-transform:uppercase}
+  .card,.hud-group,.mp-hud-box,.setting-row,.ach-item,.gacha-item{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));border-radius:0;background:linear-gradient(145deg,rgba(0,243,255,.08),rgba(184,41,255,.07) 55%,rgba(6,10,20,.94))}
+  button.action-btn,.icon-btn,.god-toggle{clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));border-radius:0}
+  .skill-btn{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:radial-gradient(circle at 50% 35%,rgba(0,243,255,.28),rgba(6,10,20,.96) 70%)}
+  .neon-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px currentColor);pointer-events:none}
+  /* uifix8 themed line icons (icons.js): gear-style stroke, currentColor */
+  .nicon{display:inline-block;vertical-align:-.22em;flex:none}
+  .nicon-sm{width:15px;height:15px}.nicon-lg{width:26px;height:26px}
+  [data-icon]{display:inline-flex;align-items:center;justify-content:center;line-height:0}.lobby-mode-ico .nicon{width:21px;height:21px}
+  .ach-icon .nicon{width:24px;height:24px;color:var(--accent)}
+  .ach-item.locked .ach-icon .nicon{color:#5b7a8c;filter:none}
+  .quick-tile .nicon{width:19px;height:19px;margin-bottom:2px}
+  .setting-row .nicon,.settings-section-title .nicon{width:16px;height:16px;margin-right:5px;color:var(--accent)}
+  .icon-btn .nicon{width:16px;height:16px;margin-right:4px}
+  h2 .nicon{width:21px;height:21px;margin-right:6px;color:var(--accent)}
+  .lobby-util-btn .nicon{width:24px;height:24px}
+  .lobby-hero-stats .nicon{width:14px;height:14px}
+  .skin-cons .nicon{width:13px;height:13px}
+  .shop-icon .nicon{width:21px;height:21px}
+  .stat-pill .nicon{width:15px;height:15px}
+  .team-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+  .team-dot.red{background:#ff0055;box-shadow:0 0 7px #ff0055}.team-dot.blue{background:#00aaff;box-shadow:0 0 7px #00aaff}
+  .skill-btn .neon-icon{width:19px;height:19px}
+  #fire-hint{position:fixed;right:88px;bottom:24px;z-index:11;pointer-events:none;color:var(--accent);font-family:var(--font-cyber);font-size:.58rem;font-weight:900;letter-spacing:.14em;text-shadow:0 0 9px rgba(0,243,255,.8);opacity:.75}
+  body[data-state="MENU"] #fire-hint,body[data-state="PAUSE"] #fire-hint{display:none}
+  /* ===== CYBERPUNK // NEON TYPOGRAPHY (all text) ===== */
+  :root{
+    --font-display:'Audiowide','Orbitron','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    --font-cyber:'Orbitron','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    --font-ui:'Rajdhani','Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    --font-mono:'Share Tech Mono','Rajdhani',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  body{font-family:var(--font-ui);letter-spacing:.03em}
+  /* Logo / main title: gradient + glitch glow */
+  h1{font-family:var(--font-display);letter-spacing:.06em;text-transform:uppercase;
+    background:linear-gradient(92deg,#00f3ff 0%,#b6fbff 34%,#ffffff 50%,#ff7ac2 72%,#ff007f 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+    text-shadow:none;filter:drop-shadow(2px 0 rgba(255,0,127,.55)) drop-shadow(-2px 0 rgba(0,243,255,.65)) drop-shadow(0 0 18px rgba(0,243,255,.45))}
+  h2,h3,h4{font-family:var(--font-cyber);letter-spacing:.1em;text-transform:uppercase;color:#eafcff;
+    text-shadow:0 0 8px rgba(0,243,255,.75),0 0 22px rgba(184,41,255,.35)}
+  h2::after{content:"";display:block;width:72px;height:2px;margin-top:6px;
+    background:linear-gradient(90deg,var(--accent),var(--neon-pink),transparent);
+    box-shadow:0 0 10px rgba(0,243,255,.8)}
+  .panel h2::after,.modal-overlay h2::after{margin-left:auto;margin-right:auto}
+  /* Subtitles / body copy: Chinese gets neon treatment too */
+  .sub,.card p,.help-list,.tp-sub,.setting-row,.ach-item,.gacha-item{
+    font-family:var(--font-ui);letter-spacing:.06em;color:var(--text-muted);
+    text-shadow:0 0 7px rgba(0,243,255,.28)}
+  .sub{font-family:var(--font-cyber);font-size:.74rem;letter-spacing:.16em;text-transform:uppercase}
+  .help-list strong,.card h3{font-family:var(--font-cyber);letter-spacing:.08em;color:#fff;
+    text-shadow:0 0 9px rgba(0,243,255,.8)}
+  /* Buttons & labels */
+  button.action-btn{font-family:var(--font-cyber);letter-spacing:.14em;text-transform:uppercase;
+    text-shadow:0 0 6px rgba(255,255,255,.45)}
+  .icon-btn,.god-toggle,.skin-chip,.skill-btn{
+    font-family:var(--font-cyber);letter-spacing:.1em;text-transform:uppercase;
+    text-shadow:0 0 8px rgba(0,243,255,.65)}
+  .card .tag,.card .price,.stat-pill{font-family:var(--font-cyber);letter-spacing:.1em}
+  /* Numbers / timers / codes: tabular mono */
+  #hp-text,#shield-text,#lvl-text,#wave-text,#score-text,#coin-text,#bank-coins,
+  #best-wave-txt,#gacha-bank-txt,#fps-txt,#mp-timer,#mp-score-display,#mp-my-hp,
+  .card .price{
+    font-family:var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:.06em;
+    text-shadow:0 0 9px currentColor}
+  #mp-room-code-display,#mp-code-input{font-family:var(--font-mono);letter-spacing:.35em;
+    text-shadow:0 0 16px rgba(0,243,255,.9),0 0 34px rgba(184,41,255,.5)}
+  /* Text inputs */
+  input,textarea{font-family:var(--font-ui);letter-spacing:.08em;color:#eafcff;caret-color:var(--accent)}
+  input::placeholder,textarea::placeholder{color:rgba(125,211,252,.55);letter-spacing:.12em;text-transform:uppercase}
+  input:focus,textarea:focus{outline:1px solid var(--accent);box-shadow:0 0 14px rgba(0,243,255,.55)}
+  /* HUD / boss / toast / banners */
+  #boss-hud .b-title,.tp-head{font-family:var(--font-display);letter-spacing:.18em;
+    text-shadow:0 0 12px currentColor,0 0 28px rgba(255,0,85,.45)}
+  #ach-toast,#god-penalty-banner,#god-panel{font-family:var(--font-cyber);letter-spacing:.08em}
+  #mp-result-score{font-family:var(--font-display);letter-spacing:.08em;
+    text-shadow:0 0 18px rgba(255,238,0,.75),0 0 40px rgba(255,0,127,.45)}
+  .gold-text{color:var(--warning);text-shadow:0 0 10px rgba(255,238,0,.65)}
+  /* ===== MENU NEON v2: armory / skins / deploy (screenshot fix) ===== */
+  .section-label{font-family:var(--font-display);font-size:.82rem;font-weight:900;letter-spacing:.14em;
+    margin:10px 0 6px;color:#a5fbff;
+    background:linear-gradient(92deg,#00f3ff,#ffffff 55%,#ff7ac2);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 8px rgba(0,243,255,.75)) drop-shadow(0 0 20px rgba(255,0,127,.35))}
+  .section-label::before{content:"▸ ";-webkit-text-fill-color:#ff007f}
+  .menu-stats{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px}
+  .menu-coins{font-family:var(--font-mono);font-size:1.25rem;font-weight:900;color:var(--warning);
+    text-shadow:0 0 10px rgba(255,238,0,.9),0 0 26px rgba(255,170,0,.55)}
+  .menu-best{font-family:var(--font-cyber);font-size:.8rem;font-weight:900;letter-spacing:.12em;color:#a5fbff;
+    text-shadow:0 0 9px rgba(0,243,255,.8)}
+  .menu-best #best-wave-txt{font-family:var(--font-mono);font-size:1rem;color:#fff;
+    text-shadow:0 0 10px rgba(0,243,255,.95),0 0 24px rgba(184,41,255,.6)}
+  /* Top icon buttons: neon Chinese, glyph icons (no emoji) */
+  .top-bar-actions .icon-btn{font-family:'Orbitron','Noto Sans TC','PingFang TC',sans-serif;font-weight:900;
+    font-size:.8rem;letter-spacing:.14em;padding:7px 11px;color:#eafcff;
+    background:linear-gradient(145deg,rgba(0,243,255,.14),rgba(184,41,255,.10) 60%,rgba(6,10,20,.95));
+    text-shadow:0 0 8px rgba(0,243,255,.85),0 0 20px rgba(255,0,127,.35);
+    box-shadow:inset 0 0 12px rgba(0,243,255,.12),0 0 10px rgba(0,243,255,.18)}
+  .top-bar-actions .icon-btn::before{font-family:var(--font-cyber);color:var(--accent);
+    text-shadow:0 0 9px currentColor}
+  
+  #open-gacha-btn{color:#ff7ac2}
+  #ach-btn{color:var(--warning)}
+  
+  
+  #help-btn{color:#ff7ac2;text-shadow:0 0 10px rgba(255,0,127,.9)}
+  /* Skin chips */
+  .skin-chip{--skin-color:#00f3ff;padding:7px 13px;border-radius:0;
+    clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+    background:linear-gradient(145deg,rgba(0,243,255,.10),rgba(6,10,20,.95));
+    border:1.5px solid var(--skin-color)}
+  .skin-dot{width:11px;height:11px;flex:0 0 auto;border-radius:50%;background:var(--skin-color);
+    box-shadow:0 0 10px var(--skin-color),0 0 22px var(--skin-color)}
+  .skin-name{font-family:'Orbitron','Noto Sans TC','PingFang TC',sans-serif;font-weight:900;font-size:.85rem;
+    letter-spacing:.1em;color:#fff;
+    background:linear-gradient(92deg,var(--skin-color),#ffffff 60%,#ff7ac2);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 7px var(--skin-color))}
+  .skin-chip.selected{background:linear-gradient(145deg,rgba(0,255,157,.22),rgba(0,243,255,.14),rgba(6,10,20,.95));
+    box-shadow:0 0 16px var(--skin-color),inset 0 0 14px rgba(0,255,157,.25)}
+  /* Mode card */
+  .mode-card{margin-bottom:10px;padding:10px 14px;position:relative;overflow:hidden;
+    clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
+    background:repeating-linear-gradient(to bottom,rgba(0,243,255,.05) 0 1px,transparent 1px 4px),
+      linear-gradient(120deg,rgba(0,243,255,.16),rgba(184,41,255,.12) 60%,rgba(6,10,20,.95));
+    border:1.5px solid rgba(0,243,255,.55);box-shadow:inset 3px 0 0 var(--neon-pink),0 0 16px rgba(0,243,255,.25)}
+  .mode-title{font-family:'Audiowide','Noto Sans TC','PingFang TC',sans-serif;font-size:1.02rem;font-weight:900;
+    letter-spacing:.1em;color:#a5fbff;
+    background:linear-gradient(92deg,#00f3ff,#ffffff 52%,#ff7ac2);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 9px rgba(0,243,255,.85)) drop-shadow(0 0 22px rgba(255,0,127,.4))}
+  .mode-title::before{content:"";-webkit-text-fill-color:#ff007f}
+  .mode-desc{font-family:var(--font-ui);font-size:.76rem;font-weight:700;letter-spacing:.08em;color:#9be9ff;
+    text-shadow:0 0 8px rgba(0,243,255,.55);margin-top:3px}
+  /* Armory cards */
+  .armory-card{--card-accent:#00f3ff;position:relative;overflow:hidden;text-align:left;
+    padding:12px 12px 11px;gap:4px;
+    background:repeating-linear-gradient(to bottom,rgba(255,255,255,.035) 0 1px,transparent 1px 4px),
+      linear-gradient(150deg,rgba(0,243,255,.10),rgba(184,41,255,.08) 55%,rgba(4,6,16,.97));
+    border:1.5px solid var(--card-accent);
+    box-shadow:inset 4px 0 0 var(--card-accent),inset 0 0 22px rgba(0,0,0,.55),0 0 13px rgba(0,243,255,.18)}
+  .armory-card:hover,.armory-card:active{
+    box-shadow:inset 4px 0 0 var(--card-accent),0 0 24px var(--card-accent),inset 0 0 26px rgba(255,255,255,.06);
+    transform:translateY(-1px)}
+  .shop-head{display:flex;align-items:center;gap:9px;padding-right:52px}
+  .shop-icon{flex:0 0 auto;width:36px;height:36px;display:flex;align-items:center;justify-content:center;
+    color:var(--card-accent);
+    clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+    background:radial-gradient(circle at 50% 38%,rgba(255,255,255,.20),rgba(4,6,16,.92) 72%);
+    filter:drop-shadow(0 0 7px var(--card-accent))}
+  .shop-icon .neon-icon{width:21px;height:21px;stroke-width:2}
+  .armory-card .shop-title{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
+    font-size:1.12rem;font-weight:900;letter-spacing:.12em;line-height:1.15;color:#fff;
+    transform:skewX(-4deg);
+    background:linear-gradient(92deg,var(--card-accent) 0%,#ffffff 52%,#ff7ac2 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 8px var(--card-accent)) drop-shadow(0 0 20px rgba(255,0,127,.35))}
+  .armory-card .shop-desc{font-family:var(--font-ui);font-size:.82rem;font-weight:700;letter-spacing:.1em;
+    color:#9be9ff;text-shadow:0 0 8px rgba(0,243,255,.6);margin:2px 0 5px 45px}
+  .armory-card .price{font-family:'Share Tech Mono','Noto Sans TC',monospace;font-size:1.02rem;font-weight:900;
+    letter-spacing:.08em;color:var(--warning);margin-left:45px;
+    text-shadow:0 0 10px rgba(255,238,0,.95),0 0 26px rgba(255,170,0,.55)}
+  .armory-card .tag{top:9px;right:9px;border-radius:0;padding:3px 8px;
+    clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
+    font-family:var(--font-mono);font-size:.72rem;font-weight:900;color:#04060c;
+    background:linear-gradient(92deg,var(--card-accent),#ffffff);
+    box-shadow:0 0 12px var(--card-accent);border:none}
+  /* Deploy / MP / ad buttons: one line on mobile */
+  .btn-row .action-btn{flex:1 1 0;min-width:0;white-space:nowrap;padding:13px 6px;
+    font-family:'Audiowide','Noto Sans TC','PingFang TC',sans-serif;
+    font-size:clamp(.8rem,3.7vw,1rem);font-weight:900;letter-spacing:.06em}
+  .deploy-btn{color:#02141c;text-shadow:0 0 8px rgba(255,255,255,.75)}
+  .deploy-btn::before{content:"▶";font-size:.85em}
+  @keyframes deployPulse{0%,100%{box-shadow:0 0 14px rgba(0,243,255,.5);transform:scale(1)}50%{box-shadow:0 0 34px rgba(0,255,157,.95);transform:scale(1.05)}}
+  .deploy-btn.deploy-pulse{animation:deployPulse .8s ease-in-out infinite;border-color:var(--success)}
+  #deploy-hint{flex:1 1 100%;text-align:center;color:var(--success);font-family:var(--font-cyber);font-weight:900;font-size:.9rem;letter-spacing:.08em;text-shadow:0 0 12px rgba(0,255,157,.8);animation:deployPulse .8s ease-in-out infinite}
+  .mp-btn{color:#fff;text-shadow:0 0 10px rgba(255,255,255,.85),0 0 22px rgba(255,0,127,.7)}
+  .mp-btn::before{content:"◎"}
+  /* Other menu headings: gradient neon, not plain */
+  h2{color:#a5fbff;background:linear-gradient(92deg,#00f3ff,#ffffff 55%,#ff7ac2);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 9px rgba(0,243,255,.7))}
+  @media (max-width:560px){
+    .armory-card .shop-title{font-size:1rem;letter-spacing:.08em}
+    .shop-icon{width:31px;height:31px}
+    .armory-card .shop-desc,.armory-card .price{margin-left:40px}
+    .btn-row .action-btn{letter-spacing:.03em}
+  }
+  @media (max-width:560px){
+    h1{letter-spacing:.03em}
+    .sub{letter-spacing:.1em}
+    button.action-btn{letter-spacing:.08em}
+  }
+
+  @media (orientation:portrait){#fire-hint{right:8px;bottom:64px}
+    #hud{padding:6px 8px}
+    .hud-group{padding:5px 8px}
+    .hud-group .bar-wrap{width:90px}
+    .hud-top-right{gap:4px}
+    .hud-top-right .icon-btn{padding:3px 5px;font-size:.6rem}
+    .stat-pill{font-size:.7rem}
+    #boss-hud{top:60px;width:92vw}
+    #active-skills-hud{bottom:calc(10px + env(safe-area-inset-bottom));right:calc(8px + env(safe-area-inset-right));flex-direction:row;gap:6px}
+    .skill-btn{width:48px;height:48px;font-size:.54rem}
+    .skill-btn.afk-active{width:40px;height:40px}
+    .grid{grid-template-columns:repeat(2,1fr)}
+    .panel{padding:12px 14px}
+    .top-bar-actions{gap:4px}
+    .top-bar-actions .icon-btn{padding:3px 6px;font-size:.68rem}
+  }
+
+  /* ===== SPACING FIX v3: no title/tag overlap, zh+en @390px ===== */
+  .panel{padding:16px 16px 18px}
+  .top-bar{gap:10px;margin-bottom:12px;padding-bottom:10px}
+  .top-bar-actions{gap:6px}
+  .menu-stats{margin:4px 0 10px;gap:8px}
+  .section-label{margin:14px 0 8px;line-height:1.35}
+  .skin-bar{gap:8px;padding:2px 2px 10px;margin-bottom:6px}
+  /* ===== CONSTELLATION 命座 ===== */
+  .skin-cons{font-family:var(--font-mono,monospace);font-weight:900;font-size:.72rem;color:#ffee00;text-shadow:0 0 8px rgba(255,238,0,.8)}
+  .cons-pips{display:inline-flex;gap:2px;align-items:center}
+  .cons-pip{width:7px;height:7px;transform:rotate(45deg);border:1px solid rgba(255,255,255,.35);background:transparent;display:inline-block}
+  .cons-pip.on{background:#ffee00;border-color:#ffee00;box-shadow:0 0 7px #ffee00}
+  .gacha-cons-up{border-color:#ffee00!important;box-shadow:0 0 14px rgba(255,238,0,.55);color:#fff}
+
+  .skin-chip{padding:8px 14px;white-space:nowrap}
+  .skin-name{font-size:.82rem;letter-spacing:.06em;white-space:nowrap}
+  .mode-card{padding:13px 15px;margin-bottom:6px}
+  .mode-title{font-size:clamp(.92rem,4.4vw,1.05rem);letter-spacing:.06em;line-height:1.35}
+  .mode-desc{margin-top:5px;line-height:1.45}
+  .grid{gap:10px;margin:8px 0 14px}
+  .armory-card{padding:12px;gap:6px;min-height:118px}
+  .shop-head{display:flex;align-items:center;gap:8px;padding-right:0;min-width:0}
+  .shop-icon{width:32px;height:32px}
+  .armory-card .shop-title{flex:1 1 auto;min-width:0;font-size:clamp(.8rem,3.9vw,1.02rem);
+    letter-spacing:.03em;line-height:1.25;overflow-wrap:break-word}
+  .armory-card .tag{position:static;flex:0 0 auto;margin-left:auto;padding:3px 7px;font-size:.68rem;white-space:nowrap}
+  .armory-card .shop-desc{margin:2px 0 4px 40px;font-size:.8rem;letter-spacing:.05em;line-height:1.35}
+  .armory-card .price{margin-left:40px;font-size:clamp(.8rem,3.8vw,.98rem);letter-spacing:.04em;white-space:nowrap;line-height:1.3}
+  .btn-row{gap:10px;margin-top:12px}
+  .btn-row .action-btn{padding:14px 8px;line-height:1.3}
+  /* Skill/HUD buttons: reliable multitouch press, customisable transform */
+  .skill-btn,.icon-btn{touch-action:none;-webkit-user-select:none;user-select:none}
+  .skill-btn,#hud .icon-btn{transform-origin:center center;will-change:transform}
+  .skill-btn:active{filter:brightness(1.5)}
+  /* DIY button-layout controls */
+  .layout-controls{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .layout-row{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--bg-card);
+    border:1px solid var(--border-subtle);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+  .layout-row label{flex:0 0 118px;font-size:.78rem;font-weight:800;letter-spacing:.06em;color:#a5fbff;
+    text-shadow:0 0 8px rgba(0,243,255,.6)}
+  .layout-row .neon-slider{flex:1;min-width:0}
+  .layout-val{flex:0 0 52px;text-align:right;font-family:var(--font-mono);font-size:.8rem;color:var(--warning);
+    text-shadow:0 0 9px rgba(255,238,0,.8)}
+  @media (max-width:560px){
+    .panel{padding:13px 12px 15px}
+    .armory-card{padding:10px;min-height:108px}
+    .shop-icon{width:28px;height:28px}
+    .armory-card .shop-desc,.armory-card .price{margin-left:36px}
+    .layout-row label{flex-basis:96px;font-size:.72rem}
+  }
+  /* ===== BIG UPDATE: NeonUI controls (no native popups) ===== */
+  #neon-toast{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top));bottom:auto;transform:translateX(-50%) translateY(-220%);z-index:400;max-width:min(92vw,520px);padding:11px 18px;text-align:center;color:#eafcff;background:linear-gradient(145deg,rgba(0,243,255,.18),rgba(184,41,255,.14) 55%,rgba(6,10,20,.97));border:1.5px solid var(--accent);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);box-shadow:0 0 24px rgba(0,243,255,.55),inset 0 0 18px rgba(0,243,255,.12);font-family:var(--font-cyber);font-weight:900;font-size:.82rem;letter-spacing:.07em;line-height:1.45;pointer-events:none;transition:transform .28s ease;overflow-wrap:anywhere}
+  #neon-toast.show{transform:translateX(-50%) translateY(0)}
+  #neon-toast[data-tone="danger"]{border-color:var(--danger);box-shadow:0 0 24px rgba(255,0,85,.65)}
+  #neon-toast[data-tone="gold"]{border-color:var(--warning);color:#fff8c5;box-shadow:0 0 24px rgba(255,238,0,.6)}
+  .neon-modal-overlay{position:fixed;inset:0;z-index:390;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,4,10,.78);backdrop-filter:blur(3px)}
+  .neon-modal-panel{width:min(440px,94vw);max-height:88vh;overflow-y:auto;padding:20px;background:linear-gradient(155deg,rgba(0,243,255,.12),rgba(184,41,255,.10) 55%,rgba(6,10,20,.98));border:1.5px solid var(--accent);clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));box-shadow:0 0 34px rgba(0,243,255,.5),inset 0 0 28px rgba(184,41,255,.10);color:#eafcff}
+  .neon-modal-panel.danger{border-color:var(--danger);box-shadow:0 0 34px rgba(255,0,85,.55)}
+  .neon-modal-title{font-family:var(--font-display,var(--font-cyber));font-weight:900;letter-spacing:.14em;font-size:.86rem;color:#a5fbff;text-shadow:0 0 12px rgba(0,243,255,.85);margin-bottom:10px}
+  .neon-modal-body{font-family:'Orbitron','Noto Sans TC',sans-serif;font-size:.92rem;font-weight:700;line-height:1.65;letter-spacing:.04em;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 0 8px rgba(0,243,255,.35)}
+  .neon-modal-input{width:100%;margin-top:14px;padding:11px 12px;background:rgba(4,8,16,.36);border:1.5px solid var(--accent);color:#fff;font-family:var(--font-mono);font-size:1rem;letter-spacing:.08em;user-select:text;-webkit-user-select:text}
+  .neon-modal-row{display:flex;gap:10px;margin-top:18px}
+  .neon-btn{flex:1;min-width:0;min-height:46px;padding:10px 8px;border:1.5px solid var(--accent);background:linear-gradient(92deg,var(--accent),#a5fbff);color:#02141c;font-family:var(--font-cyber);font-weight:900;letter-spacing:.12em;cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);box-shadow:0 0 16px rgba(0,243,255,.5)}
+  .neon-btn.ghost{background:rgba(15,23,42,.92);color:var(--text-muted);box-shadow:none}
+  .neon-btn.danger{background:linear-gradient(92deg,var(--danger),#ff7ac2);border-color:#ff7ac2;color:#fff;box-shadow:0 0 16px rgba(255,0,85,.55)}
+  .neon-segmented{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
+  .neon-chip{--chip-accent:var(--accent);flex:1 1 auto;min-width:0;min-height:40px;padding:8px 10px;background:linear-gradient(145deg,rgba(0,243,255,.08),rgba(6,10,20,.95));border:1.5px solid rgba(0,243,255,.35);color:var(--text-muted);font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;font-size:.78rem;letter-spacing:.05em;line-height:1.3;cursor:pointer;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);overflow-wrap:anywhere}
+  .neon-chip:hover{border-color:var(--chip-accent);color:#fff}
+  .neon-chip.selected{border-color:var(--chip-accent);color:#02141c;background:linear-gradient(92deg,var(--chip-accent),#ffffff);box-shadow:0 0 16px var(--chip-accent);text-shadow:none}
+  .neon-chip:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
+  .neon-disabled{opacity:.45}
+  .neon-toggle{position:relative;flex:0 0 auto;width:56px;height:30px;cursor:pointer;background:rgba(15,23,42,.95);border:1.5px solid rgba(0,243,255,.45);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:.18s}
+  .neon-toggle-knob{position:absolute;top:3px;left:4px;width:22px;height:20px;background:var(--text-muted);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:.18s;pointer-events:none}
+  .neon-toggle.on,.neon-toggle[data-checked="1"]{border-color:var(--success);background:rgba(0,255,157,.18);box-shadow:0 0 16px rgba(0,255,157,.55)}
+  .neon-toggle.on .neon-toggle-knob,.neon-toggle[data-checked="1"] .neon-toggle-knob{left:28px;background:var(--success);box-shadow:0 0 12px var(--success)}
+  .neon-toggle:focus-visible,.neon-chip:focus-visible,.neon-swatch:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .neon-slider{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+  .neon-step{flex:0 0 34px;width:34px;height:36px;background:rgba(6,10,20,.95);border:1.5px solid rgba(0,243,255,.55);color:var(--accent);font-family:var(--font-mono);font-size:1.05rem;font-weight:900;cursor:pointer;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+  .neon-step:active{background:var(--accent);color:#02141c}
+  .neon-slider-track{position:relative;flex:1;min-width:36px;height:22px;cursor:pointer;touch-action:none}
+  .neon-slider-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:6px;transform:translateY(-50%);background:rgba(255,255,255,.12);border:1px solid rgba(0,243,255,.35)}
+  .neon-slider-fill{position:absolute;left:0;top:50%;height:6px;transform:translateY(-50%);background:linear-gradient(90deg,var(--neon-purple),var(--accent),#fff);box-shadow:0 0 12px rgba(0,243,255,.85);pointer-events:none}
+  .neon-slider-thumb{position:absolute;top:50%;width:18px;height:18px;transform:translate(-50%,-50%) rotate(45deg);background:#fff;border:2px solid var(--accent);box-shadow:0 0 14px var(--accent);pointer-events:none}
+  .neon-swatches{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0}
+  .neon-swatch{--sw:#00f3ff;width:34px;height:34px;flex:0 0 auto;background:radial-gradient(circle at 38% 32%,#fff 0 12%,var(--sw) 42%,rgba(4,6,12,.9) 100%);border:2px solid var(--sw);cursor:pointer;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);filter:drop-shadow(0 0 6px var(--sw))}
+  .neon-swatch.selected{transform:scale(1.16);filter:drop-shadow(0 0 12px var(--sw)) brightness(1.25)}
+  .neon-hex-input{width:92px;max-width:38vw;padding:8px;background:rgba(4,8,16,.36);border:1.5px solid rgba(0,243,255,.55);color:#fff;font-family:var(--font-mono);font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;user-select:text;-webkit-user-select:text}
+  /* Armory caps / bulk buy */
+  .armory-card{cursor:default;min-width:0}
+  .armory-card.armory-maxed{border-color:var(--warning);box-shadow:inset 4px 0 0 var(--warning),0 0 20px rgba(255,238,0,.45)}
+  .armory-progress{height:8px;margin:2px 0 4px;background:rgba(255,255,255,.09);border:1px solid rgba(0,243,255,.3);overflow:hidden}
+  .armory-progress-fill{height:100%;background:linear-gradient(90deg,var(--card-accent),#fff,var(--warning));box-shadow:0 0 10px var(--card-accent);transition:width .25s ease}
+  .armory-buy-row{display:flex;gap:7px;margin-top:auto}
+  .armory-buy-btn{flex:1;min-width:0;min-height:42px;padding:7px 4px;background:linear-gradient(145deg,rgba(0,243,255,.16),rgba(6,10,20,.96));border:1.5px solid var(--card-accent);color:#fff;font-family:var(--font-mono);font-weight:900;font-size:.76rem;letter-spacing:.02em;line-height:1.3;cursor:pointer;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);overflow-wrap:anywhere}
+  .armory-buy-btn:hover:not(:disabled){background:linear-gradient(92deg,var(--card-accent),#fff);color:#02141c;box-shadow:0 0 16px var(--card-accent)}
+  .armory-buy-btn:disabled{opacity:.42;cursor:not-allowed}
+  .armory-buy-btn.armory-buy-max,.armory-maxed .armory-buy-btn{border-color:var(--warning);color:var(--warning);background:linear-gradient(145deg,rgba(255,238,0,.18),rgba(6,10,20,.96));box-shadow:0 0 12px rgba(255,238,0,.35)}
+  @keyframes consNextPulse{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+  .skin-chip .skin-lock{font-family:var(--font-cyber);color:var(--text-muted)}
+  .skin-chip.locked{opacity:.62;cursor:pointer}
+  /* Upgrade pick-3 cards */
+  #upgrade-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .upgrade-card{animation:upgradeIn .45s cubic-bezier(.2,1.4,.4,1) both;min-width:0}
+  .upgrade-card:nth-child(2){animation-delay:.08s}.upgrade-card:nth-child(3){animation-delay:.16s}
+  @keyframes upgradeIn{from{opacity:0;transform:translateY(26px) scale(.94)}to{opacity:1;transform:none}}
+  .upgrade-card.selected,.upgrade-card:active{border-color:#fff;box-shadow:0 0 28px var(--card-accent,var(--accent)),inset 0 0 22px rgba(255,255,255,.10);transform:translateY(-3px) scale(1.02)}
+  .upgrade-stack{font-family:var(--font-mono);font-size:.72rem;color:var(--warning);letter-spacing:.05em}
+  .levelup-auto-pick{color:var(--warning);border-color:rgba(255,238,0,.65);background:rgba(255,238,0,.12)}
+  @media (orientation:portrait){#upgrade-choices{grid-template-columns:minmax(0,1fr)}.upgrade-card{min-height:0}}
+  /* Achievements paid/locked */
+  #ach-toast{max-width:calc(100vw - 20px)}
+  #ach-toast-reward{font-family:var(--font-mono);font-weight:900;color:var(--warning);letter-spacing:.06em;text-shadow:0 0 10px rgba(255,238,0,.9);min-height:1em}
+  .ach-summary{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:8px 0;padding:8px 12px;border:1px solid rgba(255,238,0,.45);background:rgba(255,238,0,.06);font-family:var(--font-mono);font-weight:900;color:#fff3a3;letter-spacing:.06em}
+  .ach-item{min-width:0}
+  .ach-item.paid{opacity:1;border-color:var(--warning)}
+  .ach-item.locked{opacity:.52}
+  .ach-body{flex:1;min-width:0}
+  .ach-name{font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;font-size:.86rem;letter-spacing:.05em;color:#fff;overflow-wrap:anywhere}
+  .ach-desc{font-family:'Noto Sans TC','Orbitron',sans-serif;font-size:.72rem;color:var(--text-muted);line-height:1.45;overflow-wrap:anywhere}
+  .ach-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+  .ach-reward{font-family:var(--font-mono);font-size:.76rem;color:var(--warning);font-weight:900;text-shadow:0 0 8px rgba(255,238,0,.7)}
+  .ach-state{padding:2px 7px;font-family:var(--font-cyber);font-size:.6rem;font-weight:900;letter-spacing:.1em;border:1px solid var(--border-subtle);color:var(--text-muted)}
+  .ach-state.paid{border-color:var(--success);color:#02141c;background:var(--success);box-shadow:0 0 10px rgba(0,255,157,.6)}
+  .ach-progress{height:6px;margin-top:6px;background:rgba(255,255,255,.09);border:1px solid rgba(255,238,0,.3);overflow:hidden}
+  .ach-progress-fill{height:100%;background:linear-gradient(90deg,var(--neon-pink),var(--warning));box-shadow:0 0 9px rgba(255,238,0,.8)}
+  /* Help list */
+  .help-list{gap:8px;max-height:62vh;overflow-y:auto;padding-right:3px}
+  .help-item{padding:10px 12px;background:linear-gradient(145deg,rgba(0,243,255,.07),rgba(184,41,255,.05) 55%,rgba(6,10,20,.94));border:1px solid rgba(0,243,255,.28);border-left:3px solid var(--accent);clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px));font-family:'Noto Sans TC','Orbitron',sans-serif;font-size:.82rem;line-height:1.65;letter-spacing:.04em;color:#c9f4ff;overflow-wrap:anywhere}
+  .help-item strong{font-family:'Orbitron','Noto Sans TC',sans-serif;background:linear-gradient(92deg,#00f3ff,#fff 55%,#ff7ac2);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 7px rgba(0,243,255,.65))}
+  .layout-chips .neon-chip{flex:1 1 30%}
+  /* MP segmented/toggle rows */
+  .mp-control-row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:10px;margin-top:10px;border:1.5px solid var(--accent);border-radius:10px;background:rgba(0,243,255,.07);font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;letter-spacing:.05em;min-width:0}
+  .mp-mode-row{border-color:var(--purple);background:rgba(184,41,255,.07)}
+  .mp-toggle-row{border-color:var(--warning);background:rgba(255,238,0,.06);justify-content:space-between}
+  .mp-god-row{border-color:var(--danger);background:rgba(255,0,85,.06)}
+  .mp-segmented{flex:1 1 220px;justify-content:center}
+  .mp-segmented .neon-chip{flex:0 1 auto}
+  /* Typography: numbers mono, headings gradient/glow */
+  .armory-card .tag,.skin-cons,.ach-reward,.layout-val{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+  #diy-overlay h2,#ach-overlay h2,#help-overlay h2{font-family:var(--font-display,var(--font-cyber));letter-spacing:.1em}
+  .setting-row{min-width:0;gap:10px}
+  .setting-row>span{min-width:0;overflow-wrap:anywhere}
+  /* Mobile: no horizontal overflow anywhere */
+  .panel{max-width:min(720px,calc(100vw - 24px))}
+  .overlay{overflow-x:hidden}
+  .grid{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+  img,canvas{max-width:100%}
+  @media (max-width:560px){
+    .overlay{padding:10px}
+    .panel{padding:13px 11px 15px}
+    .neon-chip{font-size:.74rem;padding:8px 6px}
+    .mp-segmented{flex-basis:100%}
+    .mp-control-row{justify-content:flex-start}
+    .mp-toggle-row{justify-content:space-between}
+    .ach-list{grid-template-columns:minmax(0,1fr)}
+    .armory-buy-btn{font-size:.7rem}
+    .layout-row{gap:7px;padding:9px 8px}
+    .layout-row label{flex-basis:74px}
+    .layout-val{flex-basis:44px}
+    .neon-step{flex-basis:30px;width:30px}
+    .btn-row .action-btn{min-width:0}
+  }
+
+  /* ===== SCREENSHOT FIX: compact pick-3, readable titles, collapse ===== */
+  .section-collapse-btn{-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:#a5fbff;color:#a5fbff;filter:none;text-shadow:0 0 10px rgba(0,243,255,.75)}
+  .section-collapse-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:7px 10px;text-align:left;background:linear-gradient(92deg,rgba(0,243,255,.10),rgba(184,41,255,.07),rgba(6,10,20,.92));border:1px solid rgba(0,243,255,.35);cursor:pointer}
+  .section-collapse-btn .collapse-chevron{flex:0 0 auto;color:var(--warning);-webkit-text-fill-color:var(--warning);font-family:var(--font-mono);font-size:1rem;transition:transform .25s ease;text-shadow:0 0 10px rgba(255,238,0,.8)}
+  .section-collapse-btn[aria-expanded="false"] .collapse-chevron{transform:rotate(-90deg)}
+  .collapsible-body{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .28s ease,opacity .22s ease}
+  .collapsible-body>*{min-height:0;overflow:hidden}
+  .collapsible-body.collapsed{grid-template-rows:0fr;opacity:0;pointer-events:none}
+  /* Armory title was squeezed by icon+Lv tag into a vertical sliver.
+     Put the tag on its own row so zh/en titles always have full width. */
+  .armory-card .shop-head{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;column-gap:8px;row-gap:5px;padding-right:0;min-width:0}
+  .armory-card .shop-icon{grid-column:1;grid-row:1}
+  .armory-card .shop-title{grid-column:2;grid-row:1;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+  .armory-card .tag{grid-column:2;grid-row:2;justify-self:start;margin-left:0}
+  .section-label,.mode-title,.skin-name,h2,.help-item strong{overflow-wrap:anywhere}
+  /* Pick-3: never one giant card per screen. Panel is a flex column
+     capped to the dynamic viewport; the 3 cards share what's left. */
+  #levelup-overlay{padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));overflow:hidden}
+  .levelup-panel{display:flex;flex-direction:column;width:min(680px,100%);max-width:680px;max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:14px 14px 12px;overflow:hidden}
+  .levelup-panel h2{font-size:clamp(1rem,4.5vw,1.35rem);line-height:1.25;padding:0 48px}
+  .levelup-panel .sub{margin:2px 0 8px;font-size:.76rem;line-height:1.35}
+  .levelup-auto-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:6px 10px;margin-bottom:8px;background:rgba(255,238,0,.06);border:1px solid rgba(255,238,0,.45);font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;font-size:.8rem;letter-spacing:.06em;color:#fff3a3}
+  .upgrade-pending-count{margin:0 0 7px;text-align:center;font-family:var(--font-mono);font-weight:900;font-size:.74rem;letter-spacing:.08em;color:var(--warning);text-shadow:0 0 10px rgba(255,238,0,.75)}
+  #upgrade-choices{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0}
+  .upgrade-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:7px;min-height:0;height:100%;padding:12px 11px 10px;overflow:hidden}
+  .upgrade-icon{width:clamp(34px,8vh,52px);height:clamp(34px,8vh,52px);flex:0 0 auto;filter:drop-shadow(0 0 8px var(--card-accent))}
+  .upgrade-copy{min-width:0}
+  .upgrade-card .shop-title{font-size:clamp(.88rem,3.8vw,1.08rem);line-height:1.25;overflow-wrap:anywhere}
+  .upgrade-card .shop-desc{margin:3px 0 0!important;font-size:clamp(.72rem,3.2vw,.84rem);line-height:1.4;overflow-wrap:anywhere}
+  .upgrade-card .price{margin:auto 0 0!important;font-size:.84rem;line-height:1.3}
+  .upgrade-card .tag{top:8px;right:8px;color:#02141c!important;background:linear-gradient(92deg,var(--card-accent),#ffffff);border:1px solid #fff;box-shadow:0 0 12px var(--card-accent);text-shadow:none;font-size:.68rem}
+  @media (orientation:portrait){
+    #upgrade-choices{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));gap:8px}
+    .upgrade-card{display:grid;grid-template-columns:clamp(40px,13vw,54px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;align-items:center;column-gap:11px;row-gap:3px;padding:10px 12px}
+    .upgrade-icon{grid-column:1;grid-row:1/3;width:clamp(38px,12vw,52px);height:clamp(38px,12vw,52px);justify-self:center}
+    .upgrade-copy{grid-column:2;grid-row:1;padding-right:76px}
+    .upgrade-card .price{grid-column:2;grid-row:2;margin:0!important}
+  }
+  @media (orientation:landscape) and (max-height:560px){
+    .levelup-panel{padding:10px 12px}
+    .levelup-panel h2{font-size:1rem}
+    .levelup-panel .sub{display:none}
+    .levelup-auto-row{min-height:38px;margin-bottom:6px;padding:3px 9px}
+    .upgrade-card{padding:9px 10px;gap:4px}
+    .upgrade-icon{width:34px;height:34px}
+    .upgrade-card .shop-desc{font-size:.72rem;line-height:1.3}
+  }
+
+  /* ===== LOBBY MOBILE FIX: internal scroll + sticky actions + collapse =====
+     Root cause: body touch-action:none + modal justify-content:center
+     clipped a taller-than-viewport panel top AND bottom, and the
+     overlay never opted back into pan-y, so phones could not scroll
+     to create-room / room-code at all. Panel is now a flex column
+     capped to 100dvh: head fixed, middle scrolls, actions sticky. */
+  #mp-lobby-overlay{padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));overflow:hidden;touch-action:pan-y}
+  .mp-lobby-panel{display:flex;flex-direction:column;width:min(480px,100%);max-width:480px;max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:14px 14px 12px;overflow:hidden}
+  .mp-lobby-head{flex:0 0 auto;padding-right:48px}
+  .mp-lobby-head .sub{margin-bottom:2px}
+  .mp-lobby-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 2px 8px;scrollbar-width:thin}
+  .mp-lobby-actions{flex:0 0 auto;border-top:1.5px solid rgba(0,243,255,.35);padding-top:10px;background:linear-gradient(180deg,rgba(6,10,20,.4),rgba(6,10,20,.97))}
+  .mp-lobby-actions .btn-row{margin-top:0}
+  .mp-lobby-actions .action-btn{min-height:48px}
+  #mp-host-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #mp-host-controls.hidden{display:none!important}
+  #mp-host-controls .action-btn{min-width:0;padding:10px 6px;font-size:.8rem;letter-spacing:.03em;white-space:normal;line-height:1.25}
+  #mp-mode-select .btn-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #mp-mode-select .action-btn{min-width:0;white-space:normal}
+  @keyframes neonShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+  .shake{animation:neonShake .4s ease}
+  #mp-ready-btn.mp-ready-on{border-color:var(--success);color:var(--success);box-shadow:0 0 14px rgba(0,255,157,.45)}
+  .mp-ready-badge{font-size:.72rem;font-weight:800;color:var(--text-muted);white-space:nowrap}
+  .mp-ready-badge.on{color:var(--success)}
+  .armory-summary{font-family:var(--font-mono);font-size:.72rem;color:var(--warning);margin-left:8px}
+  #mp-room-code-box{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;padding:8px 12px;background:rgba(0,243,255,.08);border:1.5px solid var(--accent);border-radius:10px}
+  #mp-room-code-box.hidden{display:none!important}
+  #mp-room-code-display{font-size:1.55rem!important;letter-spacing:5px!important;line-height:1.1}
+  #mp-copy-code-btn{min-height:44px;flex:0 0 auto}
+  .mp-section{margin-top:10px;border:1.5px solid var(--accent);border-radius:10px;background:rgba(0,243,255,.05);overflow:hidden}
+  .mp-section-ai{border-color:rgba(0,255,157,.55);background:rgba(0,255,157,.04)}
+  .mp-section-match{border-color:var(--purple);background:rgba(184,41,255,.05)}
+  .mp-section-btn{border:0;background:transparent;min-height:48px}
+  .mp-section-title{font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;letter-spacing:.05em;color:#eafcff;white-space:nowrap}
+  .mp-section-summary{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono);font-size:.74rem;font-weight:900;color:var(--warning);text-shadow:0 0 8px rgba(255,238,0,.55)}
+  .mp-section-inner{padding:2px 10px 10px}
+  .mp-section-inner .mp-control-row{margin-top:6px;padding:8px}
+  #mp-ai-count{display:grid;grid-template-columns:1.7fr repeat(6,minmax(0,1fr));gap:5px;width:100%}
+  #mp-game-mode{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;width:100%}
+  /* Guest (host-only controls disabled) must still READ the synced
+     values: old .65 box opacity x .38 disabled chip = invisible. */
+  .mp-lobby-panel .neon-chip{min-height:44px;color:#d9f6ff}
+  .mp-lobby-panel .neon-chip:disabled{opacity:.88;color:#a8c8dc;cursor:default}
+  .mp-lobby-panel .neon-chip.selected:disabled{opacity:1;color:#02141c}
+  .mp-lobby-panel .neon-disabled{opacity:1}
+  #mp-lobby-overlay .icon-btn,#mp-lobby-overlay .action-btn,#mp-lobby-overlay .neon-chip{touch-action:pan-y}
+  #mp-player-list{max-height:150px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  @media (orientation:landscape) and (max-height:560px){
+    .mp-lobby-panel{padding:10px 12px}
+    .mp-lobby-head .sub,.mp-lobby-head .mp-rule{display:none}
+  }
+
+  /* ===== SETTINGS + PANEL SCROLL FIX (settingsfix1) =====
+     Same root cause as lobby: modal justify-content:center +
+     margin:auto clipped taller-than-viewport panels; settings
+     never got the lobby treatment. Shared cap + internal scroll. */
+  .overlay{padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
+  .modal-overlay{justify-content:flex-start}
+  .modal-overlay>.panel:not(.mp-lobby-panel):not(.levelup-panel):not(.settings-panel){
+    max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y:auto;overflow-x:hidden;touch-action:pan-y;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .modal-overlay .icon-btn,.modal-overlay .action-btn,.modal-overlay input,
+  .modal-overlay textarea,.modal-overlay .neon-chip{touch-action:pan-y}
+  .ach-list,.help-list,.gacha-results-grid{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .ach-list{max-height:50dvh}
+  .help-list{max-height:62dvh}
+  #god-panel{max-height:78dvh;touch-action:pan-y;overscroll-behavior:contain}
+  .neon-modal-panel{max-height:88dvh;touch-action:pan-y;overscroll-behavior:contain}
+  #teleport-overlay{overflow-y:auto;padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .tp-panel{margin:auto;max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+  /* Settings: head fixed, groups scroll, close sticky (lobby pattern) */
+  #settings-overlay{overflow:hidden;touch-action:pan-y}
+  .settings-panel{display:flex;flex-direction:column;width:min(480px,100%);max-width:480px;
+    max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding:14px 14px 12px;overflow:hidden}
+  .settings-head{flex:0 0 auto;padding-right:48px}
+  .settings-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+    touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 2px 8px}
+  .settings-actions{flex:0 0 auto;border-top:1.5px solid rgba(0,243,255,.35);padding-top:10px}
+  .settings-actions .btn-row{margin-top:0}
+  .settings-section{margin-top:10px;border:1.5px solid rgba(0,243,255,.4);border-radius:10px;background:rgba(0,243,255,.04);overflow:hidden}
+  .settings-section-btn{border:0;background:transparent;min-height:48px}
+  .settings-section-title{font-family:'Orbitron','Noto Sans TC',sans-serif;font-weight:900;letter-spacing:.05em;color:#eafcff;white-space:nowrap}
+  .settings-section-summary{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono);font-size:.72rem;font-weight:900;color:var(--warning);text-shadow:0 0 8px rgba(255,238,0,.55)}
+  .settings-section-inner{padding:8px 10px 4px}
+  @media (orientation:landscape) and (max-height:560px){
+    .settings-panel{padding:10px 12px}
+    .settings-head .sub{display:none}
+  }
+  /* Glow OFF (default): kill UI neon shadows/scanlines, keep
+     colours/borders/contrast. Toggle: settings neonGlow. */
+  body.no-glow *,body.no-glow *::before,body.no-glow *::after{
+    text-shadow:none!important;box-shadow:none!important}
+  body.no-glow .neon-icon,body.no-glow .neon-swatch,
+  body.no-glow .help-item strong,body.no-glow .upgrade-icon,
+  body.no-glow [class*="icon"],body.no-glow .mode-card,
+  body.no-glow .upgrade-card{filter:none!important}
+  body.no-glow #scanlines{opacity:0!important}
+
+  /* ===== MEGA-UPDATE UI P0+P1 (menu/HUD/thumb/safe-area) ===== */
+  :root{--text-muted:#a5d8f5;--safe-t:env(safe-area-inset-top);--safe-r:env(safe-area-inset-right);
+    --safe-b:env(safe-area-inset-bottom);--safe-l:env(safe-area-inset-left)}
+  html,body{height:100dvh}
+  body{font-variant-numeric:tabular-nums}
+  .stat-pill,.fps-pill,#mp-timer,#mp-diag,.menu-coins,.layout-val,.neon-chip,
+  .mp-ready-badge,.skill-cd-sec,.hud-badge,.quick-tile-state,.map-card{
+    font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+  .sub,.card p,.shop-desc,.help-list{color:#b9e2f7}
+  /* safe-area anchors: interactive chrome >=16px from edges */
+  .overlay{padding:calc(16px + var(--safe-t)) calc(16px + var(--safe-r))
+    calc(16px + var(--safe-b)) calc(16px + var(--safe-l))}
+  #hud{padding:calc(10px + var(--safe-t)) calc(16px + var(--safe-r)) 6px calc(16px + var(--safe-l))}
+  #mp-hud{padding:calc(8px + var(--safe-t)) calc(16px + var(--safe-r)) 6px calc(16px + var(--safe-l))}
+  #god-panel{left:calc(16px + var(--safe-l));top:calc(68px + var(--safe-t))}
+  #boss-hud{top:calc(68px + var(--safe-t))}
+  /* thumb targets >=44px */
+  .icon-btn{min-height:44px;min-width:44px;justify-content:center}
+  button.action-btn{min-height:48px}
+  .neon-chip{min-height:44px}
+  .armory-buy-btn{min-height:44px}
+  .skin-chip{min-height:44px}
+  .god-toggle{min-height:44px;min-width:56px}
+  .neon-toggle{height:44px;width:64px}
+  .neon-toggle-knob{top:10px}
+  .neon-toggle.on .neon-toggle-knob,.neon-toggle[data-checked="1"] .neon-toggle-knob{left:36px}
+  .neon-step{min-width:44px;min-height:44px}
+  #mp-hud-btns .icon-btn{min-height:44px;min-width:44px;padding:6px 8px;font-size:.66rem}
+  .hud-top-right .icon-btn{min-height:44px}
+  /* ---- main menu: coins top, one huge PLAY, MP second, tab bar ---- */
+  .menu-top-coins{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .menu-coins{font-size:1.35rem}
+  .play-primary{width:100%;min-height:76px;font-size:clamp(1.25rem,5.5vw,1.7rem);
+    letter-spacing:.18em;margin-top:10px;border-width:2.5px}
+  .mp-secondary{width:100%;min-height:56px;font-size:1.05rem;margin-top:8px}
+  /* ---- map picker (menu + lobby) ---- */
+  .map-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+  .map-card{min-height:64px;padding:8px 6px;text-align:center;cursor:pointer;
+    background:rgba(12,18,34,.94);border:2px solid var(--border-subtle);color:#eafcff;
+    font-family:var(--font-cyber);font-weight:900;font-size:.8rem;line-height:1.25;
+    clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
+  .map-card small{display:block;margin-top:3px;font-family:var(--font-ui);font-weight:700;
+    font-size:.66rem;color:#b9e2f7;letter-spacing:.02em}
+  .map-card.selected{border-color:var(--map-accent,var(--accent));color:#fff;
+    background:linear-gradient(160deg,var(--map-accent,var(--accent)) 0%,rgba(6,10,20,.96) 62%)}
+  .map-card:disabled{cursor:default;opacity:.75}
+  .map-card.selected:disabled{opacity:1}
+  /* ---- HUD minimal ---- */
+  .hud-group{gap:4px;padding:6px 10px}
+  .vital-track{display:flex;width:168px;max-width:42vw;height:14px;overflow:hidden;
+    background:rgba(255,255,255,.10);border:1.5px solid rgba(0,243,255,.45)}
+  .vital-track .bar-fill{height:100%;transition:width .12s linear}
+  #hp-bar{background:var(--success)}
+  #shield-bar{background:#38bdf8}
+  body.low-hp #hp-bar{background:var(--danger)}
+  .vital-nums{display:flex;gap:10px;align-items:baseline}
+  .vital-nums .stat-pill{font-size:.82rem}
+  .xp-track{width:168px;max-width:42vw;height:5px}
+  .hud-wave{font-size:1rem}
+  .hud-badge{font-size:.7rem;font-weight:800;color:#d9f6ff;background:rgba(0,243,255,.10);
+    border:1px solid rgba(0,243,255,.35);padding:2px 8px;font-family:var(--font-mono)}
+  .hud-badge.gold-text{color:var(--warning)}
+  .fps-pill{font-size:.6rem;opacity:.72;padding:2px 6px}
+  #mp-diag{font-size:.58rem!important;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #low-hp-vignette{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;
+    transition:opacity .25s ease;
+    background:radial-gradient(ellipse at center,transparent 52%,rgba(255,0,85,.55) 100%)}
+  body.low-hp #low-hp-vignette{opacity:1;animation:lowHpPulse 1s ease-in-out infinite alternate}
+  @keyframes lowHpPulse{from{opacity:.55}to{opacity:1}}
+  /* ---- skill arc bottom-right (DIY transform still applies) ---- */
+  #active-skills-hud{bottom:calc(16px + var(--safe-b));right:calc(16px + var(--safe-r));
+    flex-direction:column;align-items:flex-end;gap:10px}
+  .skill-btn{width:60px;height:60px;font-size:.6rem}
+  #parry-btn{width:68px;height:68px}
+  #nova-btn{margin-right:34px}
+  .skill-btn.afk-active{width:48px;height:48px;margin-right:104px;align-self:flex-end}
+  .skill-cd-overlay{display:none}
+  .skill-btn::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+    background:conic-gradient(rgba(2,6,14,.78) var(--cd-deg,0deg),transparent var(--cd-deg,0deg))}
+  .skill-btn>*{position:relative;z-index:3}
+  .skill-cd-sec{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    z-index:4;font-family:var(--font-mono);font-size:1rem;font-weight:900;color:#fff;
+    pointer-events:none}
+  .skill-btn.on-cd{opacity:calc(var(--diy-opacity,1)*.82)}
+  @keyframes skillReadyPop{0%{scale:1}35%{scale:1.22}100%{scale:1}}
+  .skill-btn.skill-ready-pop{animation:skillReadyPop .45s cubic-bezier(.2,1.6,.4,1);
+    border-color:#fff;filter:brightness(1.45)}
+  /* toast stack: top-centre, max 3, never over skill buttons */
+  #neon-toast-stack{position:fixed;left:50%;top:calc(56px + var(--safe-t));
+    transform:translateX(-50%);z-index:400;display:flex;flex-direction:column;gap:6px;
+    align-items:center;pointer-events:none;width:max-content;max-width:min(92vw,520px)}
+  #neon-toast-stack .neon-toast-item{position:static;transform:none;opacity:0;
+    transition:opacity .2s ease,translate .2s ease;translate:0 -8px}
+  #neon-toast-stack .neon-toast-item.show{opacity:1;translate:0 0}
+  #neon-toast-stack #neon-toast{transform:none;left:auto;top:auto}
+  /* ---- lobby ready badges + dynamic sticky main button ---- */
+  .mp-ready-badge{padding:4px 10px;border:1.5px solid var(--warning);color:var(--warning);
+    font-family:var(--font-cyber);font-size:.72rem;letter-spacing:.06em;background:rgba(255,238,0,.10)}
+  .mp-ready-badge.on{border-color:var(--success);color:#04150c;background:var(--success)}
+  .mp-ready-badge:not(.on){animation:readyPulse 1.1s ease-in-out infinite alternate}
+  @keyframes readyPulse{from{opacity:.55}to{opacity:1}}
+  #mp-start-btn.mp-start-pulse{animation:deployPulse .8s ease-in-out infinite;
+    border-color:#fff;filter:brightness(1.15)}
+  #mp-ready-btn.mp-ready-pulse{animation:readyPulse .7s ease-in-out infinite alternate;
+    border-color:var(--warning);color:var(--warning)}
+  #mp-ready-btn.mp-ready-on{border-color:var(--success);color:#04150c;background:var(--success)}
+  /* ---- three-choice cards: whole card hit, core gain biggest ---- */
+  #upgrade-choices .upgrade-card{min-height:132px;cursor:pointer;text-align:left}
+  .upgrade-card .upgrade-rarity{position:absolute;top:8px;left:8px;z-index:2;
+    padding:2px 8px;font-family:var(--font-cyber);font-size:.66rem;font-weight:900;
+    letter-spacing:.1em;color:#04150c;background:var(--rarity-color,var(--accent))}
+  .upgrade-card .shop-desc{font-size:clamp(1rem,4.4vw,1.22rem)!important;font-weight:900;
+    color:#fff;line-height:1.3}
+  .upgrade-card .shop-title{font-size:.82rem!important;color:#b9e2f7}
+  .upgrade-card .price{font-size:.72rem;color:#b9e2f7}
+  .levelup-auto-row .auto-state{font-family:var(--font-mono);font-weight:900;color:var(--warning)}
+  /* ---- settings quick tiles (first screen) ---- */
+  .quick-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:2px 0 12px}
+  .quick-tile{min-height:64px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:3px;background:rgba(12,18,34,.95);border:1.5px solid var(--border-subtle);
+    color:#eafcff;font-family:var(--font-cyber);font-weight:900;font-size:.7rem;cursor:pointer;
+    clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+  .quick-tile .quick-tile-state{font-family:var(--font-mono);font-size:.8rem;color:#b9e2f7}
+  .quick-tile.qt-on{border-color:var(--success)}
+  .quick-tile.qt-on .quick-tile-state{color:var(--success)}
+  @media (max-width:560px){
+    .skill-btn{width:56px;height:56px}
+    #parry-btn{width:64px;height:64px}
+    #nova-btn{margin-right:26px}
+    .skill-btn.afk-active{width:48px;height:48px;margin-right:82px}
+    #active-skills-hud{flex-direction:column;gap:8px;
+      bottom:calc(16px + var(--safe-b));right:calc(16px + var(--safe-r))}
+    .quick-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .map-picker{gap:6px}
+    .vital-track,.xp-track{width:132px}
+  }
+
+  /* ===== UI-SETTINGS polish: hierarchy/spacing/states, no-glow feedback ===== */
+  :root{--space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;
+    --panel-bg:rgba(10,16,30,.96);--panel-border:rgba(0,243,255,.28)}
+  .top-bar-actions{gap:var(--space-2)}
+  .top-bar-actions .icon-btn{min-height:48px;padding:8px 14px}
+  #open-settings-btn{border-color:var(--accent);color:#fff;font-weight:900}
+  button{transition:transform .12s ease,background-color .12s ease,border-color .12s ease,opacity .12s ease}
+  button:active:not(:disabled){transform:scale(.95)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .setting-row{min-height:52px;gap:var(--space-3)}
+  .setting-row .icon-btn{min-height:48px;min-width:96px;padding:8px 14px;font-weight:900}
+  .settings-section{margin-bottom:var(--space-2)}
+  .settings-section-btn{min-height:52px}
+  .settings-section-summary{font-variant-numeric:tabular-nums;color:#d9f6ff}
+  .quick-tile:active{transform:scale(.95)}
+  @media (prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){transform:none}}
+  /* ===== UI FRIENDLY 20261215-uifix1 =====
+     Genshin-style cleanliness (translucent panels, thin borders,
+     circular minimap, icon+timer status, clean skill circles with
+     one big burst button) + Brawl-style friendliness (chunky
+     >=44px targets, bold labels, rarity colours, loadout slots,
+     one obvious primary action). NEON palette, portrait-first. */
+  #neon-toast-stack{top:calc(118px + var(--safe-t))}
+  #boss-hud{top:calc(118px + var(--safe-t))}
+  #god-penalty-banner{top:calc(118px + var(--safe-t))}
+  body:has(#god-penalty-banner:not(.hidden)) #neon-toast-stack{top:calc(160px + var(--safe-t))}
+  body:has(#boss-hud:not(.hidden)) #neon-toast-stack{top:calc(188px + var(--safe-t))}
+  .hud-group{border-radius:16px;clip-path:none;background:rgba(6,10,20,.78);
+    border:1px solid rgba(190,240,255,.35);backdrop-filter:blur(6px)}
+  /* skill circles: clean round, PARRY = big burst-style button */
+  .skill-btn{border-radius:50%;clip-path:none;border-width:3px;
+    background:rgba(6,10,20,.82);backdrop-filter:blur(4px)}
+  #parry-btn{width:72px;height:72px;border-color:var(--warning);
+    box-shadow:0 0 0 3px rgba(255,238,0,.25),0 6px 18px rgba(0,0,0,.5)}
+  .skill-btn.afk-active{width:52px;height:52px}
+  /* chaos HUD: bottom-left zone, never under the skill arc */
+  #chaos-hud{position:fixed;left:calc(12px + var(--safe-l));
+    bottom:calc(14px + var(--safe-b));z-index:8;display:flex;flex-wrap:wrap;
+    gap:6px;align-items:center;max-width:min(440px,calc(100vw - 190px));
+    font-family:var(--font-mono);pointer-events:none}
+  #chaos-heat{background:rgba(4,6,12,.78);border:1px solid var(--heat-col,#ff8a00);
+    border-radius:999px;padding:7px 12px;color:var(--heat-light,#ffb300);font-size:12px;
+    font-weight:800;white-space:normal;max-width:100%;min-width:0;
+    box-sizing:border-box;line-height:1.4}
+  /* uifix25: heat HUD is two designed short lines (chaos.js),
+     each capped so it can never run under the skill buttons */
+  #chaos-heat .heat-l1,#chaos-heat .heat-l2{display:block;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #chaos-heat .heat-l2{font-size:.92em;color:var(--heat-col,#ffd166)}
+  /* uifix27: boost button wears equipped plane colour; fill
+     width = heat %, ready pulses, insufficient dims */
+  #chaos-boost-btn{pointer-events:auto;min-height:48px;padding:10px 16px;
+    background:linear-gradient(90deg,var(--heat-col,#ffb300) var(--heat-pct,0%),
+      rgba(6,10,20,.82) var(--heat-pct,0%));
+    border:2px solid var(--heat-col,#ffb300);border-radius:14px;
+    color:#fff;font-weight:900;font-size:14px;letter-spacing:.04em;cursor:pointer;
+    text-shadow:0 1px 6px rgba(0,0,0,.85);
+    box-shadow:0 4px 0 var(--heat-deep,#9a6a00),0 8px 16px rgba(0,0,0,.45);
+    transition:opacity .2s,filter .2s}
+  #chaos-boost-btn[data-ready="0"]{opacity:.55;filter:saturate(.35)}
+  #chaos-boost-btn[data-ready="1"]{animation:chaos-boost-pulse 1.1s ease-in-out infinite}
+  @keyframes chaos-boost-pulse{
+    0%,100%{box-shadow:0 4px 0 var(--heat-deep,#9a6a00),0 0 6px var(--heat-col,#ffb300)}
+    50%{box-shadow:0 4px 0 var(--heat-deep,#9a6a00),0 0 22px var(--heat-col,#ffb300)}}
+  #chaos-boost-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--heat-deep,#9a6a00)}
+  /* uifix27: screen-edge glow while boosting, plane colour;
+     opacity driven from chaos.js, fades with boost time */
+  #chaos-boost-edge{position:fixed;inset:0;z-index:7;pointer-events:none;
+    opacity:0;transition:opacity .25s;
+    box-shadow:inset 0 0 90px 18px var(--heat-col,#ffb300)}
+  body.no-glow #chaos-boost-edge{opacity:0!important}
+  body.mp-active #chaos-boost-edge{opacity:0!important}
+  #chaos-status:empty{display:none}
+  #chaos-status{background:rgba(4,6,12,.72);border:1px solid rgba(0,243,255,.45);
+    border-radius:999px;padding:6px 11px;color:#aef4ff;font-size:12px;font-weight:800;
+    white-space:normal;overflow-wrap:anywhere;line-height:1.4;
+    max-width:100%;min-width:0;box-sizing:border-box}
+  .play-primary{border-radius:18px!important;clip-path:none!important;
+    box-shadow:0 6px 0 rgba(0,90,110,.9),0 12px 24px rgba(0,0,0,.5)}
+  .mp-secondary{border-radius:16px;clip-path:none}
+  /* ship cards: chunky, rarity-coded, selected = hero card */
+  .skin-bar{gap:10px;padding:4px 2px 10px}
+  .skin-chip{min-height:64px;min-width:112px;border-radius:16px;clip-path:none;
+    border-width:3px;flex-direction:column;justify-content:center;gap:2px;
+    font-size:.86rem;font-weight:900;background:rgba(10,16,30,.9)}
+  .skin-chip[data-rarity="UR"]{border-color:#ffdd00;box-shadow:0 0 14px rgba(255,221,0,.35)}
+  .skin-chip[data-rarity="SSR"]{border-color:#ff80bf;box-shadow:0 0 12px rgba(255,128,191,.30)}
+  .skin-chip.selected{min-width:148px;min-height:76px;font-size:1rem;
+    background:linear-gradient(160deg,rgba(0,243,255,.22),rgba(10,16,30,.95));
+    box-shadow:0 0 0 3px rgba(255,255,255,.35),0 10px 22px rgba(0,0,0,.5)}
+  /* upgrade/build cards: big, rounded, rarity accent */
+  .upgrade-card{border-radius:18px!important;clip-path:none!important;
+    border:3px solid var(--card-accent,var(--accent))!important;
+    background:linear-gradient(165deg,rgba(20,28,52,.96),rgba(6,10,20,.96))!important}
+  .upgrade-card .shop-title{font-size:1.12rem;font-weight:900}
+  .upgrade-card .price{align-self:flex-start;padding:5px 12px;border-radius:999px;
+    background:var(--card-accent,var(--accent));color:#04121a!important;font-weight:900}
+  @media (orientation:portrait) and (max-width:600px){
+    /* less text, clear hierarchy: vitals + wave/score + pause only.
+       FPS/DIY/settings/fullscreen live in pause/menu on portrait. */
+    #hud{padding:calc(6px + var(--safe-t)) calc(8px + var(--safe-r)) 4px calc(8px + var(--safe-l));gap:6px}
+    .hud-group{padding:6px 8px;max-width:47vw}
+    .hud-group:last-child{max-width:52vw}
+    .vital-track,.xp-track{width:min(128px,36vw)}
+    /* uifix25: HP/SHD pills wrap instead of overflowing the
+       group edge when numbers get big (HP 5095/5095 SHD 360/…) */
+    .vital-nums{gap:2px 6px;flex-wrap:wrap;white-space:normal;min-width:0}
+    .vital-nums .stat-pill{font-size:.7rem;white-space:nowrap}
+    .fps-pill,#hud-settings-btn,#hud-fullscreen-btn,#fire-hint{display:none!important}
+    .hud-top-right{gap:4px;flex-wrap:nowrap}
+    .hud-top-right .icon-btn{min-height:44px;min-width:44px;padding:4px 7px;font-size:.64rem;border-radius:12px}
+    .hud-wave{font-size:.92rem}
+    .hud-badge{font-size:.66rem;padding:2px 6px}
+    /* announcements below HUD, clear of circular minimap (left) */
+    #neon-toast-stack{top:calc(126px + var(--safe-t));left:calc(50% + 46px);
+      max-width:calc(100vw - 116px);width:max-content}
+    #neon-toast-stack .neon-toast-item{font-size:.8rem;padding:9px 12px;border-radius:14px}
+    #boss-hud{top:calc(126px + var(--safe-t));left:calc(50% + 46px);
+      width:calc(100vw - 116px)}
+    #god-penalty-banner{top:calc(126px + var(--safe-t));left:calc(50% + 46px);
+      max-width:calc(100vw - 116px);white-space:normal;text-align:center}
+    body:has(#god-penalty-banner:not(.hidden)) #neon-toast-stack{top:calc(168px + var(--safe-t))}
+    body:has(#boss-hud:not(.hidden)) #neon-toast-stack{top:calc(196px + var(--safe-t))}
+    /* heat/cashout/status bottom-left, clear of skill arc */
+    #chaos-hud{left:calc(8px + var(--safe-l));bottom:calc(10px + var(--safe-b));
+      width:calc(100vw - 152px);max-width:calc(100vw - 152px);gap:6px}
+    #chaos-heat{font-size:11px;padding:6px 9px;flex:1 1 100%}
+    #chaos-status{flex:1 1 100%}
+    #chaos-boost-btn{min-height:48px;padding:9px 13px;font-size:13px}
+    #chaos-status{font-size:11px;padding:5px 9px}
+    #active-skills-hud{right:calc(10px + var(--safe-r));bottom:calc(12px + var(--safe-b));gap:8px}
+    .skill-btn{width:56px;height:56px}
+    #parry-btn{width:70px;height:70px}
+    .skill-btn.afk-active{width:50px;height:50px;margin-right:76px}
+    #nova-btn{margin-right:24px}
+  }
+
+  /* ===== LOBBY OVERHAUL 20261215-uifix2 =====
+     Cyberpunk angular panels + hazard-yellow sparing accent,
+     Genshin calm hierarchy, PUBG lobby: hero centre, one
+     START, mode as one control, dock at bottom. Portrait-first,
+     PLAY visible without scrolling at 360-430px. */
+  .lobby-hide{display:none!important}
+  #menu-overlay.lobby-overlay{padding:0;align-items:stretch;justify-content:flex-start;overflow-y:auto}
+  .lobby-bg{position:fixed;inset:0;z-index:0;background-size:cover;filter:contrast(1.06) saturate(1.12);
+    background-position:center 30%;opacity:.85;pointer-events:none}
+  .lobby-bg::after{content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(4,6,12,.72),rgba(4,6,12,.38) 34%,rgba(4,6,12,.66) 68%,rgba(4,6,12,.94))}
+  #menu-overlay.lobby-overlay .lobby-panel{position:relative;z-index:1;margin:0 auto;
+    width:100%;max-width:560px;min-height:100dvh;background:transparent;border:0;
+    box-shadow:none;clip-path:none;padding:calc(10px + var(--safe-t)) 14px calc(12px + var(--safe-b));
+    display:flex;flex-direction:column;gap:8px}
+  .lobby-panel .top-bar{margin:0;padding:0;border:0;align-items:flex-start}
+  .lobby-panel #game-title-el{font-size:1.28rem;letter-spacing:.1em;line-height:1.15;
+    text-shadow:0 0 18px rgba(0,243,255,.65)}
+  .lobby-panel .sub{display:none}
+  #lobby-version{display:inline-block;position:relative;z-index:5;margin-top:4px;padding:3px 10px;font-family:'Share Tech Mono',monospace;font-size:.72rem;font-weight:700;letter-spacing:.06em;color:#04121a;background:#00f3ff;border:1px solid #9beaff;border-radius:999px;pointer-events:none}
+  .lobby-panel .top-bar-actions .icon-btn{min-height:44px;padding:6px 10px;font-size:.72rem;
+    background:rgba(6,10,20,.72);border:1px solid rgba(190,240,255,.35);
+    clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+  .lobby-panel .menu-top-coins{margin:0;gap:8px}
+  .lobby-panel .menu-top-coins .stat-pill{background:rgba(6,10,20,.72);
+    border:1px solid rgba(245,197,24,.45);padding:5px 12px;font-size:.8rem}
+  .lobby-hero{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:2px}
+  .lobby-hero-frame{position:relative;width:min(340px,92vw,54dvh)}
+  #lobby-hero-canvas{width:100%;height:auto;display:block}
+  .lobby-hero-meta{text-align:center}
+  .lobby-hero-name{font-size:1.3rem;font-weight:900;letter-spacing:.06em;color:#fff;
+    text-shadow:0 2px 14px rgba(0,0,0,.8)}
+  .lobby-rarity{font-size:.66rem;vertical-align:middle;padding:2px 8px;color:#04121a;
+    background:#9ad;font-family:var(--font-mono);letter-spacing:.12em;
+    clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,7px 100%,0 calc(100% - 7px))}
+  .lobby-rarity[data-rarity="UR"]{background:#ffdd00}
+  .lobby-rarity[data-rarity="SSR"]{background:#ff80bf}
+  .lobby-hero-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;
+    font-family:var(--font-mono);font-size:.72rem;color:#cfefff;
+    text-shadow:0 1px 8px rgba(0,0,0,.9)}
+  /* mode selector: one control */
+  .lobby-mode{display:flex;flex-direction:column;gap:5px}
+  .lobby-mode-seg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  .lobby-mode-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    min-height:56px;padding:6px 1px;cursor:pointer;color:#b9e2f7;font-size:.66rem;font-weight:900;
+    background:rgba(6,10,20,.78);border:1px solid rgba(190,240,255,.25);
+    clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+  .lobby-mode-ico{font-size:1.05rem;line-height:1}
+  .lobby-mode-chip.on{color:#04121a;background:linear-gradient(180deg,#ffe94d,#f5c518);
+    border-color:#ffe94d;box-shadow:0 4px 16px rgba(245,197,24,.35)}
+  .lobby-mode-desc{text-align:center;font-size:.74rem;color:#cfefff;
+    text-shadow:0 1px 8px rgba(0,0,0,.9);min-height:1em}
+  .lobby-panel .lobby-map{margin:0;justify-content:center}
+  .lobby-play-row{display:flex;gap:8px;align-items:stretch}
+  .lobby-play-row #start-btn{flex:1;min-height:64px;font-size:1.18rem;font-weight:900;
+    letter-spacing:.06em;color:#04121a;border:0;cursor:pointer;
+    background:linear-gradient(180deg,#5ff2ff,#00c2e8);
+    clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));
+    box-shadow:0 8px 26px rgba(0,243,255,.4)}
+  .lobby-util-btn{width:60px;min-height:64px;font-size:1.25rem;cursor:pointer;color:#fff;
+    background:rgba(6,10,20,.85);border:1px solid rgba(190,240,255,.4);
+    clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+  .lobby-panel #armory-collapse-btn{background:rgba(6,10,20,.72);width:100%;
+    border:1px solid rgba(190,240,255,.22);padding:10px 12px}
+  .lobby-panel .lobby-map .map-card{min-height:56px}
+  .lobby-panel .lobby-map .map-card small{white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
+  /* Short viewports (browser chrome visible): compress so hero,
+     mode, map, PLAY, dock and armory all fit without overlap. */
+  @media (max-height:860px){
+    #menu-overlay.lobby-overlay .lobby-panel{gap:6px;
+      padding-top:calc(6px + var(--safe-t));padding-bottom:calc(8px + var(--safe-b))}
+    .lobby-panel #game-title-el{font-size:1.05rem}
+    .lobby-hero-frame{width:min(300px,88vw,46dvh)}
+    .lobby-hero-name{font-size:1.12rem}
+    .lobby-hero-stats{font-size:.66rem;gap:2px 9px}
+    .lobby-mode-chip{min-height:48px}
+    .lobby-mode-desc{font-size:.7rem}
+    .lobby-panel .lobby-map .map-card{min-height:50px;padding:5px 4px}
+    .lobby-play-row #start-btn{min-height:56px}
+    .lobby-util-btn{min-height:56px}
+    .lobby-panel .menu-tab{min-height:50px}
+    .lobby-panel #armory-collapse-btn{padding:7px 12px}
+  }
+  @media (max-height:700px){
+    .lobby-panel #game-title-el{font-size:.95rem}
+    .lobby-hero-frame{width:min(250px,80vw,34dvh)}
+    .lobby-mode-chip{min-height:44px}
+    .lobby-panel .lobby-map .map-card{min-height:46px}
+    .lobby-play-row #start-btn{min-height:50px;font-size:1.05rem}
+    .lobby-util-btn{min-height:50px}
+    .lobby-panel #armory-collapse-btn{padding:5px 12px}
+  }
+  /* bottom sheet */
+  .lobby-sheet{position:fixed;inset:0;z-index:70}
+  .lobby-sheet.hidden{display:none}
+  .lobby-sheet-backdrop{position:absolute;inset:0;background:rgba(2,4,10,.66)}
+  .lobby-sheet-panel{position:absolute;left:50%;transform:translateX(-50%);bottom:0;
+    width:min(560px,100vw);max-height:86dvh;overflow-y:auto;
+    background:linear-gradient(180deg,rgba(14,22,42,.98),rgba(5,8,16,.98));
+    border-top:2px solid rgba(245,197,24,.65);
+    padding:8px 16px calc(18px + var(--safe-b));
+    clip-path:polygon(0 16px,16px 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%)}
+  .lobby-sheet-grab{width:44px;height:4px;margin:2px auto 8px;background:rgba(255,255,255,.35)}
+  .lobby-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .lobby-sheet-title{font-size:1.08rem;font-weight:900;color:#fff;letter-spacing:.04em}
+  .lobby-sheet-x{width:44px;height:44px;font-size:1rem;color:#fff;cursor:pointer;
+    background:rgba(255,255,255,.07);border:1px solid rgba(190,240,255,.35)}
+  @media (orientation:portrait) and (max-width:600px){
+    .lobby-panel #game-title-el{font-size:1.05rem;max-width:52vw}
+    #lobby-hero-canvas{max-height:31dvh;object-fit:contain}
+    .lobby-mode-chip{font-size:.6rem;min-height:52px}
+    /* in-battle declutter: angular HUD, drop LV + coin pills */
+    .hud-group{clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));
+      border-radius:0}
+    .vital-nums .stat-pill:has(#lvl-text){display:none}
+    .hud-badge:has(#coin-text){display:none}
+    #chaos-heat,#chaos-status{border-radius:0;
+      clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+    #chaos-boost-btn{border-radius:0;
+      clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+  }
+  .perm-card{grid-column:1/-1}
+  .splice-picker{margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,255,157,.35)}
+  .splice-picker-head{font-weight:900;font-size:.84rem;color:#baffdf;margin-bottom:7px}
+  .splice-gene-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .splice-gene-chip{min-height:46px;padding:6px 2px;cursor:pointer;color:#cfefff;
+    font-size:.72rem;font-weight:900;background:rgba(255,255,255,.05);
+    border:1.5px solid rgba(190,240,255,.28);
+    clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px))}
+  .splice-gene-chip.picked{color:#04121a;background:linear-gradient(180deg,#5fffc0,#00d98a);
+    border-color:#00ff9d;box-shadow:0 0 12px rgba(0,255,157,.45)}
+  .splice-picker-note{margin-top:7px;font-size:.7rem;color:#8fb8cc}
+  /* skin selection pictures: minimalist line art (uifix4) */
+  .lobby-sheet .skin-bar{display:grid;grid-template-columns:repeat(3,1fr);
+    overflow:visible;gap:8px}
+  .lobby-sheet .skin-chip{min-width:0;min-height:0;padding:6px 4px 8px}
+  .lobby-sheet .skin-chip.selected{min-width:0;min-height:0}
+  .skin-pic{width:100%;aspect-ratio:1;display:block;
+    background:radial-gradient(circle at 50% 50%,rgba(0,243,255,.07),#05070f 72%);
+    border:1px solid rgba(190,240,255,.18);
+    clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+  .skin-line-pic{display:flex;align-items:center;justify-content:center}
+  .skin-line-art{width:86%;height:86%;display:block}
+  .skin-chip.locked .skin-line-art{opacity:.45}
+  /* ===== UIFIX8: themed line icons + theme consistency =====
+     One neon system everywhere: cyan/magenta/gold on dark,
+     cut-corner panels, Orbitron/Rajdhani, gear-style icons.
+     Bottom dock removed: draw + achievements in top row. */
+  .top-bar-actions .icon-btn{min-height:44px;display:inline-flex;align-items:center;gap:4px}
+  .top-bar-actions .top-util{color:#ffe94d;border-color:rgba(245,197,24,.55)}
+  #ach-btn{color:#ffe94d}
+  .panel,.tp-panel,.neon-modal-panel,.lobby-sheet-panel{border-radius:0;
+    clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+  .settings-section,.mp-section{border-radius:0;
+    clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+  .gacha-box,.gacha-item,.ach-item,.kd-row,.orient-btn,.god-toggle{border-radius:0;
+    clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px))}
+  #neon-toast-stack .neon-toast-item{border-radius:0;font-family:var(--font-ui);font-weight:800;
+    clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+  input[type="text"],input[type="password"],textarea{border-radius:0!important;
+    font-family:var(--font-mono);background:rgba(4,8,16,.36);color:#eafcff;
+    clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{
+    outline:2px solid var(--accent);outline-offset:2px}
+  .lobby-panel #armory-collapse-btn{margin-top:auto}
+  @media (max-width:430px){
+    .top-bar-actions{gap:4px}
+    .top-bar-actions .icon-btn{min-height:44px;padding:6px 7px;font-size:.68rem}
+    .top-bar-actions .nicon{width:15px;height:15px}
+  }
+
+  /* ===== UIFIX9: transparent glass UI =====
+     All UI surfaces/buttons translucent; background image full
+     strength. Neon borders/icons/text carry readability.
+     No backdrop-filter (mobile perf): plain alpha fills only.
+     Opaque exceptions: progress/bar fills, pips, dots, slider
+     thumb/fill, toggle knob, rarity text contrast handled by tint. */
+  :root{
+    --bg-panel:rgba(6,12,24,.34); --bg-card:rgba(10,18,34,.28);
+    --glass-panel:rgba(6,12,24,.34); --glass-sheet:rgba(8,14,28,.46);
+    --glass-card:rgba(10,18,34,.28); --glass-btn:rgba(10,18,34,.24);
+    --glass-chip:rgba(10,18,34,.26); --glass-hud:rgba(6,12,24,.30);
+    --glass-input:rgba(4,8,16,.34); --glass-border:rgba(190,240,255,.48);
+    --glass-scale:1; /* uifix12 slider: 65% = 1 (uifix9 look) */
+  }
+  /* background image: unchanged, full strength; lighter scrim */
+  .lobby-bg{opacity:1}
+  .lobby-bg::after{background:linear-gradient(180deg,rgba(4,6,12,calc(.40 * var(--glass-scale,1))),rgba(4,6,12,calc(.12 * var(--glass-scale,1))) 34%,rgba(4,6,12,calc(.30 * var(--glass-scale,1))) 68%,rgba(4,6,12,calc(.55 * var(--glass-scale,1))))}
+  /* overlays / scrims: see-through */
+  .overlay{background:linear-gradient(160deg,rgba(20,4,36,calc(.30 * var(--glass-scale,1))),rgba(4,6,12,calc(.34 * var(--glass-scale,1))) 55%,rgba(0,26,34,calc(.30 * var(--glass-scale,1))))}
+  .modal-overlay{background:rgba(3,5,10,calc(.36 * var(--glass-scale,1)))}
+  .neon-modal-overlay{background:rgba(2,4,10,calc(.36 * var(--glass-scale,1)));backdrop-filter:none}
+  #teleport-overlay{background:rgba(3,5,10,calc(.34 * var(--glass-scale,1)));backdrop-filter:none}
+  .lobby-sheet-backdrop{background:rgba(2,4,10,calc(.34 * var(--glass-scale,1)))}
+  /* panels / sheets / cards / rows */
+  .panel,.tp-panel,.neon-modal-panel,.lobby-sheet-panel{
+    background:linear-gradient(155deg,rgba(0,243,255,calc(.10 * var(--glass-scale,1))),rgba(184,41,255,calc(.08 * var(--glass-scale,1))) 55%,var(--glass-sheet));
+    box-shadow:0 0 24px rgba(0,243,255,.18),0 12px 32px rgba(0,0,0,.35)}
+  .card,.setting-row,.ach-item,.gacha-item,.gacha-box,.help-item,.layout-row,.mp-section,.settings-section,
+  .mp-control-row,#mp-room-code-box,.mp-lobby-actions{
+    background:linear-gradient(145deg,rgba(0,243,255,calc(.07 * var(--glass-scale,1))),rgba(184,41,255,calc(.05 * var(--glass-scale,1))) 55%,var(--glass-card))}
+  .card:hover{background:rgba(15,23,42,calc(.42 * var(--glass-scale,1)))}
+  .section-collapse-btn{background:linear-gradient(92deg,rgba(0,243,255,calc(.12 * var(--glass-scale,1))),rgba(184,41,255,calc(.08 * var(--glass-scale,1))),rgba(6,10,20,calc(.30 * var(--glass-scale,1))))}
+  .mp-lobby-actions{background:linear-gradient(180deg,rgba(6,10,20,calc(.14 * var(--glass-scale,1))),rgba(6,10,20,calc(.38 * var(--glass-scale,1))))}
+  /* lobby surfaces */
+  .lobby-panel .top-bar-actions .icon-btn,.lobby-panel .menu-top-coins .stat-pill,
+  .lobby-util-btn,.lobby-panel #armory-collapse-btn{background:var(--glass-btn);border-color:var(--glass-border)}
+  .lobby-mode-chip{background:var(--glass-chip);border-color:rgba(190,240,255,.38)}
+  .map-card{background:var(--glass-card);border-color:rgba(190,240,255,.38)}
+  .lobby-hero-name,.lobby-hero-stats,.lobby-mode-desc{text-shadow:0 1px 10px rgba(0,0,0,.95),0 0 18px rgba(0,0,0,.6)}
+  /* selected states: translucent tint + light text + glow border */
+  .lobby-mode-chip.on{color:#fff8d6;border-color:#ffe94d;
+    background:linear-gradient(180deg,rgba(255,233,77,calc(.42 * var(--glass-scale,1))),rgba(245,197,24,calc(.30 * var(--glass-scale,1))));
+    box-shadow:0 0 18px rgba(245,197,24,.55);text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  .map-card.selected{color:#fff;
+    background:linear-gradient(160deg,color-mix(in srgb,var(--map-accent,var(--accent)) 38%,transparent),rgba(6,10,20,calc(.34 * var(--glass-scale,1))) 68%);
+    box-shadow:0 0 16px color-mix(in srgb,var(--map-accent,var(--accent)) 55%,transparent)}
+  .skin-chip{background:var(--glass-chip)}
+  .skin-chip.selected{background:linear-gradient(145deg,rgba(0,255,157,calc(.30 * var(--glass-scale,1))),rgba(0,243,255,calc(.20 * var(--glass-scale,1))),rgba(6,10,20,calc(.34 * var(--glass-scale,1))));color:#fff}
+  .skin-pic{background:radial-gradient(circle at 50% 50%,rgba(0,243,255,calc(.10 * var(--glass-scale,1))),rgba(5,7,15,calc(.34 * var(--glass-scale,1))) 74%)}
+  .neon-chip{background:linear-gradient(145deg,rgba(0,243,255,calc(.10 * var(--glass-scale,1))),rgba(6,10,20,calc(.30 * var(--glass-scale,1))))}
+  .neon-chip.selected{color:#fff;border-color:var(--chip-accent);
+    background:linear-gradient(92deg,color-mix(in srgb,var(--chip-accent) 42%,transparent),rgba(255,255,255,calc(.16 * var(--glass-scale,1))));
+    box-shadow:0 0 16px var(--chip-accent);text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  .orient-btn{background:var(--glass-btn)}
+  .orient-btn.selected{color:#fff;background:linear-gradient(92deg,rgba(0,243,255,calc(.42 * var(--glass-scale,1))),rgba(165,251,255,calc(.24 * var(--glass-scale,1))));
+    box-shadow:0 0 16px rgba(0,243,255,.6);text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  .splice-gene-chip.picked{color:#eafff5;background:linear-gradient(180deg,rgba(95,255,192,calc(.40 * var(--glass-scale,1))),rgba(0,217,138,calc(.30 * var(--glass-scale,1))));
+    text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  /* buttons: translucent tints, light text */
+  button.action-btn{background:rgba(0,243,255,calc(.34 * var(--glass-scale,1)));color:#eafcff;border-color:var(--accent);
+    box-shadow:0 0 16px rgba(0,243,255,.45);text-shadow:0 1px 8px rgba(0,0,0,.75)}
+  button.btn-secondary{background:var(--glass-btn);color:var(--text-main)}
+  button.btn-purple{background:rgba(184,41,255,calc(.36 * var(--glass-scale,1)));color:#fff}
+  button.btn-success{background:rgba(0,255,157,calc(.34 * var(--glass-scale,1)));color:#eafff5}
+  button.btn-danger{background:rgba(255,0,85,calc(.38 * var(--glass-scale,1)));color:#fff}
+  button.btn-pink{background:rgba(255,0,127,calc(.38 * var(--glass-scale,1)));color:#fff}
+  .icon-btn,.god-toggle,.neon-step{background:var(--glass-btn)}
+  .neon-btn{background:linear-gradient(92deg,rgba(0,243,255,calc(.40 * var(--glass-scale,1))),rgba(165,251,255,calc(.24 * var(--glass-scale,1))));color:#eafcff;
+    text-shadow:0 1px 8px rgba(0,0,0,.75)}
+  .neon-btn.ghost{background:var(--glass-btn);color:var(--text-main)}
+  .neon-btn.danger{background:linear-gradient(92deg,rgba(255,0,85,calc(.44 * var(--glass-scale,1))),rgba(255,122,194,calc(.30 * var(--glass-scale,1))));color:#fff}
+  .lobby-play-row #start-btn{color:#eafcff;border:2px solid var(--accent);
+    background:linear-gradient(180deg,rgba(95,242,255,calc(.44 * var(--glass-scale,1))),rgba(0,194,232,calc(.34 * var(--glass-scale,1))));
+    box-shadow:0 0 26px rgba(0,243,255,.55);text-shadow:0 1px 10px rgba(0,0,0,.8)}
+  .armory-buy-btn{background:linear-gradient(145deg,color-mix(in srgb,var(--card-accent) 24%,transparent),rgba(6,10,20,calc(.36 * var(--glass-scale,1))))}
+  .armory-buy-btn:hover:not(:disabled){color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.8);
+    background:linear-gradient(92deg,color-mix(in srgb,var(--card-accent) 48%,transparent),rgba(255,255,255,calc(.18 * var(--glass-scale,1))))}
+  .armory-buy-btn.armory-buy-max,.armory-maxed .armory-buy-btn{
+    background:linear-gradient(145deg,rgba(255,238,0,calc(.26 * var(--glass-scale,1))),rgba(6,10,20,calc(.36 * var(--glass-scale,1))))}
+  .close-x-btn:hover{background:rgba(255,0,85,calc(.48 * var(--glass-scale,1)));color:#fff}
+  .god-toggle.active{background:rgba(255,238,0,calc(.42 * var(--glass-scale,1)));color:#fff8d6}
+  .neon-step:active{background:rgba(0,243,255,calc(.44 * var(--glass-scale,1)));color:#fff}
+  button:disabled{opacity:.5}
+  /* toggles / inputs */
+  .neon-toggle{background:rgba(15,23,42,calc(.36 * var(--glass-scale,1)))}
+  .neon-toggle.on,.neon-toggle[data-checked="1"]{background:rgba(0,255,157,calc(.30 * var(--glass-scale,1)))}
+  input[type="text"],input[type="password"],textarea,.neon-modal-input,.neon-hex-input{
+    background:var(--glass-input)!important}
+  /* battle HUD */
+  .hud-group,.mp-hud-box{background:var(--glass-hud);backdrop-filter:none}
+  #boss-hud{background:rgba(6,12,24,calc(.38 * var(--glass-scale,1)))}
+  .skill-btn{background:radial-gradient(circle at 50% 35%,rgba(0,243,255,calc(.30 * var(--glass-scale,1))),rgba(6,10,20,calc(.32 * var(--glass-scale,1))) 72%)}
+  .skill-cd-overlay{background:rgba(0,0,0,calc(.46 * var(--glass-scale,1)))}
+  #chaos-heat{background:rgba(4,6,12,calc(.34 * var(--glass-scale,1)))}
+  #chaos-status{background:rgba(4,6,12,calc(.32 * var(--glass-scale,1)))}
+  #chaos-boost-btn{background:linear-gradient(90deg,
+      color-mix(in srgb,var(--heat-col) calc(72% * var(--glass-scale,1)),transparent) var(--heat-pct,0%),
+      rgba(6,10,20,calc(.34 * var(--glass-scale,1))) var(--heat-pct,0%));
+    color:#fff;border:2px solid var(--heat-col,#ffb300);text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  #god-panel{background:rgba(6,12,24,calc(.42 * var(--glass-scale,1)))}
+  .stat-pill,.hud-badge,.fps-pill{text-shadow:0 1px 8px rgba(0,0,0,.85)}
+  /* toasts / banners */
+  #ach-toast,#orient-toast,#neon-toast,#neon-toast-stack .neon-toast-item{
+    background:linear-gradient(145deg,rgba(0,243,255,calc(.16 * var(--glass-scale,1))),rgba(184,41,255,calc(.12 * var(--glass-scale,1))) 55%,rgba(6,10,20,calc(.42 * var(--glass-scale,1))))}
+  #god-penalty-banner{background:rgba(255,0,85,calc(.52 * var(--glass-scale,1)))}
+  /* small state badges: translucent tint, light text */
+  .ach-state.paid,.mp-ready-badge.on,#mp-ready-btn.mp-ready-on{
+    background:rgba(0,255,157,calc(.40 * var(--glass-scale,1)));color:#eafff5;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  .upgrade-card .tag{color:#fff!important;text-shadow:0 1px 8px rgba(0,0,0,.8);
+    background:linear-gradient(92deg,color-mix(in srgb,var(--card-accent) 48%,transparent),rgba(255,255,255,calc(.18 * var(--glass-scale,1))))}
+  .lobby-rarity{background:rgba(153,170,221,calc(.52 * var(--glass-scale,1)));color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  .lobby-rarity[data-rarity="UR"]{background:rgba(255,221,0,calc(.52 * var(--glass-scale,1)))}
+  .lobby-rarity[data-rarity="SSR"]{background:rgba(255,128,191,calc(.52 * var(--glass-scale,1)))}
+
+  /* uifix9 glass: remaining card/tile surfaces */
+  .mode-card,.armory-card,.quick-tile,.kd-row,.top-bar-actions .icon-btn{
+    background:linear-gradient(145deg,rgba(0,243,255,calc(.09 * var(--glass-scale,1))),rgba(184,41,255,calc(.06 * var(--glass-scale,1))) 55%,var(--glass-card))}
+  .upgrade-card{background:linear-gradient(165deg,rgba(20,28,52,calc(.42 * var(--glass-scale,1))),rgba(6,10,20,calc(.42 * var(--glass-scale,1))))!important}
+  .shop-icon{background:radial-gradient(circle at 50% 38%,rgba(255,255,255,calc(.20 * var(--glass-scale,1))),rgba(4,6,16,calc(.40 * var(--glass-scale,1))) 72%)}
+  .skill-btn::after{background:conic-gradient(rgba(2,6,14,calc(.44 * var(--glass-scale,1))) var(--cd-deg,0deg),transparent var(--cd-deg,0deg))}
+
+  /* uifix11 radar warp + boost */
+  #radar-warp-btn{position:fixed;left:12px;top:74px;z-index:30;pointer-events:auto;
+    width:min(148px,22vw);aspect-ratio:1/1;border-radius:50%;
+    background:transparent;border:1.5px solid transparent;color:#aef4ff;
+    cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
+    font-family:var(--font-cyber);font-weight:900}
+  /* uifix21: generous hit target beyond the drawn circle */
+  #radar-warp-btn::after{content:"";position:absolute;inset:-16px;border-radius:50%}
+  /* uifix21: long-press progress ring (press registering) */
+  #radar-warp-btn .radar-press-ring{position:absolute;inset:-3px;border-radius:50%;
+    pointer-events:none;opacity:0;
+    background:conic-gradient(var(--accent) calc(var(--press-p,0)*1turn),transparent 0);
+    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));
+    mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
+  #radar-warp-btn.pressing .radar-press-ring{opacity:1}
+  @media (min-width:600px){#radar-warp-btn{top:128px}}
+  #radar-warp-btn .radar-warp-label{position:absolute;left:50%;bottom:2px;
+    transform:translateX(-50%);font-size:.55rem;letter-spacing:.14em;
+    color:rgba(174,244,255,.85);text-shadow:0 1px 4px #000;pointer-events:none}
+  #radar-warp-btn .radar-cd-sec{position:absolute;inset:0;display:flex;
+    align-items:center;justify-content:center;font-family:var(--font-mono);
+    font-size:1.1rem;color:#fff;text-shadow:0 1px 6px #000;pointer-events:none}
+  #radar-warp-btn.on-cd{border-color:rgba(255,0,85,.35)}
+  #radar-warp-btn.pressing{border-color:var(--accent);
+    box-shadow:0 0 18px rgba(0,243,255,.55),inset 0 0 24px rgba(0,243,255,.18)}
+  #warp-map{display:block;margin:0 auto;border:1.5px solid rgba(0,243,255,.5);
+    background:rgba(4,8,18,calc(.34 * var(--glass-scale,1)));touch-action:none;cursor:crosshair;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  #warp-map-cd{min-height:1em;text-align:center;color:#ff4d88;
+    font-family:var(--font-mono);font-weight:900;font-size:.8rem}
+  #warp-cancel-zone{margin-top:8px;padding:12px;text-align:center;
+    border:1.5px dashed rgba(255,0,85,.6);color:#ff8fb3;font-weight:900;
+    background:rgba(255,0,85,calc(.10 * var(--glass-scale,1)));font-family:var(--font-cyber);font-size:.8rem}
+  .tp-panel{width:min(560px,94vw)}
+  #chaos-boost-btn{display:inline-flex;align-items:center;gap:6px}
+  #chaos-boost-btn .neon-icon{width:16px;height:16px}
+
+  /* uifix12: transparency slider + plane carousel */
+  #set-ui-transparency{width:100%;min-height:44px;accent-color:var(--accent);cursor:pointer;background:transparent}
+  .lobby-hero-frame{width:min(560px,100%,92vw);touch-action:pan-y;cursor:grab;outline:none}
+  .lobby-hero-frame:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+  .lobby-hero-frame.dragging{cursor:grabbing}
+  .lobby-car-arrow{position:absolute;top:42%;z-index:3;width:44px;height:44px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+    background:var(--glass-btn);border:1px solid var(--glass-border);color:#cfefff;
+    clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+  .lobby-car-arrow .nicon{width:22px;height:22px}
+  .lobby-car-prev{left:0}.lobby-car-next{right:0}
+  .lobby-car-dots{display:flex;gap:5px;justify-content:center;align-items:center;margin-top:2px}
+  .lobby-car-dot{width:7px;height:7px;border-radius:50%;border:1px solid rgba(190,240,255,.6);opacity:.45}
+  .lobby-car-dot.on{background:var(--accent);opacity:1;box-shadow:0 0 8px var(--accent)}
+  .lobby-car-count{font-family:var(--font-mono);font-size:.68rem;color:#9fd8f2;margin-left:6px}
+  .lobby-hero-unlock{min-height:44px;margin-top:6px;padding:8px 18px;cursor:pointer;
+    background:linear-gradient(180deg,rgba(255,233,77,calc(.42 * var(--glass-scale,1))),rgba(245,197,24,calc(.32 * var(--glass-scale,1))));
+    color:#fff8d6;border:2px solid #ffe94d;font-weight:900;font-size:.85rem;
+    clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+  .lobby-hero-unlock.hidden{display:none}
+  @media (max-height:860px){.lobby-hero-frame{width:min(520px,100%,92vw)}}
+  @media (max-height:700px){.lobby-hero-frame{width:min(460px,100%,92vw)}}
+
+  /* ===== UIFIX52 OVERHAUL: clear reads, fat fingers =====
+     Bigger PLAY/mode/skill/boost targets, combo pill, hero glow.
+     Less text: mode desc + hero stats shrink, numbers carry. */
+  .lobby-play-row #start-btn{min-height:72px;font-size:1.35rem;border-radius:18px}
+  .lobby-util-btn{width:68px;min-height:72px;border-radius:18px}
+  .lobby-mode-chip{min-height:64px;font-size:.74rem;border-radius:16px}
+  .lobby-mode-ico{font-size:1.3rem}
+  .lobby-mode-desc{font-size:.68rem;opacity:.85}
+  .lobby-hero-frame{border:2px solid rgba(0,243,255,.35);border-radius:24px;
+    background:radial-gradient(circle at 50% 65%,rgba(0,243,255,.16),rgba(4,6,12,.25) 70%);
+    box-shadow:0 0 34px rgba(0,243,255,.22),inset 0 0 24px rgba(0,243,255,.10)}
+  .lobby-car-arrow{width:56px!important;height:72px!important;top:50%!important;transform:translateY(-50%);font-size:1.4rem}
+  .lobby-hero-name{font-size:1.45rem}
+  .lobby-hero-stats{font-size:.66rem;opacity:.9}
+  #chaos-combo{display:none;flex:1 1 100%;text-align:center;pointer-events:none;
+    font-family:var(--font-cyber,monospace);font-weight:900;font-size:20px;
+    letter-spacing:.08em;color:#ffe94d;text-shadow:0 0 14px rgba(255,180,0,.75),0 2px 4px #000}
+  #chaos-combo:not(:empty){display:block}
+  #chaos-boost-btn{min-height:60px;font-size:16px;border-radius:18px;padding:12px 20px}
+  #chaos-heat{font-size:13px;padding:8px 14px}
+  .skill-btn{width:64px;height:64px}
+  #parry-btn{width:80px;height:80px}
+  @media (orientation:portrait) and (max-width:600px){
+    .skill-btn{width:62px;height:62px}
+    #parry-btn{width:78px;height:78px}
+    #chaos-boost-btn{min-height:58px;font-size:15px}
+    .lobby-mode-chip{min-height:60px}
+    .lobby-play-row #start-btn{min-height:68px}
+  }
+  @media (max-height:700px){
+    .lobby-play-row #start-btn{min-height:56px;font-size:1.15rem}
+    .lobby-mode-chip{min-height:48px}
+    .lobby-util-btn{min-height:56px}
+  }
+</style>
+</head>
+<body data-state="MENU">
+
+<canvas id="gameCanvas" role="img" aria-label="Neon Overdrive game canvas"></canvas>
+<div id="scanlines"></div>
+<div id="vignette"></div>
+<div id="low-hp-vignette" aria-hidden="true"></div>
+
+<div id="ach-toast">
+  <div class="ach-icon" id="ach-toast-icon"></div>
+  <div>
+    <div style="font-size:.68rem;color:var(--warning);font-weight:800;font-family:var(--font-cyber);" data-i18n="ach_unlocked">ACHIEVEMENT UNLOCKED</div>
+    <div style="font-size:.88rem;font-weight:800;color:#fff;" id="ach-toast-title">First Blood</div>
+    <div id="ach-toast-reward"></div>
+  </div>
+</div>
+
+<div id="orient-toast" role="status"></div>
+<div id="god-penalty-banner" class="hidden" data-i18n="god_banner">測試模式：紀錄與成就暫停</div>
+
+<div id="hud" class="hidden">
+  <div class="hud-group">
+    <div class="vital-nums">
+      <span class="stat-pill"><span data-i18n="hud_hull">HP</span> <span id="hp-text">100/100</span></span>
+      <span class="stat-pill" style="color:#7dd3fc;"><span data-i18n="hud_shield">SHD</span> <span id="shield-text">0/0</span></span>
+      <span class="stat-pill"><span data-i18n="hud_lvl">LV</span> <span id="lvl-text">1</span></span>
+    </div>
+    <div class="vital-track" role="meter" aria-label="HP + shield"><div id="hp-bar" class="bar-fill"></div><div id="shield-bar" class="bar-fill" style="width:0%;"></div></div>
+    <div class="bar-wrap xp-track"><div id="xp-bar" class="bar-fill" style="width:0%;"></div></div>
+  </div>
+  <div class="hud-group" style="align-items:flex-end;">
+    <div class="hud-top-right">
+      <span class="fps-pill"><span id="fps-txt">60 FPS · 2.00x · V0</span></span>
+      <button type="button" class="icon-btn" id="hud-afk-btn">◈ AFK: OFF</button>
+      <button type="button" class="icon-btn hidden" id="hud-god-btn" style="border-color:var(--warning);color:var(--warning);">GOD</button>
+      <button type="button" class="icon-btn" id="hud-fullscreen-btn" title="全屏" data-i18n-title="hud_fullscreen_title"></button>
+      <button type="button" class="icon-btn" id="hud-settings-btn" title="設置" data-i18n-title="hud_settings_title"><span data-icon="gear"></span></button>
+      <button type="button" class="icon-btn" id="hud-exit-btn" style="border-color:rgba(255,0,85,.6);color:#ff4d88;" data-i18n="hud_pause">暫停</button>
+    </div>
+    <div class="stat-pill hud-wave" style="margin-top:2px;"><span data-i18n="hud_wave">WAVE</span> <span id="wave-text" style="color:var(--accent);">1</span> <span id="wave-timer-text" style="color:#b9e2f7;font-family:var(--font-mono);font-size:.78rem;"></span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+      <span class="hud-badge"><span data-i18n="hud_score">SCORE</span> <span id="score-text">0</span></span>
+      <span class="hud-badge gold-text">₵ <span id="coin-text">0</span></span>
+    </div>
+  </div>
+</div>
+
+<!-- 聯機 HUD (帶有隱藏按鈕) -->
+<div id="mp-hud" class="hidden" style="transition: all 0.3s ease;">
+  <div id="mp-hud-left" class="mp-hud-box" style="display:flex;flex-direction:column;gap:4px; position:relative;">
+    <div id="mp-my-team">RED</div>
+    <div class="bar-wrap" style="width:150px;"><div id="mp-my-hp-bar" style="width:100%;"></div></div>
+    <div style="font-size:.7rem;color:var(--text-muted);">HP <span id="mp-my-hp">100/100</span></div>
+    <div id="mp-diag" style="font-size:.62rem;color:var(--accent);font-family:var(--font-mono);letter-spacing:.04em;">LINK —</div>
+  </div>
+  <div id="mp-hud-right" class="mp-hud-box" style="display:flex;flex-direction:column;align-items:center;gap:2px; position:relative;">
+    <button id="mp-hud-collapse-btn" style="position:absolute; top:-12px; right:-12px; background:rgba(6,10,20,0.36); border:1px solid rgba(0,243,255,0.8); color:#fff; border-radius:50%; width:28px; height:28px; font-size:14px; cursor:pointer; z-index:20; display:flex; align-items:center; justify-content:center; box-shadow:0 0 10px rgba(0,243,255,0.5);">−</button>
+    <div id="mp-score-display" style="transition: all 0.3s ease;">
+      <span id="mp-red-score">0</span>
+      <span style="color:var(--text-muted);font-size:.8rem;">VS</span>
+      <span id="mp-blue-score">0</span>
+    </div>
+    <div id="mp-timer" style="transition: all 0.3s ease;">5:00</div>
+    <div id="mp-hud-btns">
+      <button type="button" class="icon-btn" id="mp-afk-btn">◈ AFK: OFF</button>
+      <button type="button" class="icon-btn hidden" id="mp-god-btn" style="border-color:var(--warning);color:var(--warning);">GOD</button>
+      <button type="button" class="icon-btn" id="mp-settings-btn" title="設置"><span data-icon="gear"></span></button>
+      <button type="button" class="icon-btn" id="mp-leave-match-btn" style="border-color:rgba(255,0,85,.6);color:#ff4d88;" title="離開">✕</button>
+    </div>
+  </div>
+</div>
+
+<div id="boss-hud" class="hidden">
+  <div class="b-title" id="boss-name-txt">DREADNOUGHT BOSS</div>
+  <div id="boss-bar-wrap"><div id="boss-bar"></div></div>
+</div>
+
+<div id="fire-hint"><span data-icon="crosshair"></span> HOLD // FIRE</div>
+
+<div id="god-panel" class="hidden">
+  <h4><span data-i18n="god_console">GOD CONSOLE</span><button type="button" class="icon-btn" id="god-close-btn" style="padding:2px 6px;">✕</button></h4>
+  <div id="god-auth-badge" style="font-size:.66rem;color:var(--danger);margin-bottom:6px;" data-i18n="god_auth_no">未授權：不計紀錄</div>
+  <div class="god-row"><span data-i18n="god_inv">無敵模式</span><button type="button" class="god-toggle" id="god-inv-btn">OFF</button></div>
+  <div class="god-row"><span data-i18n="god_ohk">一擊必殺</span><button type="button" class="god-toggle" id="god-ohk-btn">OFF</button></div>
+  <div class="god-row"><span data-i18n="god_cd">技能零冷卻</span><button type="button" class="god-toggle" id="god-cd-btn">OFF</button></div>
+  <div class="god-row"><span data-i18n="god_mag">全圖吸寶石</span><button type="button" class="god-toggle" id="god-mag-btn">OFF</button></div>
+  <div class="god-row"><span data-i18n="god_spd">遊戲速度</span><button type="button" class="god-toggle" id="god-spd-btn">1x</button></div>
+  <div class="god-row"><span data-i18n="god_spw">刷怪倍率</span><button type="button" class="god-toggle" id="god-spw-btn">1x</button></div>
+  <div style="height:1px;background:rgba(255,238,0,.3);margin:8px 0;"></div>
+  <div style="font-size:.66rem;color:var(--warning);font-weight:800;margin-bottom:5px;" data-i18n="god_resources">資源控制</div>
+  <div class="god-row"><span data-i18n="god_infcoin">無限星幣</span><button type="button" class="god-toggle" id="god-infcoin-btn">OFF</button></div>
+  <div style="height:1px;background:rgba(255,238,0,.3);margin:8px 0;"></div>
+  <div style="font-size:.66rem;color:var(--warning);font-weight:800;margin-bottom:5px;" data-i18n="god_gacha_ctrl">抽獎控制</div>
+  <div class="god-row"><span data-i18n="god_luck">幸運倍率</span><button type="button" class="god-toggle" id="god-luck-btn">1x</button></div>
+  <div class="god-row"><span data-i18n="god_guarantee">必出未解鎖機體</span><button type="button" class="god-toggle" id="god-gacha-guarantee-btn">OFF</button></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px;">
+    <button type="button" class="icon-btn" id="god-unlock-all-btn" style="justify-content:center;grid-column:1/-1;color:var(--neon-pink);border-color:var(--neon-pink);" data-i18n="god_unlock_all">解鎖全部機體</button>
+    <button type="button" class="icon-btn" id="god-coin-btn" style="justify-content:center;color:var(--warning);border-color:var(--warning);" data-i18n="god_coin10">+10萬星幣</button>
+    <button type="button" class="icon-btn" id="god-lvl-btn" style="justify-content:center;" data-i18n="god_lvl">+1 升級</button>
+    <button type="button" class="icon-btn" id="god-all-upgrades-btn" style="justify-content:center;grid-column:1/-1;color:var(--success);border-color:var(--success);" data-i18n="god_all_upgrades">獲得全部三選一升級</button>
+    <button type="button" class="icon-btn" id="god-boss-btn" style="justify-content:center;" data-i18n="god_boss">召喚BOSS</button>
+    <button type="button" class="icon-btn" id="god-nuke-btn" style="justify-content:center;" data-i18n="god_nuke">清場秒殺</button>
+  </div>
+</div>
+
+<button type="button" id="radar-warp-btn" class="hidden" aria-label="長按雷達地圖傳送 Long-press radar to warp"><span class="radar-press-ring" aria-hidden="true"></span><span class="radar-cd-sec" aria-hidden="true"></span><span class="radar-warp-label">WARP</span></button>
+<div id="active-skills-hud" class="hidden">
+  <button type="button" class="skill-btn afk-active" id="afk-Quick-btn"><svg class="neon-icon" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11"/><path d="M12 8V4M8 4h8M9 13h.01M15 13h.01M9 17h6"/></svg><span style="font-size:.5rem;">AUTO</span></button>
+  <button type="button" class="skill-btn nova" id="nova-btn"><div class="skill-cd-overlay" id="nova-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/><circle cx="12" cy="12" r="3"/></svg><span>NOVA</span><span class="skill-cd-sec" aria-hidden="true"></span></button>
+  <button type="button" class="skill-btn parry" id="parry-btn"><div class="skill-cd-overlay" id="parry-cd-fill"></div><svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>PARRY</span><span class="skill-cd-sec" aria-hidden="true"></span></button>
+</div>
+
+<div id="teleport-overlay" class="hidden">
+  <div class="tp-panel">
+    <button type="button" class="tp-close" id="tp-close-btn">✕</button>
+    <div class="tp-head" data-i18n="tp_head">雷達傳送 // RADAR WARP</div>
+    <div class="tp-sub" data-i18n="tp_sub">拖曳選擇位置，鬆手傳送</div>
+    <canvas id="warp-map" aria-label="Warp destination map"></canvas>
+    <div id="warp-map-cd" aria-hidden="true"></div>
+    <div id="warp-cancel-zone" data-i18n="tp_cancel">拖到呢度取消</div>
+  </div>
+</div>
+
+<div id="menu-overlay" class="overlay">
+  <div class="panel">
+    <div class="top-bar">
+      <div>
+        <h1 id="game-title-el">NEON OVERDRIVE ONLINE</h1>
+        <div id="lobby-version" aria-label="Version"></div>
+        <p class="sub" style="margin-bottom:0;" data-i18n="sub_title">2.5D 霓虹彈幕生存 × DIY 戰機 × 多人團隊對戰</p>
+      </div>
+      <div class="top-bar-actions">
+        <button type="button" class="icon-btn" id="open-afk-btn" style="border-color:var(--success);color:var(--success);"><span data-icon="bot"></span>AFK (<span id="afk-menu-badge">0</span>)</button>
+        <button type="button" class="icon-btn" id="open-settings-btn"><span data-icon="gear"></span><span data-i18n="btn_settings">設置</span></button>
+        <button type="button" class="icon-btn top-util" id="open-gacha-btn" aria-label="抽獎 Draw"><span data-icon="hex"></span><span data-i18n="btn_gacha">抽獎</span></button>
+        <button type="button" class="icon-btn top-util" id="ach-btn" aria-label="成就 Achievements"><span data-icon="medal"></span><span data-i18n="btn_ach">成就</span></button>
+        <button type="button" class="icon-btn" id="help-btn" aria-label="說明 Help"><span data-icon="help"></span></button>
+      </div>
+    </div>
+
+    <div class="menu-stats menu-top-coins">
+      <div class="stat-pill gold-text menu-coins"><span data-icon="coin"></span><span id="bank-coins">0</span></div>
+      <div class="stat-pill menu-best"><span data-icon="flag"></span><span data-i18n="lbl_best">最高紀錄:</span> WAVE <span id="best-wave-txt" style="color:var(--accent);">1</span></div>
+    </div>
+
+    <div class="section-label" data-i18n="map_pick">選擇地圖 (MAP):</div>
+    <div class="map-picker" id="menu-map-select" data-map-picker data-map-source="menu" role="group" aria-label="Map select"></div>
+
+    <div class="section-label" data-i18n="Select_hull">選擇機體 (HULL):</div>
+    <div class="skin-bar" id="skin-selector-bar"></div>
+
+    <div class="mode-card">
+      <div class="mode-title" data-i18n="mode_classic">經典波次 + 大Boss</div>
+      <div class="mode-desc" data-i18n="mode_classic_d">每 5 波必出首領，考驗你嘅防線同走位</div>
+    </div>
+
+    <button type="button" class="action-btn deploy-btn play-primary" id="start-btn" data-i18n="btn_play">出擊 PLAY</button>
+    <div id="deploy-hint" class="hidden" data-i18n="deploy_hint">▶ 對戰已開始 — 按 DEPLOY 出擊！</div>
+    <button type="button" class="action-btn btn-pink mp-btn mp-secondary" id="open-mp-btn-2" data-i18n="btn_mp">聯機</button>
+    <button type="button" class="hidden" id="open-mp-btn" data-i18n="btn_mp">聯機</button>
+
+    <button type="button" class="section-label section-collapse-btn" id="armory-collapse-btn" aria-expanded="false" aria-controls="armory-collapse-body"><span data-i18n="lbl_armory">永久升級:</span><span class="armory-summary" id="armory-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
+    <div class="collapsible-body collapsed" id="armory-collapse-body"><div class="grid" id="shop-container"></div></div>
+  </div>
+</div>
+
+<!-- 聯機大廳 UI -->
+<div id="mp-lobby-overlay" class="overlay modal-overlay hidden">
+  <div class="panel mp-lobby-panel">
+    <button type="button" class="close-x-btn" id="mp-leave-btn">✕</button>
+    <div class="mp-lobby-head">
+      <h2 style="color:var(--purple);margin-bottom:4px;"><span data-icon="globe"></span><span data-i18n="mp_title">聯機大廳</span></h2>
+      <p class="sub" data-i18n="mp_sub">PVE 怪物生存 + PVP 陣營大亂鬥</p>
+      <div class="mp-rule" data-i18n="mp_rule" style="text-align:center;font-family:var(--font-cyber);font-weight:900;color:var(--warning);letter-spacing:.08em;margin:2px 0 8px;text-shadow:0 0 12px rgba(255,238,0,.55);">5分鐘 · 擊殺最多一方獲勝</div>
+      <div id="mp-status" style="font-size:.75rem;color:var(--accent);min-height:16px;margin-bottom:6px;text-align:center;font-family:var(--font-mono);">—</div>
+    </div>
+    <div class="mp-lobby-scroll" id="mp-lobby-scroll">
+      <div style="font-size:.75rem;color:var(--text-muted);margin-top:12px;margin-bottom:4px;" data-i18n="mp_players">玩家列表：</div>
+      <div id="mp-player-list"></div>
+      <div class="mp-section mp-section-ai" id="mp-bots-row">
+        <button type="button" class="section-collapse-btn mp-section-btn" id="mp-ai-collapse-btn" aria-expanded="false">
+          <span class="mp-section-title" data-i18n="mp_ai_count">AI 數量</span>
+          <span class="mp-section-summary" id="mp-ai-summary"></span>
+          <span class="collapse-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="collapsible-body collapsed" id="mp-ai-collapse-body"><div class="mp-section-inner">
+          <div id="mp-ai-count" class="neon-segmented mp-segmented" data-value="auto" role="group" aria-label="AI count"></div>
+        </div></div>
+      </div>
+      <div class="mp-section mp-section-match">
+        <button type="button" class="section-collapse-btn mp-section-btn" id="mp-match-collapse-btn" aria-expanded="false">
+          <span class="mp-section-title" data-i18n="mp_match_settings">對戰設定</span>
+          <span class="mp-section-summary" id="mp-match-summary"></span>
+          <span class="collapse-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="collapsible-body collapsed" id="mp-match-collapse-body"><div class="mp-section-inner">
+          <div class="mp-control-row mp-mode-row">
+            <span data-i18n="mp_mode">模式</span>
+            <div id="mp-game-mode" class="neon-segmented mp-segmented" data-value="classic" role="group" aria-label="Game mode"></div>
+          </div>
+          <div class="mp-control-row mp-map-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <span data-i18n="map_pick">選擇地圖 (MAP):</span>
+            <div class="map-picker" id="mp-map-select" data-map-picker data-map-source="lobby" role="group" aria-label="Lobby map select"></div>
+            <div id="mp-map-note" style="font-size:.7rem;color:#b9e2f7;"></div>
+          </div>
+          <div class="mp-control-row mp-toggle-row">
+            <span data-i18n="mp_afk_disable">整局禁用 AFK</span>
+            <div id="mp-afk-disable" class="neon-toggle" data-checked="" role="switch" aria-checked="false" aria-label="Disable AFK"></div>
+          </div>
+          <div class="mp-control-row mp-toggle-row mp-god-row">
+            <span data-i18n="mp_allow_god">允許客機 GOD（房主決定）</span>
+            <div id="mp-allow-god" class="neon-toggle" data-checked="" role="switch" aria-checked="false" aria-label="Allow GOD"></div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+    <div class="mp-lobby-actions">
+      <div id="mp-mode-select">
+        <div class="btn-row">
+          <button type="button" class="action-btn btn-success" id="mp-create-btn" data-i18n="mp_create">創建房間</button>
+          <button type="button" class="action-btn btn-purple" id="mp-join-btn" data-i18n="mp_join">加入房間</button>
+        </div>
+      </div>
+      <div id="mp-join-form" class="hidden">
+        <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;margin-bottom:0;">
+          <span data-i18n="mp_room_code">房間碼:</span>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="mp-code-input" maxlength="6" placeholder="ABC123" style="flex:1;min-width:0;min-height:48px;padding:10px;border-radius:8px;border:1px solid var(--accent);background:rgba(4,8,16,.36);color:#fff;font-family:var(--font-mono);font-size:1.1rem;text-align:center;letter-spacing:4px;text-transform:uppercase;">
+            <button type="button" class="icon-btn" id="mp-join-confirm-btn" style="border-color:var(--success);color:var(--success);padding:10px 16px;min-height:48px;">▶</button>
+          </div>
+        </div>
+      </div>
+      <div id="mp-room-code-box" class="hidden">
+        <div>
+          <div style="font-size:.68rem;color:var(--text-muted);" data-i18n="mp_room_code">房間碼:</div>
+          <div id="mp-room-code-display" style="font-family:var(--font-mono);font-weight:900;color:var(--accent);text-shadow:0 0 16px rgba(0,243,255,.8);">---</div>
+        </div>
+        <button type="button" class="icon-btn" id="mp-copy-code-btn" style="border-color:var(--warning);color:var(--warning);" data-i18n="mp_copy">複製房間碼</button>
+      </div>
+      <div id="mp-host-controls" class="hidden btn-row">
+        <button type="button" class="action-btn btn-purple" id="mp-ready-btn" data-i18n="mp_ready_btn">Ready 準備</button>
+        <button type="button" class="action-btn btn-success" id="mp-start-btn" data-i18n="mp_start">▶ 開始對戰</button>
+        <button type="button" class="action-btn btn-secondary" id="mp-lobby-diy-btn"><span data-icon="layers"></span> DIY</button>
+        <button type="button" class="action-btn btn-secondary" id="mp-leave-btn-2" data-i18n="mp_leave">離開房間</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 聯機結算 UI -->
+<div id="mp-result-overlay" class="overlay modal-overlay hidden">
+  <div class="panel" style="max-width:400px;text-align:center;">
+    <h1 id="mp-result-title" style="font-size:2rem;">勝利！</h1>
+    <p class="sub" id="mp-result-sub" data-i18n="mp_result">對戰結果</p>
+    <div id="mp-result-score" style="font-size:2.5rem;font-weight:900;color:var(--warning);margin:14px 0 6px;font-family:var(--font-cyber);">0 : 0</div>
+    <div id="mp-result-mvp" style="font-family:var(--font-cyber);font-weight:900;color:var(--accent);margin-bottom:10px;text-shadow:0 0 12px rgba(0,243,255,.6);"></div>
+    <div id="mp-result-kd" style="max-height:38vh;overflow-y:auto;margin-bottom:14px;"></div>
+    <div class="btn-row">
+      <button type="button" class="action-btn btn-success" id="mp-result-rematch-btn" data-i18n="mp_rematch">再來一場</button>
+      <button type="button" class="action-btn" id="mp-result-return-btn" data-i18n="mp_return">返回大廳</button>
+    </div>
+  </div>
+</div>
+
+<div id="diy-overlay" class="overlay modal-overlay hidden">
+  <div class="panel" style="max-width:520px;">
+    <button type="button" class="close-x-btn" data-close="diy-overlay">✕</button>
+    <h2 style="color:var(--accent);margin-bottom:4px;" data-i18n="diy_title">賽博 DIY 工坊</h2>
+    <p class="sub" data-i18n="diy_sub2">只限戰前調整按鍵佈局 · 彈幕固定跟隨機體</p>
+    <div id="diy-panel-buttons">
+      <div class="section-label" data-i18n="layout_title">戰鬥按鍵自定義</div>
+      <p class="sub" data-i18n="layout_sub">揀按鍵，調大小同位置，即時生效並自動儲存</p>
+      <button type="button" class="action-btn btn-pink" id="layout-editor-btn" data-i18n="layout_editor" style="width:100%;margin-bottom:10px;">◆ 進入佈局編輯（拖拉）</button>
+      <div class="layout-controls">
+        <label style="font-size:.78rem;font-weight:800;color:#a5fbff;" data-i18n="layout_select">選擇按鍵</label>
+        <div id="layout-btn-select" class="neon-segmented layout-chips" data-value="parry-btn" role="group" aria-label="Select button"></div>
+        <div class="layout-row"><label data-i18n="layout_size">大小</label>
+          <div id="layout-size-slider" class="neon-slider" data-value="1" role="group" aria-label="layout-size-slider"></div>
+          <span class="layout-val" id="layout-size-val">1.00x</span></div>
+        <div class="layout-row"><label data-i18n="layout_x">左右位置 (X)</label>
+          <div id="layout-x-slider" class="neon-slider" data-value="0" role="group" aria-label="layout-x-slider"></div>
+          <span class="layout-val" id="layout-x-val">0</span></div>
+        <div class="layout-row"><label data-i18n="layout_y">上下位置 (Y)</label>
+          <div id="layout-y-slider" class="neon-slider" data-value="0" role="group" aria-label="layout-y-slider"></div>
+          <span class="layout-val" id="layout-y-val">0</span></div>
+        <div class="layout-row"><label data-i18n="layout_opacity">透明度</label>
+          <div id="layout-opacity-slider" class="neon-slider" data-value="1" role="group" aria-label="layout-opacity-slider"></div>
+          <span class="layout-val" id="layout-opacity-val">100%</span></div>
+        <button type="button" class="action-btn btn-secondary" id="layout-reset-btn" data-i18n="layout_reset">↺ 重置所有按鍵佈局</button>
+        <div id="layout-msg" style="font-size:.72rem;color:var(--success);min-height:14px;"></div>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button type="button" class="action-btn btn-success" id="diy-save-btn" data-i18n="diy_save">儲存按鍵佈局</button>
+      <button type="button" class="action-btn btn-secondary" data-close="diy-overlay" data-i18n="btn_close">關閉</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings-overlay" class="overlay modal-overlay hidden">
+  <div class="panel settings-panel">
+    <button type="button" class="close-x-btn" data-close="settings-overlay">✕</button>
+    <div class="settings-head">
+      <h2 id="settings-title-secret" style="color:var(--accent);margin-bottom:4px;cursor:pointer;" title="連點 5 下解鎖隱藏選單" data-i18n-title="set_secret_title" ><span data-icon="gear"></span><span data-i18n="set_title">系統設置</span></h2>
+      <p class="sub" data-i18n="set_sub">調整音效、畫質與語言</p>
+    </div>
+    <div class="settings-scroll" id="settings-scroll">
+      <div class="quick-tiles" role="group" aria-label="Quick settings">
+        <button type="button" class="quick-tile" id="qt-glow-btn" aria-pressed="false"><span data-icon="glow"></span><span data-i18n="qt_glow">光效</span><span class="quick-tile-state">ON</span></button>
+        <button type="button" class="quick-tile" id="qt-sfx-btn" aria-pressed="true"><span data-icon="sound"></span><span data-i18n="qt_sfx">音效</span><span class="quick-tile-state">ON</span></button>
+      </div>
+      <div class="settings-section">
+        <button type="button" class="section-collapse-btn settings-section-btn" id="set-general-collapse-btn" aria-expanded="false" aria-controls="set-general-collapse-body"><span class="settings-section-title"><span data-icon="gear"></span><span data-i18n="set_group_general">一般</span></span><span class="settings-section-summary" id="set-general-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
+        <div class="collapsible-body collapsed" id="set-general-collapse-body"><div class="settings-section-inner">
+    <div class="setting-row"><span><span data-icon="sound"></span><span data-i18n="set_sfx">遊戲音效</span></span><button type="button" class="icon-btn" id="set-sfx-btn">ON</button></div>
+    <div class="setting-row"><span><span data-icon="sparkle"></span><span data-i18n="set_auto_pick">三選一自動選擇</span></span><button type="button" class="icon-btn" id="set-auto-pick-btn" aria-pressed="false">OFF</button></div>
+        </div></div>
+      </div>
+      <div class="settings-section">
+        <button type="button" class="section-collapse-btn settings-section-btn" id="set-account-collapse-btn" aria-expanded="false" aria-controls="set-account-collapse-body"><span class="settings-section-title"><span data-icon="user"></span><span data-i18n="set_group_account">語言 / 帳戶 / DIY</span></span><span class="settings-section-summary" id="set-account-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
+        <div class="collapsible-body collapsed" id="set-account-collapse-body"><div class="settings-section-inner">
+    <div class="setting-row"><span><span data-icon="globe"></span><span data-i18n="set_lang">介面語言</span></span><button type="button" class="icon-btn" id="set-lang-btn">繁體中文 / EN</button></div>
+    <div class="setting-row"><span><span data-icon="save"></span><span data-i18n="set_account">帳戶 / 存檔</span></span><button type="button" class="icon-btn" id="set-account-btn"><span id="account-name-txt" data-i18n="btn_account">[存檔]</span></button></div>
+    <div class="setting-row"><span><span data-icon="layers"></span><span data-i18n="set_diy">DIY 按鍵佈局</span></span><button type="button" class="icon-btn" id="set-diy-btn" data-i18n="set_diy_open">開啟</button></div>
+    <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_diy_note">只限戰鬥前調整；戰鬥中鎖定</div>
+        </div></div>
+      </div>
+      <div class="settings-section">
+        <button type="button" class="section-collapse-btn settings-section-btn" id="set-display-collapse-btn" aria-expanded="false" aria-controls="set-display-collapse-body"><span class="settings-section-title"><span data-icon="eye"></span><span data-i18n="set_group_display">畫面與方向</span></span><span class="settings-section-summary" id="set-display-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
+        <div class="collapsible-body collapsed" id="set-display-collapse-body"><div class="settings-section-inner">
+    <div class="setting-row"><span><span data-icon="glow"></span><span data-i18n="set_glow">霓虹光效 Neon Glow</span></span><button type="button" class="icon-btn" id="set-glow-btn" aria-pressed="false">OFF</button></div>
+      <div style="font-size:.7rem;color:var(--text-muted);" data-i18n="set_glow_note">預設關閉；開啟後回復全部霓虹光暈同特效光</div>
+    <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span><span data-icon="transparency"></span><span data-i18n="set_ui_transparency">界面透明度</span></span>
+        <span id="set-ui-transparency-val" style="font-family:var(--font-mono);color:var(--accent);font-weight:900;">100%</span>
+      </div>
+      <input type="range" id="set-ui-transparency" min="0" max="100" step="1" value="100" aria-label="UI transparency">
+      <div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--text-muted);"><span data-i18n="set_ui_transparency_glass">玻璃</span><span data-i18n="set_ui_transparency_solid">實心</span></div>
+    </div>
+    <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+      <span data-i18n="set_orientation">螢幕方向（戰鬥中可自由旋轉）</span>
+      <div class="orient-group" role="group" aria-label="Screen orientation">
+        <button type="button" class="orient-btn selected" data-orient="auto" aria-pressed="true" data-i18n="set_orient_auto">自動</button>
+        <button type="button" class="orient-btn" data-orient="landscape" aria-pressed="false" data-i18n="set_orient_landscape">橫屏</button>
+        <button type="button" class="orient-btn" data-orient="portrait" aria-pressed="false" data-i18n="set_orient_portrait">直屏</button>
+      </div>
+      <div id="set-orient-msg" style="font-size:.7rem;min-height:14px;"></div>
+    </div>
+        </div></div>
+      </div>
+      <div class="settings-section">
+        <button type="button" class="section-collapse-btn settings-section-btn" id="set-promo-collapse-btn" aria-expanded="false" aria-controls="set-promo-collapse-body"><span class="settings-section-title"><span data-icon="ticket"></span><span data-i18n="set_group_promo">特權 / Promo</span></span><span class="settings-section-summary" id="set-promo-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
+        <div class="collapsible-body collapsed" id="set-promo-collapse-body"><div class="settings-section-inner">
+    <div class="setting-row"><span><span data-icon="bolt"></span><span data-i18n="set_god_vis">顯示 GOD 按鈕</span></span><button type="button" class="icon-btn" id="set-god-vis-btn">OFF</button></div>
+    <div class="setting-row"><span><span data-icon="broom"></span><span data-i18n="set_god_off">一鍵關閉所有作弊</span></span><button type="button" class="icon-btn" id="set-god-off-btn" style="border-color:var(--warning);color:var(--warning);" data-i18n="set_execute">執行</button></div>
+    <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span data-i18n="set_god_pass">活動優惠碼</span><span id="set-god-status" style="font-size:.7rem;color:var(--text-muted);">未驗證</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <input type="password" id="set-god-pass-input" placeholder="輸入優惠碼解鎖..." data-i18n-placeholder="promo_placeholder2" style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid var(--border-subtle);background:rgba(4,8,16,.36);color:#fff;font-family:inherit;">
+        <button type="button" class="icon-btn" id="set-god-pass-btn" style="border-color:var(--accent);color:var(--accent);" data-i18n="btn_redeem">兌換</button>
+      </div>
+      <div id="set-pass-msg" style="font-size:.7rem;min-height:14px;"></div>
+    </div>
+        </div></div>
+      </div>
+      <div class="settings-section">
+        <button type="button" class="section-collapse-btn settings-section-btn" id="set-advanced-collapse-btn" aria-expanded="false" aria-controls="set-advanced-collapse-body"><span class="settings-section-title"><span data-icon="circuit"></span><span data-i18n="set_group_advanced">進階與存檔</span></span><span class="settings-section-summary" id="set-advanced-summary"></span><span class="collapse-chevron" aria-hidden="true">▾</span></button>
+        <div class="collapsible-body collapsed" id="set-advanced-collapse-body"><div class="settings-section-inner">
+    <div class="setting-row"><span style="color:var(--danger);" data-i18n="set_reset">重置所有存檔</span><button type="button" class="icon-btn" id="set-reset-btn" style="border-color:var(--danger);color:var(--danger);" data-i18n="set_reset_btn">重置</button></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="settings-actions">
+      <div class="btn-row"><button type="button" class="action-btn btn-secondary" data-close="settings-overlay" data-i18n="btn_close">關閉</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="pause-overlay" class="overlay modal-overlay hidden">
+  <div class="panel" style="max-width:400px;text-align:center;">
+    <button type="button" class="close-x-btn" id="pause-resume-x">✕</button>
+    <h2 style="color:var(--accent);margin-bottom:6px;" ><span data-icon="pause"></span><span data-i18n="pause_title">戰術暫停</span></h2>
+    <p class="sub" data-i18n="pause_sub">繼續作戰或調整設定</p>
+    <div style="margin:12px 0;padding:10px;background:var(--bg-card);border-radius:10px;border:1px solid var(--border-subtle);font-family:var(--font-cyber);">
+      <div style="font-size:.8rem;color:var(--text-muted);">WAVE: <strong id="pause-wave-txt" style="color:#fff;">1</strong> ｜ <strong id="pause-coins-txt" style="color:var(--warning);">0</strong> ₵</div>
+    </div>
+    <div class="btn-row" style="flex-direction:column;">
+      <button type="button" class="action-btn" id="pause-resume-btn" data-i18n="btn_resume">▶ 繼續作戰</button>
+      <button type="button" class="action-btn btn-secondary" id="pause-settings-btn" data-i18n="pause_settings">系統設置</button>
+      <button type="button" class="action-btn btn-danger" id="pause-quit-btn" data-i18n="btn_quit_run">結算並返回基地</button>
+    </div>
+  </div>
+</div>
+
+<div id="levelup-overlay" class="overlay modal-overlay hidden">
+  <div class="panel levelup-panel">
+    <button type="button" class="close-x-btn levelup-auto-pick" id="levelup-skip-x" title="Auto-pick first upgrade / 自動揀第一個" aria-label="Auto-pick first upgrade / 自動揀第一個" data-auto-pick="1">◆</button>
+    <h2 style="color:var(--purple);text-align:center;" data-i18n="lvl_title">系統升級</h2>
+    <p class="sub" style="text-align:center;" data-i18n="lvl_sub">三選一戰術模組強化</p>
+    <div class="levelup-auto-row"><span data-i18n="lvl_auto_pick">自動選擇</span><span class="auto-state" id="levelup-auto-state">OFF</span><div id="levelup-auto-toggle" class="neon-toggle" data-checked="" role="switch" aria-checked="false" aria-label="Auto-pick level-up"></div></div>
+    <div class="grid" id="upgrade-choices"></div>
+  </div>
+</div>
+
+<div id="afk-overlay" class="overlay modal-overlay hidden">
+  <div class="panel" style="max-width:440px;text-align:center;">
+    <button type="button" class="close-x-btn" data-close="afk-overlay">✕</button>
+    <h2 style="color:var(--success);margin-bottom:4px;" data-i18n="afk_title">自動巡航收益</h2>
+    <p class="sub" data-i18n="afk_desc">離線自動採集星幣（上限 12 小時）</p>
+    <div class="gacha-box">
+      <div style="font-size:.78rem;color:var(--text-muted);"><span data-i18n="afk_rate_lbl">速率:</span> <span id="afk-rate-txt" style="color:#fff;font-weight:800;font-family:var(--font-cyber);">10 ₵ / min</span></div>
+      <div style="font-size:.78rem;color:var(--text-muted);margin-top:4px;"><span data-i18n="afk_time_lbl">累積時間:</span> <span id="afk-time-txt" style="color:var(--accent);font-family:var(--font-mono);">00:00</span></div>
+      <div style="font-size:2rem;font-weight:900;color:var(--warning);margin:10px 0;font-family:var(--font-cyber);">+ ₵ <span id="afk-reward-txt">0</span></div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="action-btn btn-success" id="claim-afk-btn" data-i18n="btn_claim">領取收益</button>
+    </div>
+  </div>
+</div>
+
+<div id="gacha-overlay" class="overlay modal-overlay hidden">
+  <div class="panel" style="max-width:520px;text-align:center;">
+    <button type="button" class="close-x-btn" data-close="gacha-overlay">✕</button>
+    <h2 style="color:#ff80bf;margin-bottom:4px;" data-i18n="gacha_title">霓虹黑市抽獎</h2>
+    <p class="sub" data-i18n="gacha_desc">抽取限定機體模型、巨額星幣與強化晶片</p>
+    <div class="stat-pill gold-text" style="justify-content:center;font-size:1rem;">₵ <span id="gacha-bank-txt">0</span></div>
+    <div class="gacha-box">
+      <div style="font-size:.72rem;color:var(--text-muted);line-height:1.5;">UR 5% ｜ SSR 15% ｜ SR 30% ｜ R 50%<br><span style="color:var(--accent);" data-i18n="gacha_dup_note">重複稀有度自動轉星幣</span></div>
+      <div class="gacha-results-grid" id="gacha-results">
+        <div style="grid-column:1/-1;color:var(--text-muted);padding:16px 0;" data-i18n="gacha_empty">點擊下方按鈕開始抽取</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="action-btn" id="gacha-1-btn" data-i18n="gacha_1">單抽 (150 ₵)</button>
+      <button type="button" class="action-btn btn-purple" id="gacha-10-btn" data-i18n="gacha_10">十連抽 (1350 ₵)</button>
+    </div>
+  </div>
+</div>
+
+<div id="account-overlay" class="overlay modal-overlay hidden">
+  <div class="panel" style="max-width:460px;">
+    <button type="button" class="close-x-btn" data-close="account-overlay">✕</button>
+    <h2 style="color:var(--accent);margin-bottom:4px;" data-i18n="acc_title">帳號與存檔管理</h2>
+    <p class="sub" data-i18n="acc_desc">支援匯出備份碼跨裝置轉移進度</p>
+    <div style="margin-bottom:10px;">
+      <label style="font-size:.74rem;color:var(--text-muted);display:block;margin-bottom:4px;" data-i18n="acc_callsign">指揮官呼號:</label>
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="commander-input" maxlength="16" placeholder="輸入名稱..." data-i18n-placeholder="acc_name_ph" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border-subtle);background:rgba(4,8,16,.36);color:#fff;font-family:inherit;">
+        <button type="button" class="icon-btn" id="save-callsign-btn" style="border-color:var(--success);color:var(--success);" data-i18n="btn_save">儲存</button>
+      </div>
+    </div>
+    <div style="margin-bottom:10px;">
+      <label style="font-size:.74rem;color:var(--text-muted);display:block;margin-bottom:4px;" data-i18n="acc_code">存檔備份碼:</label>
+      <textarea id="save-code-box" rows="3" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--border-subtle);background:rgba(4,8,16,.36);color:var(--accent);font-family:var(--font-mono);font-size:.75rem;" placeholder="匯出或貼上存檔碼..." data-i18n-placeholder="acc_code_ph"></textarea>
+    </div>
+    <div id="acc-status-msg" style="font-size:.74rem;color:var(--success);margin-bottom:8px;min-height:16px;"></div>
+    <div class="btn-row">
+      <button type="button" class="action-btn btn-secondary" id="export-save-btn" data-i18n="btn_export">匯出並複製</button>
+      <button type="button" class="action-btn btn-purple" id="import-save-btn" data-i18n="btn_import">匯入存檔碼</button>
+    </div>
+  </div>
+</div>
+
+<div id="ach-overlay" class="overlay modal-overlay hidden">
+  <div class="panel" style="max-width:540px;">
+    <button type="button" class="close-x-btn" data-close="ach-overlay">✕</button>
+    <h2 style="color:var(--warning);margin-bottom:4px;" data-i18n="ach_title">榮譽成就榜</h2>
+    <p class="sub" data-i18n="ach_desc">達成挑戰即可直接領取星幣獎勵</p>
+    <div class="ach-list" id="ach-container"></div>
+    <div class="btn-row"><button type="button" class="action-btn btn-secondary" data-close="ach-overlay" data-i18n="btn_close">關閉</button></div>
+  </div>
+</div>
+
+<div id="help-overlay" class="overlay modal-overlay hidden">
+  <div class="panel" style="max-width:520px;">
+    <button type="button" class="close-x-btn" data-close="help-overlay">✕</button>
+    <h2 style="color:var(--accent);margin-bottom:6px;" data-i18n="help_title">操作指南</h2>
+    <div class="help-list">
+      <div class="help-item" data-i18n="help_goal">◎ <strong>目標：</strong>單機捱過一波波敵機，每 5 波打 Boss；升級揀三選一技能，賺星幣強化戰機。聯機 5 分鐘內擊殺最多嘅隊伍贏。</div>
+      <div class="help-item" data-i18n="help_1">{{icon:crosshair}} <strong>手動瞄準開火：</strong>WASD 移動，滑鼠瞄準＋按住左鍵開火；觸控雙搖桿第二指開火；F/K 向移動方向開火。自動只限 AFK。</div>
+      <div class="help-item" data-i18n="help_3">長按雷達小地圖放大，拖曳揀位，鬆手傳送。</div>
+      <div class="help-item" data-i18n="help_heat">狂熱 HEAT：殺敵儲熱升 T1–T4，傷害同星幣升但更脆；撳 C 狂熱加速。</div>
+      <div class="help-item" data-i18n="help_4"><strong>完美格擋 (PARRY)：</strong>J / PARRY，窗口內受擊＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY/WARP 冷卻。</div>
+      <div class="help-item" data-i18n="help_5"><strong>NOVA：</strong>E 鍵釋放超新星震波清彈幕。</div>
+      <div class="help-item" data-i18n="help_6">◎ <strong>多人對戰：</strong>主選單 → 聯機 → 創建/加入房間 → 選陣營 → 主機開始，5 分鐘擊殺最多贏。</div>
+      <div class="help-item" data-i18n="help_bullet">◆ <strong>固定彈幕身份：</strong>每架機彈幕形狀、顏色、軌跡、大小固定跟機，唔可以自選。</div>
+      <div class="help-item" data-i18n="help_cancel">◎ <strong>彈幕相殺：</strong>敵我子彈相撞互相抵消，強者穿過但傷害減弱。</div>
+      <div class="help-item" data-i18n="help_growth">◆ <strong>成長：</strong>主選單左右捲動飛機揀機體；所有永久強化合併成一個「永久升級」Lv0–100，一級同時升全部，可以 ×1 或 ×10 買；改裝喺永久升級面板預選最多 5 個；抽獎重複機體升命座 C1–C6。</div>
+      <div class="help-item" data-i18n="help_pick3"><strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加，戰鬥效果即刻睇到。</div>
+      <div class="help-item" data-i18n="help_afk">◐ <strong>AFK 託管：</strong>撳 AUTO 自動移動、瞄準、開火同用技能；離線收益最多 12 小時。</div>
+      <div class="help-item" data-i18n="help_ach"><strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領。</div>
+      <div class="help-item" data-i18n="help_diy">◆ <strong>DIY：</strong>只限戰前調整按鍵佈局，戰鬥中鎖定；彈幕固定跟隨機體。</div>
+    </div>
+    <p class="sub" id="telemetry-line" style="font-size:.72rem;"></p>
+    <div class="btn-row">
+      <button type="button" class="action-btn btn-secondary" id="tutorial-replay-btn" data-i18n="tut_replay">▶ 重播 30 秒教學</button>
+      <button type="button" class="action-btn" data-close="help-overlay" data-i18n="btn_got_it">明白！</button>
+    </div>
+  </div>
+</div>
+
+<div id="tutorial-overlay" class="overlay modal-overlay hidden" role="dialog" aria-modal="true">
+  <div class="panel tutorial-panel">
+    <h2 id="tutorial-title" style="color:var(--accent);margin-bottom:6px;">30 秒新手訓練</h2>
+    <div id="tutorial-text"></div>
+    <div id="tutorial-dots" aria-hidden="true"></div>
+    <div class="btn-row">
+      <button type="button" class="action-btn btn-secondary" id="tutorial-skip-btn">跳過 SKIP</button>
+      <button type="button" class="action-btn" id="tutorial-next-btn">下一步 ▸</button>
+    </div>
+  </div>
+</div>
+
+<div id="gameover-overlay" class="overlay modal-overlay hidden">
+  <div class="panel" style="max-width:440px;text-align:center;">
+    <button type="button" class="close-x-btn" id="gameover-close-x">✕</button>
+    <h1 id="go-title" style="color:var(--danger);font-size:1.75rem;" data-i18n="go_title">系統離線 // 戰敗</h1>
+    <p class="sub" id="go-stats-text">你在第 1 波撐了下來</p>
+    <div style="margin:12px 0;padding:12px;background:var(--bg-card);border-radius:10px;border:1px solid var(--border-subtle);">
+      <div style="font-size:.78rem;color:var(--text-muted);" data-i18n="go_loot">本局獲得星幣</div>
+      <div style="font-size:1.85rem;font-weight:900;color:var(--warning);margin-top:2px;font-family:var(--font-cyber);">+ ₵ <span id="go-coins">0</span></div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="action-btn btn-secondary" id="return-menu-btn" data-i18n="btn_return">返回基地</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+(function () {
+  "use strict";
+  var VERSION = "20261223-uifix52-test"; // bump on every release: busts SW + CDN cache for all game JS
+  // uifix29: hot-update address is HARDCODED (user request);
+  // the custom-server setting was deleted. Boot check and the
+  // update reload always target this official address.
+  var HOT_BASE = "https://leo2009116.github.io/neon-overdrive-online-/test/";
+  var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
+
+  function loadScript(src, timeout) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement("script");
+      var done = false;
+      var t = setTimeout(function () {
+        if (!done) { done = true; s.remove(); rej(new Error("timeout " + src)); }
+      }, timeout || 8000);
+      s.src = src;
+      s.onload = function () { if (!done) { done = true; clearTimeout(t); res(); } };
+      s.onerror = function () { if (!done) { done = true; clearTimeout(t); s.remove(); rej(new Error("load fail " + src)); } };
+      document.body.appendChild(s);
+    });
+  }
+
+  // Visible build stamp: user screenshot can prove which build ran.
+  try {
+    var stamp = document.createElement("div");
+    stamp.id = "build-stamp";
+    stamp.textContent = VERSION;
+    var lv = document.getElementById("lobby-version");
+    if (lv) lv.textContent = VERSION;
+    stamp.style.cssText = "position:fixed;right:6px;bottom:4px;z-index:6;color:rgba(0,243,255,.55);font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.08em;pointer-events:none;text-shadow:0 0 6px rgba(0,243,255,.6)";
+    document.body.appendChild(stamp);
+  } catch (e) {}
+
+  // uifix34: every update-flow await gets a hard timeout.
+  // Root cause of stuck 「更新中…」 in the Capacitor APK: the
+  // cache/SW cleanup promises (caches.keys/delete,
+  // getRegistrations/update) can hang forever in a WebView
+  // with no SW support, so location.replace was never reached
+  // and boot() never ran — banner over a dead lobby forever.
+  function withTimeout(promise, ms) {
+    return Promise.race([
+      Promise.resolve(promise).catch(function () {}),
+      new Promise(function (r) { setTimeout(r, ms); })
+    ]);
+  }
+  function clearUpdateCaches() {
+    var jobs = [];
+    try {
+      if ("caches" in window) {
+        jobs.push(caches.keys().then(function (keys) {
+          return Promise.all(keys
+            .filter(function (k) { return k.startsWith("neon-ovd-online-"); })
+            .map(function (k) { return caches.delete(k); }));
+        }));
+      }
+    } catch (e) {}
+    try {
+      if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+          return Promise.all(regs.map(function (r) {
+            return r.update ? r.update().catch(function () {}) : null;
+          }));
+        }));
+      }
+    } catch (e) {}
+    return withTimeout(Promise.all(jobs), 800);
+  }
+  var bootStarted = false;
+  // uifix35: in the Capacitor APK the bundled index cannot
+  // location.replace to the remote site (external navigation
+  // is blocked/intercepted), so the update banner hung forever
+  // and the fixed code never loaded — chicken-and-egg. Instead
+  // the APK loads the newer build's JS directly from HOT_BASE
+  // into this page (same origin for save data, no navigation).
+  var assetBase = "";
+  var assetVersion = VERSION;
+  function bootOnce(base, ver) {
+    if (bootStarted) return;
+    bootStarted = true;
+    if (base) assetBase = base;
+    if (ver) assetVersion = ver;
+    // uifix37: stamp is only committed after boot health check
+    // passes, so a failed remote load never displays the new
+    // version while running (or failing on) the old build.
+    boot();
+  }
+  function isCapacitorShell() {
+    try {
+      return location.protocol === "capacitor:" ||
+        location.hostname === "localhost";
+    } catch (e) { return false; }
+  }
+
+  async function boot() {
+    if (document.fonts && document.fonts.ready) {
+      try {
+        await Promise.race([
+          document.fonts.ready,
+          new Promise(function (r) { setTimeout(r, 400); }) // fonts must not block boot
+        ]);
+      } catch (e) {}
+    }
+
+    // uifix29: legacy custom hot-update URL is ignored and
+    // cleaned up (no save wipe); address is hardcoded above.
+    try {
+      localStorage.removeItem("neon_hot_base");
+      localStorage.removeItem("neon_hot_ver");
+    } catch (e) {}
+    // Parallel preload: downloads overlap, execution stays ordered.
+    FILES.forEach(function (f) {
+      var l = document.createElement("link");
+      l.rel = "preload"; l.as = "script"; l.href = assetBase + f + "?v=" + assetVersion;
+      document.head.appendChild(l);
+    });
+    function bootHealthy() {
+      // Inline/hot scripts can throw without rejecting the loader;
+      // verify core globals exist before declaring ready.
+      return typeof SaveSys !== "undefined" && typeof MP !== "undefined" &&
+        typeof Net !== "undefined" && typeof stepSimulation === "function" &&
+        typeof draw === "function" &&
+        typeof MP.enterLobby === "function" &&
+        typeof MP._skinColor === "function" && typeof MP._palette === "function";
+    }
+
+    // Loader must survive a stale/mixed CDN deploy (new index.html
+    // but a split JS file still 404 on some edge): retry each file
+    // with a fresh cache-bust, and NEVER leave a frozen silent menu
+    // if boot ultimately fails — show a reload prompt instead.
+    var deployBroken = false; // first fallback success => skip retries for the rest
+    var rawCache = {}; // parallel prefetch: execution stays in order, fetching doesn't
+    function rawText(file) {
+      if (!rawCache[file]) {
+        rawCache[file] = fetch("https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/test/" + file + "?t=" + Date.now(), { cache: "no-store" })
+          .then(function (r) { if (!r.ok) throw new Error("raw fetch " + r.status + " " + file); return r.text(); });
+      }
+      return rawCache[file];
+    }
+    async function loadWithRetry(file) {
+      var lastErr = null;
+      for (var attempt = 0; attempt < (deployBroken ? 0 : 3); attempt++) {
+        try {
+          var bust = attempt === 0 ? assetVersion : assetVersion + "-r" + attempt + "-" + Date.now();
+          await loadScript(assetBase + file + "?v=" + bust, 10000);
+          return;
+        } catch (e) {
+          lastErr = e;
+          await new Promise(function (r) { setTimeout(r, 500 * (attempt + 1)); });
+        }
+      }
+      // Self-heal a broken deploy (2026-12-12: gh-pages published new
+      // index.html but 10 split JS files 404'd -> menu with dead
+      // buttons). Fetch the file straight from the GitHub repo main
+      // branch and execute it, so a deploy gap can never brick boot.
+      try {
+        if (!deployBroken) FILES.forEach(function (f) { rawText(f).catch(function () {}); });
+        var txt = await Promise.race([
+          rawText(file),
+          new Promise(function (_, rej) { setTimeout(function () { rej(new Error("raw timeout " + file)); }, 15000); })
+        ]);
+        // Inline execution: no Blob/URL.createObjectURL dependency.
+        var s = document.createElement("script");
+        s.textContent = txt + "\n//# sourceURL=fallback/" + file;
+        document.body.appendChild(s);
+        s.remove();
+        console.warn("[BOOT] " + file + " 由 GitHub repo fallback 載入（deploy 缺檔）");
+        deployBroken = true;
+        return;
+      } catch (e) {
+        throw lastErr || e;
+      }
+    }
+    function showBootError(err) {
+      console.error("[BOOT ERROR] 本地遊戲腳本載入失敗:", err);
+      var box = document.createElement("div");
+      box.id = "boot-error";
+      box.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(3,5,12,.96);color:#0ff;font-family:sans-serif;text-align:center;padding:24px";
+      box.innerHTML = "<div style='font-size:1.1rem;font-weight:800'>載入失敗 / LOAD FAILED</div>" +
+        "<div style='color:#9ad;font-size:.85rem;max-width:420px'>新版本部署緊或者網絡問題，撳重新載入通常就得。<br>Deploy in progress or network issue — reload usually fixes it.</div>" +
+        "<button id='boot-reload-btn' style='padding:12px 28px;font-size:1rem;font-weight:800;color:#031018;background:#0ff;border:0;border-radius:8px;cursor:pointer'>重新載入 RELOAD</button>";
+      document.body.appendChild(box);
+      document.getElementById("boot-reload-btn").onclick = function () { location.reload(); };
+      // One automatic reload (guarded) heals most stale-mix cases.
+      try {
+        var k = "neon_boot_reloaded_" + assetVersion;
+        if (!sessionStorage.getItem(k)) {
+          sessionStorage.setItem(k, "1");
+          setTimeout(function () { location.reload(); }, 1200);
+        }
+      } catch (e) {}
+    }
+    try {
+      for (var i = 0; i < FILES.length; i++) {
+        window.__NEON_ASSET_VERSION__ = null;
+        await loadWithRetry(FILES[i]);
+        // uifix30 anti-mix: every asset carries its build stamp.
+        // A stale index + fresh JS (or vice versa) must never run
+        // mixed — clear caches and reload the pinned build once.
+        if (window.__NEON_ASSET_VERSION__ !== assetVersion) {
+          var mk = "neon_mix_reloaded_" + assetVersion;
+          var mtried = false;
+          try { mtried = sessionStorage.getItem(mk) === "1"; } catch (e) {}
+          if (!mtried) {
+            try { sessionStorage.setItem(mk, "1"); } catch (e) {}
+            await clearUpdateCaches();
+            // uifix37: inside Capacitor external navigation is
+            // blocked; reload the bundled consistent build and
+            // retry the update on next open instead.
+            if (isCapacitorShell()) { location.reload(); return; }
+            location.replace(HOT_BASE + "?v=" + encodeURIComponent(assetVersion));
+            // uifix34: if navigation is blocked (WebView), don't
+            // sit on a dead lobby — reload once; the session
+            // guard above prevents a loop.
+            setTimeout(function () { location.reload(); }, 1800);
+            return;
+          }
+          throw new Error("mixed build assets: " + FILES[i] + " is " +
+            window.__NEON_ASSET_VERSION__ + ", index is " + assetVersion);
+        }
+      }
+      if (!bootHealthy()) throw new Error("boot health check failed");
+      try {
+        var st = document.getElementById("build-stamp");
+        if (st) st.textContent = assetVersion;
+      } catch (e) {}
+      document.dispatchEvent(new Event("neon-ready"));
+    } catch (err) {
+      showBootError(err);
+    }
+  }
+
+  // uifix17 boot-only update check; uifix21 robust version.
+  // Root cause of "still can't hot update": the old check
+  // fetched index.html, which GitHub Pages' CDN serves stale
+  // (max-age=600) despite cache:no-store (that only bypasses
+  // the browser cache), so it saw its own VERSION and never
+  // reloaded; and location.reload() could land on the same
+  // stale CDN copy, after which the loop guard blocked retry.
+  // Fix: tiny version.txt (CDN-stale-proof via raw GitHub
+  // fallback, which is not CDN-cached the same way), clear SW
+  // caches on update, reload with cache-bust query. Still
+  // boot-only: no polling, no mid-session reload.
+  function bootParseVersion(txt) {
+    var m = /var VERSION = "([^"]+)"/.exec(String(txt || ""));
+    if (m) return m[1];
+    var v = String(txt || "").trim();
+    return /^[0-9]{8}-[a-z0-9-]+$/i.test(v) ? v : null;
+  }
+  function bootVersionNewer(running, found) {
+    // Stamps look like 20261215-uifix21: compare date, then the
+    // numeric suffix of the build tag; unknown formats fall
+    // back to "different = newer" only if found parses.
+    if (!found || found === running) return false;
+    var parse = function (s) {
+      var m = /^(\d{8})-([a-z]+)(\d+)$/i.exec(String(s || ""));
+      return m ? [m[1], m[2], parseInt(m[3], 10)] : null;
+    };
+    var a = parse(running), b = parse(found);
+    if (!a || !b) return true;
+    if (b[0] !== a[0]) return b[0] > a[0];
+    if (b[1] !== a[1]) return true;
+    return b[2] > a[2];
+  }
+  function bootUpdateDecision(running, found, alreadyTried) {
+    if (!bootVersionNewer(running, found) || alreadyTried) return "proceed";
+    return "reload";
+  }
+  // uifix35: Capacitor shell cannot navigate to HOT_BASE;
+  // load the newer build's assets in-page instead.
+  function bootUpdateAction(running, found, alreadyTried, capacitor) {
+    if (!bootVersionNewer(running, found)) return "proceed";
+    if (capacitor) return "remote";
+    return alreadyTried ? "proceed" : "reload";
+  }
+  window.NeonBootUpdate = { parse: bootParseVersion,
+    decide: bootUpdateDecision, action: bootUpdateAction,
+    newer: bootVersionNewer, version: VERSION,
+    base: HOT_BASE, race: withTimeout };
+  (async function () {
+    var note = null;
+    // uifix34 watchdog: whatever hangs (fetch, cache, SW, nav),
+    // the indicator clears and the game boots within ~8s.
+    setTimeout(function () {
+      if (!bootStarted) {
+        if (note) note.remove();
+        bootOnce();
+      }
+    }, 8000); // uifix37: covers version+preflight+clear budgets
+    try {
+      note = document.createElement("div");
+      note.id = "boot-update-note";
+      note.textContent = "檢查更新中…";
+      note.style.cssText = "position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9998;color:#aef4ff;background:rgba(6,10,20,.85);border:1px solid rgba(0,243,255,.5);border-radius:99px;padding:5px 14px;font-size:12px;font-weight:800;letter-spacing:.08em;pointer-events:none";
+      document.body.appendChild(note);
+    } catch (e) {}
+    // uifix22 speed: race Pages + raw version.txt in PARALLEL
+    // (was sequential 3s+3s = up to ~6-10s perceived). First
+    // NEWER answer wins immediately; both settled or a 2s hard
+    // cap -> boot instantly. Already-current path never clears
+    // caches or reloads.
+    var foundInfo = await new Promise(function (resolve) {
+      // uifix37: Pages version.txt is deployed atomically with
+      // the assets, so it is authoritative. raw main can signal
+      // a build minutes before gh-pages assets exist; trusting
+      // it first caused stamp-mismatch boot failures. Raw is
+      // only a fallback when Pages fails, and is preflighted.
+      var sources = [
+        { url: HOT_BASE + "version.txt?t=" + Date.now(), pages: true },
+        { url: "https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/test/version.txt?t=" + Date.now(), pages: false }
+      ];
+      var settled = 0, pagesV = null, rawV = null, done = false;
+      var cap = setTimeout(function () { finish(); }, 2500);
+      function finish() {
+        if (done) return;
+        done = true; clearTimeout(cap);
+        resolve(pagesV ? { v: pagesV, pages: true }
+                       : { v: rawV, pages: false });
+      }
+      sources.forEach(function (src) {
+        var ctrl = new AbortController();
+        var timer = setTimeout(function () { ctrl.abort(); }, 2500);
+        fetch(src.url, { cache: "no-store", signal: ctrl.signal })
+          .then(function (r) { return r.ok ? r.text() : null; })
+          .then(function (txt) {
+            clearTimeout(timer);
+            var v = bootParseVersion(txt);
+            if (v && src.pages) pagesV = v;
+            if (v && !src.pages) rawV = v;
+            if (pagesV && bootVersionNewer(VERSION, pagesV)) { finish(); return; }
+            if (++settled >= sources.length) finish();
+          })
+          .catch(function () {
+            clearTimeout(timer);
+            if (++settled >= sources.length) finish();
+          });
+      });
+    });
+    var found = foundInfo.v;
+    try {
+      var key = "neon_boot_update_" + found;
+      var tried = false;
+      try {
+        // uifix37: guard expires after 60s so a stale-CDN first
+        // attempt cannot block updates for the whole session.
+        var triedAt = parseInt(sessionStorage.getItem(key) || "0", 10);
+        tried = triedAt > 0 && (Date.now() - triedAt) < 60000;
+      } catch (e) {}
+      var action = bootUpdateAction(VERSION, found, tried, isCapacitorShell());
+      if (action === "remote") {
+        // APK: no navigation (blocked) — stream the new build
+        // in-page. Save data stays on this origin.
+        if (note) note.textContent = "更新中… " + found;
+        // uifix37 preflight: verify the first AND last remote
+        // assets already carry the new stamp before executing
+        // any remote JS. If the deploy has not landed yet,
+        // boot the bundled consistent build and retry next open
+        // instead of half-executing a mixed set.
+        var preOk = true;
+        try {
+          var preFiles = [FILES[0], FILES[FILES.length - 1]];
+          var preTexts = await Promise.all(preFiles.map(function (pf) {
+            return Promise.race([
+              fetch(HOT_BASE + pf + "?v=" + encodeURIComponent(found), { cache: "no-store" })
+                .then(function (r) { if (!r.ok) throw new Error("preflight " + r.status); return r.text(); }),
+              new Promise(function (_, rej) { setTimeout(function () { rej(new Error("preflight timeout")); }, 3000); })
+            ]);
+          }));
+          preOk = preTexts.every(function (ptxt) {
+            return ptxt.indexOf('__NEON_ASSET_VERSION__="' + found + '"') >= 0;
+          });
+        } catch (e) { preOk = false; }
+        if (!preOk) {
+          if (note) note.remove();
+          bootOnce();
+          return;
+        }
+        await clearUpdateCaches();
+        if (note) note.remove();
+        bootOnce(HOT_BASE, found);
+        return;
+      }
+      if (action === "reload") {
+        try { sessionStorage.setItem(key, String(Date.now())); } catch (e) {}
+        if (note) note.textContent = "更新中… " + found;
+        // Drop our SW caches so the reload cannot resurrect the
+        // stale build; registration refreshes on next load.
+        // uifix34: hard 800ms cap — these promises can hang
+        // forever in a Capacitor WebView (stuck 更新中 bug).
+        await clearUpdateCaches();
+        location.replace(HOT_BASE + "?v=" + encodeURIComponent(found));
+        // If navigation is blocked/still here, boot the current
+        // (internally consistent) build instead of hanging.
+        setTimeout(function () {
+          if (note) note.remove();
+          bootOnce();
+        }, 1800);
+        return;
+      }
+    } catch (e) { /* proceed with cached */ }
+    if (note) note.remove();
+    bootOnce();
+  })();
+
+  if ("serviceWorker" in navigator && !isCapacitorShell()) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js?v=" + VERSION).catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
