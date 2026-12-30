@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261223-uifix55-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261230-uifix56-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // lobby.js  (20261215-uifix7)
 // Start-screen lobby: hero plane centre stage, ONE PLAY +
@@ -416,7 +416,7 @@ refresh() {
             .map(id => { const g = (typeof CHAOS_GENES !== "undefined" ? CHAOS_GENES : [])
               .find(x => x.id === id); return g ? (en ? g.en : g.zh) : id; }).join("·")}</span>` +
           ((typeof chaosIsRamPlane === "function" && chaosIsRamPlane(skin.id))
-            ? `<span style="color:#ffe94d">${en ? "RAM · NO BULLETS · ∞ BOOST" : "撞擊機·無子彈·無限狂熱"}</span>` : "");
+            ? `<span style="color:#ffe94d">${en ? "RAM · NO BULLETS · ∞ STACKS" : "撞擊機·無子彈·無限疊加"}</span>` : "");
       }
       const unlockBtn = document.getElementById("lobby-hero-unlock");
       if (unlockBtn) {
