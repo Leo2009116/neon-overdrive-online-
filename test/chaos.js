@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261230-uifix56-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -87,7 +87,7 @@ function chaosBoostStackMods(stacks, isRam) {
 }
 function chaosFrenzySpeed(stacks, isRam) {
   const raw = Math.max(0, Math.floor(stacks || 0));
-  if (isRam) return 2.55 * (1 + 0.004 * raw); // no cap
+  if (isRam) return Math.min(3.6, 2.55 * (1 + 0.004 * raw)); // uifix57-test P0: cap speed only; stacks/collision/DR stay uncapped
   const n = Math.min(CHAOS_FRENZY_STACK_CAP, raw);
   return Math.min(2.30, 1.77 * (1 + 0.006 * n));
 }
@@ -564,6 +564,16 @@ const NeonChaos = {
       return true;
     }
     // Shooter: manual press, needs T1+, consumes ALL heat.
+    // uifix57-test P0: no refresh while active, no re-trigger on cooldown.
+    if (this.boostTick > 0) {
+      this.toast("狂熱加速進行中", "Boost already active");
+      return false;
+    }
+    if (this.boostCd > 0) {
+      this.toast("狂熱冷卻中（" + Math.ceil(this.boostCd / 60) + "s）",
+        "Boost on cooldown (" + Math.ceil(this.boostCd / 60) + "s)");
+      return false;
+    }
     const spec = chaosBoostSpec(this.heat, this.enh());
     if (!spec) {
       this.toast("狂熱未夠（要 T1+ 先加速）", "Heat too low (need T1+ to boost)");
