@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix51");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57");
 const I18N = {
   zh: {
     sub_title: "2.5D 霓虹彈幕生存 × 固定彈幕身份 × 多人團隊對戰",
@@ -39,7 +39,7 @@ const I18N = {
     help_goal: "◎ <strong>目標：</strong>單機捱過一波波敵機，每 5 波打 Boss；升級揀三選一技能，賺星幣強化戰機。聯機 5 分鐘內擊殺最多嘅隊伍贏。",
     help_1: "{{icon:crosshair}} <strong>移動＋開火：</strong>手機第一指移動、第二指拖曳瞄準開火（單機同聯機一樣）；電腦 WASD 移動、滑鼠瞄準＋按住左鍵開火，F/K 向移動方向開火。自動瞄準只限 AFK。",
     help_3: "{{icon:radar}} <strong>WARP 雷達傳送：</strong>長按左上雷達小地圖放大地圖，拖曳選擇位置，鬆手傳送（拖到取消區放手取消）；電腦 Space 開圖、方向鍵揀位、Enter 確認、Esc 取消。附短暫無敵；完美格擋即刻刷新冷卻。",
-    help_heat: "{{icon:flame}} <strong>狂熱 HEAT：</strong>殺敵儲狂熱 0–100，每 25 點升 T1–T4：每級傷害 +12%（T4 +48%）、星幣倍率升至 ×3，但敵人每級快 +6%、你受傷每級 +10%。4 秒冇殺敵狂熱會跌。撳 C 或「狂熱加速」消耗全部狂熱短暫加速（速度 +45%~+110%，T4 4 秒，射速亦升），之後 5 秒儲熱減半。每次狂熱加速加 1 層「狂熱疊加」，無上限、成場有效：每層傷害 +3%、射速 +2%、移速 +1.5%、儲熱 +4%；狂熱本身亦充能快咗 50%，愈加速愈易再加速。事件「狂熱召喚」：經典模式第 3 波起第一次上到 T4，幽靈艦隊會被狂熱吸引（3 秒警告後突襲，打碎有碎片獎勵），之後每 90 秒最多再召喚一次，唔會同現有幽靈重疊。地圖事件「毒圈收縮」：綠色安全圈 3 秒警告後 20 秒內收縮，圈外持續中毒（傷害遞增，護盾先扣），敵人喺圈外都受傷；雷達同傳送地圖會顯示安全圈，可以 WARP 入圈。",
+    help_heat: "{{icon:flame}} <strong>狂熱：</strong>射擊機要手動撳「狂熱加速」掣，儲能慢（殺敵慢慢儲，T1先撳得，撳完清零，疊加上限60層，速度上限×2.3、碰撞上限×2.5）。幻影/魔鬼魚無子彈靠撞：狂熱一直開、冇掣，疊加每2.5秒+1、殺敵+2，無上限——速度同碰撞傷害無限疊，受到傷害亦隨疊加減少（漸近上限減85%，唔會無敵）。事件「狂熱召喚」經典第3波起幽靈艦隊突襲，90秒冷卻。毒圈收縮圈外中毒，雷達/WARP可入圈。",
     help_4: "<strong>PARRY 格擋：</strong>撳 J 或 PARRY。窗口內中彈＝無傷＋反彈＋子彈時間＋即刻刷新 PARRY 同 WARP，可以連續用。",
     help_5: "<strong>NOVA：</strong>撳 E 或 NOVA 放超新星震波，清走周圍敵彈兼大傷敵機。冷卻好先再用。",
     help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；出戰戰機跟大廳捲動選擇，房主揀 AI 數量同模式，全員撳 Ready 準備好先可以開始。斷線會保留席位 60 秒俾你重連。再來一場要先返大廳重新全員準備。",
@@ -179,7 +179,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     help_goal: "◎ <strong>Goal:</strong> Survive enemy waves solo, boss every 5 waves; level up, pick 1-of-3 skills, earn coins to grow your hull. Online: most team kills in 5 minutes wins.",
     help_1: "{{icon:crosshair}} <strong>Move & Fire:</strong> Phone: first finger moves, second finger drag-aims+fires (same in SP and online). PC: WASD move, mouse aim + hold LMB, F/K fire toward movement. Auto-aim is AFK-only.",
     help_3: "{{icon:radar}} <strong>RADAR WARP:</strong> Long-press the top-left radar minimap to enlarge the map, drag to choose a spot, release to teleport (release on the cancel zone to cancel). PC: Space opens, arrows choose, Enter confirms, Esc cancels. Brief invincibility; perfect parry refreshes cooldown.",
-    help_heat: "{{icon:flame}} <strong>HEAT:</strong> Kills build heat 0-100; every 25 is a tier T1-T4: +12% damage per tier (T4 +48%) and coins up to x3, but enemies move +6%/tier and you take +10% damage/tier. Heat decays after 4s without a kill. Press C or BOOST to spend all heat on brief acceleration (+45% to +110% speed, T4 for 4s, faster fire too); heat gain is halved for 5s after. Every boost adds 1 HEAT STACK with no cap for the rest of the run: +3% damage, +2% fire rate, +1.5% move speed and +4% heat gain per stack; base heat also charges 50% faster, so boosts chain quicker and quicker. Event HEAT SUMMON: in Classic from wave 3, first reaching T4 attracts a Ghost Fleet raid (3s warning, fragments on break); repeats at most once per 90s and never overlap an active ghost. Map event POISON CIRCLE: the green safe circle shrinks over 20s after a 3s warning; outside takes escalating poison DPS (shield first), enemies outside are hurt too; radar and warp map show the circle — warp in to escape.",
+    help_heat: "{{icon:flame}} <strong>FRENZY:</strong> Shooters press the BOOST button manually; charge is slow (kills build heat, press at T1+, heat empties, stacks cap 60, speed cap x2.3, collision cap x2.5). Phantom/Manta fire no bullets: frenzy always on, no button, stacks +1/2.5s and +2/kill with NO cap — speed and collision damage stack forever, and damage taken falls with stacks (asymptotic max -85%, never invincible). HEAT SUMMON ghost raid from wave 3, 90s cooldown. Poison circle hurts outside; warp in.",
     help_4: "<strong>PARRY:</strong> Press J or PARRY. Hit inside the window = no damage + reflect + bullet-time + instant PARRY & WARP cooldown reset.",
     help_5: "<strong>NOVA:</strong> Press E or NOVA for a shockwave that clears enemy bullets and heavily damages nearby enemies.",
     help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; your plane follows the lobby carousel choice, host picks AI count and mode, and everyone must press Ready before the host can start. Disconnects hold your seat 60s. Rematches return to the lobby for a fresh ready-up.",
@@ -752,7 +752,7 @@ const ACHIEVEMENTS_LIST = [
   { id: "mp_first_win",   icon: "medal", zh: "首場勝利",     en: "First Victory",  descZh: "首次贏得多人對戰",      descEn: "Win a multiplayer match",       reward: 800  }
 ];
 
-const MAP_SIZE = 3600;
+const MAP_SIZE = 4800; // uifix53: bigger map (was 3600)
 
 const ARMORY_DEFS = [
   { key: "dmgLvl", base: 100, max: 15 },
@@ -847,7 +847,7 @@ function ensureAuxSkillsLoop() {
       }
     }
 
-    if (player.missileLvl > 0 && typeof findNearestEnemy === "function" && Array.isArray(bullets)) {
+    if (player.missileLvl > 0 && !(typeof NeonChaos !== "undefined" && NeonChaos.isRam()) && typeof findNearestEnemy === "function" && Array.isArray(bullets)) { // ram: no bullets
       player.missileTick = (player.missileTick || 0) + 1;
       if (player.missileTick >= 7) {
         player.missileTick = 0;
@@ -1037,10 +1037,13 @@ const MAP_DEFS = [
   }
 ];
 const MAPS = {};
+const MAP_LAYOUT_SCALE = MAP_SIZE / 3600; // defs authored at 3600
 for (const def of MAP_DEFS) {
   const seen = new Set();
   const obstacles = [];
-  for (const [x, y, r] of def.obstacles) {
+  for (const [ox, oy, orr] of def.obstacles) {
+    const x = ox * MAP_LAYOUT_SCALE, y = oy * MAP_LAYOUT_SCALE;
+    const r = orr * 1.12;
     for (const o of [{ x, y, r }, { x: MAP_SIZE - x, y: MAP_SIZE - y, r }]) {
       const k = o.x + "," + o.y + "," + o.r;
       if (!seen.has(k)) { seen.add(k); obstacles.push(o); }
@@ -1050,10 +1053,10 @@ for (const def of MAP_DEFS) {
     id: def.id, nameZh: def.nameZh, nameEn: def.nameEn,
     descZh: def.descZh, descEn: def.descEn, theme: def.theme,
     obstacles,
-    barrels: def.barrels.map(([x, y]) => ({ x, y, r: MECH.BARREL_R })),
-    portals: def.portals.map(([x, y, to]) => ({ x, y, r: MECH.PORTAL_R, to })),
-    boosts: def.boosts.map(([x, y, angle]) => ({ x, y, r: MECH.BOOST_R, angle })),
-    wells: def.wells.map(([x, y, r, strength]) => ({ x, y, r, strength }))
+    barrels: def.barrels.map(([x, y]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: MECH.BARREL_R })),
+    portals: def.portals.map(([x, y, to]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: MECH.PORTAL_R, to })),
+    boosts: def.boosts.map(([x, y, angle]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: MECH.BOOST_R, angle })),
+    wells: def.wells.map(([x, y, r, strength]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: r * MAP_LAYOUT_SCALE, strength }))
   };
 }
 const MAP_IDS = Object.keys(MAPS);
