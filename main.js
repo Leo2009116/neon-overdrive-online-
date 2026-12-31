@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix51");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57");
 let _booted = false;
 document.addEventListener("neon-ready", () => {
   if (_booted) return; // duplicate dispatch must not spawn a 2nd rAF chain
@@ -107,7 +107,7 @@ function _qualityGovernor(frameMs) {
   }
   if (typeof setDprCap !== "function" || typeof setVfxTier !== "function") return;
   const mode = (typeof QUALITY_MODES !== "undefined" && QUALITY_MODES[qualityMode])
-    ? QUALITY_MODES[qualityMode] : { cap: 3.0, floor: 2.5 } /* uifix7 forced HD */;
+    ? QUALITY_MODES[qualityMode] : { cap: 3.0, floor: 2.0 } /* uifix52 emergency floor */;
   const inPlay = (typeof state !== "undefined" && state === "PLAY") ||
     (typeof MP !== "undefined" && MP.active && state !== "PAUSE");
   const p95Ms = window.__neonFrameStats?.p95Ms || _frameEmaMs;

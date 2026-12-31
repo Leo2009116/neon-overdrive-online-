@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix51");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57");
 // ============================================================
 // NEON OVERDRIVE ONLINE // quality.js
 // Quality pack: frame diagnostics, game-feel feedback, adaptive
@@ -15,14 +15,19 @@ const NeonQualityPack = (() => {
   // ---- Frame-time ring buffer (p95 / jank, not just average FPS) ----
   const FRAME_CAP = 240;
   const frames = [];
-  let jankCount = 0, frameCount = 0;
+  let jankCount = 0, frameCount = 0, _statsCache = null, _statsAt = -99;
   function recordFrame(ms) {
     if (!Number.isFinite(ms) || ms <= 0 || ms > 1000) return null;
     frames.push(ms);
     if (frames.length > FRAME_CAP) frames.shift();
     frameCount++;
     if (ms > 34) jankCount++; // >2 missed 60Hz frames
-    return frameStats();
+    // uifix52 perf: sorting 240 frames every rAF was pure churn.
+    // Recompute at most every 30 frames; governor reads p95 only.
+    if (!_statsCache || frameCount - _statsAt >= 30) {
+      _statsCache = frameStats(); _statsAt = frameCount;
+    }
+    return _statsCache;
   }
   function frameStats() {
     if (!frames.length) return { n: 0, avgMs: 16.7, p95Ms: 16.7, fps: 60, jank: 0, jankPct: 0 };
@@ -83,6 +88,7 @@ const NeonQualityPack = (() => {
     const rm = reducedMotion();
     const now = performance.now();
     if (kind === "hurt") {
+      comboReset();
       hurtFlashUntil = now + 220;
       if (!rm) hitStopUntil = Math.max(hitStopUntil, now + 45);
       haptic([18, 30, 18]);
@@ -116,6 +122,28 @@ const NeonQualityPack = (() => {
   }
   function shakeScale() { return reducedMotion() ? 0 : 1; }
 
+  // ---- uifix52 combo streak: kills within 3s chain up ----
+  // Score multiplier tiers only (no power creep): x1 -> x1.5 @10
+  // -> x2 @25 -> x3 @50. Hurt or timeout resets. Pure + testable.
+  let comboCount = 0, comboBest = 0, comboLastAt = 0;
+  const COMBO_WINDOW_MS = 3000;
+  function comboMultFor(n) { return n >= 50 ? 3 : n >= 25 ? 2 : n >= 10 ? 1.5 : 1; }
+  function comboKill(nowMs) {
+    const now = Number.isFinite(nowMs) ? nowMs : performance.now();
+    comboCount = (now - comboLastAt <= COMBO_WINDOW_MS) ? comboCount + 1 : 1;
+    comboLastAt = now;
+    comboBest = Math.max(comboBest, comboCount);
+    return comboState(now);
+  }
+  function comboState(nowMs) {
+    const now = Number.isFinite(nowMs) ? nowMs : performance.now();
+    const alive = comboCount > 0 && now - comboLastAt <= COMBO_WINDOW_MS;
+    const n = alive ? comboCount : 0;
+    return { count: n, best: comboBest, mult: comboMultFor(n),
+      remainMs: alive ? Math.max(0, COMBO_WINDOW_MS - (now - comboLastAt)) : 0 };
+  }
+  function comboReset() { comboCount = 0; comboLastAt = 0; }
+
   // ---- Local-only playtest telemetry (aggregate, on-device) ----
   const TEL_KEY = "neon_quality_telemetry_v1";
   const telBlank = () => ({ runs: 0, kills: 0, deaths: 0, bestWave: 0,
@@ -135,7 +163,7 @@ const NeonQualityPack = (() => {
         killsPerRun: tel.runs ? Math.round(tel.kills / tel.runs * 10) / 10 : 0 };
     },
     runStart() { runStartedAt = performance.now(); },
-    runEnd(waveReached, died) {
+    runEnd(waveReached, died) { comboReset();
       tel.runs++;
       tel.totalWave += Math.max(0, Math.floor(waveReached) || 0);
       tel.bestWave = Math.max(tel.bestWave, Math.floor(waveReached) || 0);
@@ -145,7 +173,7 @@ const NeonQualityPack = (() => {
       telSave();
       return telemetry.summary();
     },
-    kill() { tel.kills++; },
+    kill() { tel.kills++; return comboKill(); },
     damage(amount) { if (Number.isFinite(amount) && amount > 0) tel.damageTaken += Math.round(amount); },
     mpEnd(won) { tel.mpMatches++; if (won) tel.mpWins++; telSave(); },
     reset() { tel = telBlank(); telSave(); }
@@ -223,7 +251,7 @@ const NeonQualityPack = (() => {
   return {
     reducedMotion, recordFrame, frameStats,
     recordSnapshot, interpDelayMs, netStats, resetNet,
-    feel, consumeHitStop, hurtFlashAlpha, shakeScale, haptic,
+    feel, consumeHitStop, comboKill, comboState, comboReset, comboMultFor, hurtFlashAlpha, shakeScale, haptic,
     telemetry, TUTORIAL_STEPS, tutorialDone, startTutorial,
     nextTutorial, endTutorial, bindTutorial,
     _tutStep: () => tutStep

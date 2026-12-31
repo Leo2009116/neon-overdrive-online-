@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix51");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine-core.js
 // 狀態/canvas/相機/渲染 helpers，由 engine.js 拆出
@@ -42,7 +42,7 @@ function clearCanvasFrame() {
 // entries remain only so legacy lookups cannot crash; nothing
 // can select them.
 const QUALITY_MODES = {
-  hd:     { cap: 3.0, floor: 2.5 },
+  hd:     { cap: 3.0, floor: 2.0 }, // uifix52: emergency governor may reach 2.0 (was 2.5) — VFX shed first, DPR last, restore outside play
   auto:   { cap: 2.5, floor: 2.0 },
   smooth: { cap: 1.5, floor: 1.0 }
 };
@@ -97,7 +97,7 @@ function applyPendingQualityMode() {
 // emergency governor sheds: bullet light pools FIRST, then
 // reflections, then event lights; directional wash + cast
 // shadows survive longest; tier 3 sheds everything (FPS rescue
-// only — mode stays HD, DPR never below the 2.5 floor).
+// only — mode stays HD, DPR never below the 2.0 emergency floor).
 function lightingProfile() {
   const off = { level: 0, pools: 0, eventLights: 0, reflections: false,
     shadows: false, directional: 0, poolAlpha: 0 };
