@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261230-uifix56-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // systems.js
 // 廣告（停用）、方向管理、設置同步

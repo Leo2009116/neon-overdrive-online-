@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261230-uifix56-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -1166,10 +1166,20 @@ function stepSimulation() {
     const _boost = (typeof NeonChaos !== "undefined" && NeonChaos.boostSpeed) ? NeonChaos.boostSpeed() : 1;
     const spd = player.speed * _boost * (player.dashActive > 0 ? 2.6 : 1); // god speed = sim rate (main.js), not player-only
     const _px = player.x, _py = player.y;
-    player.x = clampToMap(player.x + normX * spd, player.r);
-    player.y = clampToMap(player.y + normY * spd, player.r);
+    // uifix57-test P0: sub-step fast movement so dash+boost cannot
+    // tunnel through small obstacles in a single tick.
+    const _maxStep = Math.max(8, player.r * 0.6);
+    const _steps = Math.min(8, Math.max(1, Math.ceil(spd / _maxStep)));
+    const _sx = (normX * spd) / _steps, _sy = (normY * spd) / _steps;
+    for (let _s = 0; _s < _steps; _s++) {
+      player.x = clampToMap(player.x + _sx, player.r);
+      player.y = clampToMap(player.y + _sy, player.r);
+      collideObstacles(player, player.r);
+      // obstacle push-out near a wall must not leave the map
+      player.x = clampToMap(player.x, player.r);
+      player.y = clampToMap(player.y, player.r);
+    }
     player.lastDirX = normX; player.lastDirY = normY;
-    collideObstacles(player, player.r);
     // uifix6 twin engine trail: speed fraction drives ribbon
     // length (decor) + particle emission below. uifix44: use
     // ACTUAL displacement (wall/obstacle-blocked = not moving,
