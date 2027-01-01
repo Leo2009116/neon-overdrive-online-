@@ -1,4 +1,4 @@
-const VERSION = "20261231-uifix57"; // keep in sync with index.html VERSION
+const VERSION = "20270101-uifix75"; // keep in sync with index.html VERSION
 const CACHE = "neon-ovd-online-v7-" + VERSION;
 // uifix30 anti-mix: precache ONLY version-pinned assets. The old
 // unversioned "./" + "./index.html" entries let a stale index run

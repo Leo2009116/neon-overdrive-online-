@@ -119,7 +119,7 @@ test("skills: parry window+cd, nova damage+cd, warp distance+cd", () => {
   assert.ok(Math.abs(a.x - 600) < 1 && Math.abs(a.y - 700) < 1, "warp to chosen point");
   a.warpCdUntil = 0;
   assert.equal(sim.applySkill("a", "warp", 0, now + 600, { x: -99999, y: 99999 }), true);
-  assert.ok(a.x >= 40 && a.y <= 3600 - 40, "warp target clamped to arena");
+  assert.ok(a.x >= 40 && a.y <= CONFIG.MAP_SIZE - 40, "warp target clamped to arena");
   a.warpCdUntil = 0;
   const wx = a.x;
   assert.equal(sim.applySkill("a", "warp", 0, now + 700, { x: NaN, y: "x" }), true);
@@ -1066,7 +1066,8 @@ test("maps: 3 authored layouts, symmetric, spawn/mech clear", () => {
     for (const p of m.portals) assert.ok(m.portals[p.to], id + " portal target exists");
     assert.ok(m.boosts.length >= 2, id + " boost pads");
     assert.ok(m.wells.length >= 1, id + " gravity wells");
-    const spawns = [[400,1640],[400,1800],[400,1960],[3200,1640],[3200,1800],[3200,1960]];
+    const C = CONFIG.MAP_SIZE / 2;
+    const spawns = [[400,C-160],[400,C],[400,C+160],[CONFIG.MAP_SIZE-400,C-160],[CONFIG.MAP_SIZE-400,C],[CONFIG.MAP_SIZE-400,C+160]];
     for (const [x, y] of spawns) {
       for (const o of m.obstacles) {
         assert.ok(Math.hypot(x - o.x, y - o.y) > o.r + 60, `${id} spawn clear`);
@@ -1078,10 +1079,12 @@ test("maps: 3 authored layouts, symmetric, spawn/mech clear", () => {
           `${id} mech not inside obstacle`);
       }
     }
-    // 180-degree symmetry of obstacles.
-    const keys = new Set(m.obstacles.map(o => `${o.x},${o.y},${o.r}`));
+    // 180-degree symmetry of obstacles (numeric: scaled coords are floats).
     for (const o of m.obstacles) {
-      assert.ok(keys.has(`${3600 - o.x},${3600 - o.y},${o.r}`), id + " symmetric");
+      assert.ok(m.obstacles.some(q =>
+        Math.abs(q.x - (CONFIG.MAP_SIZE - o.x)) < 1e-6 &&
+        Math.abs(q.y - (CONFIG.MAP_SIZE - o.y)) < 1e-6 &&
+        Math.abs(q.r - o.r) < 1e-6), id + " symmetric");
     }
   }
   assert.ok(MAPS["void-rift"].wells.length > MAPS["neon-city"].wells.length);
@@ -1124,10 +1127,11 @@ test("mapId: host settings sync, guest follows, ready resets, snapshot carries i
 test("mechanisms: barrel explode/respawn, portal pair+cooldown, boost, well pull", () => {
   const { sim, a, b } = duel();
   sim.rng = noCrit;
-  // Barrel: shoot the neon-city barrel at 1000,1800 from the west.
-  place(a, 820, 1800, 0); place(b, 3200, 600, Math.PI);
+  // Barrel: neon-city barrel authored 1000,1800, scaled to current map.
+  const S = CONFIG.MAP_SIZE / 3600;
+  place(a, 820 * S, 1800 * S, 0); place(b, 3200, 600, Math.PI);
   const barrel = sim.barrels[0];
-  assert.deepEqual([barrel.x, barrel.y], [1000, 1800]);
+  assert.deepEqual([barrel.x, barrel.y], [1000 * S, 1800 * S]);
   sim.now = 1000;
   sim._damageBarrel(barrel, MECH.BARREL_HP, "a", "red");
   assert.equal(barrel.alive, false);
@@ -1135,7 +1139,7 @@ test("mechanisms: barrel explode/respawn, portal pair+cooldown, boost, well pull
   const fxKinds = sim.stateMessage(1000).fx.map(f => f[0]);
   assert.ok(fxKinds.includes("barrel"), "barrel fx emitted");
   // AOE hurt a bystander next to it.
-  place(b, 1060, 1800, Math.PI);
+  place(b, barrel.x + 60, barrel.y, Math.PI);
   barrel.alive = true; barrel.hp = MECH.BARREL_HP;
   const hp0 = b.hp;
   sim._damageBarrel(barrel, 999, "a", "red");
@@ -1143,20 +1147,20 @@ test("mechanisms: barrel explode/respawn, portal pair+cooldown, boost, well pull
   // Respawn after the timer.
   sim.tick(1000 + MECH.BARREL_RESPAWN_TICKS * 1000 / 60 + 100);
   assert.equal(barrel.alive, true, "barrel respawned");
-  // Portal: step into 520,520 -> exit at paired 3080,3080.
-  place(a, 520, 520, 0); a.portalCdUntil = 0;
+  // Portal: step into authored 520,520 -> exit at paired 3080,3080 (scaled).
+  place(a, 520 * S, 520 * S, 0); a.portalCdUntil = 0;
   sim._mechStep(sim.now);
-  assert.ok(Math.hypot(a.x - 3080, a.y - 3080) < 120, `teleported to ${a.x},${a.y}`);
+  assert.ok(Math.hypot(a.x - 3080 * S, a.y - 3080 * S) < 120, `teleported to ${a.x},${a.y}`);
   const px = a.x, py = a.y;
   sim._mechStep(sim.now); // cooldown: no bounce back
   assert.ok(Math.hypot(a.x - px, a.y - py) < 30, "portal cooldown prevents loop");
-  // Boost pad at 1550,1800 pushes east.
-  place(a, 1550, 1800, 0); a.boostUntil = 0; a.portalCdUntil = sim.now + 99999;
+  // Boost pad at authored 1550,1800 (scaled) pushes east.
+  place(a, 1550 * S, 1800 * S, 0); a.boostUntil = 0; a.portalCdUntil = sim.now + 99999;
   const bx = a.x;
   sim._mechStep(sim.now);
   assert.ok(a.x > bx + 3, "boost pad surges east");
   // Gravity well at map centre pulls a nearby player in.
-  place(a, 1800, 2050, 0); a.boostUntil = 0;
+  place(a, 1800 * S, 2050 * S, 0); a.boostUntil = 0;
   const wy = a.y;
   sim._mechStep(sim.now);
   assert.ok(a.y < wy, "well pulls toward centre");

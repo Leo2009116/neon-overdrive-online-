@@ -23,8 +23,10 @@ for (const needed of ["layout-size-slider", "layout-opacity-slider", "layout-edi
 }
 assert.ok(html.includes('aria-expanded="false" aria-controls="armory-collapse-body"'),
   "armory collapsed by default in markup");
-assert.ok(html.includes('20261220-uifix51') && read("sw.js").includes('20261220-uifix51'),
-  "VERSION bumped in index + sw");
+const stamp = read("version.txt").trim();
+assert.ok(/^\d{8}-uifix\d+$/.test(stamp), "version.txt stamp format");
+assert.ok(html.includes(`"${stamp}"`) && read("sw.js").includes(`"${stamp}"`),
+  "VERSION bumped in index + sw (matches version.txt)");
 // uifix22: GOD in MP must not silently do nothing.
 assert.ok(read("multiplayer.js").includes("_godAllowedHere") &&
   read("multiplayer.js").includes("mp_god_restricted") &&
@@ -335,10 +337,22 @@ const testCode = `
   assert.equal(typeof MP._palette, "function");
   assert.equal(MP._skinColor("nova"), planePalette("nova").primary);
   document.getElementById("mp-lobby-overlay").classList.add("hidden");
+  // uifix65: phase defaults to "lobby", which masked an enterLobby
+  // throw at resetInput (InputSys absent in this bundle) — the
+  // render/status/collapse-sync after it never ran yet tests passed.
+  // Start from "finished" + mode-select hidden so only a complete
+  // enterLobby can satisfy the asserts below.
+  MP.phase = "finished";
+  document.getElementById("mp-room-code-box").classList.add("hidden");
   MP.enterLobby();
   assert.equal(document.getElementById("mp-lobby-overlay").classList.contains("hidden"), false,
     "enterLobby unhides lobby");
-  assert.equal(MP.phase, "lobby");
+  assert.equal(MP.phase, "lobby", "enterLobby completes past resetInput");
+  // Net.roomCode="TEST" => inRoom, so _syncLobbyActions (last step)
+  // unhides the room-code box and hides mode-select; asserting the
+  // box proves the whole post-resetInput init ran, not just phase.
+  assert.equal(document.getElementById("mp-room-code-box").classList.contains("hidden"), false,
+    "enterLobby ran _syncLobbyActions (post-resetInput init complete)");
 
   // --- ready UI logic ---
   MP.myId = "me"; MP.ownerId = "me"; MP.isHost = true;

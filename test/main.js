@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75-test");
 let _booted = false;
 document.addEventListener("neon-ready", () => {
   if (_booted) return; // duplicate dispatch must not spawn a 2nd rAF chain
@@ -110,7 +110,14 @@ function _qualityGovernor(frameMs) {
     ? QUALITY_MODES[qualityMode] : { cap: 3.0, floor: 2.0 } /* uifix52 emergency floor */;
   const inPlay = (typeof state !== "undefined" && state === "PLAY") ||
     (typeof MP !== "undefined" && MP.active && state !== "PAUSE");
-  const p95Ms = window.__neonFrameStats?.p95Ms || _frameEmaMs;
+  // uifix66: frame stats only sample in play, so p95 freezes at
+  // the last in-play value in menu and latched recovery shut
+  // (janky run p95>20 -> menu fast frames never counted, VFX/DPR
+  // never restored). Outside play use EMA as the recovery proxy;
+  // >240 fast frames + cooldown still gate each restore step.
+  const p95Ms = inPlaySample
+    ? (window.__neonFrameStats?.p95Ms || _frameEmaMs)
+    : _frameEmaMs;
   if (window.__neonPendingDprDegrade && !inPlay) {
     if (dprCap <= mode.floor) window.__neonPendingDprDegrade = false;
     else {

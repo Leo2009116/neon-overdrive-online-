@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75");
 // ============================================================
 // NEON OVERDRIVE ONLINE // multiplayer.js
 // PVE + PVP 混合大亂鬥版 (終極完美修復)
@@ -1062,7 +1062,10 @@ const MP = {
 
   resetInput() {
     this.input = { mx: 0, my: 0, angle: this.input?.angle || 0, shoot: false };
-    InputSys.reset();
+    // uifix65: guard like engine-core handleViewportChange — a
+    // mixed-version hot-update load can run multiplayer.js without
+    // engine-core's InputSys; lobby entry/exit must not throw.
+    if (typeof InputSys !== "undefined") InputSys.reset();
   },
 
   resolveCollision(entity, radius) {
@@ -2488,7 +2491,8 @@ const MP = {
         b.x < 0 || b.x > MAP_SIZE || b.y < 0 || b.y > MAP_SIZE;
       if (!dead) {
         for (const o of this.obstacles) {
-          if (Math.hypot(b.x - o.x, b.y - o.y) < o.r + b.r) { dead = true; break; }
+          const dx = b.x - o.x, dy = b.y - o.y, rr = o.r + b.r;
+          if (dx * dx + dy * dy < rr * rr) { dead = true; break; }
         }
       }
       if (dead) this.bullets.splice(i, 1);
@@ -2510,7 +2514,8 @@ const MP = {
       for (let j = this.enemies.length - 1; j >= 0; j--) {
         const e = this.enemies[j];
         if (b._hitIds.includes(e)) continue;
-        if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r + 10) {
+        const edx = b.x - e.x, edy = b.y - e.y, err = e.r + b.r + 10;
+        if (edx * edx + edy * edy < err * err) {
           b._hitIds.push(e);
           e.hp -= this._mpBulletHitFx(b, e, false);
           if (e.hp <= 0) {
@@ -2537,7 +2542,8 @@ const MP = {
       if (!hit) {
         for (const [id, p] of Object.entries(this.players)) {
           if (!p.alive || p.team === b.team || b._hitIds.includes(id)) continue;
-          if (Math.hypot(b.x - p.x, b.y - p.y) < MP_CONFIG.PLAYER_RADIUS + b.r + 35) {
+          const pdx = b.x - p.x, pdy = b.y - p.y, prr = MP_CONFIG.PLAYER_RADIUS + b.r + 35;
+          if (pdx * pdx + pdy * pdy < prr * prr) {
             b._hitIds.push(id);
             const nowMs2 = performance.now();
             const defended = nowMs2 < (p.parryUntil || 0) || nowMs2 < (p.dashUntil || 0) || p.godInv;

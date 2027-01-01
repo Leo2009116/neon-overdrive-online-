@@ -26,34 +26,42 @@ assert.ok(Math.abs(m4.dmgMult - 1.48) < 1e-9, "heat dmg x1.48");
 assert.equal(m4.coinMult, 3);
 assert.ok(Math.abs(m4.enemySpeedMult - 1.24) < 1e-9);
 assert.ok(Math.abs(m4.vulnMult - 1.4) < 1e-9);
-// uifix12 boost spec: T1 +45%/2s ... T4 +110%/4s, capped
+// uifix12 boost spec, uifix53 shooter potency x0.7: T1 speed x1.315/2s ... T4 x1.77/4s, capped
 assert.equal(C.chaosBoostSpec(10), null, "no boost below T1");
-assert.ok(Math.abs(C.chaosBoostSpec(25).speedMult - 1.45) < 1e-9);
+assert.ok(Math.abs(C.chaosBoostSpec(25).speedMult - 1.315) < 1e-9, "T1 shooter boost x1.315 (uifix53 x0.7)");
 assert.equal(C.chaosBoostSpec(25).ticks, 120);
-assert.ok(Math.abs(C.chaosBoostSpec(100).speedMult - 2.10) < 1e-9);
+assert.ok(Math.abs(C.chaosBoostSpec(100).speedMult - 1.77) < 1e-9, "T4 shooter boost x1.77 (uifix53 x0.7)");
 assert.equal(C.chaosBoostSpec(100).ticks, 240);
 assert.ok(Math.abs(C.chaosBoostSpec(100).fireMult - 0.68) < 1e-9);
 const bEnh = C.chaosBoostSpec(100, { boostPowerMult: 1.3, boostDurMult: 1.4 });
 assert.ok(bEnh.speedMult <= 2.45 && bEnh.ticks <= 330, "boost capped with ARMORY Lv10");
-// uifix24: infinite boost stacks + faster heat charge
-assert.equal(C.CHAOS_HEAT_GAIN_BASE, 1.5, "base heat charge +50%");
+// uifix56: shooter manual frenzy, slow charge (half uifix53
+// rate), stacks cap 60; dmg/fire scale to 30 stacks, speed to
+// 60. Ram planes uncapped (covered separately below).
+assert.equal(C.CHAOS_HEAT_GAIN_BASE, 0.375, "slow manual heat charge");
 const st0 = C.chaosBoostStackMods(0);
 assert.deepEqual([st0.dmgMult, st0.fireMult, st0.speedMult, st0.heatGainMult], [1,1,1,1]);
 const st10 = C.chaosBoostStackMods(10);
 assert.ok(Math.abs(st10.dmgMult - 1.30) < 1e-9, "10 stacks +30% dmg");
 assert.ok(Math.abs(st10.fireMult - 1/1.20) < 1e-9, "10 stacks +20% fire rate");
-assert.ok(Math.abs(st10.speedMult - 1.15) < 1e-9, "10 stacks +15% speed");
-assert.ok(Math.abs(st10.heatGainMult - 1.40) < 1e-9, "10 stacks +40% heat gain");
-assert.ok(C.chaosBoostStackMods(1000).dmgMult > 30, "no stack cap");
+assert.ok(Math.abs(st10.speedMult - 1.06) < 1e-9, "10 stacks +6% speed");
+assert.equal(st10.heatGainMult, 1, "stacks no longer boost heat gain");
+const st60 = C.chaosBoostStackMods(60);
+assert.ok(Math.abs(st60.dmgMult - 1.90) < 1e-9, "dmg caps at 30 stacks");
+assert.ok(Math.abs(st60.fireMult - 1/1.60) < 1e-9, "fire caps at 30 stacks");
+assert.ok(Math.abs(st60.speedMult - 1.36) < 1e-9, "speed scales to 60 stacks");
+assert.equal(C.chaosBoostStackMods(1000).stacks, 60, "shooter stack cap 60");
+assert.deepEqual(C.chaosBoostStackMods(1000), st60, "over-cap clamps to 60");
+assert.ok(C.chaosBoostStackMods(1000, true).stacks === 1000, "ram stacks uncapped");
 const NC = C.NeonChaos;
 NC.heat = 0; NC.boostStacks = 0; NC.boostCd = 0; NC.boostTick = 0;
 NC.addHeat(4); // normal kill
-assert.ok(Math.abs(NC.heat - 6) < 1e-9, "kill heat 4 -> 6 with +50% base");
+assert.ok(Math.abs(NC.heat - 1.5) < 1e-9, "kill heat 4 -> 1.5 slow charge");
 NC.boostStacks = 10; NC.heat = 0;
 NC.addHeat(4);
-assert.ok(Math.abs(NC.heat - 4 * 1.5 * 1.4) < 1e-9, "stacks compound heat gain");
+assert.ok(Math.abs(NC.heat - 1.5) < 1e-9, "stacks do not compound heat gain");
 assert.ok(Math.abs(NC.dmgMult() - 1.30) < 1e-9, "stack dmg in pipeline at T0");
-assert.ok(Math.abs(NC.boostSpeed() - 1.15) < 1e-9, "stack speed always on");
+assert.ok(Math.abs(NC.boostSpeed() - 1.06) < 1e-9, "stack speed always on");
 assert.ok(Math.abs(NC.boostFire() - 1/1.20) < 1e-9, "stack fire always on");
 NC.boostStacks = 0;
 assert.equal(NC.dmgMult(), 1, "reset stacks = no bonus");

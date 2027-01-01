@@ -257,6 +257,42 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(!second.pendingCosmeticRefund, "no double cosmetic refund");
     assert.equal(second.data.coins, 500, "coins unchanged on re-import");
   }
+  // uifix68: refund flag set only after save persists. A quota
+  // failure on the main save must not lose the refund forever
+  // (flag-first did), and a later successful save must flush the
+  // queued flag so reload cannot double-credit.
+  {
+    const store4 = {};
+    let failSave = true;
+    const mk4 = () => {
+      const c = vm.createContext({ console, performance, setTimeout, Buffer, window: {},
+        localStorage: { getItem: k => store4[k] ?? null,
+          setItem: (k, v) => {
+            if (failSave && k === "neon_overdrive_online_save_v1")
+              throw new Error("QuotaExceeded");
+            store4[k] = String(v);
+          },
+          removeItem: k => { delete store4[k]; } } });
+      vm.runInContext(read("data.js") + "\n" + read("constellation.js") + "\n" +
+        read("save.js") + "\n;globalThis.__s4 = SaveSys;", c);
+      return c.__s4;
+    };
+    store4["neon_overdrive_online_save_v1"] = JSON.stringify({ coins: 1000,
+      bestWave: 5, chaosEnh: { splice: 2, anchor: 10, heat: 1, ghost: 0 } });
+    const s4 = mk4();
+    assert.ok(s4.pendingAnchorRefund > 0, "refund credited in memory");
+    assert.ok(!store4["neon_anchor_refund_v1"],
+      "flag NOT set while save failing");
+    assert.equal(JSON.parse(store4["neon_overdrive_online_save_v1"]).coins,
+      1000, "stored coins untouched by failed save");
+    failSave = false;
+    const recovered = mk4(); // reload: refund re-credits and persists
+    assert.equal(recovered.data.coins, s4.data.coins, "refund recovered");
+    assert.equal(store4["neon_anchor_refund_v1"], "1", "flag set after save");
+    const third = mk4();
+    assert.ok(!third.pendingAnchorRefund, "no double after recovery");
+    assert.equal(third.data.coins, s4.data.coins, "coins stable");
+  }
 }
 
 // --- lobby structure / assets / geometry ---
@@ -267,8 +303,10 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   assert.ok(!html.includes('"skin-art.js"') && !sw.includes('"skin-art.js"'),
     "skin-art AI pics no longer loaded/precached");
   assert.ok(html.includes('"lobby.js", "main.js"'), "lobby in loader FILES");
-  assert.ok(html.includes("20261220-uifix51") && sw.includes("20261220-uifix51"),
-    "build stamp uifix8");
+  const stamp = read("version.txt").trim();
+  assert.ok(/^\d{8}-uifix\d+$/.test(stamp), "version.txt stamp format");
+  assert.ok(html.includes(`"${stamp}"`) && sw.includes(`"${stamp}"`),
+    "build stamp matches version.txt in index + sw");
   // uifix36: pause menu keeps resume/settings/quit only;
   // AFK toggle stays on HUD, DIY opens from settings.
   for (const banned of ['id="pause-afk-btn"', 'id="pause-diy-btn"',
@@ -437,13 +475,14 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     "trail: true"])
     assert.ok(engine.includes(needle), "trail wired: " + needle);
   assert.ok(!decorSrc.includes("[-0.34, 0, 0.34]"), "third nozzle removed");
-  // DPR raise: hd 3.0/2.5, auto 2.5/2.0, smooth unchanged.
+  // DPR: hd cap 3.0, emergency floor 2.0 (uifix52, was 2.5;
+  // VFX sheds first, DPR last), auto 2.5/2.0, smooth unchanged.
   const core = read("engine-core.js");
-  assert.ok(core.includes("hd:     { cap: 3.0, floor: 2.5 }"), "hd DPR raised");
+  assert.ok(core.includes("hd:     { cap: 3.0, floor: 2.0 }"), "hd DPR cap + uifix52 emergency floor");
   assert.ok(core.includes("auto:   { cap: 2.5, floor: 2.0 }"), "auto DPR raised");
   assert.ok(core.includes("smooth: { cap: 1.5, floor: 1.0 }"), "smooth unchanged");
   assert.ok(core.includes("Math.min(3, cap)"), "setDprCap clamp raised");
-  assert.ok(read("main.js").includes("{ cap: 3.0, floor: 2.5 }"), "governor fallback = forced HD");
+  assert.ok(read("main.js").includes("{ cap: 3.0, floor: 2.0 }"), "governor fallback = forced HD uifix52 floor");
   assert.ok(!core.includes("desynchronized: true"), "no desynchronized");
   // Backing-store math: CSS x min(deviceDPR, cap).
   const backing = (css, dev, cap) => Math.round(css * Math.min(dev, cap));
@@ -1012,14 +1051,15 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(sw.includes("Promise.all(FILES.map") &&
               sw.includes("caches.delete(CACHE)"),
       "SW precache all-or-nothing");
+    // version.txt sync: index == sw == version.txt (release gate);
+    // stamp-agnostic so a bump does not break this test (iter6)
+    const stamp = read("version.txt").trim();
+    assert.ok(/^\d{8}-uifix\d+$/.test(stamp), "version.txt stamp format");
     for (const f of ["icons.js","chaos.js","ui.js","main.js","decor.js"]) {
       assert.ok(read(f).startsWith(
-        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261220-uifix51");'),
-        f + " carries uifix30 asset stamp");
+        ';(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="' + stamp + '");'),
+        f + " carries uifix30 asset stamp == version.txt");
     }
-    // version.txt sync: index == sw == version.txt (release gate)
-    const stamp = read("version.txt").trim();
-    assert.equal(stamp, "20261220-uifix51");
     assert.ok(html.includes('var VERSION = "' + stamp + '"') &&
               sw.includes('const VERSION = "' + stamp + '"'),
       "index/sw/version.txt stamps match");

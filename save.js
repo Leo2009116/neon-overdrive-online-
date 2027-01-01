@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75");
 // ============================================================
 // NEON OVERDRIVE ONLINE // save.js
 // ============================================================
@@ -228,6 +228,23 @@ const SaveSys = {
     return out;
   },
 
+  // uifix68: one-time migration flags are set only AFTER the
+  // credited coins actually persisted. Flag-first lost the refund
+  // forever when save() threw (quota): flag blocked re-credit on
+  // reload while stored coins never got the refund. If save()
+  // fails, queue the flag and flush it on the next successful
+  // save() (a later gameplay save persisting the credited coins
+  // must not leave the flag unset -> double-credit on reload).
+  // Queue is in-memory on purpose: if the tab closes first, the
+  // coins were never persisted either, so reload re-credits once.
+  _pendingFlags: [],
+  _migrationDone(flag) {
+    if (this.save()) {
+      try { localStorage.setItem(flag, "1"); }
+      catch (e) { if (!this._pendingFlags.includes(flag)) this._pendingFlags.push(flag); }
+    } else if (!this._pendingFlags.includes(flag)) this._pendingFlags.push(flag);
+  },
+
   load() {
     try {
       const raw = localStorage.getItem(this.key);
@@ -247,12 +264,11 @@ const SaveSys = {
               ARMORY_DEFS.forEach(def => { refund += ArmorySys.refundFor(def, parsed[def.key]); });
             }
             refund = Math.min(200000, refund);
-            localStorage.setItem("neon_armory_cap_refund_v1", "1");
             if (refund > 0) {
               this.data.coins = Math.min(999999999, this.data.coins + refund);
               this.pendingArmoryRefund = refund;
-              this.save();
-            }
+              this._migrationDone("neon_armory_cap_refund_v1");
+            } else localStorage.setItem("neon_armory_cap_refund_v1", "1");
           }
         } catch (e) {}
         // One-time refund for the removed anchor enhancement
@@ -267,12 +283,11 @@ const SaveSys = {
             let refund = 0;
             for (let l = 0; l < bought; l++)
               refund += Math.round(1000 * Math.pow(1.65, l) / 10) * 10;
-            localStorage.setItem("neon_anchor_refund_v1", "1");
             if (refund > 0) {
               this.data.coins = Math.min(999999999, this.data.coins + refund);
               this.pendingAnchorRefund = refund;
-              this.save();
-            }
+              this._migrationDone("neon_anchor_refund_v1");
+            } else localStorage.setItem("neon_anchor_refund_v1", "1");
           }
         } catch (e) {}
         // One-time refund for removed core/thruster skins
@@ -288,12 +303,11 @@ const SaveSys = {
             if (typeof LEGACY_COSMETIC_COSTS !== "undefined") {
               owned.forEach(id => { refund += LEGACY_COSMETIC_COSTS[id] || 0; });
             }
-            localStorage.setItem("neon_cosmetic_refund_v1", "1");
             if (refund > 0) {
               this.data.coins = Math.min(999999999, this.data.coins + refund);
               this.pendingCosmeticRefund = refund;
-              this.save();
-            }
+              this._migrationDone("neon_cosmetic_refund_v1");
+            } else localStorage.setItem("neon_cosmetic_refund_v1", "1");
           }
         } catch (e) {}
 
@@ -307,12 +321,11 @@ const SaveSys = {
                 typeof permConvertLegacy === "function") {
               refund = permConvertLegacy(parsed).refund;
             }
-            localStorage.setItem("neon_perm_merge_refund_v1", "1");
             if (refund > 0) {
               this.data.coins = Math.min(999999999, this.data.coins + refund);
               this.pendingPermRefund = refund;
-              this.save();
-            }
+              this._migrationDone("neon_perm_merge_refund_v1");
+            } else localStorage.setItem("neon_perm_merge_refund_v1", "1");
           }
         } catch (e) {}
         // uifix18: one-time migration to SOLID UI transparency.
@@ -320,12 +333,11 @@ const SaveSys = {
         // device; slider changes afterwards persist.
         try {
           if (!localStorage.getItem("neon_ui_transparency_solid_v1")) {
-            localStorage.setItem("neon_ui_transparency_solid_v1", "1");
             if (this.data.settings) {
               this.data.settings.uiTransparency = 100;
               this.data.settings.uiTransparencyVer = 2;
-              this.save();
-            }
+              this._migrationDone("neon_ui_transparency_solid_v1");
+            } else localStorage.setItem("neon_ui_transparency_solid_v1", "1");
           }
         } catch (e) {}
         // One-time refund for removed planes (uifix12 roster
@@ -361,12 +373,11 @@ const SaveSys = {
                 }
               }
             }
-            localStorage.setItem("neon_roster6_refund_v1", "1");
             if (refund > 0) {
               this.data.coins = Math.min(999999999, this.data.coins + refund);
               this.pendingRosterRefund = refund;
-              this.save();
-            }
+              this._migrationDone("neon_roster6_refund_v1");
+            } else localStorage.setItem("neon_roster6_refund_v1", "1");
           }
         } catch (e) {}
       }
@@ -382,8 +393,17 @@ const SaveSys = {
   },
 
   save() {
-    try { localStorage.setItem(this.key, JSON.stringify(this.data)); return true; }
-    catch (e) { console.warn("[SaveSys] save failed:", e); return false; }
+    try {
+      localStorage.setItem(this.key, JSON.stringify(this.data));
+      // Credited migration coins are now durable: set their flags.
+      if (this._pendingFlags.length) {
+        this._pendingFlags = this._pendingFlags.filter(flag => {
+          try { localStorage.setItem(flag, "1"); return false; }
+          catch (e) { return true; }
+        });
+      }
+      return true;
+    } catch (e) { console.warn("[SaveSys] save failed:", e); return false; }
   },
 
   exportCode() {

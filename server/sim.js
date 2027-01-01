@@ -17,7 +17,7 @@
 // ============================================================
 
 export const CONFIG = {
-  MAP_SIZE: 3600,
+  MAP_SIZE: 4800, // uifix53 bigger map, mirror data.js (was 3600)
   MAX_PLAYERS: 6,
   TEAM_MAX: 3,
   TICK_RATE: 60,
@@ -316,10 +316,13 @@ export const MAP_DEFS = [
   }
 ];
 export const MAPS = {};
+const MAP_LAYOUT_SCALE = CONFIG.MAP_SIZE / 3600; // defs authored at 3600, mirror data.js
 for (const def of MAP_DEFS) {
   const seen = new Set();
   const obstacles = [];
-  for (const [x, y, r] of def.obstacles) {
+  for (const [ox, oy, orr] of def.obstacles) {
+    const x = ox * MAP_LAYOUT_SCALE, y = oy * MAP_LAYOUT_SCALE;
+    const r = orr * 1.12;
     for (const o of [{ x, y, r }, { x: CONFIG.MAP_SIZE - x, y: CONFIG.MAP_SIZE - y, r }]) {
       const k = o.x + "," + o.y + "," + o.r;
       if (!seen.has(k)) { seen.add(k); obstacles.push(o); }
@@ -329,10 +332,10 @@ for (const def of MAP_DEFS) {
     id: def.id, nameZh: def.nameZh, nameEn: def.nameEn,
     descZh: def.descZh, descEn: def.descEn, theme: def.theme,
     obstacles,
-    barrels: def.barrels.map(([x, y]) => ({ x, y, r: MECH.BARREL_R })),
-    portals: def.portals.map(([x, y, to]) => ({ x, y, r: MECH.PORTAL_R, to })),
-    boosts: def.boosts.map(([x, y, angle]) => ({ x, y, r: MECH.BOOST_R, angle })),
-    wells: def.wells.map(([x, y, r, strength]) => ({ x, y, r, strength }))
+    barrels: def.barrels.map(([x, y]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: MECH.BARREL_R })),
+    portals: def.portals.map(([x, y, to]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: MECH.PORTAL_R, to })),
+    boosts: def.boosts.map(([x, y, angle]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: MECH.BOOST_R, angle })),
+    wells: def.wells.map(([x, y, r, strength]) => ({ x: x * MAP_LAYOUT_SCALE, y: y * MAP_LAYOUT_SCALE, r: r * MAP_LAYOUT_SCALE, strength }))
   };
 }
 export const MAP_IDS = Object.keys(MAPS);

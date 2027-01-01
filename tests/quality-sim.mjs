@@ -108,10 +108,14 @@ assert.ok(store.has("neon_quality_telemetry_v1"), "persisted locally");
 
 // Static integration markers.
 const html = read("index.html");
-assert.ok(html.includes("20261220-uifix51") && read("sw.js").includes("20261220-uifix51"), "version bumped");
+const stamp = read("version.txt").trim();
+assert.ok(/^\d{8}-uifix\d+$/.test(stamp), "version.txt stamp format");
+assert.ok(html.includes(`"${stamp}"`) && read("sw.js").includes(`"${stamp}"`), "version bumped (matches version.txt)");
 assert.ok(html.includes('"quality.js"') && read("sw.js").includes('"quality.js"'), "quality.js in loader+sw");
 assert.ok(html.includes('id="tutorial-overlay"') && html.includes('id="tutorial-replay-btn"'), "tutorial UI");
 assert.ok(read("main.js").includes("recordFrame") && read("main.js").includes("consumeHitStop"), "governor+hitstop wired");
+// uifix66: stale in-play p95 must not latch menu recovery shut.
+assert.ok(read("main.js").includes("inPlaySample\n    ? (window.__neonFrameStats?.p95Ms"), "menu recovery uses EMA proxy, not frozen p95");
 assert.ok(read("multiplayer.js").includes("interpDelayMs") && read("multiplayer.js").includes("recordSnapshot"), "adaptive interp wired");
 assert.ok(read("engine-render.js").includes("telegraph") && read("engine-render.js").includes("hurtFlashAlpha"), "readability wired");
 assert.ok(!read("quality.js").includes("fetch("), "no external tracking");

@@ -112,7 +112,8 @@ assert.ok(run(`player.dashCd`) > 0, "warp cooldown consumed");
 assert.equal(run(`teleportToPoint(900, 900)`), false, "warp blocked on cd");
 run(`player.dashCd = 0;`);
 assert.equal(run(`teleportToPoint(-9999, 99999)`), true);
-assert.ok(run(`player.x`) >= 16 && run(`player.y`) <= 3600 - 16, "warp clamped to arena");
+// MAP_SIZE 4800 since uifix53 (server sim still 3600: MP sync queued, not hidden here)
+assert.ok(run(`player.x`) >= run(`player.r`) + 4 && run(`player.y`) <= run(`MAP_SIZE - player.r - 4`), "warp clamped to arena");
 
 // Kill -> heat (elite weapon steal removed uifix45)
 run(`spawnEnemy(false, { elite: true }); const _e = enemies[enemies.length-1]; handleEnemyDeath(_e, enemies.length-1);`);
@@ -192,14 +193,18 @@ run(`spawnEnemy(false, {}); spawnEnemy(false, {}); NeonChaos.alarm.ticks = 1; Ne
 assert.equal(run(`NeonChaos.alarm.phase`), "burst");
 assert.ok(run(`enemyBullets.length`) > 0, "burst wave emitted");
 run(`NeonChaos.alarm = null; NeonChaos.nextAlarmTick = NeonChaos.tick + 99999; enemyBullets = [];`);
-// Gene splice (uifix3 pre-pick): pair from save applies
-// automatically at run start, no heat cost, no battle UI.
+// Gene splice (uifix53): mods fixed per plane, legacy save
+// spliceGenes ignored, no heat cost, no battle UI. Default
+// plane vanguard = split,pierce,bounce,chain,drone (SP all 5).
 run(`SaveSys.data.spliceGenes = ["homing", "split"]; NeonChaos.heat = 50;`);
 run(`NeonChaos.startMode("classic"); player.hp = player.maxHp;`);
-assert.equal(run(`NeonChaos.splice.id`), "homing+split", "pre-picked combo active");
+assert.equal(run(`NeonChaos.splice.id`), "bounce+chain+drone+pierce+split",
+  "plane-fixed 5-mod combo active, save picks ignored");
+assert.equal(run(`NeonChaos.spliceActive.join(",")`),
+  "split,pierce,bounce,chain,drone", "SP all 5 plane mods active");
 assert.equal(run(`NeonChaos.heat`), 0, "no heat deducted for splice");
 assert.equal(run(`typeof NeonChaos.openSplice`), "undefined", "no battle splice UI");
-assert.ok(!run(`NeonChaos.statusBits().some(b => b.includes("homing+split"))`),
+assert.ok(!run(`NeonChaos.statusBits().some(b => b.includes("bounce+chain"))`),
   "no splice status chip");
 for (let i = 0; i < 90; i++) run(`stepSimulation()`);
 // Graffiti charge -> NOVA
