@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix76");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -1169,8 +1169,14 @@ function stepSimulation() {
 
   const len = Math.hypot(mx, my);
   if (len > 0) {
-    const normX = mx / (len > 1 ? len : 1);
-    const normY = my / (len > 1 ? len : 1);
+    // uifix76: damped heading (magnitude preserved, dash turns faster)
+    const _mag = Math.min(1, len);
+    const _wantA = Math.atan2(my, mx);
+    if (!Number.isFinite(player._headA)) player._headA = _wantA;
+    player._headA = steerDampAngle(player._headA, _wantA, 1/60,
+      steerCapFor(player.skinId) * (player.dashActive > 0 ? 2.2 : 1));
+    const normX = Math.cos(player._headA) * _mag;
+    const normY = Math.sin(player._headA) * _mag;
     const _boost = (typeof NeonChaos !== "undefined" && NeonChaos.boostSpeed) ? NeonChaos.boostSpeed() : 1;
     const spd = player.speed * _boost * (player.dashActive > 0 ? 2.6 : 1); // god speed = sim rate (main.js), not player-only
     const _px = player.x, _py = player.y;
@@ -1317,11 +1323,14 @@ function stepSimulation() {
   const target = findNearestEnemy(player.x, player.y, 680);
   // Manual aim/fire from shared intent. Only AFK auto-aims/fires.
   let firing = intent.firing;
-  player.angle = intent.angle;
+  let _wantNose = intent.angle;
   if (AfkSys.autoBattle) {
-    if (target) { player.angle = Math.atan2(target.y - player.y, target.x - player.x); firing = true; }
-    else { firing = false; if (len > 0) player.angle = Math.atan2(player.lastDirY, player.lastDirX); }
+    if (target) { _wantNose = Math.atan2(target.y - player.y, target.x - player.x); firing = true; }
+    else { firing = false; if (len > 0) _wantNose = Math.atan2(player.lastDirY, player.lastDirX); }
   }
+  // uifix76: nose damped too (faster than hull so aim stays usable)
+  player.angle = steerDampAngle(player.angle, _wantNose, 1/60,
+    steerCapFor(player.skinId) * 1.7);
 
   const effDelay = (player.overdriveBuffTick > 0 ? player.fireDelay * 0.55 : player.fireDelay) *
     ((player.synergyMask & 8) ? 0.92 : 1) *

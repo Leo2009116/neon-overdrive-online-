@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix76");
 // ============================================================
 // NEON OVERDRIVE ONLINE // chaos.js  (20261215-chaos2)
 // 13-feature chaos pack. Pure logic at top (unit-tested in
@@ -248,8 +248,8 @@ function chaosEnhDescribe(id, lvl, en) {
   const cur = chaosEnhEffects({ [id]: lvl });
   const nxt = chaosEnhEffects({ [id]: Math.min(chaosEnhMax(id), chaosEnhClamp(lvl, id) + 1) });
   const f = {
-    splice: e => en ? `Pre-pick up to 5 mods (slots unlock at perm Lv15/30/50) · mod DMG x${e.spliceDmgMult.toFixed(2)} · auto in battle`
-                    : `預選最多 5 個改裝（槽位永久升級 Lv15/30/50 解鎖）· 改裝傷害 x${e.spliceDmgMult.toFixed(2)} · 戰鬥自動生效`,
+    splice: e => en ? `Each plane fixed 5 mods · mod DMG x${e.spliceDmgMult.toFixed(2)} · auto in battle`
+                    : `每部機固定 5 個改裝 · 改裝傷害 x${e.spliceDmgMult.toFixed(2)} · 戰鬥自動生效`,
     heat:   e => en ? `Heat gain x${e.heatGainMult.toFixed(2)} · boost power x${e.boostPowerMult.toFixed(2)} · boost time x${e.boostDurMult.toFixed(2)}`
                     : `狂熱增益 x${e.heatGainMult.toFixed(2)} · 加速威力 x${e.boostPowerMult.toFixed(2)} · 加速時間 x${e.boostDurMult.toFixed(2)}`,
     ghost:  e => en ? `Ghost HP x${e.ghostHpMult.toFixed(2)} · fire ${e.ghostFireTicks}t · +${e.ghostFragBonus} frags`

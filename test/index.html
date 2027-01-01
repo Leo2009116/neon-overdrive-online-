@@ -1833,7 +1833,7 @@
       <div class="help-item" data-i18n="help_6">◎ <strong>多人對戰：</strong>主選單 → 聯機 → 創建/加入房間 → 選陣營 → 主機開始，5 分鐘擊殺最多贏。</div>
       <div class="help-item" data-i18n="help_bullet">◆ <strong>固定彈幕身份：</strong>每架機彈幕形狀、顏色、軌跡、大小固定跟機，唔可以自選。</div>
       <div class="help-item" data-i18n="help_cancel">◎ <strong>彈幕相殺：</strong>敵我子彈相撞互相抵消，強者穿過但傷害減弱。</div>
-      <div class="help-item" data-i18n="help_growth">◆ <strong>成長：</strong>主選單左右捲動飛機揀機體；所有永久強化合併成一個「永久升級」Lv0–100，一級同時升全部，可以 ×1 或 ×10 買；改裝喺永久升級面板預選最多 5 個；抽獎重複機體升命座 C1–C6。</div>
+      <div class="help-item" data-i18n="help_growth">◆ <strong>成長：</strong>主選單左右捲動飛機揀機體；所有永久強化合併成一個「永久升級」Lv0–100，一級同時升全部，可以 ×1 或 ×10 買；每部機有自己固定 5 個改裝；抽獎重複機體升命座 C1–C6。</div>
       <div class="help-item" data-i18n="help_pick3"><strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加，戰鬥效果即刻睇到。</div>
       <div class="help-item" data-i18n="help_afk">◐ <strong>AFK 託管：</strong>撳 AUTO 自動移動、瞄準、開火同用技能；離線收益最多 12 小時。</div>
       <div class="help-item" data-i18n="help_ach"><strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領。</div>
@@ -1878,11 +1878,11 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20270101-uifix75-test"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20270101-uifix76-test"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.
-  var HOT_BASE = "https://leo2009116.github.io/neon-overdrive-online-/test/";
+  var HOT_BASE = "https://leo2009116.github.io/neon-overdrive-online-/test/"; // uifix58: formal root updates from root; /test/ is preview-only
   var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {
@@ -2010,7 +2010,7 @@
     var rawCache = {}; // parallel prefetch: execution stays in order, fetching doesn't
     function rawText(file) {
       if (!rawCache[file]) {
-        rawCache[file] = fetch("https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/test/" + file + "?t=" + Date.now(), { cache: "no-store" })
+        rawCache[file] = fetch("https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/" + file + "?t=" + Date.now(), { cache: "no-store" })
           .then(function (r) { if (!r.ok) throw new Error("raw fetch " + r.status + " " + file); return r.text(); });
       }
       return rawCache[file];
@@ -2185,7 +2185,7 @@
       // only a fallback when Pages fails, and is preflighted.
       var sources = [
         { url: HOT_BASE + "version.txt?t=" + Date.now(), pages: true },
-        { url: "https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/test/version.txt?t=" + Date.now(), pages: false }
+        { url: "https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/version.txt?t=" + Date.now(), pages: false }
       ];
       var settled = 0, pagesV = null, rawV = null, done = false;
       var cap = setTimeout(function () { finish(); }, 2500);

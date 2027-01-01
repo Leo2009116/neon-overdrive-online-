@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix76");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine-core.js
 // 狀態/canvas/相機/渲染 helpers，由 engine.js 拆出
@@ -422,6 +422,20 @@ function isPointInsideHud(clientX, clientY) {
     }
   }
   return false;
+}
+
+
+// uifix76: steering damping (owner: all planes higher). Shared
+// short-arc exponential damping + angular cap. cap rad/s by plane:
+// phantom agile, manta heavy, starlight kept. dt seconds.
+const STEER_CAP={vanguard:8.0,phantom:9.5,nova:7.6,manta:6.5,starlight:8.6,void:7.0};
+function steerCapFor(skin){return STEER_CAP[skin]||8.0;}
+function steerDampAngle(cur,target,dt,cap){
+  if(!Number.isFinite(cur))return target;
+  let diff=((target-cur+Math.PI*3)%(Math.PI*2))-Math.PI;
+  const step=diff*(1-Math.exp(-10*Math.max(0,dt)));
+  const maxStep=Math.max(0,cap)*Math.max(0,dt);
+  return cur+Math.max(-maxStep,Math.min(maxStep,step));
 }
 
 const InputSys = {

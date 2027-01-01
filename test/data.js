@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix76-test");
 const I18N = {
   zh: {
     sub_title: "2.5D 霓虹彈幕生存 × 固定彈幕身份 × 多人團隊對戰",
@@ -45,7 +45,7 @@ const I18N = {
     help_6: "◎ <strong>聯機：</strong>主選單撳聯機，創建或入房間碼加入；出戰戰機跟大廳捲動選擇，房主揀 AI 數量同模式，全員撳 Ready 準備好先可以開始。斷線會保留席位 60 秒俾你重連。再來一場要先返大廳重新全員準備。",
     help_bullet: "{{icon:plane}} <strong>固定彈幕身份：</strong>每架機嘅彈幕形狀、顏色、軌跡同大小固定跟機，唔可以自選；機體介紹會顯示形狀＋軌跡＋定位。判定大小統一。",
     help_cancel: "◎ <strong>彈幕相殺：</strong>敵我子彈相撞會互相抵消，威力高嘅一邊可以穿過去但傷害會減弱；穿透彈相殺後仲會額外消耗一層穿透。同隊子彈唔會相殺。",
-    help_growth: "{{icon:core}} <strong>成長：</strong>主選單左右捲動飛機揀機體（六隻：先鋒/幻影/新星/魔鬼魚/星輝/虛空）；所有永久強化合併成一個「永久升級」Lv0–100，一級同時升核心、引擎、火力、裝甲、財富、暴擊、護盾、幽靈艦隊、狂熱引擎同改裝威力，可以 ×1 或 ×10 買，階段解鎖核心脈衝等機制；改裝喺永久升級面板預先揀最多 5 個（順序重要），頭2槽生效，第3/4/5槽分別要永久升級 Lv15/30/50 先解鎖，未解鎖嘅保留但唔生效；聯機固定人人頭2隻；抽獎重複機體升命座 C1–C6。",
+    help_growth: "{{icon:core}} <strong>成長：</strong>主選單左右捲動飛機揀機體（六隻：先鋒/幻影/新星/魔鬼魚/星輝/虛空）；所有永久強化合併成一個「永久升級」Lv0–100，一級同時升核心、引擎、火力、裝甲、財富、暴擊、護盾、幽靈艦隊、狂熱引擎同改裝威力，可以 ×1 或 ×10 買，階段解鎖核心脈衝等機制；每部機有自己固定 5 個改裝，戰鬥自動生效；聯機公平起見用頭2個；抽獎重複機體升命座 C1–C6。",
     help_pick3: "<strong>三選一：</strong>升級時揀 1 張技能卡，可以疊加：多重射擊、穿透、彈射、環繞刃、無人機、閃電、飛彈、吸血等，戰鬥效果即刻睇到。開「自動選擇」就唔彈介面、系統幫你揀；AFK 時亦會自動揀。",
     help_afk: "◐ <strong>AFK 託管：</strong>撳 AUTO 俾戰機自動移動、瞄準、開火（聯機 AFK 仲會自動用技能）；離線收益最多累積 12 小時，返主選單領取。房主可以整局禁用 AFK。",
     help_ach: "<strong>成就獎勵：</strong>完成成就自動入帳星幣，唔使手動領；成就頁會顯示獎勵同已入帳狀態。",
@@ -185,7 +185,7 @@ layout_pause: "暫停按鈕", layout_hud_afk: "HUD AFK", layout_hud_diy: "HUD DI
     help_6: "◎ <strong>Online:</strong> Menu → Online, create a room or join with a code; your plane follows the lobby carousel choice, host picks AI count and mode, and everyone must press Ready before the host can start. Disconnects hold your seat 60s. Rematches return to the lobby for a fresh ready-up.",
     help_bullet: "{{icon:plane}} <strong>Fixed bullet identity:</strong> Each hull has a fixed bullet shape, color, trajectory and size — not customizable. Hull info shows shape + trajectory + role. Hitboxes are unified.",
     help_cancel: "◎ <strong>Bullet cancel:</strong> Opposing bullets cancel each other out; the stronger one survives with reduced damage, and piercing rounds also spend a pierce layer. Same-team bullets never cancel.",
-    help_growth: "{{icon:core}} <strong>Growth:</strong> Swipe the plane strip to pick a hull (six planes). All permanent upgrades merged into ONE Permanent Upgrade Lv0-100: each level raises core, engine, firepower, armor, wealth, crit, shield, Ghost Fleet, Heat Engine and mod potency together (buy x1/x10; stages unlock Core Pulse etc.). Pre-pick up to 5 mods in order in the Permanent Upgrade panel: first 2 slots active, 3rd/4th/5th unlock at Permanent Lv15/30/50 (locked picks stay saved, inactive); multiplayer fixed at first 2 for everyone. Duplicate gacha hulls raise constellation C1-C6.",
+    help_growth: "{{icon:core}} <strong>Growth:</strong> Swipe the plane strip to pick a hull (six planes). All permanent upgrades merged into ONE Permanent Upgrade Lv0-100: each level raises core, engine, firepower, armor, wealth, crit, shield, Ghost Fleet, Heat Engine and mod potency together (buy x1/x10; stages unlock Core Pulse etc.). Each plane has its own fixed 5 mods, active in battle; multiplayer uses first 2 for fairness. Duplicate gacha hulls raise constellation C1-C6.",
     help_pick3: "<strong>Pick 1 of 3:</strong> On level-up choose a skill card. They stack: multishot, pierce, ricochet, orbitals, drones, tesla, missiles, leech and more — effects show in battle at once. Turn on AUTO-PICK to skip the screen; AFK also auto-picks.",
     help_afk: "◐ <strong>AFK:</strong> Tap AUTO and your hull moves, aims and fires by itself (online AFK also uses skills). Offline rewards cap at 12 hours; claim in the menu. Hosts can disable AFK for a whole match.",
     help_ach: "<strong>Achievements:</strong> Coin rewards are paid automatically on unlock — no manual claim. The achievements page shows reward and paid status.",
