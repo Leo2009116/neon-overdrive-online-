@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75");
 // ============================================================
 // NEON OVERDRIVE ONLINE // net.js
 // PRIMARY transport: WebSocket to the Cloudflare Worker +

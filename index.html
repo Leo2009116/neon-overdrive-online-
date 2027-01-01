@@ -436,7 +436,7 @@
   .neon-modal-panel.danger{border-color:var(--danger);box-shadow:0 0 34px rgba(255,0,85,.55)}
   .neon-modal-title{font-family:var(--font-display,var(--font-cyber));font-weight:900;letter-spacing:.14em;font-size:.86rem;color:#a5fbff;text-shadow:0 0 12px rgba(0,243,255,.85);margin-bottom:10px}
   .neon-modal-body{font-family:'Orbitron','Noto Sans TC',sans-serif;font-size:.92rem;font-weight:700;line-height:1.65;letter-spacing:.04em;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 0 8px rgba(0,243,255,.35)}
-  .neon-modal-input{width:100%;margin-top:14px;padding:11px 12px;background:rgba(4,8,16,.36);border:1.5px solid var(--accent);color:#fff;font-family:var(--font-mono);font-size:1rem;letter-spacing:.08em;user-select:text;-webkit-user-select:text}
+  .neon-modal-input{width:100%;min-height:44px;margin-top:14px;padding:11px 12px;background:rgba(4,8,16,.36);border:1.5px solid var(--accent);color:#fff;font-family:var(--font-mono);font-size:1rem;letter-spacing:.08em;user-select:text;-webkit-user-select:text}
   .neon-modal-row{display:flex;gap:10px;margin-top:18px}
   .neon-btn{flex:1;min-width:0;min-height:46px;padding:10px 8px;border:1.5px solid var(--accent);background:linear-gradient(92deg,var(--accent),#a5fbff);color:#02141c;font-family:var(--font-cyber);font-weight:900;letter-spacing:.12em;cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);box-shadow:0 0 16px rgba(0,243,255,.5)}
   .neon-btn.ghost{background:rgba(15,23,42,.92);color:var(--text-muted);box-shadow:none}
@@ -447,22 +447,22 @@
   .neon-chip.selected{border-color:var(--chip-accent);color:#02141c;background:linear-gradient(92deg,var(--chip-accent),#ffffff);box-shadow:0 0 16px var(--chip-accent);text-shadow:none}
   .neon-chip:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
   .neon-disabled{opacity:.45}
-  .neon-toggle{position:relative;flex:0 0 auto;width:56px;height:30px;cursor:pointer;background:rgba(15,23,42,.95);border:1.5px solid rgba(0,243,255,.45);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:.18s}
-  .neon-toggle-knob{position:absolute;top:3px;left:4px;width:22px;height:20px;background:var(--text-muted);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:.18s;pointer-events:none}
+  .neon-toggle{position:relative;flex:0 0 auto;width:64px;height:44px;cursor:pointer;background:rgba(15,23,42,.95);border:1.5px solid rgba(0,243,255,.45);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:.18s}
+  .neon-toggle-knob{position:absolute;top:6px;left:5px;width:26px;height:32px;background:var(--text-muted);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:.18s;pointer-events:none}
   .neon-toggle.on,.neon-toggle[data-checked="1"]{border-color:var(--success);background:rgba(0,255,157,.18);box-shadow:0 0 16px rgba(0,255,157,.55)}
-  .neon-toggle.on .neon-toggle-knob,.neon-toggle[data-checked="1"] .neon-toggle-knob{left:28px;background:var(--success);box-shadow:0 0 12px var(--success)}
+  .neon-toggle.on .neon-toggle-knob,.neon-toggle[data-checked="1"] .neon-toggle-knob{left:33px;background:var(--success);box-shadow:0 0 12px var(--success)}
   .neon-toggle:focus-visible,.neon-chip:focus-visible,.neon-swatch:focus-visible{outline:2px solid #fff;outline-offset:2px}
   .neon-slider{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
-  .neon-step{flex:0 0 34px;width:34px;height:36px;background:rgba(6,10,20,.95);border:1.5px solid rgba(0,243,255,.55);color:var(--accent);font-family:var(--font-mono);font-size:1.05rem;font-weight:900;cursor:pointer;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+  .neon-step{flex:0 0 44px;width:44px;height:44px;background:rgba(6,10,20,.95);border:1.5px solid rgba(0,243,255,.55);color:var(--accent);font-family:var(--font-mono);font-size:1.05rem;font-weight:900;cursor:pointer;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
   .neon-step:active{background:var(--accent);color:#02141c}
-  .neon-slider-track{position:relative;flex:1;min-width:36px;height:22px;cursor:pointer;touch-action:none}
+  .neon-slider-track{position:relative;flex:1;min-width:36px;height:44px;cursor:pointer;touch-action:none}
   .neon-slider-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:6px;transform:translateY(-50%);background:rgba(255,255,255,.12);border:1px solid rgba(0,243,255,.35)}
   .neon-slider-fill{position:absolute;left:0;top:50%;height:6px;transform:translateY(-50%);background:linear-gradient(90deg,var(--neon-purple),var(--accent),#fff);box-shadow:0 0 12px rgba(0,243,255,.85);pointer-events:none}
   .neon-slider-thumb{position:absolute;top:50%;width:18px;height:18px;transform:translate(-50%,-50%) rotate(45deg);background:#fff;border:2px solid var(--accent);box-shadow:0 0 14px var(--accent);pointer-events:none}
   .neon-swatches{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0}
-  .neon-swatch{--sw:#00f3ff;width:34px;height:34px;flex:0 0 auto;background:radial-gradient(circle at 38% 32%,#fff 0 12%,var(--sw) 42%,rgba(4,6,12,.9) 100%);border:2px solid var(--sw);cursor:pointer;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);filter:drop-shadow(0 0 6px var(--sw))}
+  .neon-swatch{--sw:#00f3ff;width:44px;height:44px;flex:0 0 auto;background:radial-gradient(circle at 38% 32%,#fff 0 12%,var(--sw) 42%,rgba(4,6,12,.9) 100%);border:2px solid var(--sw);cursor:pointer;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);filter:drop-shadow(0 0 6px var(--sw))}
   .neon-swatch.selected{transform:scale(1.16);filter:drop-shadow(0 0 12px var(--sw)) brightness(1.25)}
-  .neon-hex-input{width:92px;max-width:38vw;padding:8px;background:rgba(4,8,16,.36);border:1.5px solid rgba(0,243,255,.55);color:#fff;font-family:var(--font-mono);font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;user-select:text;-webkit-user-select:text}
+  .neon-hex-input{width:92px;max-width:38vw;min-height:44px;padding:8px;background:rgba(4,8,16,.36);border:1.5px solid rgba(0,243,255,.55);color:#fff;font-family:var(--font-mono);font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;user-select:text;-webkit-user-select:text}
   /* Armory caps / bulk buy */
   .armory-card{cursor:default;min-width:0}
   .armory-card.armory-maxed{border-color:var(--warning);box-shadow:inset 4px 0 0 var(--warning),0 0 20px rgba(255,238,0,.45)}
@@ -535,7 +535,7 @@
     .layout-row{gap:7px;padding:9px 8px}
     .layout-row label{flex-basis:74px}
     .layout-val{flex-basis:44px}
-    .neon-step{flex-basis:30px;width:30px}
+    .neon-step{flex-basis:40px;width:40px}
     .btn-row .action-btn{min-width:0}
   }
 
@@ -711,8 +711,8 @@
   .skin-chip{min-height:44px}
   .god-toggle{min-height:44px;min-width:56px}
   .neon-toggle{height:44px;width:64px}
-  .neon-toggle-knob{top:10px}
-  .neon-toggle.on .neon-toggle-knob,.neon-toggle[data-checked="1"] .neon-toggle-knob{left:36px}
+  .neon-toggle-knob{top:6px}
+  .neon-toggle.on .neon-toggle-knob,.neon-toggle[data-checked="1"] .neon-toggle-knob{left:33px}
   .neon-step{min-width:44px;min-height:44px}
   #mp-hud-btns .icon-btn{min-height:44px;min-width:44px;padding:6px 8px;font-size:.66rem}
   .hud-top-right .icon-btn{min-height:44px}
@@ -1399,7 +1399,7 @@
     <div id="mp-diag" style="font-size:.62rem;color:var(--accent);font-family:var(--font-mono);letter-spacing:.04em;">LINK —</div>
   </div>
   <div id="mp-hud-right" class="mp-hud-box" style="display:flex;flex-direction:column;align-items:center;gap:2px; position:relative;">
-    <button id="mp-hud-collapse-btn" style="position:absolute; top:-12px; right:-12px; background:rgba(6,10,20,0.36); border:1px solid rgba(0,243,255,0.8); color:#fff; border-radius:50%; width:28px; height:28px; font-size:14px; cursor:pointer; z-index:20; display:flex; align-items:center; justify-content:center; box-shadow:0 0 10px rgba(0,243,255,0.5);">−</button>
+    <button id="mp-hud-collapse-btn" style="position:absolute; top:0; right:0; background:rgba(6,10,20,0.36); border:1px solid rgba(0,243,255,0.8); color:#fff; border-radius:50%; width:44px; height:44px; font-size:14px; cursor:pointer; z-index:20; display:flex; align-items:center; justify-content:center; box-shadow:0 0 10px rgba(0,243,255,0.5);">−</button>
     <div id="mp-score-display" style="transition: all 0.3s ease;">
       <span id="mp-red-score">0</span>
       <span style="color:var(--text-muted);font-size:.8rem;">VS</span>
@@ -1878,11 +1878,11 @@
 <script>
 (function () {
   "use strict";
-  var VERSION = "20261231-uifix57"; // bump on every release: busts SW + CDN cache for all game JS
+  var VERSION = "20270101-uifix75"; // bump on every release: busts SW + CDN cache for all game JS
   // uifix29: hot-update address is HARDCODED (user request);
   // the custom-server setting was deleted. Boot check and the
   // update reload always target this official address.
-  var HOT_BASE = "https://leo2009116.github.io/neon-overdrive-online-/test/";
+  var HOT_BASE = "https://leo2009116.github.io/neon-overdrive-online-/"; // uifix58: formal root updates from root; /test/ is preview-only
   var FILES = ["icons.js", "data.js", "constellation.js", "save.js", "gacha.js", "decor.js", "parry.js", "audio.js", "god.js", "afk.js", "diy.js", "layout-editor.js", "systems.js", "engine-core.js", "engine.js", "chaos.js", "engine-render.js", "net.js", "multiplayer.js", "quality.js", "ui-core.js", "ui-shop.js", "ui-teleport.js", "ui.js", "lobby.js", "main.js"];
 
   function loadScript(src, timeout) {
@@ -2010,7 +2010,7 @@
     var rawCache = {}; // parallel prefetch: execution stays in order, fetching doesn't
     function rawText(file) {
       if (!rawCache[file]) {
-        rawCache[file] = fetch("https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/test/" + file + "?t=" + Date.now(), { cache: "no-store" })
+        rawCache[file] = fetch("https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/" + file + "?t=" + Date.now(), { cache: "no-store" })
           .then(function (r) { if (!r.ok) throw new Error("raw fetch " + r.status + " " + file); return r.text(); });
       }
       return rawCache[file];
@@ -2131,7 +2131,7 @@
     // back to "different = newer" only if found parses.
     if (!found || found === running) return false;
     var parse = function (s) {
-      var m = /^(\d{8})-([a-z]+)(\d+)$/i.exec(String(s || ""));
+      var m = /^(\d{8})-([a-z]+)(\d+)(?:-[a-z]+)?$/i.exec(String(s || ""));
       return m ? [m[1], m[2], parseInt(m[3], 10)] : null;
     };
     var a = parse(running), b = parse(found);
@@ -2185,7 +2185,7 @@
       // only a fallback when Pages fails, and is preflighted.
       var sources = [
         { url: HOT_BASE + "version.txt?t=" + Date.now(), pages: true },
-        { url: "https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/test/version.txt?t=" + Date.now(), pages: false }
+        { url: "https://raw.githubusercontent.com/Leo2009116/neon-overdrive-online-/main/version.txt?t=" + Date.now(), pages: false }
       ];
       var settled = 0, pagesV = null, rawV = null, done = false;
       var cap = setTimeout(function () { finish(); }, 2500);

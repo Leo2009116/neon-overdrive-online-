@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20261231-uifix57-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // engine.js
 // 遊戲狀態/輸入/模擬
@@ -600,11 +600,12 @@ function updateHUD(force) {
 }
 
 function findNearestEnemy(x, y, maxDist = 9999, exclude = null) {
-  let best = null, bestD = maxDist;
+  if (!(maxDist > 0)) return null; // squared form would flip sign traps
+  let best = null, bestD2 = maxDist * maxDist;
   for (const e of enemies) {
     if (e === exclude) continue;
-    const d = Math.hypot(e.x - x, e.y - y);
-    if (d < bestD) { bestD = d; best = e; }
+    const dx = e.x - x, dy = e.y - y, d2 = dx * dx + dy * dy;
+    if (d2 < bestD2) { bestD2 = d2; best = e; }
   }
   return best;
 }
@@ -612,19 +613,26 @@ function findNearestEnemy(x, y, maxDist = 9999, exclude = null) {
 function collideObstacles(entity, r) {
   if (!obstacles || obstacles.length === 0) return;
   for (const o of obstacles) {
-    const d = Math.hypot(entity.x - o.x, entity.y - o.y);
+    const dx = entity.x - o.x, dy = entity.y - o.y;
     const minD = r + o.r;
-    if (d < minD && d > 0.01) {
-      const a = Math.atan2(entity.y - o.y, entity.x - o.x);
-      entity.x = o.x + Math.cos(a) * minD;
-      entity.y = o.y + Math.sin(a) * minD;
-    }
+    // Squared early-out (negated form keeps NaN a miss); most
+    // obstacles are far, so hypot/atan2 only run on real overlap.
+    if (!(dx * dx + dy * dy < minD * minD)) continue;
+    // Dead-centre (d <= 0.01) used to stay embedded forever; match
+    // MP resolveCollision / server sim: push out along angle 0.
+    const d = Math.hypot(dx, dy);
+    const a = d > 0.01 ? Math.atan2(dy, dx) : 0;
+    entity.x = o.x + Math.cos(a) * minD;
+    entity.y = o.y + Math.sin(a) * minD;
   }
 }
 
 function pointInObstacle(x, y) {
   for (const o of obstacles) {
-    if (Math.hypot(x - o.x, y - o.y) < o.r) return true;
+    // Squared form (o.r always positive, authored 52-125 x1.12);
+    // NaN/Infinity coords compare false, same as hypot did.
+    const dx = x - o.x, dy = y - o.y;
+    if (dx * dx + dy * dy < o.r * o.r) return true;
   }
   return false;
 }
@@ -1491,8 +1499,13 @@ function stepSimulation() {
     for (let j = enemies.length - 1; j >= 0; j--) {
       const e = enemies[j];
       if (!e || e.hp <= 0) continue;
+      // uifix70: squared-distance early-out before the _hitSet
+      // lookup (400x140 cap bench 2.54 -> ~0.3ms/tick, same hits).
+      // Negated form keeps NaN coords a miss, like hypot did.
+      const _dx = b.x - e.x, _dy = b.y - e.y, _rr = b.r + e.r;
+      if (!(_dx * _dx + _dy * _dy < _rr * _rr)) continue;
       if (b._hitSet && b._hitSet.has(e)) continue;
-      if (Math.hypot(b.x - e.x, b.y - e.y) < b.r + e.r) {
+      {
         (b._hitSet || (b._hitSet = new Set())).add(e);
         const isCrit = b.forceCrit || Math.random() < player.critChance;
         let finalDmg = isCrit ? b.dmg * player.critMult : b.dmg;
