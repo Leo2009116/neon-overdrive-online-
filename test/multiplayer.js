@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix76-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // multiplayer.js
 // PVE + PVP 混合大亂鬥版 (終極完美修復)
@@ -2883,8 +2883,14 @@ const MP = {
     const mx = it.mx, my = it.my;
 
     const len = Math.hypot(mx, my);
+    let _dmx = mx, _dmy = my;
     if (len > 0) {
-      const nx = mx / Math.max(1, len), ny = my / Math.max(1, len);
+      // uifix76: damped heading, same helper/caps as SP + server
+      const _mag = Math.min(1, len), _wantA = Math.atan2(my, mx);
+      if (!Number.isFinite(me._headA)) me._headA = _wantA;
+      me._headA = steerDampAngle(me._headA, _wantA, dt, steerCapFor(me.skin));
+      _dmx = Math.cos(me._headA) * _mag; _dmy = Math.sin(me._headA) * _mag;
+      const nx = _dmx, ny = _dmy;
       // PLAYER_SPEED 原本係「每 frame」，120Hz 手機會快一倍；改用 delta time。
       const spd = MP_CONFIG.PLAYER_SPEED * 60 * dt * (me.fx?.speedMult || 1) * (now < (me.slowUntil || 0) ? 0.55 : 1);
       me.x = Math.max(0, Math.min(MAP_SIZE, me.x + nx * spd));
@@ -2894,7 +2900,7 @@ const MP = {
       me.y = Math.max(0, Math.min(MAP_SIZE, me.y));
     }
 
-    me.angle = it.angle;
+    me.angle = steerDampAngle(me.angle, it.angle, dt, steerCapFor(me.skin) * 1.7);
     this.input.angle = me.angle;
     this.input.shoot = it.firing;
     const cooldownMs = MP_CONFIG.FIRE_DELAY * (1000 / 60) * (me.fx?.fireDelayMult || 1);
@@ -2902,7 +2908,7 @@ const MP = {
       this.spawnBulletFor(this.myId, me);
       this._fireReadyAt = now + cooldownMs;
     }
-    this.input.mx = mx; this.input.my = my;
+    this.input.mx = _dmx; this.input.my = _dmy;
   },
 
   endMatch(winner, result) {

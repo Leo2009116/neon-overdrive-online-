@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix76");
 (function () {
   const style = document.createElement("style");
   style.id = "neon-decor-theme";

@@ -16,6 +16,19 @@
 // the sim deterministic under test with a fake clock + seeded rng.
 // ============================================================
 
+// uifix76 server mirror: steering damping (owner: all planes higher). Shared
+// short-arc exponential damping + angular cap. cap rad/s by plane:
+// phantom agile, manta heavy, starlight kept. dt seconds.
+const STEER_CAP={vanguard:8.0,phantom:9.5,nova:7.6,manta:6.5,starlight:8.6,void:7.0};
+function steerCapFor(skin){return STEER_CAP[skin]||8.0;}
+function steerDampAngle(cur,target,dt,cap){
+  if(!Number.isFinite(cur))return target;
+  let diff=((target-cur+Math.PI*3)%(Math.PI*2))-Math.PI;
+  const step=diff*(1-Math.exp(-10*Math.max(0,dt)));
+  const maxStep=Math.max(0,cap)*Math.max(0,dt);
+  return cur+Math.max(-maxStep,Math.min(maxStep,step));
+}
+
 export const CONFIG = {
   MAP_SIZE: 4800, // uifix53 bigger map, mirror data.js (was 3600)
   MAX_PLAYERS: 6,
@@ -1623,7 +1636,10 @@ export class Sim {
     if (len > 0.05) {
       const spd = CONFIG.PLAYER_SPEED * 60 * dt * (p.bot ? 0.92 : 1) *
         (p.fx?.speedMult || 1) * (now < p.slowUntil ? 0.55 : 1);
-      p.x += (mx / len) * spd; p.y += (my / len) * spd;
+      const wantA = Math.atan2(my, mx);
+      if (!Number.isFinite(p._headA)) p._headA = wantA;
+      p._headA = steerDampAngle(p._headA, wantA, dt, steerCapFor(p.skin) * 1.6); // bots/AFK turn freer
+      p.x += Math.cos(p._headA) * spd; p.y += Math.sin(p._headA) * spd;
       this._resolveCollision(p, CONFIG.PLAYER_RADIUS);
     }
     if (target) {
@@ -1691,13 +1707,16 @@ export class Sim {
     if (len > 0) {
       const spd = CONFIG.PLAYER_SPEED * 60 * dt * (p.fx?.speedMult || 1) *
         (now < p.slowUntil ? 0.55 : 1);
-      // Analog magnitude is linear, exactly like SP/prediction:
-      // half-tilt stick = half speed (was quadratic: quarter).
-      p.x += (mx / Math.max(1, len)) * spd;
-      p.y += (my / Math.max(1, len)) * spd;
+      // uifix76: server-authoritative damped heading (client sends
+      // damped vector too; double-damp is same-direction, cap-bound)
+      const mag = Math.min(1, len), wantA = Math.atan2(my, mx);
+      if (!Number.isFinite(p._headA)) p._headA = wantA;
+      p._headA = steerDampAngle(p._headA, wantA, dt, steerCapFor(p.skin));
+      p.x += Math.cos(p._headA) * mag * spd;
+      p.y += Math.sin(p._headA) * mag * spd;
       this._resolveCollision(p, CONFIG.PLAYER_RADIUS);
     }
-    p.angle = p.input.angle;
+    p.angle = steerDampAngle(p.angle, p.input.angle, dt, steerCapFor(p.skin) * 1.7);
     if (fresh && p.input.shoot && now >= p.fireReadyAt) {
       this._spawnBullet(id, p);
       p.fireReadyAt = now + CONFIG.FIRE_DELAY_MS * (p.fx?.fireDelayMult || 1) *

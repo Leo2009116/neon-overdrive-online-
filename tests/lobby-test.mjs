@@ -639,9 +639,10 @@ const read = f => readFileSync(new URL(f, root), "utf8");
     assert.ok(!/Gene (Hybrid|Splice)|gene DMG|Pre-pick 2/.test(src),
       "no Gene wording in " + f);
   }
-  assert.ok(read("ui-shop.js").includes('picks.length + "/5: "'),
-    "picker counter x/5");
-  assert.ok(read("data.js").includes("預先揀最多 5 個"), "help renamed + cap 5");
+  // uifix76: dead picker removed, read-only per-plane mods
+  assert.ok(read("ui-shop.js").includes("本機改裝 5/5"), "read-only plane mods");
+  assert.ok(!read("ui-shop.js").includes("預選改裝"), "dead picker gone");
+  assert.ok(read("data.js").includes("每部機有自己固定 5 個改裝"), "help per-plane mods");
 }
 
 // --- uifix11: boost + radar warp ---

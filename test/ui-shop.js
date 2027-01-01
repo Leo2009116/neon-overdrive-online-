@@ -1,4 +1,4 @@
-;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix75-test");
+;(typeof window!=="undefined")&&(window.__NEON_ASSET_VERSION__="20270101-uifix76-test");
 // ============================================================
 // NEON OVERDRIVE ONLINE // ui-shop.js
 // 商店 + 皮膚，由 ui.js 拆出
@@ -125,67 +125,39 @@ function renderShop() {
   updateMenuText();
 }
 
-// Mod pre-picker (start screen, inside ARMORY mod card).
-// Up to 5 mods selected; tapping a selected mod deselects it
-// (minimum 1 stays), tapping a 6th replaces the oldest pick.
-// Selection persists in SaveSys.data.spliceGenes (internal
-// name) and applies automatically in battle (no in-battle UI).
+// uifix76: read-only per-plane mods display (picker removed).
 function buildSpliceGenePicker(isEn) {
+  // uifix76: mods are fixed per plane (5 each, chaosPlaneMods);
+  // old pre-pick UI was dead (battle never read spliceGenes).
+  // Read-only display of current plane's 5 mods.
   const wrap = document.createElement("div");
   wrap.className = "splice-picker";
   if (typeof CHAOS_GENES === "undefined" ||
-      typeof chaosValidSplicePair !== "function") return wrap;
-  const picks = chaosValidSplicePair(SaveSys.data.spliceGenes);
-  // uifix24: slots unlock by permLvl (2 base, Lv15/30/50);
-  // locked picks stay saved in order but inactive in battle.
-  const permLv = (typeof permLevel === "function")
-    ? permLevel(SaveSys.data) : (SaveSys.data.permLvl || 0);
-  const slots = (typeof chaosModSlots === "function")
-    ? chaosModSlots(permLv, false) : 5;
+      typeof chaosPlaneMods !== "function") return wrap;
+  const planeId = SaveSys.data.selectedSkin || "vanguard";
+  const picks = chaosPlaneMods(planeId);
   const combo = (typeof chaosGeneSplice === "function")
-    ? chaosGeneSplice(picks.slice(0, slots)) : null;
+    ? chaosGeneSplice(picks) : null;
   const head = document.createElement("div");
   head.className = "splice-picker-head";
-  head.textContent = (isEn ? "Pre-pick mods " : "預選改裝 ") +
-    picks.length + "/5: " +
+  head.textContent = (isEn ? "Plane mods 5/5: " : "本機改裝 5/5：") +
     (combo ? (isEn ? combo.en : combo.zh) : picks.join(" + "));
   wrap.appendChild(head);
   const grid = document.createElement("div");
   grid.className = "splice-gene-grid";
-  CHAOS_GENES.forEach(g => {
-    const b = document.createElement("button");
-    b.type = "button";
-    const pickedAt = picks.indexOf(g.id);
-    b.className = "splice-gene-chip" + (pickedAt >= 0 ? " picked" : "");
-    b.dataset.gene = g.id;
-    b.setAttribute("aria-pressed", pickedAt >= 0 ? "true" : "false");
-    const lockedSlot = pickedAt >= slots;
-    if (lockedSlot) { b.style.opacity = "0.45"; b.classList.add("locked"); }
-    b.textContent = (pickedAt >= 0 ? (pickedAt + 1) + " " : "") +
-      (isEn ? g.en : g.zh) +
-      (lockedSlot ? ` · Lv${CHAOS_MOD_SLOT_LV[pickedAt]}${isEn ? " unlock" : " 解鎖"}` : "");
-    b.onclick = () => {
-      let cur = chaosValidSplicePair(SaveSys.data.spliceGenes);
-      if (cur.includes(g.id)) {
-        if (cur.length <= 1) return; // keep at least 1 mod
-        cur = cur.filter(id => id !== g.id);
-      } else {
-        cur.push(g.id);
-        cur = cur.slice(-5); // 6th pick replaces the oldest
-      }
-      SaveSys.data.spliceGenes = cur;
-      SaveSys.save();
-      AudioSys.playPowerup();
-      renderShop();
-    };
+  picks.forEach((id, i) => {
+    const g = CHAOS_GENES.find(x => x.id === id);
+    const b = document.createElement("span");
+    b.className = "splice-gene-chip picked";
+    b.textContent = (i + 1) + " " + (g ? (isEn ? g.en : g.zh) : id);
     grid.appendChild(b);
   });
   wrap.appendChild(grid);
   const note = document.createElement("div");
   note.className = "splice-picker-note";
   note.textContent = isEn
-    ? `Order matters: first 2 slots active, 3rd unlocks at Permanent Lv15, 4th Lv30, 5th Lv50 (you: Lv${permLv}, ${slots} active). Locked picks stay saved. Multiplayer: fixed 2 mods for everyone.`
-    : `順序重要：頭2槽生效，第3槽永久升級 Lv15 解鎖、第4槽 Lv30、第5槽 Lv50（你而家 Lv${permLv}，生效 ${slots} 隻）。未解鎖嘅揀咗會保留。聯機固定人人2隻。`;
+    ? "Each plane has its own fixed 5 mods, active in battle. Multiplayer: first 2 for fairness."
+    : "每部機有自己固定 5 個改裝，戰鬥自動生效。聯機公平起見用頭 2 個。";
   wrap.appendChild(note);
   return wrap;
 }
