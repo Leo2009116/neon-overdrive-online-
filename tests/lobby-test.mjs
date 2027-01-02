@@ -343,12 +343,15 @@ const read = f => readFileSync(new URL(f, root), "utf8");
   for (const banned of ["lobby-slots", "openEnh", "_buildSlots", "lobby-slot"])
     assert.ok(!lobby.includes(banned), "lobby decluttered: " + banned);
   assert.ok(!html.includes(".lobby-slot{"), "slot CSS removed");
-  // ARMORY hosts the four cards + splice gene picker + subtotal
+  // ARMORY hosts the permanent upgrade card + subtotal (Batch 1 test:
+  // dead read-only splice card removed, mods are fixed per plane)
   const shop = read("ui-shop.js");
-  for (const needle of ["perm-card", "buildSpliceGenePicker",
-    "permQuote", "permDerived", "spliceGenes", "永久升級",
+  for (const needle of ["perm-card",
+    "permQuote", "permDerived", "永久升級",
     "lineArtSVG", "skin-line-pic"])
     assert.ok(shop.includes(needle), "armory has " + needle);
+  assert.ok(!shop.includes("buildSpliceGenePicker"),
+    "dead splice card removed (Batch 1 test)");
   // skin selection pics: minimalist line art, distinct shapes
   const decorSrc = read("decor.js");
   assert.ok(!html.includes("data:image/jpeg;base64"), "covered 193KB bg removed uifix49");

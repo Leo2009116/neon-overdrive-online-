@@ -74,6 +74,14 @@ const NeonQualityPack = (() => {
 
   // ---- Game feel: hit-stop / shake / hurt flash / haptics ----
   let hitStopUntil = 0, hurtFlashUntil = 0, lastHapticAt = 0;
+  // Batch 1 hit-stop gate: kill micro-freezes must not chain. Any
+  // hit-stop start updates this, so a heavy stop (hurt/boss/parry)
+  // also suppresses trailing kill freezes right after it.
+  let lastHitStopStartAt = -1e9;
+  function startHitStop(now, ms) {
+    hitStopUntil = Math.max(hitStopUntil, now + ms);
+    lastHitStopStartAt = now;
+  }
   function haptic(pattern) {
     const now = performance.now();
     if (now - lastHapticAt < 90) return; // never buzz-spam
@@ -90,20 +98,25 @@ const NeonQualityPack = (() => {
     if (kind === "hurt") {
       comboReset();
       hurtFlashUntil = now + 220;
-      if (!rm) hitStopUntil = Math.max(hitStopUntil, now + 45);
+      if (!rm) startHitStop(now, 45);
       haptic([18, 30, 18]);
       if (typeof AudioSys !== "undefined" && AudioSys.playHurt) AudioSys.playHurt();
     } else if (kind === "boss") {
-      if (!rm) hitStopUntil = Math.max(hitStopUntil, now + 90);
+      if (!rm) startHitStop(now, 90);
       haptic([30, 40, 60]);
       if (typeof AudioSys !== "undefined" && AudioSys.playKill) AudioSys.playKill(true);
     } else if (kind === "kill") {
-      if (!rm) hitStopUntil = Math.max(hitStopUntil, now + 28);
+      // Ungated this froze the sim 56-93% of the time in dense
+      // waves (kill every 30-50ms). 20ms / 180ms gate caps the
+      // frozen duty cycle near 11% while keeping the pop.
+      if (!rm && now - lastHitStopStartAt >= 180) startHitStop(now, 20);
       if (typeof AudioSys !== "undefined" && AudioSys.playKill) AudioSys.playKill(false);
     } else if (kind === "parry") {
+      // Perfect parry is the skill moment: 40ms = 2-3 frames.
+      if (!rm) startHitStop(now, 40);
       haptic(24);
     } else if (kind === "nova") {
-      if (!rm) hitStopUntil = Math.max(hitStopUntil, now + 55);
+      if (!rm) startHitStop(now, 55);
       haptic([25, 35, 25]);
     }
     return { hitStopMs: Math.max(0, hitStopUntil - now), reducedMotion: rm };

@@ -119,47 +119,9 @@ function renderShop() {
       updateMenuText();
     };
   });
-  card.appendChild(buildSpliceGenePicker(isEn));
   box.appendChild(card);
   syncArmoryCollapse();
   updateMenuText();
-}
-
-// uifix76: read-only per-plane mods display (picker removed).
-function buildSpliceGenePicker(isEn) {
-  // uifix76: mods are fixed per plane (5 each, chaosPlaneMods);
-  // old pre-pick UI was dead (battle never read spliceGenes).
-  // Read-only display of current plane's 5 mods.
-  const wrap = document.createElement("div");
-  wrap.className = "splice-picker";
-  if (typeof CHAOS_GENES === "undefined" ||
-      typeof chaosPlaneMods !== "function") return wrap;
-  const planeId = SaveSys.data.selectedSkin || "vanguard";
-  const picks = chaosPlaneMods(planeId);
-  const combo = (typeof chaosGeneSplice === "function")
-    ? chaosGeneSplice(picks) : null;
-  const head = document.createElement("div");
-  head.className = "splice-picker-head";
-  head.textContent = (isEn ? "Plane mods 5/5: " : "本機改裝 5/5：") +
-    (combo ? (isEn ? combo.en : combo.zh) : picks.join(" + "));
-  wrap.appendChild(head);
-  const grid = document.createElement("div");
-  grid.className = "splice-gene-grid";
-  picks.forEach((id, i) => {
-    const g = CHAOS_GENES.find(x => x.id === id);
-    const b = document.createElement("span");
-    b.className = "splice-gene-chip picked";
-    b.textContent = (i + 1) + " " + (g ? (isEn ? g.en : g.zh) : id);
-    grid.appendChild(b);
-  });
-  wrap.appendChild(grid);
-  const note = document.createElement("div");
-  note.className = "splice-picker-note";
-  note.textContent = isEn
-    ? "Each plane has its own fixed 5 mods, active in battle. Multiplayer: first 2 for fairness."
-    : "每部機有自己固定 5 個改裝，戰鬥自動生效。聯機公平起見用頭 2 個。";
-  wrap.appendChild(note);
-  return wrap;
 }
 
 function renderSkins() {

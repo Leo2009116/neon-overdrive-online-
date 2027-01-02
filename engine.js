@@ -165,7 +165,7 @@ function initRun() {
     GodMode.globalMagnet || GodMode.infiniteCoins ||
     GodMode.gachaGuarantee || GodMode.speedMult > 1 || GodMode.spawnMult > 1 ||
     GodMode.luckMult > 1 || GodMode.dmgMult > 1);
-  ParrySys.active = 0; ParrySys.cd = 0;
+  ParrySys.active = 0; ParrySys.cd = 0; ParrySys.grazeGate = 0;
   slowmoTick = 0; slowmoUntil = 0; timeScale = 1;
   if (window.NeonQualityPack) NeonQualityPack.telemetry.runStart();
   resetJoystick();
@@ -1765,11 +1765,14 @@ function stepSimulation() {
   if (state !== "PLAY") { updateHUD(); return; } // died mid-step: stop simulating
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
     const b = enemyBullets[i];
-    if (Math.hypot(player.x - b.x, player.y - b.y) < player.r + b.r) {
+    const hitR = player.r + b.r;
+    const bd = Math.hypot(player.x - b.x, player.y - b.y);
+    if (bd < hitR) {
       damagePlayer(Number.isFinite(b.dmg) ? b.dmg : 8);
       if (enemyBullets[i] === b) enemyBullets.splice(i, 1);
       continue;
     }
+    if (bd < hitR + ParrySys.GRAZE_BAND) ParrySys.onGraze(b);
     if (b.x < 0 || b.x > MAP_SIZE || b.y < 0 || b.y > MAP_SIZE) enemyBullets.splice(i, 1);
   }
 

@@ -1469,6 +1469,12 @@ function draw() {
 
   // Enemy bullets last among entities: dark outline + hot core so
   // they stay readable over every VFX layer.
+  // Batch 1 readability tails: density hysteresis so tails do not
+  // flicker as bullet count oscillates around the cap.
+  if (draw._tailOn === undefined) draw._tailOn = true;
+  if (enemyBullets.length > 180) draw._tailOn = false;
+  else if (enemyBullets.length < 140) draw._tailOn = true;
+  const tailsOn = draw._tailOn && vfxTier <= 1;
   enemyBullets.forEach(b => {
     if (!inView(b.x, b.y)) return;
     const efrac = b.power0 ? Math.max(0, Math.min(1, (b.cancelHp ?? b.power0) / b.power0)) : 1;
@@ -1480,6 +1486,23 @@ function draw() {
       ctx.fillStyle = b.color || "#ff0055";
       ctx.beginPath(); ctx.arc(b.x, b.y, er * 1.65, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
+    }
+    // Velocity tail (visual only, never hitbox): direction reads at
+    // a glance / after zoom-out; length clamped to the diamond size.
+    if (tailsOn && (b.vx || b.vy)) {
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp > 0.5) {
+        const tl = Math.min(er * 3.2, sp * 3);
+        ctx.strokeStyle = b.color || "#ff0055";
+        ctx.globalAlpha = 0.32 * (0.45 + 0.55 * efrac);
+        ctx.lineWidth = Math.max(1.2, er * 0.55);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(b.x - (b.vx / sp) * tl, b.y - (b.vy / sp) * tl);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
     }
     // Diamond silhouette (shape, not just colour) so enemy rounds
     // read instantly against round player/gem shapes.

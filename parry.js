@@ -7,6 +7,10 @@
 const ParrySys = {
   WINDOW: 12,
   CD: 96,
+  GRAZE_BAND: 22,      // px beyond hit radius that counts as a near-miss
+  GRAZE_REFUND: 10,    // ticks of parry CD refunded per graze
+  GRAZE_GATE: 24,      // min ticks between graze refunds (anti-farm)
+  grazeGate: 0,
   active: 0,
   cd: 0,
   perfectCount: 0,
@@ -32,8 +36,26 @@ const ParrySys = {
   update() {
     if (this.active > 0) this.active--;
     if (this.cd > 0) this.cd--;
+    if (this.grazeGate > 0) this.grazeGate--;
     if (this.flashTick > 0) this.flashTick--;
     if (this.slowTick > 0) this.slowTick--;
+  },
+
+  // Batch 1 graze: enemy bullet near-miss refunds parry CD.
+  // Once per bullet (flag set only when paid), gated, and only while
+  // CD is actually running so graze cannot bank a reset. Perfect
+  // parry stays the only full reset.
+  onGraze(b) {
+    if (!b || b._grazed || this.cd <= 0 || this.grazeGate > 0) return false;
+    if (this.active > 0 || !player || player.dashActive > 0 || player.hurtCd > 0) return false;
+    b._grazed = true;
+    this.grazeGate = this.GRAZE_GATE;
+    this.cd = Math.max(0, this.cd - this.GRAZE_REFUND);
+    if (typeof addParticles === "function" && player) {
+      addParticles(b.x, b.y, planePalette(player.skinId).light, 3);
+    }
+    if (typeof updateSkillCdOverlays === "function") updateSkillCdOverlays();
+    return true;
   },
 
   tryParry() {
@@ -51,6 +73,7 @@ const ParrySys = {
     if (typeof slowmoUntil !== "undefined") slowmoUntil = performance.now() + 900;
 
     AudioSys.playParry();
+    if (typeof NeonQualityPack !== "undefined" && NeonQualityPack.feel) NeonQualityPack.feel("parry");
     screenShake = 11;
 
     if (shockwaves.length > 24) shockwaves.splice(0, shockwaves.length - 24);
